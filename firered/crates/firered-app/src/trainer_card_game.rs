@@ -112,7 +112,7 @@ impl FireRedGame {
             menu.state = crate::battle::MenuState::Player;
             menu.menu_entry = None;
         }
-        self.trainer_card = Some(crate::trainer_card::TrainerCard::new(self.generated_trainer_card()));
+        self.trainer_card = Some(Box::new(crate::trainer_card::TrainerCard::new(self.generated_trainer_card())));
     }
 
     pub(super) fn trainer_card_callback_owned(&self) -> bool {

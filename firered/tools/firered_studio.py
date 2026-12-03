@@ -690,7 +690,15 @@ def map_registry(native_only=False):
     result = {}
     for file in ('maps_gen.rs', 'johto_maps_gen.rs'):
         source = ROOT/'crates/firered-data/src'/file
-        for block in re.findall(r'MapFiles\s*\{(.*?)\n    \}', source.read_text(), re.S):
+        text = source.read_text()
+        blobs = {
+            ident: (source.parent/path).resolve()
+            for ident, path in re.findall(
+                r'(?:static|const)\s+(MAP_BLOB_\d+)\s*:[^=]+=\s*\*?include_bytes!\("([^"]+)"\);',
+                text,
+            )
+        }
+        for block in re.findall(r'MapFiles\s*\{(.*?)\n    \}', text, re.S):
             name = re.search(r'name:\s*"([^"]+)"', block)
             if not name: continue
             row = {k:int(re.search(r'\b'+k+r':\s*(\d+)', block)[1]) for k in ('width','height','border_width','border_height')}
@@ -699,6 +707,9 @@ def map_registry(native_only=False):
                 row[key]=re.search(key+r':\s*"([^"]+)"',block)[1]
             for field, path in re.findall(r'(\w+):\s*include_(?:bytes|str)!\("([^"]+)"\)', block):
                 row[field] = (source.parent/path).resolve()
+            for field, ident in re.findall(r'(\w+):\s*&?(MAP_BLOB_\d+)', block):
+                per_map = (ROOT / 'assets/maps' / name[1] / f'{field}.bin').resolve()
+                row[field] = per_map if per_map.exists() else blobs[ident]
             result[name[1]] = row
     if native_only:return result
     native=dict(result)

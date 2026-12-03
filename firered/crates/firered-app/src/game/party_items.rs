@@ -233,7 +233,7 @@ impl FireRedGame {
         let previous_item = self.pending_mail_give.take()
             .filter(|give| give.mon == mon && give.item == item)
             .and_then(|give| give.previous_item);
-        self.easy_chat = Some(MailWrite {
+        self.easy_chat = Some(Box::new(MailWrite {
             screen,
             mon,
             item: item.to_string(),
@@ -241,7 +241,7 @@ impl FireRedGame {
             native_id,
             previous_item,
             copy_applied: false,
-        });
+        }));
     }
 
     /// `CB2_ReturnToPartyMenuFromWritingMail` / `CB2_ReturnToPartyOrBagMenu
@@ -250,7 +250,8 @@ impl FireRedGame {
     /// its mail slot, anything else takes the mail off them and puts the
     /// stationery back in the bag (`TakeMailFromMon` + `RemoveBagItem` +
     /// `AddBagItem(item)`); the page that opened the screen comes back.
-    pub(super) fn finish_mail_write(&mut self, write: MailWrite) {
+    pub(super) fn finish_mail_write(&mut self, write: impl std::borrow::Borrow<MailWrite>) {
+        let write = write.borrow();
         if write.screen.wrote {
             let words = write.screen.committed();
             if let Some(id) = write.native_id {
@@ -283,9 +284,9 @@ impl FireRedGame {
             return;
         }
         if write.screen.wrote {
-            self.native_written_mail_return(write.mon,write.item,write.previous_item,write.from_bag);
+            self.native_written_mail_return(write.mon,write.item.clone(),write.previous_item.clone(),write.from_bag);
         } else {
-            self.native_written_mail_cancel(write.mon,write.item,write.from_bag);
+            self.native_written_mail_cancel(write.mon,write.item.clone(),write.from_bag);
         }
     }
 

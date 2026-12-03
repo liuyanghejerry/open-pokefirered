@@ -155,9 +155,9 @@ fn repeated_switches_keep_the_previous_party_order_through_summary_and_cancel() 
         mon.moves = vec![("SPLASH".into(), 40)];
     }
     let enemies = g.double_battle.as_ref().unwrap().enemy.each_ref().map(|b| b.mon.clone());
-    g.double_battle = Some(DoubleBattle::new_trainer_shared(
+    g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
         &g.pokedex, &g.party, "PARTY_ORDER", "TRAINER", 1, enemies.to_vec(), &mut g.rng,
-    ));
+    )));
     let species: Vec<_> = g.party.iter().map(|m| m.species.clone()).collect();
     enter_battle(&mut g);
     let mut expected = vec![0, 1, 2, 3, 4, 5];

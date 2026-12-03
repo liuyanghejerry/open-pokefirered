@@ -122,7 +122,7 @@ fn fame_text_flags_quest_log_final_callback_clears_only_auto_scroll() {
     q.take_effects();
     // Declared already-loaded saved field; run the real final task and adapter.
     q.saved_field_started();
-    g.quest_log_playback = Some(q);
+    g.quest_log_playback = Some(Box::new(q));
     g.apply_quest_log_effects();
     for _ in 0..500 {
         g.quest_log_playback.as_mut().unwrap().run_task_priority(

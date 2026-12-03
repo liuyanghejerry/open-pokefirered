@@ -239,8 +239,8 @@ impl FireRedGame {
             }
             1 if self.fly_held_finished()=>{
                 self.field_effect_args.insert(0,fly.mon as u16);
-                self.flash_banner=Some(crate::field_move_show_mon::ShowMon::new(fly.mon,
-                    !Self::map_type_is_outdoor(self.map.instance_map_type())));
+                self.flash_banner=Some(Box::new(crate::field_move_show_mon::ShowMon::new(fly.mon,
+                    !Self::map_type_is_outdoor(self.map.instance_map_type()))));
                 fly.state=2;
             }
             2 if self.flash_banner.is_none()=>{

@@ -133,7 +133,7 @@ fn game_both_sides_switch_both_slots_in_native_order_without_losing_party_ids() 
     for mon in &mut b.player {
         mon.sub_hp = 30;
     }
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     let mut order = Vec::new();
     let mut incoming = Vec::new();
     let mut done = false;
@@ -241,7 +241,7 @@ fn ordinary_game(id: usize, animate: bool, substitute: bool) -> FireRedGame {
     if id & 1 != 0 {
         actor.perish = 1;
     }
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     g
 }
 

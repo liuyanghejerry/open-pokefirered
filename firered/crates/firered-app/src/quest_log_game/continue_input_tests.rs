@@ -51,7 +51,7 @@ fn final_field(oak: bool, skip: bool) -> FireRedGame {
     assert_eq!(owner.phase(), Phase::LoadingSavedField);
     assert_eq!(owner.quest_state(), 3);
     owner.take_effects();
-    game.quest_log_playback = Some(owner);
+    game.quest_log_playback = Some(Box::new(owner));
     game.restore_quest_log_saved_field(&save);
     game
 }

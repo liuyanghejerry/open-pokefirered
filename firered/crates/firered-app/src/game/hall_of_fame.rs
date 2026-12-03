@@ -87,7 +87,7 @@ impl FireRedGame {
             self.story_flags.push("national_dex_ready".into());
         }
         let team = firered_data::hall_of_fame::HallOfFameTeam::from_party(&self.party, &self.pokedex);
-        self.hall_of_fame_screen = Some(crate::hall_of_fame::HallOfFameScreen::new(
+        self.hall_of_fame_screen = Some(Box::new(crate::hall_of_fame::HallOfFameScreen::new(
             team,
             crate::hall_of_fame::TrainerInfo {
                 name: self.player_name.clone(),
@@ -96,7 +96,7 @@ impl FireRedGame {
                 hours: self.play_hours(),
                 minutes: self.play_minutes(),
             },
-        ));
+        )));
         self.help.disable();
     }
 

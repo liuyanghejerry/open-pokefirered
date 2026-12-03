@@ -21,7 +21,7 @@ impl FireRedGame {
         // PlaySlotMachine changes CB2; the calling field callback finishes
         // without running the new CB2. Its existing field window is retained
         // until GraphicsInit resets it on the second Init callback.
-        self.slots = Some(crate::slot_machine::SlotMachine::new(index));
+        self.slots = Some(Box::new(crate::slot_machine::SlotMachine::new(index)));
         self.slot_machine_callback_started = false;
         self.slot_machine_return = None;
         self.slot_machine_callbacks = 0;

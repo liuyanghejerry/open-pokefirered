@@ -80,7 +80,7 @@ impl FireRedGame {
         self.native_field_tasks.reset();
         let task = self.native_field_tasks.pool.create(Function::InitEasyChat, 0);
         chat.enter_native_task();
-        self.profile_chat = Some(FieldEasyChat {screen:chat,caller,scene:Scene::Opening,task});
+        self.profile_chat = Some(Box::new(FieldEasyChat {screen:chat,caller,scene:Scene::Opening,task}));
     }
 
     pub(super) fn field_easy_chat_opening(&self) -> bool {

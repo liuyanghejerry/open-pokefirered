@@ -373,7 +373,7 @@ impl FireRedGame {
                 // 那颗 Ⓐ 光标自己的钟（[`IntroScene::cursor_frames`]）：真机在
                 // case 7 就建了它（与 `guide_frames` 同一个起步偏移）。
                 intro.cursor_frames = NEW_GAME_CURSOR_HEAD_START;
-                self.intro = Some(intro);
+                self.intro = Some(Box::new(intro));
             } else if let Some(ng) = &mut self.new_game {
                 ng.tick(&mut self.sfx);
                 return; // 这一帧还是那 11 格自己的屏幕
@@ -579,7 +579,7 @@ impl FireRedGame {
                     kind, pair.1, lead_level,
                 ) };
                 self.help.disable();
-                self.encounter_intro = Some(BattleIntro {
+                self.encounter_intro = Some(Box::new(BattleIntro {
                     pair,
                     transition,
                     frame: 0,
@@ -597,7 +597,7 @@ impl FireRedGame {
                         .then(firered_data::battle_transition::RippleState::new),
                     blur: (transition == firered_data::battle_transition::Transition::Blur)
                         .then(firered_data::battle_transition::BlurState::new),
-                });
+                }));
             }
         }
         if let Some(intro) = &mut self.encounter_intro {

@@ -26,7 +26,7 @@ fn original_black_three(raw: u16) -> u16 {
 }
 fn game_with_owner() -> FireRedGame {
     let mut game = FireRedGame::new("PalletTown").unwrap();
-    game.quest_log_playback = QuestLogPlayback::new([1, 0, 0, 0]);
+    game.quest_log_playback = QuestLogPlayback::new([1, 0, 0, 0]).map(Box::new);
     game.quest_log_field.tint = 1;
     game.quest_log_field.tone = 16;
     game

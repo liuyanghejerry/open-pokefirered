@@ -1987,11 +1987,11 @@
             .map(|p| p.char_len())
             .sum::<usize>();
         let mut g = FireRedGame::new("PalletTown").unwrap();
-        g.intro = Some(IntroScene {
+        g.intro = Some(Box::new(IntroScene {
             page: IntroScene::oak_speech_start(),
             revealed: total,
             ..IntroScene::new()
-        });
+        }));
         let mut fb = FrameBuffer::new(
             dotzuki_engine::render_config::RenderConfig::new(
                 SCREEN_W as u32,

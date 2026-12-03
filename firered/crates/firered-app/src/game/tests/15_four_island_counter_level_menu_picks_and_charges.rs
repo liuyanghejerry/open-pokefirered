@@ -1071,7 +1071,7 @@
         }
         let mut expected = saved.object_templates.as_ref().unwrap().clone();
         expected.refresh_header_scripts("PalletTown");
-        assert_eq!(restored.object_templates, expected);
+        assert_eq!(*restored.object_templates, expected);
         assert_eq!(restored.object_templates.quest_log_templates(), scene_templates);
         let mut raw_only = saved.clone();
         raw_only.object_template_writes.clear();

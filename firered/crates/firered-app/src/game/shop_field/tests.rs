@@ -48,7 +48,7 @@ fn shop_entry_and_return_eos_match_all_original_c_input_and_task_rows() {
                     .pool
                     .create(Function::ShopReturnMessage, 8),
             );
-            g.shop = Some(shop);
+            g.shop = Some(Box::new(shop));
             // The production printer reads its real EOS byte on this pass.
             g.native_item_message_draw_and_print(vec![255], 4).unwrap();
         }

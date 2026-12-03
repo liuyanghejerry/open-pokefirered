@@ -2327,7 +2327,7 @@
         let mut b = Battle::new(&g.pokedex, g.party.clone(), "SUICUNE", 50, 0);
         b.player.hp = 0; b.enemy.hp = 0;
         b.outcome = Some(crate::battle::BattleOutcome::Drew);
-        g.battle = Some(b);
+        g.battle = Some(Box::new(b));
         for _ in 0..240 { if g.battle.is_none() { break; } press(&mut g, GbButton::A); }
         assert!(g.battle.is_none());
         assert_eq!(g.battle_outcome, 3);
@@ -2427,7 +2427,7 @@
                     let mut b = Battle::new(&g.pokedex, g.party.clone(), "MAGIKARP", 5, 0);
                     b.player.hp = 0;
                     b.outcome = Some(outcome);
-                    g.battle = Some(b);
+                    g.battle = Some(Box::new(b));
                     for _ in 0..240 { if g.battle.is_none() { break; } press(&mut g, GbButton::A); }
                     assert!(g.battle.is_none());
                 }

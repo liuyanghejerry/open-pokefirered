@@ -44,7 +44,7 @@ fn game_double_transform_copies_weather_form_at_mosaic_and_returns_moveend() {
             }
             let pp = g.party[0].moves[0].1;
             let enemy_pp = b.enemy[0].mon.moves[0].1;
-            g.double_battle = Some(b);
+            g.double_battle = Some(Box::new(b));
             let mut before = false;
             let mut lag = false;
             let mut after = false;

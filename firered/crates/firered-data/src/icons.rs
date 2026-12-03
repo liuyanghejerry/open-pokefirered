@@ -83,14 +83,14 @@ fn spinda_front(mut personality: u32) -> Vec<u8> {
 pub struct IconDb {
     preview: Option<std::sync::Arc<crate::studio_graphics::PreviewSprites>>,
     sources: BTreeMap<String,String>,
-    offsets: BTreeMap<String, usize>,
+    offsets: std::sync::Arc<BTreeMap<String, usize>>,
 }
 
 impl IconDb {
-    pub fn load(dex: &Pokedex) -> Self {
+    fn build_offsets(dex: &Pokedex) -> std::sync::Arc<BTreeMap<String, usize>> {
         let mut offsets = BTreeMap::new();
-        for (i, name) in dex.species_names().iter().enumerate() {
-            offsets.insert(name.clone(), i * ICON_STRIDE);
+        for (i, name) in dex.species_names_iter().enumerate() {
+            offsets.insert(name.to_owned(), i * ICON_STRIDE);
         }
         // Battle front offsets: the extractor keys sheets by lowercase
         // species dir name.
@@ -106,7 +106,28 @@ impl IconDb {
         }
         #[cfg(feature="studio-preview")]
         crate::studio_preview_resources::apply_icon_templates(&mut offsets);
-        Self { offsets,preview:None,sources:BTreeMap::new() }
+        std::sync::Arc::new(offsets)
+    }
+
+    pub fn load(dex: &Pokedex) -> Self {
+        #[cfg(not(feature = "studio-preview"))]
+        if dex.shares_default_species() {
+            static DEFAULT_OFFSETS: std::sync::OnceLock<std::sync::Arc<BTreeMap<String, usize>>> =
+                std::sync::OnceLock::new();
+            let offsets = DEFAULT_OFFSETS
+                .get_or_init(|| Self::build_offsets(dex))
+                .clone();
+            return Self {
+                offsets,
+                preview: None,
+                sources: BTreeMap::new(),
+            };
+        }
+        Self {
+            offsets: Self::build_offsets(dex),
+            preview: None,
+            sources: BTreeMap::new(),
+        }
     }
 
     /// Use draft bindings and sources without modifying the shared image library.
