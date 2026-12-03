@@ -381,15 +381,41 @@ fn append(out: &mut Vec<u8>, text: &[u8]) {
     out.extend_from_slice(text.strip_suffix(&[255]).unwrap_or(text));
 }
 fn number(out: &mut Vec<u8>, value: u16, digits: usize, zeros: bool) {
-    let s = if zeros {
-        format!("{value:0digits$}")
+    let mut buf = [0u8; 8];
+    let mut len = 0usize;
+    number_buf(&mut buf, &mut len, value, digits, zeros);
+    out.extend_from_slice(&buf[..len]);
+}
+fn append_buf(out: &mut [u8], len: &mut usize, text: &[u8]) {
+    let trimmed = text.strip_suffix(&[255]).unwrap_or(text);
+    let end = *len + trimmed.len();
+    out[*len..end].copy_from_slice(trimmed);
+    *len = end;
+}
+fn number_buf(out: &mut [u8], len: &mut usize, value: u16, digits: usize, zeros: bool) {
+    let mut tmp = [0u8; 8];
+    let mut v = value;
+    let mut d = 0usize;
+    if v == 0 {
+        tmp[0] = b'0';
+        d = 1;
     } else {
-        format!("{value:>digits$}")
-    };
-    out.extend(
-        s.bytes()
-            .map(|b| if b == b' ' { 0 } else { 0xa1 + b - b'0' }),
-    );
+        while v > 0 {
+            tmp[d] = b'0' + (v % 10) as u8;
+            v /= 10;
+            d += 1;
+        }
+        tmp[..d].reverse();
+    }
+    let pad = digits.saturating_sub(d);
+    for _ in 0..pad {
+        out[*len] = if zeros { 0xa1 } else { 0 };
+        *len += 1;
+    }
+    for &b in &tmp[..d] {
+        out[*len] = 0xa1 + b - b'0';
+        *len += 1;
+    }
 }
 pub(crate) fn tm_info(item: u16) -> Option<&'static (usize, usize, u8, u8, u8, u8)> {
     data::TM_INFO.get(item.checked_sub(289)? as usize)
@@ -568,23 +594,41 @@ fn draw_bg_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>, tiles: &[u8], ma
             return;
         }
     }
+    let bank_count = match view.screen {
+        BagScreen::Main => BAG_PAL.len() / 32,
+        BagScreen::TmCase => TM_MALE_PAL.len() / 32,
+        BagScreen::BerryPouch => POUCH_PAL.len() / 32,
+    };
+    let pal_lut: [[Rgba; 16]; 16] = std::array::from_fn(|bank| {
+        if bank < bank_count {
+            let p = bg_palette(view.screen, view.female, bank);
+            let f = fades.map_or(view.fade_bg, |arr| arr[bank]);
+            std::array::from_fn(|idx| rgb(word(p, idx), f))
+        } else {
+            [Rgba::BLACK; 16]
+        }
+    });
+    let backdrop = pal_lut[0][0];
+    let fast = fb.width >= 240 && fb.height >= 160;
+    let stride = fb.width as usize * 4;
     for y in 0..160usize {
+        let row_start = y * stride;
         for x in 0..240usize {
-            let mut entry = word(map, (y / 8) * 32 + x / 8);
+            let mut entry = word(map, (y >> 3) * 32 + (x >> 3));
             if view.screen == BagScreen::Main {
                 if let Some(rows) = view.pocket_switch_revealed_rows {
                     if (88..232).contains(&x) && (8..104).contains(&y) {
-                        let row = y / 8 - 1;
+                        let row = (y >> 3) - 1;
                         let rows = usize::from(rows.min(12));
                         entry = if row < 12 - rows {
                             0x2d
                         } else {
-                            word(BAG_LIST_MAP, row * 18 + (x / 8 - 11))
+                            word(BAG_LIST_MAP, row * 18 + ((x >> 3) - 11))
                         };
                     }
                 }
             }
-            let (mut px, mut py) = (x % 8, y % 8);
+            let (mut px, mut py) = (x & 7, y & 7);
             if entry & 1024 != 0 {
                 px = 7 - px;
             }
@@ -594,15 +638,12 @@ fn draw_bg_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>, tiles: &[u8], ma
             let index = tile_pixel(tiles, usize::from(entry & 1023) * 32, 1, px, py);
             if index == 0 {
                 if !foreground {
-                    put(
-                        fb,
-                        x as i32,
-                        y as i32,
-                        rgb(
-                            word(bg_palette(view.screen, view.female, 0), 0),
-                            fades.map_or(view.fade_bg,|p|p[0]),
-                        ),
-                    );
+                    if fast {
+                        fb.data[row_start + x * 4..row_start + x * 4 + 4]
+                            .copy_from_slice(&[backdrop.r, backdrop.g, backdrop.b, 255]);
+                    } else {
+                        put(fb, x as i32, y as i32, backdrop);
+                    }
                 }
                 continue;
             }
@@ -621,15 +662,13 @@ fn draw_bg_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>, tiles: &[u8], ma
                     bank = 2;
                 }
             }
-            put(
-                fb,
-                x as i32,
-                y as i32,
-                rgb(
-                    word(bg_palette(view.screen, view.female, bank), index as usize),
-                    fades.map_or(view.fade_bg,|p|p[bank]),
-                ),
-            );
+            let c = pal_lut[bank][index as usize];
+            if fast {
+                fb.data[row_start + x * 4..row_start + x * 4 + 4]
+                    .copy_from_slice(&[c.r, c.g, c.b, 255]);
+            } else {
+                put(fb, x as i32, y as i32, c);
+            }
         }
     }
 }
@@ -774,15 +813,21 @@ fn tm_text_palette() -> [u8; 32] {
     p
 }
 fn row_label(screen: BagScreen, item: u16) -> Vec<u8> {
-    let mut label = Vec::new();
+    let mut buf = [0u8; 64];
+    row_label_into(screen, item, &mut buf).to_vec()
+}
+fn row_label_into(screen: BagScreen, item: u16, out: &mut [u8; 64]) -> &[u8] {
+    let mut len = 0usize;
     if screen == BagScreen::TmCase {
-        append(&mut label, common("gText_FontSmall"));
+        append_buf(out, &mut len, common("gText_FontSmall"));
         if item >= 339 {
-            label.extend_from_slice(&[252, 0x13, 18]);
+            out[len..len + 3].copy_from_slice(&[252, 0x13, 18]);
+            len += 3;
         }
-        append(&mut label, common("gText_NumberClear01"));
-        number(
-            &mut label,
+        append_buf(out, &mut len, common("gText_NumberClear01"));
+        number_buf(
+            out,
+            &mut len,
             if item >= 339 {
                 item - 339 + 1
             } else {
@@ -791,22 +836,25 @@ fn row_label(screen: BagScreen, item: u16) -> Vec<u8> {
             if item >= 339 { 1 } else { 2 },
             true,
         );
-        label.push(0);
-        append(&mut label, common("gText_FontNormal"));
+        out[len] = 0;
+        len += 1;
+        append_buf(out, &mut len, common("gText_FontNormal"));
         let info = tm_info(item).expect("original TM pocket item");
-        append(&mut label, &TEXT[info.0..info.0 + info.1]);
+        append_buf(out, &mut len, &TEXT[info.0..info.0 + info.1]);
     } else if screen == BagScreen::BerryPouch {
-        append(&mut label, common("gText_FontSmall"));
-        append(&mut label, common("gText_NumberClear01"));
-        number(&mut label, item - 133 + 1, 2, true);
-        label.push(0);
-        append(&mut label, common("gText_FontNormal"));
-        append(&mut label, name(item));
+        append_buf(out, &mut len, common("gText_FontSmall"));
+        append_buf(out, &mut len, common("gText_NumberClear01"));
+        number_buf(out, &mut len, item - 133 + 1, 2, true);
+        out[len] = 0;
+        len += 1;
+        append_buf(out, &mut len, common("gText_FontNormal"));
+        append_buf(out, &mut len, name(item));
     } else {
-        append(&mut label, name(item));
+        append_buf(out, &mut len, name(item));
     }
-    label.push(255);
-    label
+    out[len] = 255;
+    len += 1;
+    &out[..len]
 }
 fn draw_menu_info(fb: &mut FrameBuffer, spec: (usize, usize, usize), x: i32, y: i32, fade: u8) {
     let (w, h, offset) = spec;
@@ -978,15 +1026,15 @@ fn draw_windows_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>,fades:Option
             .get(index)
             .map(|r| (r.item_id, r.quantity))
             .unwrap_or((0, 0));
-        let label = if item == 0 {
+        let mut label_buf = [0u8; 64];
+        let label: &[u8] = if item == 0 {
             common(if view.screen == BagScreen::Main {
                 "gFameCheckerText_Cancel"
             } else {
                 "gText_Close"
             })
-            .to_vec()
         } else {
-            row_label(view.screen, item)
+            row_label_into(view.screen, item, &mut label_buf)
         };
         let colors = if view.screen == BagScreen::Main && matches!(item, 364 | 365) {
             [0, 8, 9]
@@ -997,7 +1045,7 @@ fn draw_windows_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>,fades:Option
             fb,
             list,
             2,
-            &label,
+            label,
             (
                 if view.screen == BagScreen::TmCase {
                     8
@@ -1029,14 +1077,17 @@ fn draw_windows_with_fades(fb: &mut FrameBuffer, view: &BagView<'_>,fades:Option
                     }
                 }
             } else if !(view.screen == BagScreen::Main && view.pocket == 1) {
-                let mut n = vec![0xb9]; // CHAR_MULT_SIGN, gText_TimesStrVar1
-                number(&mut n, quantity, 3, false);
-                n.push(255);
+                let mut n_buf = [0u8; 8];
+                let mut n_len = 1usize;
+                n_buf[0] = 0xb9; // CHAR_MULT_SIGN, gText_TimesStrVar1
+                number_buf(&mut n_buf, &mut n_len, quantity, 3, false);
+                n_buf[n_len] = 255;
+                n_len += 1;
                 print(
                     fb,
                     list,
                     0,
-                    &n,
+                    &n_buf[..n_len],
                     (
                         if view.screen == BagScreen::TmCase {
                             126

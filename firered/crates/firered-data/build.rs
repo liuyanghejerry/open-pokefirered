@@ -1,16 +1,897 @@
-use std::{env,fs,path::PathBuf};
-fn main(){
-    let dir=PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../assets/editor/audio");
-    println!("cargo:rerun-if-changed={}",dir.display());
-    println!("cargo:rerun-if-changed={}",dir.with_extension("json").display());
-    let mut files=Vec::new();
-    if dir.exists(){for entry in fs::read_dir(&dir).expect("Studio audio directory"){
-        let file=entry.unwrap().path();if file.extension().and_then(|s|s.to_str())==Some("wav"){files.push(file);}
-    }}
-    files.sort();let mut code=String::from("pub static FILES: &[(&str, &[u8])] = &[\n");
-    for file in files{let name=file.file_stem().unwrap().to_str().unwrap();
-        println!("cargo:rerun-if-changed={}",file.display());
-        code.push_str(&format!("({name:?}, include_bytes!({:?})),\n",file.to_str().unwrap()));
+use serde::Deserialize;
+use std::collections::{BTreeMap, HashMap};
+use std::fmt::Write as _;
+use std::{env, fs, path::{Path, PathBuf}};
+
+fn main() {
+    let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let assets_dir = manifest_dir.join("../../assets");
+    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+
+    generate_studio_audio(&assets_dir, &out_dir);
+    generate_static_text_lines(&assets_dir, &out_dir);
+    generate_static_field_text_native(&assets_dir, &out_dir);
+    generate_static_move_anims(&assets_dir, &out_dir);
+    generate_static_move_anim_gfx(&assets_dir, &out_dir);
+    generate_static_packed_rgba(&manifest_dir, &assets_dir, &out_dir);
+}
+
+fn generate_studio_audio(assets_dir: &Path, out_dir: &Path) {
+    let dir = assets_dir.join("editor/audio");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    println!("cargo:rerun-if-changed={}", dir.with_extension("json").display());
+    let mut files = Vec::new();
+    if dir.exists() {
+        for entry in fs::read_dir(&dir).expect("Studio audio directory") {
+            let file = entry.unwrap().path();
+            if file.extension().and_then(|s| s.to_str()) == Some("wav") {
+                files.push(file);
+            }
+        }
     }
-    code.push_str("];\n");fs::write(PathBuf::from(env::var("OUT_DIR").unwrap()).join("studio_audio_files.rs"),code).unwrap();
+    files.sort();
+    let mut code = String::from("pub static FILES: &[(&str, &[u8])] = &[\n");
+    for file in files {
+        let name = file.file_stem().unwrap().to_str().unwrap();
+        println!("cargo:rerun-if-changed={}", file.display());
+        let _ = writeln!(code, "({name:?}, include_bytes!({:?})),", file.to_str().unwrap());
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("studio_audio_files.rs"), code).unwrap();
+}
+
+struct StrPool {
+    buf: String,
+    seen: HashMap<String, (u32, u32)>,
+}
+
+impl StrPool {
+    fn new() -> Self {
+        Self {
+            buf: String::new(),
+            seen: HashMap::new(),
+        }
+    }
+
+    fn intern(&mut self, s: &str) -> (u32, u32) {
+        if let Some(&span) = self.seen.get(s) {
+            return span;
+        }
+        let off = u32::try_from(self.buf.len()).expect("str pool offset fits u32");
+        let len = u32::try_from(s.len()).expect("str len fits u32");
+        self.buf.push_str(s);
+        self.seen.insert(s.to_owned(), (off, len));
+        (off, len)
+    }
+}
+
+struct BytePool {
+    buf: Vec<u8>,
+    seen: HashMap<Vec<u8>, (u32, u32)>,
+}
+
+impl BytePool {
+    fn new() -> Self {
+        Self {
+            buf: Vec::new(),
+            seen: HashMap::new(),
+        }
+    }
+
+    fn intern(&mut self, bytes: &[u8]) -> (u32, u32) {
+        if let Some(&span) = self.seen.get(bytes) {
+            return span;
+        }
+        let off = u32::try_from(self.buf.len()).expect("byte pool offset fits u32");
+        let len = u32::try_from(bytes.len()).expect("byte len fits u32");
+        self.buf.extend_from_slice(bytes);
+        self.seen.insert(bytes.to_vec(), (off, len));
+        (off, len)
+    }
+}
+
+fn generate_static_text_lines(assets_dir: &Path, out_dir: &Path) {
+    #[derive(Deserialize)]
+    struct Raw {
+        #[serde(default)]
+        lines: BTreeMap<String, String>,
+        #[serde(default)]
+        braille: BTreeMap<String, String>,
+    }
+
+    let path = assets_dir.join("text/lines.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let raw: Raw = serde_json::from_str(&fs::read_to_string(&path).expect("read text/lines.json"))
+        .expect("parse text/lines.json");
+
+    let mut pool = StrPool::new();
+    let mut lines_entries = Vec::with_capacity(raw.lines.len());
+    for (k, v) in &raw.lines {
+        let ks = pool.intern(k);
+        let vs = pool.intern(v);
+        lines_entries.push((ks.0, ks.1, vs.0, vs.1));
+    }
+    let mut braille_entries = Vec::with_capacity(raw.braille.len());
+    for (k, v) in &raw.braille {
+        let ks = pool.intern(k);
+        let vs = pool.intern(v);
+        braille_entries.push((ks.0, ks.1, vs.0, vs.1));
+    }
+
+    let blob_path = out_dir.join("static_text_lines_blob.txt");
+    fs::write(&blob_path, &pool.buf).unwrap();
+
+    let mut code = String::with_capacity(lines_entries.len() * 32 + 1024);
+    let _ = writeln!(
+        code,
+        "static TEXT_LINES_BLOB: &str = include_str!({:?});",
+        blob_path.to_str().unwrap()
+    );
+    code.push_str("static STATIC_LINES: &[(u32, u32, u32, u32)] = &[\n");
+    for (ko, kl, vo, vl) in lines_entries {
+        let _ = writeln!(code, "({ko},{kl},{vo},{vl}),");
+    }
+    code.push_str("];\nstatic STATIC_BRAILLE: &[(u32, u32, u32, u32)] = &[\n");
+    for (ko, kl, vo, vl) in braille_entries {
+        let _ = writeln!(code, "({ko},{kl},{vo},{vl}),");
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_text_lines.rs"), code).unwrap();
+}
+
+fn generate_static_field_text_native(assets_dir: &Path, out_dir: &Path) {
+    #[derive(Deserialize)]
+    struct RawTables {
+        templates: BTreeMap<String, Vec<u8>>,
+        charmap: BTreeMap<String, Vec<u8>>,
+    }
+
+    let templates_path = assets_dir.join("field_message_native/templates.json");
+    let baseline_path = assets_dir.join("field_message_native/original-source-baseline.json");
+    println!("cargo:rerun-if-changed={}", templates_path.display());
+    println!("cargo:rerun-if-changed={}", baseline_path.display());
+
+    let tables: RawTables = serde_json::from_str(
+        &fs::read_to_string(&templates_path).expect("read templates.json"),
+    )
+    .expect("parse templates.json");
+    let baseline: BTreeMap<String, String> = serde_json::from_str(
+        &fs::read_to_string(&baseline_path).expect("read original-source-baseline.json"),
+    )
+    .expect("parse original-source-baseline.json");
+
+    let mut str_pool = StrPool::new();
+    let mut byte_pool = BytePool::new();
+
+    let mut template_rows = Vec::with_capacity(tables.templates.len());
+    for (k, v) in &tables.templates {
+        let ks = str_pool.intern(k);
+        let bs = byte_pool.intern(v);
+        template_rows.push((ks.0, ks.1, bs.0, bs.1));
+    }
+
+    let mut charmap_rows = Vec::with_capacity(tables.charmap.len());
+    for (k, v) in &tables.charmap {
+        let ks = str_pool.intern(k);
+        let bs = byte_pool.intern(v);
+        charmap_rows.push((ks.0, ks.1, bs.0, bs.1));
+    }
+
+    let mut baseline_rows = Vec::with_capacity(baseline.len());
+    for (k, v) in &baseline {
+        let ks = str_pool.intern(k);
+        let vs = str_pool.intern(v);
+        baseline_rows.push((ks.0, ks.1, vs.0, vs.1));
+    }
+
+    let str_blob_path = out_dir.join("static_field_text_strs.txt");
+    let byte_blob_path = out_dir.join("static_field_text_bytes.bin");
+    fs::write(&str_blob_path, &str_pool.buf).unwrap();
+    fs::write(&byte_blob_path, &byte_pool.buf).unwrap();
+
+    let mut code = String::with_capacity(
+        (template_rows.len() + charmap_rows.len() + baseline_rows.len()) * 32 + 1024,
+    );
+    let _ = writeln!(
+        code,
+        "static FIELD_TEXT_STR_BLOB: &str = include_str!({:?});",
+        str_blob_path.to_str().unwrap()
+    );
+    let _ = writeln!(
+        code,
+        "static FIELD_TEXT_BYTE_BLOB: &[u8] = include_bytes!({:?});",
+        byte_blob_path.to_str().unwrap()
+    );
+    code.push_str("static STATIC_TEMPLATES: &[(u32, u32, u32, u32)] = &[\n");
+    for (ko, kl, bo, bl) in template_rows {
+        let _ = writeln!(code, "({ko},{kl},{bo},{bl}),");
+    }
+    code.push_str("];\nstatic STATIC_CHARMAP: &[(u32, u32, u32, u32)] = &[\n");
+    for (ko, kl, bo, bl) in charmap_rows {
+        let _ = writeln!(code, "({ko},{kl},{bo},{bl}),");
+    }
+    code.push_str("];\nstatic STATIC_ORIGINAL_SOURCES: &[(u32, u32, u32, u32)] = &[\n");
+    for (ko, kl, vo, vl) in baseline_rows {
+        let _ = writeln!(code, "({ko},{kl},{vo},{vl}),");
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_field_text_native.rs"), code).unwrap();
+}
+
+fn generate_static_move_anims(assets_dir: &Path, out_dir: &Path) {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum RawOperand {
+        Num(i32),
+        Sym(String),
+    }
+
+    #[derive(Deserialize)]
+    struct RawMoveEntry {
+        id: usize,
+        entry: String,
+    }
+
+    #[derive(Deserialize)]
+    struct RawRetiredMove {
+        index: usize,
+        save_policy: String,
+    }
+
+    #[derive(Deserialize)]
+    struct RawDb {
+        moves: BTreeMap<String, RawMoveEntry>,
+        labels: BTreeMap<String, Vec<Vec<RawOperand>>>,
+        #[serde(default)]
+        label_order: Vec<String>,
+        #[serde(default)]
+        aliases: BTreeMap<String, String>,
+        #[serde(default)]
+        retired: BTreeMap<String, RawRetiredMove>,
+    }
+
+    let path = assets_dir.join("move_anims.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let raw: RawDb = serde_json::from_str(&fs::read_to_string(&path).expect("read move_anims.json"))
+        .expect("parse move_anims.json");
+
+    let mut code = String::with_capacity(1024 * 512);
+    code.push_str("static STATIC_CMDS: &[AnimCmd] = &[\n");
+    let mut label_spans = Vec::with_capacity(raw.labels.len());
+    let mut cmd_count = 0usize;
+    for (label_name, cmds) in &raw.labels {
+        let cmd_start = cmd_count;
+        for cmd in cmds {
+            code.push_str("AnimCmd(std::borrow::Cow::Borrowed(&[");
+            for op in cmd {
+                match op {
+                    RawOperand::Num(n) => {
+                        let _ = write!(code, "Operand::Num({n}),");
+                    }
+                    RawOperand::Sym(s) => {
+                        let _ = write!(code, "Operand::StaticSym({s:?}),");
+                    }
+                }
+            }
+            code.push_str("])),\n");
+            cmd_count += 1;
+        }
+        let cmd_end = cmd_count;
+        label_spans.push((label_name.as_str(), cmd_start, cmd_end));
+    }
+    code.push_str("];\nstatic STATIC_MOVES: &[(&str, usize, &str)] = &[\n");
+    for (name, m) in &raw.moves {
+        let _ = writeln!(code, "({name:?},{},{:?}),", m.id, m.entry);
+    }
+    code.push_str("];\nstatic STATIC_LABELS: &[(&str, usize, usize)] = &[\n");
+    for (label_name, start, end) in label_spans {
+        let _ = writeln!(code, "({label_name:?},{start},{end}),");
+    }
+    let mut next_pairs: Vec<(&str, &str)> = Vec::new();
+    for window in raw.label_order.windows(2) {
+        let cur = window[0].as_str();
+        let next = window[1].as_str();
+        if raw.labels.contains_key(next) {
+            next_pairs.push((cur, next));
+        }
+    }
+    next_pairs.sort_by_key(|(cur, _)| *cur);
+    next_pairs.dedup_by_key(|(cur, _)| *cur);
+    code.push_str("];\nstatic STATIC_LABEL_NEXT: &[(&str, &str)] = &[\n");
+    for (cur, next) in next_pairs {
+        let _ = writeln!(code, "({cur:?},{next:?}),");
+    }
+    code.push_str("];\npub(crate) static STATIC_MOVE_ALIASES: &[(&str, &str)] = &[\n");
+    for (k, v) in &raw.aliases {
+        let _ = writeln!(code, "({k:?},{v:?}),");
+    }
+    code.push_str("];\npub(crate) static STATIC_RETIRED_MOVES: &[(&str, usize, &str)] = &[\n");
+    for (k, r) in &raw.retired {
+        let _ = writeln!(code, "({k:?},{},{:?}),", r.index, r.save_policy);
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_move_anims.rs"), code).unwrap();
+}
+
+fn generate_static_move_anim_gfx(assets_dir: &Path, out_dir: &Path) {
+    #[derive(Deserialize)]
+    struct RawTagGfx {
+        off: usize,
+        tiles: usize,
+        pal: Vec<[u8; 3]>,
+    }
+
+    #[derive(Deserialize)]
+    struct RawAnimFrame {
+        off: i32,
+        dur: i32,
+        #[serde(default)]
+        hf: bool,
+        #[serde(default)]
+        vf: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(tag = "op", rename_all = "lowercase")]
+    enum RawAffineOp {
+        Frame { x: i32, y: i32, rot: i32, dur: i32 },
+        Jump { target: i32 },
+        Loop { count: i32 },
+        End,
+    }
+
+    #[derive(Deserialize)]
+    struct RawAffineGfx {
+        table: String,
+        variants: Vec<Vec<RawAffineOp>>,
+    }
+
+    #[derive(Deserialize)]
+    struct RawTemplateGfx {
+        tag: String,
+        w: u32,
+        h: u32,
+        #[serde(default)]
+        blend: bool,
+        #[serde(default)]
+        double_size: bool,
+        variants: Vec<Vec<RawAnimFrame>>,
+        #[serde(rename = "loop", default)]
+        loops: bool,
+        #[serde(default)]
+        affine: Option<RawAffineGfx>,
+    }
+
+    #[derive(Deserialize)]
+    struct RawGfxIndex {
+        tags: BTreeMap<String, RawTagGfx>,
+        templates: BTreeMap<String, RawTemplateGfx>,
+    }
+
+    let path = assets_dir.join("move_anim_sprites.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let raw: RawGfxIndex = serde_json::from_str(
+        &fs::read_to_string(&path).expect("read move_anim_sprites.json"),
+    )
+    .expect("parse move_anim_sprites.json");
+
+    let mut code = String::with_capacity(131072);
+    code.push_str("static STATIC_TAGS: &[(&str, TagGfx)] = &[\n");
+    for (name, t) in &raw.tags {
+        let _ = write!(code, "({name:?}, TagGfx{{off:{},tiles:{},pal:&[", t.off, t.tiles);
+        for [r, g, b] in &t.pal {
+            let _ = write!(code, "[{r},{g},{b}],");
+        }
+        code.push_str("]}),\n");
+    }
+    code.push_str("];\nstatic STATIC_TEMPLATES: &[(&str, TemplateGfx)] = &[\n");
+    for (name, tmpl) in &raw.templates {
+        let _ = write!(
+            code,
+            "({name:?}, TemplateGfx{{tag:{:?},w:{},h:{},blend:{},double_size:{},variants:&[",
+            tmpl.tag, tmpl.w, tmpl.h, tmpl.blend, tmpl.double_size
+        );
+        for v in &tmpl.variants {
+            code.push_str("&[");
+            for f in v {
+                let _ = write!(
+                    code,
+                    "AnimFrame{{off:{},dur:{},hf:{},vf:{}}},",
+                    f.off, f.dur, f.hf, f.vf
+                );
+            }
+            code.push_str("],");
+        }
+        let _ = write!(code, "],loops:{},affine:", tmpl.loops);
+        match &tmpl.affine {
+            None => code.push_str("None"),
+            Some(aff) => {
+                let _ = write!(code, "Some(AffineGfx{{table:{:?},variants:&[", aff.table);
+                for v in &aff.variants {
+                    code.push_str("&[");
+                    for op in v {
+                        match op {
+                            RawAffineOp::Frame { x, y, rot, dur } => {
+                                let _ = write!(
+                                    code,
+                                    "AffineOp::Frame{{x:{x},y:{y},rot:{rot},dur:{dur}}},"
+                                );
+                            }
+                            RawAffineOp::Jump { target } => {
+                                let _ = write!(code, "AffineOp::Jump{{target:{target}}},");
+                            }
+                            RawAffineOp::Loop { count } => {
+                                let _ = write!(code, "AffineOp::Loop{{count:{count}}},");
+                            }
+                            RawAffineOp::End => {
+                                code.push_str("AffineOp::End,");
+                            }
+                        }
+                    }
+                    code.push_str("],");
+                }
+                code.push_str("]})");
+            }
+        }
+        code.push_str("}),\n");
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_move_anim_gfx.rs"), code).unwrap();
+}
+
+struct BlobDedup {
+    buf: Vec<u8>,
+    seen: HashMap<Vec<u8>, u32>,
+}
+
+impl BlobDedup {
+    fn new() -> Self {
+        Self {
+            buf: Vec::new(),
+            seen: HashMap::new(),
+        }
+    }
+
+    fn intern(&mut self, bytes: &[u8]) -> u32 {
+        if let Some(&off) = self.seen.get(bytes) {
+            return off;
+        }
+        let off = self.buf.len() as u32;
+        self.buf.extend_from_slice(bytes);
+        self.seen.insert(bytes.to_vec(), off);
+        off
+    }
+}
+
+fn rle_encode_packbits(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len() / 2);
+    let mut i = 0usize;
+    let n = data.len();
+    while i < n {
+        let mut run = 1usize;
+        while i + run < n && run < 130 && data[i + run] == data[i] {
+            run += 1;
+        }
+        if run >= 3 {
+            out.push(128 + (run - 3) as u8);
+            out.push(data[i]);
+            i += run;
+        } else {
+            let lit_start = i;
+            while i < n && (i - lit_start) < 128 {
+                let mut r = 1usize;
+                while i + r < n && r < 3 && data[i + r] == data[i] {
+                    r += 1;
+                }
+                if r >= 3 {
+                    break;
+                }
+                i += 1;
+            }
+            out.push(((i - lit_start) - 1) as u8);
+            out.extend_from_slice(&data[lit_start..i]);
+        }
+    }
+    out
+}
+
+struct RgbaPacker {
+    blob: BlobDedup,
+    pals: BlobDedup,
+    sprite_blob: BlobDedup,
+    sprite_pals: BlobDedup,
+}
+
+impl RgbaPacker {
+    fn new() -> Self {
+        Self {
+            blob: BlobDedup::new(),
+            pals: BlobDedup::new(),
+            sprite_blob: BlobDedup::new(),
+            sprite_pals: BlobDedup::new(),
+        }
+    }
+
+    fn pack_rgba_expr(&mut self, rgba: &[u8]) -> String {
+        assert_eq!(rgba.len() % 4, 0, "RGBA buffer length must be multiple of 4");
+        let px_count = rgba.len() / 4;
+        let mut pal_map: HashMap<[u8; 4], usize> = HashMap::with_capacity(32);
+        let mut pal_bytes: Vec<u8> = Vec::with_capacity(128);
+        for chunk in rgba.chunks_exact(4) {
+            let c = [chunk[0], chunk[1], chunk[2], chunk[3]];
+            let next_idx = pal_bytes.len() / 4;
+            if let std::collections::hash_map::Entry::Vacant(e) = pal_map.entry(c) {
+                e.insert(next_idx);
+                pal_bytes.extend_from_slice(&c);
+                if pal_bytes.len() > 256 * 4 {
+                    break;
+                }
+            }
+        }
+        let color_count = pal_bytes.len() / 4;
+        if color_count > 256 {
+            let data_off = self.blob.intern(rgba);
+            return format!(
+                "PackedRgba::new({}, 0, {}, {}, MODE_RAW)",
+                px_count,
+                data_off,
+                rgba.len()
+            );
+        }
+        let pal_off = self.pals.intern(&pal_bytes);
+        if color_count <= 16 {
+            let mut nibbles = vec![0u8; px_count.div_ceil(2)];
+            for (p, chunk) in rgba.chunks_exact(4).enumerate() {
+                let idx = pal_map[&[chunk[0], chunk[1], chunk[2], chunk[3]]] as u8;
+                if p & 1 == 0 {
+                    nibbles[p >> 1] = idx << 4;
+                } else {
+                    nibbles[p >> 1] |= idx;
+                }
+            }
+            let rle = rle_encode_packbits(&nibbles);
+            if rle.len() < nibbles.len() {
+                let data_off = self.blob.intern(&rle);
+                format!(
+                    "PackedRgba::new({}, {}, {}, {}, MODE_4BPP_RLE)",
+                    px_count,
+                    pal_off,
+                    data_off,
+                    rle.len()
+                )
+            } else {
+                let data_off = self.blob.intern(&nibbles);
+                format!(
+                    "PackedRgba::new({}, {}, {}, {}, MODE_4BPP)",
+                    px_count,
+                    pal_off,
+                    data_off,
+                    nibbles.len()
+                )
+            }
+        } else {
+            let mut indices = Vec::with_capacity(px_count);
+            for chunk in rgba.chunks_exact(4) {
+                indices.push(pal_map[&[chunk[0], chunk[1], chunk[2], chunk[3]]] as u8);
+            }
+            let rle = rle_encode_packbits(&indices);
+            if rle.len() < indices.len() {
+                let data_off = self.blob.intern(&rle);
+                format!(
+                    "PackedRgba::new({}, {}, {}, {}, MODE_8BPP_RLE)",
+                    px_count,
+                    pal_off,
+                    data_off,
+                    rle.len()
+                )
+            } else {
+                let data_off = self.blob.intern(&indices);
+                format!(
+                    "PackedRgba::new({}, {}, {}, {}, MODE_8BPP)",
+                    px_count,
+                    pal_off,
+                    data_off,
+                    indices.len()
+                )
+            }
+        }
+    }
+
+    fn pack_sprite_expr(&mut self, rgba: &[u8], width: usize, height: usize) -> String {
+        assert_eq!(rgba.len(), width * height * 4);
+        let px_count = width * height;
+        let mut pal_map: HashMap<[u8; 4], usize> = HashMap::with_capacity(32);
+        let mut pal_bytes: Vec<u8> = Vec::with_capacity(128);
+        for chunk in rgba.chunks_exact(4) {
+            let c = [chunk[0], chunk[1], chunk[2], chunk[3]];
+            let next_idx = pal_bytes.len() / 4;
+            if let std::collections::hash_map::Entry::Vacant(e) = pal_map.entry(c) {
+                e.insert(next_idx);
+                pal_bytes.extend_from_slice(&c);
+            }
+        }
+        let color_count = pal_bytes.len() / 4;
+        assert!(color_count <= 256, "sprite sheet exceeded 256 unique RGBA colors");
+        let pal_off = self.sprite_pals.intern(&pal_bytes);
+        if color_count <= 16 {
+            let mut nibbles = vec![0u8; px_count.div_ceil(2)];
+            for (p, chunk) in rgba.chunks_exact(4).enumerate() {
+                let idx = pal_map[&[chunk[0], chunk[1], chunk[2], chunk[3]]] as u8;
+                if p & 1 == 0 {
+                    nibbles[p >> 1] = idx << 4;
+                } else {
+                    nibbles[p >> 1] |= idx;
+                }
+            }
+            let data_off = self.sprite_blob.intern(&nibbles);
+            format!(
+                "PackedSpriteDesc {{ width: {width}, height: {height}, pal_off: {pal_off}, data_off: {data_off}, bpp: 4 }}"
+            )
+        } else {
+            let mut indices = Vec::with_capacity(px_count);
+            for chunk in rgba.chunks_exact(4) {
+                indices.push(pal_map[&[chunk[0], chunk[1], chunk[2], chunk[3]]] as u8);
+            }
+            let data_off = self.sprite_blob.intern(&indices);
+            format!(
+                "PackedSpriteDesc {{ width: {width}, height: {height}, pal_off: {pal_off}, data_off: {data_off}, bpp: 8 }}"
+            )
+        }
+    }
+}
+
+fn parse_gen_entries(section: &str) -> Vec<(String, usize, usize, String)> {
+    let mut out = Vec::new();
+    for block in section.split("name: \"").skip(1) {
+        let Some((name, rest)) = block.split_once('"') else { continue };
+        let Some((_, w_rest)) = rest.split_once("width: ") else { continue };
+        let Some((w_str, h_rest0)) = w_rest.split_once(',') else { continue };
+        let Some((_, h_rest)) = h_rest0.split_once("height: ") else { continue };
+        let Some((h_str, p_rest0)) = h_rest.split_once(',') else { continue };
+        let Some((_, p_rest)) = p_rest0.split_once("include_bytes!(\"../../../assets/") else { continue };
+        let Some((rel_path, _)) = p_rest.split_once("\")") else { continue };
+        out.push((
+            name.to_string(),
+            w_str.trim().parse().expect("width int"),
+            h_str.trim().parse().expect("height int"),
+            rel_path.to_string(),
+        ));
+    }
+    out
+}
+
+fn read_asset(assets_dir: &Path, rel: &str) -> Vec<u8> {
+    let p = assets_dir.join(rel);
+    println!("cargo:rerun-if-changed={}", p.display());
+    fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()))
+}
+
+fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: &Path) {
+    let mut packer = RgbaPacker::new();
+    let mut code = String::with_capacity(262_144);
+
+    // 1. Object pictures (zero-heap random access)
+    #[derive(Deserialize)]
+    struct ObjPicInfo {
+        width: usize,
+        height: usize,
+        offset: usize,
+        size: usize,
+    }
+    #[derive(Deserialize)]
+    struct ObjPicMeta {
+        pictures: Vec<ObjPicInfo>,
+    }
+    let obj_meta_bytes = read_asset(assets_dir, "object_pictures.json");
+    let obj_meta: ObjPicMeta = serde_json::from_slice(&obj_meta_bytes).expect("object_pictures.json");
+    let obj_raw = read_asset(assets_dir, "object_pictures.bin");
+    code.push_str("pub(crate) static STATIC_OBJECT_PICTURES: &[PackedSpriteDesc] = &[\n");
+    for p in &obj_meta.pictures {
+        let expr = packer.pack_sprite_expr(&obj_raw[p.offset..p.offset + p.size], p.width, p.height);
+        let _ = writeln!(code, "    {expr},");
+    }
+    code.push_str("];\n");
+
+    // 2. NPC sprites parsed from src/sprites_gen.rs + player sprites
+    let sprites_gen_path = manifest_dir.join("src/sprites_gen.rs");
+    println!("cargo:rerun-if-changed={}", sprites_gen_path.display());
+    let sprites_gen_src = fs::read_to_string(&sprites_gen_path).expect("read sprites_gen.rs");
+    code.push_str("pub(crate) static STATIC_NPC_SPRITES: &[(&str, PackedSpriteDesc)] = &[\n");
+    for (name, w, h, rel) in parse_gen_entries(&sprites_gen_src) {
+        let bytes = read_asset(assets_dir, &rel);
+        let expr = packer.pack_sprite_expr(&bytes, w, h);
+        let _ = writeln!(code, "    ({name:?}, {expr}),");
+    }
+    code.push_str("];\n");
+
+    for (const_name, rel, w, h) in [
+        ("PLAYER_WALK_MALE", "sprites/player.bin", 144usize, 32usize),
+        ("PLAYER_WALK_FEMALE", "sprites/player_female.bin", 144, 32),
+        ("PLAYER_FIELD_MOVE_MALE", "sprites/player_field_move.bin", 80, 32),
+        ("PLAYER_FIELD_MOVE_FEMALE", "sprites/player_female_field_move.bin", 80, 32),
+        ("PLAYER_SURF_MALE", "sprites/player_surf.bin", 48, 32),
+        ("PLAYER_SURF_FEMALE", "sprites/player_female_surf.bin", 48, 32),
+        ("SURF_BLOB_SPRITE", "sprites/surf_blob.bin", 192, 32),
+    ] {
+        let bytes = read_asset(assets_dir, rel);
+        let expr = packer.pack_sprite_expr(&bytes, w, h);
+        let _ = writeln!(code, "pub(crate) static {const_name}: PackedSpriteDesc = {expr};");
+    }
+
+    // 3. Icons, Battle Fronts, Battle Backs, Unown forms
+    for (static_name, rel, chunk_bytes) in [
+        ("POKEMON_ICON_FRAMES", "pokemon_icons.bin", 32 * 32 * 4),
+        ("BATTLE_FRONT_SPRITES", "battle_fronts.bin", 64 * 64 * 4),
+        ("BATTLE_BACK_SPRITES", "battle_backs.bin", 64 * 64 * 4),
+        ("UNOWN_FRONT_SPRITES", "unown_fronts.bin", 64 * 64 * 4),
+        ("UNOWN_BACK_SPRITES", "unown_backs.bin", 64 * 64 * 4),
+        ("UNOWN_ICON_F0_SPRITES", "unown_icons.bin", 32 * 32 * 4),
+        ("UNOWN_ICON_F1_SPRITES", "unown_icons_frame1.bin", 32 * 32 * 4),
+    ] {
+        let raw = read_asset(assets_dir, rel);
+        assert_eq!(raw.len() % chunk_bytes, 0);
+        let n = raw.len() / chunk_bytes;
+        let _ = writeln!(code, "pub(crate) static {static_name}: [PackedRgba; {n}] = [");
+        for chunk in raw.chunks_exact(chunk_bytes) {
+            let expr = packer.pack_rgba_expr(chunk);
+            let _ = writeln!(code, "    {expr},");
+        }
+        code.push_str("];\n");
+    }
+
+    // 4. Battle terrains, Trainer pics, Move Anim BGs, & Battle/Bag/Storage chrome
+    let battle_gen_path = manifest_dir.join("src/battle_gen.rs");
+    println!("cargo:rerun-if-changed={}", battle_gen_path.display());
+    let battle_gen_src = fs::read_to_string(&battle_gen_path).expect("read battle_gen.rs");
+    let (terrains_part, trainers_part) = battle_gen_src
+        .split_once("pub static TRAINER_PIC_IMAGES:")
+        .expect("TRAINER_PIC_IMAGES split");
+    let (trainers_only, _) = trainers_part
+        .split_once("pub struct BattleIfaceElement")
+        .expect("BattleIfaceElement split");
+
+    let terrain_entries = parse_gen_entries(terrains_part);
+    let _ = writeln!(
+        code,
+        "pub(crate) static BATTLE_TERRAIN_PACKED: [(&str, usize, usize, PackedRgba); {}] = [",
+        terrain_entries.len()
+    );
+    for (name, w, h, rel) in terrain_entries {
+        let bytes = read_asset(assets_dir, &rel);
+        let expr = packer.pack_rgba_expr(&bytes);
+        let _ = writeln!(code, "    ({name:?}, {w}, {h}, {expr}),");
+    }
+    code.push_str("];\n");
+
+    let trainer_entries = parse_gen_entries(trainers_only);
+    let _ = writeln!(
+        code,
+        "pub(crate) static TRAINER_PIC_PACKED: [(&str, usize, usize, PackedRgba); {}] = [",
+        trainer_entries.len()
+    );
+    for (name, w, h, rel) in trainer_entries {
+        let bytes = read_asset(assets_dir, &rel);
+        let expr = packer.pack_rgba_expr(&bytes);
+        let _ = writeln!(code, "    ({name:?}, {w}, {h}, {expr}),");
+    }
+    code.push_str("];\n");
+
+    #[derive(Deserialize)]
+    struct RawMoveBg {
+        id: u8,
+        offset: usize,
+        len: usize,
+    }
+    let move_bg_meta: Vec<RawMoveBg> =
+        serde_json::from_slice(&read_asset(assets_dir, "move_anim_bgs.json")).expect("move_anim_bgs.json");
+    let move_bg_raw = read_asset(assets_dir, "move_anim_bgs.bin");
+    let _ = writeln!(
+        code,
+        "pub(crate) static MOVE_ANIM_BG_PACKED: [(u8, PackedRgba); {}] = [",
+        move_bg_meta.len()
+    );
+    for e in &move_bg_meta {
+        let expr = packer.pack_rgba_expr(&move_bg_raw[e.offset..e.offset + e.len]);
+        let _ = writeln!(code, "    ({}, {expr}),", e.id);
+    }
+    code.push_str("];\n");
+
+    for (static_name, rel) in [
+        ("EVOLUTION_TERRAIN_PACKED", "battle_terrain/plain_evolution.bin"),
+        ("BAG_BG_PACKED", "bag/bg.bin"),
+        ("BAG_BG_FEMALE_PACKED", "bag/bg_female.bin"),
+        ("BAG_MALE_PACKED", "bag/bag_male.bin"),
+        ("BAG_FEMALE_PACKED", "bag/bag_female.bin"),
+        ("ITEM_PC_BG_PACKED", "item_pc/bg.bin"),
+        ("POKEMON_STORAGE_SCREEN_PACKED", "pokemon_storage/screen.bin"),
+        ("POKEMON_STORAGE_SCREEN_BASE_PACKED", "pokemon_storage/screen_base.bin"),
+        ("TEXTBOX_FRAME_PACKED", "battle_interface/textbox_frame.bin"),
+        ("WALLPAPER_INTERFACE_BASE_PACKED", "pokemon_storage/interface_base.bin"),
+        ("CREDITS_CIRCLE_PACKED", "credits_circle.bin"),
+        ("BOOT_COPYRIGHT_RGBA", "boot/copyright.bin"),
+        ("BOOT_GF_BG_RGBA", "boot/gf_bg.bin"),
+        ("BOOT_GF_TEXT_RGBA", "boot/gf_text.bin"),
+        ("BOOT_GF_LOGO_RGBA", "boot/gf_logo.bin"),
+        ("BOOT_GF_PRESENTS_RGBA", "boot/gf_presents.bin"),
+        ("BOOT_GF_STAR_RGBA", "boot/gf_star.bin"),
+        ("BOOT_GF_SPARKLES_SMALL_RGBA", "boot/gf_sparkles_small.bin"),
+        ("BOOT_GF_SPARKLES_BIG_RGBA", "boot/gf_sparkles_big.bin"),
+        ("BOOT_S1_GRASS_RGBA", "boot/gf_s1_grass.bin"),
+        ("BOOT_S1_BG_RGBA", "boot/gf_s1_bg.bin"),
+        ("BOOT_S2_BG_RGBA", "boot/gf_s2_bg.bin"),
+        ("BOOT_S2_PLANTS_RGBA", "boot/gf_s2_plants.bin"),
+        ("BOOT_S2_GENGAR_CLOSE_RGBA", "boot/gf_s2_gengar_close.bin"),
+        ("BOOT_S2_NIDORINO_CLOSE_RGBA", "boot/gf_s2_nidorino_close.bin"),
+        ("BOOT_S2_GENGAR_RGBA", "boot/gf_s2_gengar.bin"),
+        ("BOOT_S2_NIDORINO_RGBA", "boot/gf_s2_nidorino.bin"),
+        ("BOOT_S3_BG_RGBA", "boot/gf_s3_bg.bin"),
+        ("BOOT_S3_GENGAR_RGBA", "boot/gf_s3_gengar.bin"),
+        ("BOOT_S3_NIDORINO_RGBA", "boot/gf_s3_nidorino.bin"),
+        ("BOOT_S3_GRASS_RGBA", "boot/gf_s3_grass.bin"),
+        ("BOOT_S3_GENGAR_BACK_RGBA", "boot/gf_s3_gengar_back.bin"),
+        ("BOOT_S3_SWIPE_RGBA", "boot/gf_s3_swipe.bin"),
+        ("BOOT_S3_RECOIL_RGBA", "boot/gf_s3_recoil.bin"),
+    ] {
+        let bytes = read_asset(assets_dir, rel);
+        let expr = packer.pack_rgba_expr(&bytes);
+        let _ = writeln!(code, "pub static {static_name}: PackedRgba = {expr};");
+    }
+
+    // 5. Wallpapers (16) & Mail (12) & Credits grounds (3) & Credits scenes (13)
+    code.push_str("pub(crate) static WALLPAPER_PLANES_PACKED: [PackedRgba; 16] = [\n");
+    for name in [
+        "forest", "city", "desert", "savanna", "crag", "volcano", "snow", "cave",
+        "beach", "seafloor", "river", "sky", "stars", "pokecenter", "tiles", "simple",
+    ] {
+        let bytes = read_asset(assets_dir, &format!("pokemon_storage/wallpapers/{name}.bin"));
+        let expr = packer.pack_rgba_expr(&bytes);
+        let _ = writeln!(code, "    {expr},");
+    }
+    code.push_str("];\n");
+
+    code.push_str("pub(crate) static MAIL_ART_PACKED: [PackedRgba; 12] = [\n");
+    for name in [
+        "orange", "harbor", "glitter", "mech", "wood", "wave",
+        "bead", "shadow", "tropic", "dream", "fab", "retro",
+    ] {
+        let bytes = read_asset(assets_dir, &format!("mail/{name}.bin"));
+        let expr = packer.pack_rgba_expr(&bytes);
+        let _ = writeln!(code, "    {expr},");
+    }
+    code.push_str("];\n");
+
+    code.push_str("pub(crate) static CREDITS_GROUNDS_PACKED: [PackedRgba; 3] = [\n");
+    for name in ["city", "dirt", "grass"] {
+        let bytes = read_asset(assets_dir, &format!("credits_ground_{name}.bin"));
+        let expr = packer.pack_rgba_expr(&bytes);
+        let _ = writeln!(code, "    {expr},");
+    }
+    code.push_str("];\n");
+
+    #[derive(Deserialize)]
+    struct CreditsSceneMeta {
+        w: u32,
+        h: u32,
+        off: usize,
+    }
+    let credits_meta: BTreeMap<String, CreditsSceneMeta> =
+        serde_json::from_slice(&read_asset(assets_dir, "credits_scenes.json")).expect("credits_scenes.json");
+    let credits_raw = read_asset(assets_dir, "credits_scenes.bin");
+    let _ = writeln!(
+        code,
+        "pub(crate) static CREDITS_SCENES_PACKED: [(&str, u32, u32, PackedRgba); {}] = [",
+        credits_meta.len()
+    );
+    for (name, m) in &credits_meta {
+        let end = m.off + (m.w as usize) * (m.h as usize) * 4;
+        let expr = packer.pack_rgba_expr(&credits_raw[m.off..end]);
+        let _ = writeln!(code, "    ({name:?}, {}, {}, {expr}),", m.w, m.h);
+    }
+    code.push_str("];\n");
+
+    fs::write(out_dir.join("packed_rgba.blob"), &packer.blob.buf).unwrap();
+    fs::write(out_dir.join("packed_rgba_pals.blob"), &packer.pals.buf).unwrap();
+    fs::write(out_dir.join("packed_sprites.blob"), &packer.sprite_blob.buf).unwrap();
+    fs::write(out_dir.join("packed_sprite_pals.blob"), &packer.sprite_pals.buf).unwrap();
+    fs::write(out_dir.join("static_packed_rgba.rs"), code).unwrap();
 }

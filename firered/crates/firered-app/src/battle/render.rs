@@ -166,7 +166,10 @@ impl Battle {
         }
         let enemy_picture_personality = self.enemy_picture_personality.unwrap_or(self.enemy.personality);
         let player_picture_personality = self.player_picture_personality.unwrap_or(self.player.personality);
-        let enemy = self.displayed_enemy().clone();
+        let (enemy_level, enemy_hp, enemy_ball_kind) = {
+            let e = self.displayed_enemy();
+            (e.level, e.hp, crate::ball_anim::BallKind::from_mon(e))
+        };
         let enemy_status = self.enemy_display.as_ref().map(|(_, status)| *status).unwrap_or(self.enemy_status);
         // The bag swaps the whole screen for the bag menu
         // (`CB2_BagMenuFromBattle` → `GoToBagMenu`, item_menu.c:350-353): the
@@ -637,7 +640,32 @@ impl Battle {
         }
         // BLDALPHA reads the nearest BG beneath the top OBJ, including any
         // battler that monbg transferred there. Other OBJs share one layer.
-        let anim_background = self.move_anim.as_ref().filter(|a| a.draws_blended_sprites()).map(|_| fb.clone());
+        thread_local! {
+            static BATTLE_ANIM_BG: std::cell::RefCell<Option<FrameBuffer>> =
+                const { std::cell::RefCell::new(None) };
+        }
+        let anim_background = if self
+            .move_anim
+            .as_ref()
+            .is_some_and(|a| a.draws_blended_sprites())
+        {
+            let mut bg = BATTLE_ANIM_BG
+                .with(|c| c.borrow_mut().take())
+                .unwrap_or_else(|| {
+                    FrameBuffer::new(
+                        dotzuki_engine::render_config::RenderConfig::new(fb.width, fb.height),
+                        Rgba::BLACK,
+                    )
+                });
+            if bg.width == fb.width && bg.height == fb.height {
+                bg.data.copy_from_slice(&fb.data);
+            } else {
+                bg = fb.clone();
+            }
+            Some(bg)
+        } else {
+            None
+        };
         let minimize_under=self.move_anim.as_ref().filter(|a|a.drawn_minimize().is_some()).map(|_|fb.data.clone());
         let role_play_under = self.move_anim.as_ref().filter(|a|a.drawn_role_play().is_some()).map(|_|fb.data.clone());
         let tray_under: Option<Vec<u8>> = self
@@ -1103,7 +1131,7 @@ impl Battle {
                     fb,
                     firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
                     firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24,
-                    crate::ball_anim::BallKind::from_mon(&enemy),
+                    enemy_ball_kind,
                     frame,
                 );
             }
@@ -1124,7 +1152,7 @@ impl Battle {
                 fb,
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24 - 5,
-                crate::ball_anim::BallKind::from_mon(&enemy),
+                enemy_ball_kind,
                 t,
                 FOE_BALL_OPEN + 1,
             );
@@ -1448,14 +1476,17 @@ impl Battle {
             OPPONENT_BOX.1 + enemy_hit_y + enemy_future_y,
             obj_mix,
         );
-        let foe_label = if self.ghost_art_visible() { "GHOST".to_string() } else { self.healthbox_mon(false).display_name().to_string() };
+        if let Some(bg) = anim_background {
+            BATTLE_ANIM_BG.with(|c| *c.borrow_mut() = Some(bg));
+        }
+        let foe_label: &str = if self.ghost_art_visible() { "GHOST" } else { self.healthbox_mon(false).display_name() };
         // Nickname slot: art rows 5..15 land on screen y 19..29 (the ROM's
         // window paste drops the first five rows), x from art 8 -> 20.
-        draw_text_small(fb, 20 + enemy_dx, 17 + enemy_future_y, &foe_label, ink, ink_shadow);
+        draw_text_small(fb, 20 + enemy_dx, 17 + enemy_future_y, foe_label, ink, ink_shadow);
         // UpdateNickInHealthbox omits gender for the displayed GHOST identity.
         // Keep the actual Mon's gender available once the Scope reveals it.
         if let Some(code) = gender_symbol(self.healthbox_mon(false)).filter(|_| !self.ghost_art_visible()) {
-            let w = firered_data::SmallFont::text_width(&foe_label);
+            let w = firered_data::SmallFont::text_width(foe_label);
             draw_glyph_small(
                 fb,
                 20 + enemy_dx + w,
@@ -1469,10 +1500,16 @@ impl Battle {
         // glyph (small-font code 0x105) — followed by the digits, the pair
         // right-aligned in the 24-px field at art 64..88 -> screen 76..100 by
         // x = 5*(3-digits) (battle_interface.c:763-770).
-        let lv = enemy.level.to_string();
+        let mut num_buf = [0u8; 8];
+        let lv_len = {
+            let mut c = std::io::Cursor::new(&mut num_buf[..]);
+            let _ = std::io::Write::write_fmt(&mut c, format_args!("{enemy_level}"));
+            c.position() as usize
+        };
+        let lv = std::str::from_utf8(&num_buf[..lv_len]).unwrap_or("");
         let lv_x = 76 + 5 * (3 - lv.len() as i32);
         draw_glyph_small(fb, lv_x + enemy_dx, 17 + enemy_future_y, CHAR_LV_2, ink, ink_shadow);
-        draw_text_small(fb, lv_x + 8 + enemy_dx, 17 + enemy_future_y, &lv, ink, ink_shadow);
+        draw_text_small(fb, lv_x + 8 + enemy_dx, 17 + enemy_future_y, lv, ink, ink_shadow);
         let enemy_status=self.healthbox_status(false);
         if !enemy_status.is_none() {
             // Status badge slot: art 8..32 x 16..24 -> screen (20, 30).
@@ -1483,7 +1520,7 @@ impl Battle {
             .filter(|(e, _, _)| *e)
             .map(|(_, s, _)| s as u16)
             .or(self.hp_show[1])
-            .unwrap_or(enemy.hp);
+            .unwrap_or(enemy_hp);
         // HP bar: the 48-px strip starts at x 52; the ROM frame puts its top
         // at y 30 (= the box sprite's y). The "HP" label is the bar sprite's
         // first two tiles, drawn to the left of the strip (x-16).
@@ -1552,10 +1589,16 @@ impl Battle {
             // redraws the level with the bar's reset
             // (`Task_UpdateLvlInHealthbox` → `UpdateHealthboxAttribute`).
             let level_shown = self.exp_bar.as_ref().map(|b| b.level()).unwrap_or(self.player.level);
-            let lv = level_shown.to_string();
+            let mut num_buf = [0u8; 8];
+            let lv_len = {
+                let mut c = std::io::Cursor::new(&mut num_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{level_shown}"));
+                c.position() as usize
+            };
+            let lv = std::str::from_utf8(&num_buf[..lv_len]).unwrap_or("");
             let lv_x = 198 + 5 * (3 - lv.len() as i32);
             draw_glyph_small(fb, lv_x + player_dx, 76 + dy, CHAR_LV_2, ink, ink_shadow);
-            draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, &lv, ink, ink_shadow);
+            draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, lv, ink, ink_shadow);
             let player_status=self.healthbox_status(true);
             if !player_status.is_none() {
                 // UpdateStatusIconInHealthbox copies three tiles starting at 0x1A
@@ -1606,19 +1649,30 @@ impl Battle {
             // (window x 0), then pastes them at different tile offsets — so the
             // two sit 20 px apart rather than being one string: the ROM frame
             // puts the fields at x 186 and 206, ink rows 97..104.
+            let mut hp_buf = [0u8; 8];
+            let cur_len = {
+                let mut c = std::io::Cursor::new(&mut hp_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{:>3}/", player_shown));
+                c.position() as usize
+            };
             draw_text_small(
                 fb,
                 186 + player_dx,
                 94 + dy,
-                &format!("{:>3}/", player_shown),
+                std::str::from_utf8(&hp_buf[..cur_len]).unwrap_or(""),
                 ink,
                 ink_shadow,
             );
+            let max_len = {
+                let mut c = std::io::Cursor::new(&mut hp_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{:>3}", player_max_shown));
+                c.position() as usize
+            };
             draw_text_small(
                 fb,
                 206 + player_dx,
                 94 + dy,
-                &format!("{:>3}", player_max_shown),
+                std::str::from_utf8(&hp_buf[..max_len]).unwrap_or(""),
                 ink,
                 ink_shadow,
             );
@@ -1753,17 +1807,32 @@ impl Battle {
         } else {
             let frame = firered_data::battle_bg::textbox_frame();
             // (the box is BG0's graphic: the fade's BG half covers it)
-            for py in 0..SCREEN_H as usize {
-                for px in 0..SCREEN_W as usize {
-                    let i = (py * SCREEN_W as usize + px) * 4;
-                    if frame[i + 3] == 0 {
-                        continue;
+            if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+                let stride = fb.width as usize * 4;
+                for py in 112..SCREEN_H as usize {
+                    let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
+                    let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
+                    for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
+                        if src[3] == 0 {
+                            continue;
+                        }
+                        let c = bg_mix(Rgba::new(src[0], src[1], src[2], 255));
+                        dst.copy_from_slice(&[c.r, c.g, c.b, c.a]);
                     }
-                    fb.set_pixel(
-                        px as u32,
-                        py as u32,
-                        bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
-                    );
+                }
+            } else {
+                for py in 0..SCREEN_H as usize {
+                    for px in 0..SCREEN_W as usize {
+                        let i = (py * SCREEN_W as usize + px) * 4;
+                        if frame[i + 3] == 0 {
+                            continue;
+                        }
+                        fb.set_pixel(
+                            px as u32,
+                            py as u32,
+                            bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
+                        );
+                    }
                 }
             }
         }
@@ -1779,17 +1848,21 @@ impl Battle {
         let message=underlay.map_or(&self.message,|p|&p.last_message);
         if underlay.is_some() && !box_hidden {budget=usize::MAX;}
         for (i, line) in message.iter().take(2).enumerate() {
+            if budget == 0 {
+                break;
+            }
             let chars = line.chars().count();
-            let shown: String = if budget >= chars {
-                line.clone()
+            let shown: &str = if budget >= chars {
+                line.as_str()
             } else {
-                line.chars().take(budget).collect()
+                let end = line.char_indices().nth(budget).map_or(line.len(), |(idx, _)| idx);
+                &line[..end]
             };
             draw_text_shadow_ls(
                 fb,
                 10,
                 122 + i as i32 * 16,
-                &shown,
+                shown,
                 bg_mix(msg_ink),
                 bg_mix(msg_shadow),
                 0,

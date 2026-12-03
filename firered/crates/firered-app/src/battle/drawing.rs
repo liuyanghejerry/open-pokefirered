@@ -505,16 +505,75 @@ pub(crate) fn draw_text_filled(
 ) {
     // {PKMN} draws the charmap's own ligature glyphs (the ROM prints them for
     // the token, docs/regression-m452).
-    draw_glyph_run(
-        fb,
-        x,
-        y,
-        &firered_data::font::LatinFont::expand_codes(s),
-        ink,
-        shadow,
-        letter_spacing,
-        fill,
-    );
+    const GH: usize = firered_data::font::GLYPH_H;
+    const GW: usize = firered_data::font::GLYPH_W;
+    let mut pen_x = x;
+    firered_data::font::LatinFont::for_each_code(s, |code| {
+        draw_single_latin_glyph(fb, pen_x, y, code, ink, shadow, fill);
+        pen_x += LatinFont::width(code) as i32 + letter_spacing;
+    });
+    let _ = (GH, GW);
+}
+
+#[inline]
+fn draw_single_latin_glyph(
+    fb: &mut FrameBuffer,
+    pen_x: i32,
+    y: i32,
+    code: u16,
+    ink: Rgba,
+    shadow: Rgba,
+    fill: Option<Rgba>,
+) {
+    const GH: usize = firered_data::font::GLYPH_H;
+    const GW: usize = firered_data::font::GLYPH_W;
+    let fb_w = fb.width() as usize;
+    if pen_x >= 0
+        && pen_x + GW as i32 <= SCREEN_W
+        && y >= 0
+        && y + GH as i32 <= SCREEN_H
+        && fb.data.len() >= SCREEN_H as usize * fb_w * 4
+    {
+        let ink_b = [ink.r, ink.g, ink.b, ink.a];
+        let sh_b = [shadow.r, shadow.g, shadow.b, shadow.a];
+        let fill_b = fill.map(|c| [c.r, c.g, c.b, c.a]);
+        for gy in 0..GH {
+            let row_base = ((y as usize + gy) * fb_w + pen_x as usize) * 4;
+            for gx in 0..GW {
+                let c = match LatinFont::shade(code, gx, gy) {
+                    1 => ink_b,
+                    2 => sh_b,
+                    3 => match fill_b {
+                        Some(fb_c) => fb_c,
+                        None => continue,
+                    },
+                    _ => continue,
+                };
+                let idx = row_base + gx * 4;
+                fb.data[idx..idx + 4].copy_from_slice(&c);
+            }
+        }
+        return;
+    }
+    for gy in 0..GH {
+        for gx in 0..GW {
+            let shade = LatinFont::shade(code, gx, gy);
+            let c = match shade {
+                1 => ink,
+                2 => shadow,
+                3 => match fill {
+                    Some(c) => c,
+                    None => continue,
+                },
+                _ => continue,
+            };
+            let px = pen_x + gx as i32;
+            let py = y + gy as i32;
+            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+    }
 }
 
 /// The same pass over several lines: the game's own line breaks (`\n`, the

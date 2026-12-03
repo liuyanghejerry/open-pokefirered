@@ -714,9 +714,21 @@ impl StorageScrollGraphics {
         } else {
             forward + 1
         };
+        if !self.move_items && fb.width >= 240 && fb.height >= 160 {
+            let stride = fb.width as usize * 4;
+            for y in 0..160i32 {
+                let py = ((y - backward) & 31) as usize * 32;
+                let row = &mut fb.data[y as usize * stride..y as usize * stride + 240 * 4];
+                for (x, dst) in row.chunks_exact_mut(4).enumerate() {
+                    let at = (py + ((x as i32 + forward) & 31) as usize) * 4;
+                    dst.copy_from_slice(&[BG3_PATTERN[at], BG3_PATTERN[at + 1], BG3_PATTERN[at + 2], 255]);
+                }
+            }
+            return;
+        }
         for y in 0..160i32 {
             for x in 0..240i32 {
-                let at = (((y - backward).rem_euclid(32) * 32 + (x + forward).rem_euclid(32)) * 4)
+                let at = ((((y - backward) & 31) * 32 + ((x + forward) & 31)) * 4)
                     as usize;
                 let color = if self.move_items {
                     crate::storage_item_icons::move_items_bg3_pixel(x + forward, y - backward)
@@ -730,10 +742,18 @@ impl StorageScrollGraphics {
         }
     }
     pub(crate) fn draw_bg2(&self, fb: &mut FrameBuffer) {
+        let pal_lut: [[u8; 4]; 128] = std::array::from_fn(|i| {
+            let bank = (i / 16) as u8;
+            let rgb = rgb5(self.palettes[i], bank, self.palette_view, false);
+            [rgb[0], rgb[1], rgb[2], 255]
+        });
+        let fast = fb.width >= 240 && fb.height >= 160;
+        let stride = fb.width as usize * 4;
         for y in 0..160usize {
+            let row_start = y * stride;
             for x in 0..240usize {
                 let world_x = (x + usize::from(self.bg2_x)) & 511;
-                let entry = self.map[map_index(world_x / 8, y / 8)];
+                let entry = self.map[map_index(world_x >> 3, y >> 3)];
                 let mut px = world_x & 7;
                 let mut py = y & 7;
                 if entry & 1024 != 0 {
@@ -746,14 +766,13 @@ impl StorageScrollGraphics {
                 if index == 0 {
                     continue;
                 }
-                let bank = (entry >> 12) as u8;
-                let rgb = rgb5(
-                    self.palettes[usize::from(bank) * 16 + usize::from(index)],
-                    bank,
-                    self.palette_view,
-                    false,
-                );
-                fb.set_pixel(x as u32, y as u32, Rgba::rgb(rgb[0], rgb[1], rgb[2]));
+                let bank = usize::from(entry >> 12);
+                let c = pal_lut[(bank * 16 + usize::from(index)) & 127];
+                if fast {
+                    fb.data[row_start + x * 4..row_start + x * 4 + 4].copy_from_slice(&c);
+                } else {
+                    fb.set_pixel(x as u32, y as u32, Rgba::rgb(c[0], c[1], c[2]));
+                }
             }
         }
     }

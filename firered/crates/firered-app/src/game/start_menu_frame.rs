@@ -27,17 +27,30 @@ impl FireRedGame {
                 self.begin_trainer_card();
                 return true;
             }
-            let dex_got = self.has_flag("FLAG_SYS_POKEDEX_GET");
-            let card_input_locked = self.pokedex_entry.is_some() || self.pokedex_return_input_locked()
-                || self.trainer_card_entry.is_some() || self.trainer_card_return_input_locked();
-            let unlocked_fly: Vec<String> = firered_data::region_map::fly_sections()
-                .filter(|s| firered_data::region_map::fly_unlocked(s.id, |flag| self.has_flag(flag)))
-                .map(|s| s.id.to_string()).collect();
-            let party_refs: Vec<&firered_data::pokedex::Mon> = self.party.iter().collect();
-            if let Some(menu) = self.menu.as_mut() {
-                menu.fly_unlocked = unlocked_fly;
-                let party_held: Vec<bool> =
-                    self.party.iter().map(|m| m.held_item.is_some()).collect();
+            if self.menu.is_some() {
+                let dex_got = self.has_flag("FLAG_SYS_POKEDEX_GET");
+                let card_input_locked = self.pokedex_entry.is_some() || self.pokedex_return_input_locked()
+                    || self.trainer_card_entry.is_some() || self.trainer_card_return_input_locked();
+                let need_fly = self.menu.as_ref().is_some_and(|m| {
+                    matches!(m.state, crate::battle::MenuState::TownMap | crate::battle::MenuState::Bag)
+                        || m.fly_unlocked.is_empty()
+                });
+                let refreshed_fly = need_fly.then(|| {
+                    firered_data::region_map::fly_sections()
+                        .filter(|s| firered_data::region_map::fly_unlocked(s.id, |flag| self.has_flag(flag)))
+                        .map(|s| s.id.to_string())
+                        .collect::<Vec<String>>()
+                });
+                let mut party_held_buf = [false; 6];
+                let party_len = self.party.len().min(6);
+                for (i, m) in self.party.iter().take(6).enumerate() {
+                    party_held_buf[i] = m.held_item.is_some();
+                }
+                let party_refs: Vec<&firered_data::pokedex::Mon> = self.party.iter().collect();
+                let menu = self.menu.as_mut().unwrap();
+                if let Some(unlocked_fly) = refreshed_fly {
+                    menu.fly_unlocked = unlocked_fly;
+                }
                 let keep = if card_input_locked {
                     true
                 } else { menu.update_with_catalog(
@@ -50,7 +63,7 @@ impl FireRedGame {
                     &self.dex_caught,
                     dex_got,
                     self.party.len(),
-                    &party_held,
+                    &party_held_buf[..party_len],
                     &party_refs,
                     self.registered_item.as_deref(),
                     self.got_bike,

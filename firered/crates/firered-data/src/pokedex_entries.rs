@@ -107,22 +107,30 @@ impl DexEntryText {
 
 #[derive(Clone)]
 pub struct DexEntries {
-    map: BTreeMap<String, DexEntryText>,
+    map: std::sync::Arc<BTreeMap<String, DexEntryText>>,
 }
 
 impl DexEntries {
-    pub(crate) fn shared() -> &'static std::sync::Arc<Self> {
+    pub fn shared() -> &'static std::sync::Arc<Self> {
         static DATA: std::sync::OnceLock<std::sync::Arc<DexEntries>> = std::sync::OnceLock::new();
-        DATA.get_or_init(|| std::sync::Arc::new(Self::load()))
+        DATA.get_or_init(|| std::sync::Arc::new(Self::load_fresh()))
+    }
+
+    fn load_fresh() -> Self {
+        let map: BTreeMap<String, DexEntryText> =
+            serde_json::from_str(ENTRIES_JSON).expect("pokedex entries parse");
+        Self {
+            map: std::sync::Arc::new(map),
+        }
     }
 
     pub fn load() -> Self {
-        let map: BTreeMap<String, DexEntryText> =
-            serde_json::from_str(ENTRIES_JSON).expect("pokedex entries parse");
-        Self { map }
+        (**Self::shared()).clone()
     }
 
-    pub fn apply_overrides(&mut self,entries:impl IntoIterator<Item=(String,DexEntryText)>){self.map.extend(entries);}
+    pub fn apply_overrides(&mut self,entries:impl IntoIterator<Item=(String,DexEntryText)>){
+        std::sync::Arc::make_mut(&mut self.map).extend(entries);
+    }
 
     pub fn get(&self, species: &str) -> Option<&DexEntryText> {
         self.map.get(species)

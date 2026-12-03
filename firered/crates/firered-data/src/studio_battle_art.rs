@@ -47,15 +47,15 @@ fn decode(library:&Value)->HashMap<String,BattleTerrainImage>{
     for bundle in library["tilesets"].as_array().into_iter().flatten(){
         let Some(bindings)=bundle["battle_backgrounds"].as_object() else{continue};
         for (name,key) in bindings{
-            let Some(native)=crate::battle_gen::BATTLE_TERRAIN_IMAGES.iter().find(|t|t.name==name) else{continue};
+            let Some(&(native_name, w, h, _)) = crate::packed_rgba::BATTLE_TERRAIN_PACKED.iter().find(|(n, ..)| *n == name) else { continue };
             let Some(pixels)=key.as_str().and_then(|id|render(bundle,id)) else{continue};
-            let (w,h)=(native.width,native.height);let (mx,my)=((w-240)/2,(h-160)/2);
+            let (mx,my)=((w-240)/2,(h-160)/2);
             let mut padded=vec![0;w*h*4];
             for y in 0..h{for x in 0..w{
                 let sx=x.saturating_sub(mx).min(239);let sy=y.saturating_sub(my).min(159);
                 padded[(y*w+x)*4..(y*w+x+1)*4].copy_from_slice(&pixels[(sy*240+sx)*4..(sy*240+sx+1)*4]);
             }}
-            result.insert(name.clone(),BattleTerrainImage{name:native.name,width:w,height:h,pixels:Box::leak(padded.into_boxed_slice())});
+            result.insert(name.clone(),BattleTerrainImage{name:native_name,width:w,height:h,pixels:Box::leak(padded.into_boxed_slice())});
         }
     }
     result

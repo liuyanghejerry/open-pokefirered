@@ -2,6 +2,7 @@
 
 /// One rendered cry: the species' own DPCM sample, 8-bit mono at
 /// `rate` (the GBA's cry rate — `sound/direct_sound_samples/cries`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CryFile {
     pub species: &'static str,
     /// `SpeciesToCryId` (src/pokemon.c:5234): the index `PlayCry` takes.

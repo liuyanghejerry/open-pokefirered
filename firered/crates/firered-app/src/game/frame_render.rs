@@ -129,9 +129,15 @@ impl FireRedGame {
         self.clear_dialogue_pointer_frame();
         if self.draw_native_fame_checker_help(fb) { return; }
         if self.help.draw_if_owned(fb) { return; }
+        let rewind_help_tick = self.help.video_state == 1 && self.play_frames > 0;
+        if rewind_help_tick {
+            self.play_frames -= 1;
+        }
         self.draw_game_frame(fb);
         self.draw_quest_log_playback(fb);
-        self.help.record_underlay(fb);
+        if rewind_help_tick {
+            self.play_frames += 1;
+        }
     }
 
     pub(super) fn draw_game_frame(&mut self, fb: &mut FrameBuffer) {
@@ -335,24 +341,35 @@ impl FireRedGame {
                 && self.menu.as_ref().is_some_and(|menu| {
                     matches!(
                         menu.state,
-                        crate::battle::MenuState::Summary | crate::battle::MenuState::Option
-                    ) || (menu.state == crate::battle::MenuState::TownMap
-                        && menu.native_fly_map.is_some())
+                        crate::battle::MenuState::Summary
+                            | crate::battle::MenuState::Option
+                            | crate::battle::MenuState::Bag
+                            | crate::battle::MenuState::Party
+                            | crate::battle::MenuState::MonMenu
+                            | crate::battle::MenuState::MailMenu { .. }
+                            | crate::battle::MenuState::ItemMenu { .. }
+                            | crate::battle::MenuState::Dex
+                            | crate::battle::MenuState::DexCategory
+                            | crate::battle::MenuState::TownMap
+                            | crate::battle::MenuState::Fame
+                    ) || (matches!(
+                        menu.state,
+                        crate::battle::MenuState::DexDetail | crate::battle::MenuState::DexArea
+                    ) && menu.detail_species.is_some())
+                        || (menu.state == crate::battle::MenuState::MoveChoice
+                            && !menu.move_choice_list.is_empty())
                 })
             {
                 self.draw_active_menu(fb);
                 return;
             }
         }
-        fb.clear(self.sweet_scent_colour(Rgba::BLACK,false));
-        // `CB2_WhiteOut`'s black hold and then `Task_RushInjuredPokemonTo-
-        // Center` (src/field_screen_effect.c:387-449): the wake-up message
-        // prints on the black screen the whiteout left, and the map only comes
-        // back with `FadeInFromBlack`.
         if self.whiteout_blackout.is_some() {
+            fb.clear(self.sweet_scent_colour(Rgba::BLACK, false));
             return;
         }
         if let Some(text) = &self.whiteout_text {
+            fb.clear(self.sweet_scent_colour(Rgba::BLACK, false));
             text.draw(fb);
             return;
         }
@@ -381,10 +398,17 @@ impl FireRedGame {
             });
         // The overlay replaces both layers of the door tile (and the tile
         // above for 1x2 doors): suppress them in the over-pass too.
-        let door_tiles: Vec<(i32, i32)> = match &door_anim {
-            Some((dx, dy, _, sheet)) if sheet.double => vec![(*dx, *dy - 1), (*dx, *dy)],
-            Some((dx, dy, _, _)) => vec![(*dx, *dy)],
-            None => Vec::new(),
+        let mut door_buf = [(0i32, 0i32); 2];
+        let door_tiles: &[(i32, i32)] = match &door_anim {
+            Some((dx, dy, _, sheet)) if sheet.double => {
+                door_buf = [(*dx, *dy - 1), (*dx, *dy)];
+                &door_buf
+            }
+            Some((dx, dy, _, _)) => {
+                door_buf[0] = (*dx, *dy);
+                &door_buf[..1]
+            }
+            None => &[],
         };
 
         // Visible metatile range, padded by one for partial edges / tall sprites.
@@ -397,10 +421,14 @@ impl FireRedGame {
             .map(|_|vec![false;(SCREEN_W*SCREEN_H) as usize]);
         let slice_x=self.slice_shift();
         if slice_x.is_none() && (self.overlay_top || self.weather_gamma.fog.is_some() || self.restored_field_coeffs.is_some() || self.escalator_field_fade().is_some() || self.hall_of_fame_field_coeffs().is_some() || self.photo_flash.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some() || shop_return_banks.is_some()) {
-            self.draw_native_field_banked(fb,cam_x,cam_y,(mx0,my0,mx1,my1),&door_tiles,
+            if fb.width != SCREEN_W as u32 || fb.height != SCREEN_H as u32 {
+                fb.clear(self.sweet_scent_colour(Rgba::BLACK, false));
+            }
+            self.draw_native_field_banked(fb,cam_x,cam_y,(mx0,my0,mx1,my1),door_tiles,
                 door_anim.as_ref().map(|(x,y,img,sheet)|(*x,*y,*img,*sheet)),shop_return_banks.as_deref_mut());
             self.draw_deoxys_fragments(fb,cam_x,cam_y);
         } else {
+            fb.clear(self.sweet_scent_colour(Rgba::BLACK, false));
         // Pass 1: everything behind the player.
         for my in my0..=my1 {
             for mx in mx0..=mx1 {

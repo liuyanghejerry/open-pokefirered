@@ -473,7 +473,7 @@ pub struct MovementSet {
     maps: std::collections::HashMap<String, std::collections::HashMap<String, Vec<Instruction>>>,
 }
 
-const MOVEMENTS_JSON: &str = include_str!("../../../assets/movements.json");
+pub(crate) static MOVEMENTS_JSON: &str = include_str!("../../../assets/movements.json");
 
 impl MovementSet {
     pub fn load() -> Self {

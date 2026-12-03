@@ -20,10 +20,10 @@ const GRASS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/grass.4bpp
 const GRASS_PAL: &[u8] = include_bytes!("../../../assets/teachy_tv_native/grass.gbapal");
 const ARROWS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/scroll_arrow.4bpp");
 const ARROWS_PAL: &[u8] = include_bytes!("../../../assets/teachy_tv_native/scroll_arrow.gbapal");
-const DOWN_ARROWS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/down_arrows.shades");
+pub(crate) static DOWN_ARROWS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/down_arrows.shades");
 const SINE: &[u8] = include_bytes!("../../../assets/teachy_tv_native/sine.bin");
-const MALE: &[u8] = include_bytes!("../../../assets/teachy_tv_native/male.shades");
-const MALE_WIDTHS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/male.widths");
+pub(crate) static MALE: &[u8] = include_bytes!("../../../assets/teachy_tv_native/male.shades");
+pub(crate) static MALE_WIDTHS: &[u8] = include_bytes!("../../../assets/teachy_tv_native/male.widths");
 const END: [u16; 16] = [0xd1,0xd2,0xd3,0xd4,0xd5,0xd6,0xd7,0xd8,
                        0xe1,0xe2,0xe3,0xe4,0xe5,0xe6,0xe7,0xe8];
 const LABELS: [&str; 7] = ["gTeachyTvString_TeachBattle", "gTeachyTvString_StatusProblems",

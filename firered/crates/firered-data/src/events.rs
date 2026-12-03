@@ -232,14 +232,14 @@ impl MapEvents {
 /// `dest = coord - offset`. `dest_dims` resolves a neighbor's `(w, h)` (used to
 /// fold the across-edge coordinate back into the destination map). Unreachable
 /// (`None` map_name) neighbors return `None` (edge stays walled).
-pub fn resolve_connection(
-    ev: &MapEvents,
+pub fn resolve_connection<'a>(
+    ev: &'a MapEvents,
     w: i32,
     h: i32,
     x: i32,
     y: i32,
     dest_dims: &dyn Fn(&str) -> Option<(i32, i32)>,
-) -> Option<(String, i32, i32)> {
+) -> Option<(&'a str, i32, i32)> {
     let (dir, along) = if y < 0 {
         (ConnectDir::Up, x)
     } else if y >= h {
@@ -278,7 +278,7 @@ pub fn resolve_connection(
         // Each segment occupies only its destination's span along this edge.
         // Continue through gaps and unconverted neighbors to later segments.
         if nx >= 0 && ny >= 0 && nx < dw && ny < dh {
-            return Some((name.clone(), nx, ny));
+            return Some((name.as_str(), nx, ny));
         }
     }
     None
@@ -287,10 +287,10 @@ pub fn resolve_connection(
 /// Neighbor cells copied by Fill*Connection into the padded virtual grid.
 /// This is the drawing/SaveMapView span, which includes corner cells outside
 /// the walking seam. Native VMap is (width + 15) by (height + 14), offset 7.
-pub fn resolve_connection_view(
-    ev: &MapEvents, w: i32, h: i32, x: i32, y: i32,
+pub fn resolve_connection_view<'a>(
+    ev: &'a MapEvents, w: i32, h: i32, x: i32, y: i32,
     dest_dims: &dyn Fn(&str) -> Option<(i32, i32)>,
-) -> Option<(String, i32, i32)> {
+) -> Option<(&'a str, i32, i32)> {
     if x < -7 || x >= w + 8 || y < -7 || y >= h + 7
         || (x >= 0 && x < w && y >= 0 && y < h) {
         return None;
@@ -309,7 +309,7 @@ pub fn resolve_connection_view(
         };
         if let Some((nx, ny)) = coords {
             if nx >= 0 && ny >= 0 && nx < dw && ny < dh {
-                return Some((name.to_string(), nx, ny));
+                return Some((name, nx, ny));
             }
         }
     }
@@ -340,6 +340,7 @@ mod tests {
             y,
             &dims,
         )
+        .map(|(n, nx, ny)| (n.to_string(), nx, ny))
     }
 
     #[test]
@@ -351,7 +352,7 @@ mod tests {
             let dims=|name:&str|match name {"A"=>Some((2,2)),"B"=>Some((3,3)),_=>None};
             for (along,want) in [(0,Some("A")),(1,Some("A")),(2,None),(3,None),(4,Some("B")),(6,Some("B")),(7,None)] {
                 let (x,y)=coord(along);let got=resolve_connection(&e,10,10,x,y,&dims);
-                assert_eq!(got.as_ref().map(|v|v.0.as_str()),want);
+                assert_eq!(got.map(|v|v.0),want);
             }
         }
     }
@@ -417,7 +418,7 @@ mod tests {
         let (m, ev) = events("Route24");
         assert!(resolve(&ev, &m, -3, 42).is_none(), "walking remains bounded");
         assert_eq!(resolve_connection_view(&ev, 24, 40, -3, 42, &dims),
-                   Some(("CeruleanCity".into(), 9, 2)));
+                   Some(("CeruleanCity", 9, 2)));
         assert!(resolve_connection_view(&ev, 24, 40, -8, 42, &dims).is_none());
         assert!(resolve_connection_view(&ev, 24, 40, -3, 47, &dims).is_none());
     }

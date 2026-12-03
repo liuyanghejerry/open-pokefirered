@@ -257,7 +257,7 @@ pub struct MoveAnim<'a> {
 impl<'a> MoveAnim<'a> {
     /// Own a preview script database without leaking it into a static table.
     pub fn from_owned(db:std::sync::Arc<MoveAnimsDb>,move_name:&str,attacker:bool,target:bool,turn:u32)->Option<Self>{
-        let entry=db.script_for(move_name)?.to_vec();let label=db.moves.get(move_name)?.entry.clone();
+        let entry=db.script_for(move_name)?.to_vec();let label=db.move_entry_label(move_name)?.to_owned();
         let mut anim=Self::from_entry(MoveAnimsDb::shared(),&[],label,move_name,attacker,target,turn);
         anim.entry=std::borrow::Cow::Owned(entry);anim.owned_db=Some(db);Some(anim)
     }
@@ -275,7 +275,7 @@ impl<'a> MoveAnim<'a> {
         turn: u32,
     ) -> Option<MoveAnim<'a>> {
         let entry = db.script_for(move_name)?;
-        let entry_name = db.moves.get(move_name).map(|m| m.entry.clone()).unwrap_or_default();
+        let entry_name = db.move_entry_label(move_name).unwrap_or_default().to_owned();
         Some(Self::from_entry(
             db,
             entry,

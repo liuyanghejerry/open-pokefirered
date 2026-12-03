@@ -18,8 +18,9 @@ const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
 
 /// Type-effectiveness table entry: (attacking type, defending type, ×10
 /// multiplier — 0 immune, 5 half, 10 normal, 20 double).
+#[derive(Clone)]
 pub struct TypeChart {
-    triples: Vec<(String, String, u8)>,
+    triples: std::sync::Arc<Vec<(String, String, u8)>>,
 }
 
 // ── stat stages (Gen III) ────────────────────────────────────────────────────
@@ -1056,20 +1057,29 @@ impl TypeChart {
         out
     }
 
+    pub fn shared() -> &'static Self {
+        static SHARED: std::sync::OnceLock<TypeChart> = std::sync::OnceLock::new();
+        SHARED.get_or_init(|| {
+            let raw: Vec<[serde_json::Value; 3]> =
+                serde_json::from_str(TYPECHART_JSON).expect("typechart parses");
+            let triples = raw
+                .into_iter()
+                .map(|t| {
+                    (
+                        t[0].as_str().unwrap().to_string(),
+                        t[1].as_str().unwrap().to_string(),
+                        t[2].as_u64().unwrap() as u8,
+                    )
+                })
+                .collect();
+            Self {
+                triples: std::sync::Arc::new(triples),
+            }
+        })
+    }
+
     pub fn load() -> Self {
-        let raw: Vec<[serde_json::Value; 3]> =
-            serde_json::from_str(TYPECHART_JSON).expect("typechart parses");
-        let triples = raw
-            .into_iter()
-            .map(|t| {
-                (
-                    t[0].as_str().unwrap().to_string(),
-                    t[1].as_str().unwrap().to_string(),
-                    t[2].as_u64().unwrap() as u8,
-                )
-            })
-            .collect();
-        Self { triples }
+        Self::shared().clone()
     }
 
     /// ×10 multiplier of `move_type_id` against one defender type.
@@ -1090,7 +1100,7 @@ impl TypeChart {
         move_type_id: u8, defender: &Mon, mut damage: u32) -> u32
     {
         let Some(atk) = dex.type_name(move_type_id) else { return damage };
-        for (a, d, multiplier) in &self.triples {
+        for (a, d, multiplier) in self.triples.iter() {
             if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
                 damage = damage * *multiplier as u32 / 10;
                 if *multiplier != 0 { damage = damage.max(1); }
@@ -1105,7 +1115,7 @@ impl TypeChart {
         move_type_id: u8, defender: &Mon, mut damage: i32) -> i32
     {
         let Some(atk) = dex.type_name(move_type_id) else { return damage };
-        for (a, d, multiplier) in &self.triples {
+        for (a, d, multiplier) in self.triples.iter() {
             if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
                 damage = damage.wrapping_mul(i32::from(*multiplier)) / 10;
                 if damage == 0 && *multiplier != 0 { damage = 1; }
