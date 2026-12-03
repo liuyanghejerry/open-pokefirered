@@ -2122,7 +2122,7 @@
         }
         for female in [false,true] {
             let mut g=game_on("PalletTown",6,8);
-            g.intro=Some(IntroScene::new());
+            g.intro=Some(Box::new(IntroScene::new()));
             g.intro.as_mut().unwrap().player_female=female;
             for seed in [36275u16,43082u16] {
                 g.intro.as_mut().unwrap().naming_transition=Some(IntroNamingTransition::Out {

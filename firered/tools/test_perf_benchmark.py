@@ -105,13 +105,15 @@ class PerfBenchmarkTests(unittest.TestCase):
         ok, issues = pb.compare_reports(base, cand, 25.0, 25.0, 5.0, 2.0)
         self.assertTrue(ok, issues)
 
-        # Regress per-frame allocation and struct size
+        # Regress per-frame allocation, EWRAM violations, cold-boot retained heap, and struct size
         cand["struct_layout"][0]["size_bytes"] = 620_000
         cand["workloads"]["overworld_idle_pallet"]["combined_frame"]["bytes_allocated_per_iter"] = 900_000
         cand["workloads"]["overworld_idle_pallet"]["combined_frame"]["p50_us"] = 400.0
+        cand["workloads"]["overworld_idle_pallet"]["ewram_160k_violations"] = 181
+        cand["cold_boot"]["phases"]["map_registry_load_all"]["alloc"]["net_retained_bytes"] = 50_000_000
         ok2, issues2 = pb.compare_reports(base, cand, 25.0, 25.0, 5.0, 2.0)
         self.assertFalse(ok2)
-        self.assertEqual(len(issues2), 3)
+        self.assertEqual(len(issues2), 5)
 
 
 if __name__ == "__main__":

@@ -854,7 +854,7 @@
         db.phase = crate::double_battle::DPhase::Choose { slot: 0 };
         db.action_list = false;
         db.cursor = 2;
-        g.double_battle = Some(db);
+        g.double_battle = Some(Box::new(db));
         let observed = g.debug_state();
         let b = &observed["dbattle"];
         assert_eq!(b["phase"], "choose0");

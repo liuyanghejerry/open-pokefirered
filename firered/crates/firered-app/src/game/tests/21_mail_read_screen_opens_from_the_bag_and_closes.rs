@@ -710,7 +710,7 @@
         let db=DoubleBattle::new_trainer_shared(&g.pokedex,&g.party,"TEST","TEST",0,vec![a,b],&mut g.rng);
         assert_eq!((g.rng.state(),g.rng.calls()),(1,0),"live constructor defers entry effects");
         assert_eq!((db.rng.state(),db.rng.calls()),(1,0));
-        g.double_battle=Some(db);
+        g.double_battle=Some(Box::new(db));
         let mut activated=false;
         for frame in 0..3000 {
             let mut input = InputState::new();

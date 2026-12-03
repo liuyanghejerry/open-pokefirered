@@ -589,7 +589,7 @@ fn game_input_from_intro_reaches_both_native_forced_sendouts_and_published_capti
         game.text_speed = 2;
         game.party = b.party.clone();
         game.rng = b.rng.clone();
-        game.battle = Some(b);
+        game.battle = Some(Box::new(b));
         let mut reached_menu = false;
         let mut caption = false;
         for frame in 0..20000 {

@@ -79,7 +79,7 @@ fn fixture(id: usize, animate: bool, substitute: bool) -> FireRedGame {
     actor.trapped = true;
     actor.mud_sport = true;
     actor.water_sport = true;
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     g
 }
 

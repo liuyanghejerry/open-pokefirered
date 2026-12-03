@@ -35,7 +35,7 @@ fn game_single_transform_publishes_copied_form_then_forecast_updates_white_pictu
         );
         b.anim_on = animate;
         b.set_map_weather(1);
-        g.battle = Some(b);
+        g.battle = Some(Box::new(b));
         for frame in 0..24000 {
             if g.battle.as_ref().unwrap().debug_phase_is_menu() {
                 break;

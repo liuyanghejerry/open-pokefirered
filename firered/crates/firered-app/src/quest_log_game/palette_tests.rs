@@ -18,7 +18,7 @@ fn quest_log_world_all_native_colors_and_seventeen_tones_match_original_c() {
     assert_eq!(original.len(), 17 * 32768 * 2);
     assert_eq!(grayscale.len(), 32768 * 2);
     let mut game = FireRedGame::new("PalletTown").unwrap();
-    game.quest_log_playback = QuestLogPlayback::new([1, 0, 0, 0]);
+    game.quest_log_playback = QuestLogPlayback::new([1, 0, 0, 0]).map(Box::new);
     game.quest_log_field.tint = 1;
     let mut source = FrameBuffer::new(RenderConfig::new(32768, 1), Rgba::BLACK);
     for raw in 0..32768u16 {
@@ -60,7 +60,7 @@ fn quest_log_world_tint_requires_both_owner_and_tint_mode() {
     let mut no_owner = original.clone();
     game.quest_log_tint_world(&mut no_owner);
     assert_eq!(no_owner.data, original.data);
-    game.quest_log_playback = QuestLogPlayback::new([1, 0, 0, 0]);
+    game.quest_log_playback = QuestLogPlayback::new([1, 0, 0, 0]).map(Box::new);
     game.quest_log_field.tint = 0;
     let mut no_tint = original.clone();
     game.quest_log_tint_world(&mut no_tint);

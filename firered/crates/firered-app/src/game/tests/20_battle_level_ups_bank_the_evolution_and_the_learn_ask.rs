@@ -102,7 +102,7 @@
         let mut foes=vec![firered_data::Mon::new(&g.pokedex,"RATTATA",5,&["TACKLE"]),
             firered_data::Mon::new(&g.pokedex,"PIDGEY",5,&["TACKLE"])];
         for mon in &mut foes {mon.hp=1;}
-        g.double_battle=Some(DoubleBattle::new_trainer_shared(&g.pokedex,&g.party,"YOUNG_COUPLE_GIA_JES","GIA & JES",20,foes,&mut g.rng));
+        g.double_battle=Some(Box::new(DoubleBattle::new_trainer_shared(&g.pokedex,&g.party,"YOUNG_COUPLE_GIA_JES","GIA & JES",20,foes,&mut g.rng)));
         let mut input=InputState::default();
         for _ in 0..400 {
             if matches!(g.double_battle.as_ref().unwrap().phase,crate::double_battle::DPhase::Choose {..}) {break;}

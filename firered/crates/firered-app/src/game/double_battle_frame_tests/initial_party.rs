@@ -135,7 +135,7 @@ fn double_enemy_initial_slots_keep_reserves_and_intro_packets_in_original_order(
     let mut g = super::fixture(false, false);
     let enemy = party(&g);
     let before = enemy.clone();
-    g.double_battle = Some(DoubleBattle::new_trainer_shared(
+    g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
         &g.pokedex,
         &g.party,
         "INITIAL_ENEMY",
@@ -143,7 +143,7 @@ fn double_enemy_initial_slots_keep_reserves_and_intro_packets_in_original_order(
         1,
         enemy,
         &mut g.rng,
-    ));
+    )));
     let b = g.double_battle.as_ref().unwrap();
     assert_eq!(
         b.enemy

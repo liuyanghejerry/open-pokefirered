@@ -13,7 +13,7 @@ pub struct BattleExitFade {
 pub(super) enum BattleEvolutionResume {Learn,Wait,TryNext,Return}
 
 pub(super) struct BattleEvolutionReturn {
-    pub(super) battle:crate::battle::Battle,
+    pub(super) battle: Box<crate::battle::Battle>,
     pub(super) resume:BattleEvolutionResume,
 }
 
@@ -127,7 +127,7 @@ impl FireRedGame {
         let big =
             (transition == T::BigPokeball).then(firered_data::battle_transition::BigPokeballState::new);
         if !self.native_field_tasks.poison_active() { self.help.disable(); }
-        self.trainer_intro = Some(TrainerIntro {
+        self.trainer_intro = Some(Box::new(TrainerIntro {
             transition,
             frame: 0,
             trail,
@@ -139,7 +139,7 @@ impl FireRedGame {
             blur,
             big,
             faded: false,
-        });
+        }));
     }
 }
 
