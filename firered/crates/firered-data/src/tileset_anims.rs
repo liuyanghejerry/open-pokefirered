@@ -47,9 +47,10 @@ struct AnimsFile {
     tilesets: BTreeMap<String, TilesetAnims>,
 }
 
+#[derive(Clone)]
 pub struct Anims {
-    tilesets: BTreeMap<String, TilesetAnims>,
-    authored: BTreeMap<String, Vec<u8>>,
+    tilesets: std::sync::Arc<BTreeMap<String, TilesetAnims>>,
+    authored: std::sync::Arc<BTreeMap<String, Vec<u8>>>,
 }
 
 fn authored_frames(doc: &serde_json::Value, native: &BTreeMap<String, TilesetAnims>) -> BTreeMap<String, Vec<u8>> {
@@ -76,11 +77,31 @@ fn authored_frames(doc: &serde_json::Value, native: &BTreeMap<String, TilesetAni
 }
 
 impl Anims {
-    pub fn load() -> Self {
+    pub fn shared() -> &'static Self {
+        static SHARED: std::sync::OnceLock<Anims> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Self::load_fresh)
+    }
+
+    fn load_fresh() -> Self {
         let f: AnimsFile = serde_json::from_str(ANIMS_JSON).expect("tileset_anims parse");
-        let doc=serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library");
-        let authored=authored_frames(&doc,&f.tilesets);
-        Self { tilesets: f.tilesets, authored }
+        let doc = serde_json::from_str(crate::studio_preview_resources::pixel_library())
+            .expect("Studio pixel library");
+        let authored = authored_frames(&doc, &f.tilesets);
+        Self {
+            tilesets: std::sync::Arc::new(f.tilesets),
+            authored: std::sync::Arc::new(authored),
+        }
+    }
+
+    pub fn load() -> Self {
+        #[cfg(feature = "studio-preview")]
+        {
+            return Self::load_fresh();
+        }
+        #[cfg(not(feature = "studio-preview"))]
+        {
+            Self::shared().clone()
+        }
     }
 
     pub fn get(&self, tileset: &str) -> Option<&TilesetAnims> {
@@ -101,8 +122,15 @@ impl Anims {
                 continue;
             }
             let frame = (counter / a.period) as usize % a.frames;
-            let slot=format!("{tileset}/{}",a.name);
-            let (source,base)=self.authored.get(&slot).map(|raw|(raw.as_slice(),0)).unwrap_or((ANIMS_BIN,a.blob_offset));
+            let (source, base) = if self.authored.is_empty() {
+                (ANIMS_BIN, a.blob_offset)
+            } else {
+                let slot = format!("{tileset}/{}", a.name);
+                self.authored
+                    .get(&slot)
+                    .map(|raw| (raw.as_slice(), 0))
+                    .unwrap_or((ANIMS_BIN, a.blob_offset))
+            };
             let start = base + frame * a.frame_bytes;
             let Some(bytes) = source.get(start..start + a.frame_bytes) else {
                 continue;
@@ -131,8 +159,8 @@ mod tests {
             bundles.push(serde_json::json!({"tileset_animations":{format!("{ts}/{}",a.name):"art"},"sprites":[{"id":"art","width":w,"height":h,"frames":frames}]}));
         }}
         let doc=serde_json::json!({"tilesets":bundles});let authored=authored_frames(&doc,&f.tilesets);assert_eq!(authored.len(),8);
-        let engine=Anims{tilesets:f.tilesets,authored};
-        for (ts,spec) in &engine.tilesets {for counter in 0..spec.cycle {
+        let engine=Anims{tilesets:std::sync::Arc::new(f.tilesets),authored:std::sync::Arc::new(authored)};
+        for (ts,spec) in engine.tilesets.iter() {for counter in 0..spec.cycle {
             let mut actual=BTreeMap::new();engine.apply(ts,counter,&mut |tile,pixels|{actual.insert(tile,*pixels);});let mut expected=BTreeMap::new();
             for a in &spec.anims {if counter%a.period!=a.phase{continue}let frame=(counter/a.period)as usize%a.frames;
                 for tile in 0..a.tiles {let pixels=std::array::from_fn(|p|((frame+tile+p%8+p/8)%16)as u8);expected.insert(a.tile_offset+tile,pixels);}
@@ -140,7 +168,7 @@ mod tests {
         }}
         // A bad binding falls back instead of panicking or corrupting native data.
         let bad=serde_json::json!({"tilesets":[{"tileset_animations":{"general/Flower":"art"},"sprites":[{"id":"art","width":16,"height":16,"frames":[[16]]}]}]});assert!(authored_frames(&bad,&engine.tilesets).is_empty());
-        let f:AnimsFile=serde_json::from_str(ANIMS_JSON).unwrap();let plain=Anims{tilesets:f.tilesets,authored:BTreeMap::new()};let mut actual=Vec::new();plain.apply("general",2,&mut|tile,px|actual.push((tile,*px)));let flower=plain.get("general").unwrap().anims.iter().find(|a|a.name=="Flower").unwrap();assert_eq!(&actual[0].1[..],&ANIMS_BIN[flower.blob_offset..flower.blob_offset+64]);
+        let f:AnimsFile=serde_json::from_str(ANIMS_JSON).unwrap();let plain=Anims{tilesets:std::sync::Arc::new(f.tilesets),authored:std::sync::Arc::new(BTreeMap::new())};let mut actual=Vec::new();plain.apply("general",2,&mut|tile,px|actual.push((tile,*px)));let flower=plain.get("general").unwrap().anims.iter().find(|a|a.name=="Flower").unwrap();assert_eq!(&actual[0].1[..],&ANIMS_BIN[flower.blob_offset..flower.blob_offset+64]);
     }
 
     #[test]

@@ -15,33 +15,21 @@ impl FireRedGame {
         let (px, py) = self.actor.tile();
         let positions=self.object_collision_samples();
         for i in 0..self.npcs.len() {
-            let npc=&mut self.npcs[i];
-            let Some(tid) = npc.trainer_id.clone() else { npc.sight_contact=false;continue };
-            if !npc.active || npc.hidden {
-                npc.sight_contact=false;
-                continue; // off the field: nothing to see with
+            let npc = &mut self.npcs[i];
+            if !npc.active || npc.hidden || npc.trainer_id.is_none() {
+                npc.sight_contact = false;
+                continue;
             }
             if npc.trainer_type != "TRAINER_TYPE_NORMAL" || npc.sight == 0 {
-                npc.sight_contact=false;continue;
+                npc.sight_contact = false;
+                continue;
             }
-            if self.defeated_trainers.contains(&tid) {
-                npc.sight_contact=false;
-                // A beaten trainer never makes eye contact again — the VS
-                // SEEKER's rematches are **talk-only** on the cartridge.
-                // `CheckTrainer` (src/trainer_see.c:105-116) opens with
-                // `if (GetTrainerFlagFromScriptPointer(script)) return FALSE;`
-                // — the trainer's own defeated flag
-                // (`battle_setup.c:845,883`) — so a marked trainer does not
-                // re-challenge on sight either; `trainerbattle_rematch`, which
-                // the talk path runs, is the only door (`GetRematchTrainerId`,
-                // battle_setup.c:816-822).
-                //
-                // M1067: this used to let a `rematch_ready` trainer re-challenge
-                // on sight, which fights the **base** row (the object's own
-                // `trainer_id`) and eats the mark — and it made Route 13's
-                // BEAUTY SHEILA unfarmable besides: her tile splits the map's
-                // own two halves, so the walk to the next talk has to cross her
-                // three-tile sight line whatever side it comes from.
+            if self
+                .defeated_trainers
+                .iter()
+                .any(|t| Some(t.as_str()) == npc.trainer_id.as_deref())
+            {
+                npc.sight_contact = false;
                 continue;
             }
             if self.party.iter().filter(|m| m.hp > 0 && !m.is_egg).count() < 2 {
@@ -67,6 +55,7 @@ impl FireRedGame {
             let clear=self.trainer_sight_path_clear(i,k as u8);
             if !clear {self.npcs[i].sight_contact=false;}
             if clear && !self.npcs[i].sight_contact {
+                let tid = self.npcs[i].trainer_id.clone().unwrap();
                 // The trainer walks to the tile adjacent to the player.
                 return Some((i, tid, (k - 1) as u32));
             }

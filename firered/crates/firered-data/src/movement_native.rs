@@ -71,7 +71,7 @@ struct Raw {
 /// bytes are errors rather than silently removed from the pointer stream.
 pub fn sequence(map:&str,label:&str)->Result<Option<Vec<Action>>,String> {
     static RAW:std::sync::OnceLock<Raw>=std::sync::OnceLock::new();
-    let raw=RAW.get_or_init(||serde_json::from_str(include_str!("../../../assets/movements.json"))
+    let raw=RAW.get_or_init(||serde_json::from_str(crate::movement::MOVEMENTS_JSON)
         .expect("original movement scripts parse"));
     raw.maps.get(map).and_then(|m|m.get(label)).or_else(||raw.common.get(label))
         .map(|names|names.iter().map(|name|Action::parse(name)).collect()).transpose()

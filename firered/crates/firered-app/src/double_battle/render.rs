@@ -515,20 +515,16 @@ impl DoubleBattle {
             } else {
                 (16, 72, 16, 32, 48)
             };
-            let label = if is_foe {
-                firered_data::unown::display_suffix(&mon.species, mon.personality)
-                    .map(|suffix| format!("{}{suffix}", mon.display_name()))
-                    .unwrap_or_else(|| mon.display_name().to_string())
+            let label: std::borrow::Cow<'_, str> = if is_foe {
+                match firered_data::unown::display_suffix(&mon.species, mon.personality) {
+                    Some(suffix) => std::borrow::Cow::Owned(format!("{}{suffix}", mon.display_name())),
+                    None => std::borrow::Cow::Borrowed(mon.display_name()),
+                }
             } else {
-                mon.display_name().to_string()
+                std::borrow::Cow::Borrowed(mon.display_name())
             };
             crate::battle::draw_text_small(fb, ox + nick_x, oy + 3, &label, ink, shadow);
             if let Some(code) = crate::battle::gender_symbol(mon) {
-                // `UpdateNickInHealthbox` appends the gender character to the
-                // nickname run before pasting it (battle_interface.c:1518-1529
-                // for the CHAR_MALE/CHAR_FEMALE branch, drawn by both the
-                // player's :1536 and the foe's :1546 call), so the symbol sits
-                // one small-font advance past the name.
                 let w = firered_data::SmallFont::text_width(&label);
                 crate::battle::draw_glyph_small(
                     fb,
@@ -539,7 +535,13 @@ impl DoubleBattle {
                     shadow,
                 );
             }
-            let lv = mon.level.to_string();
+            let mut lv_buf = [0u8; 8];
+            let lv_len = {
+                let mut c = std::io::Cursor::new(&mut lv_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{}", mon.level));
+                c.position() as usize
+            };
+            let lv = std::str::from_utf8(&lv_buf[..lv_len]).unwrap_or("");
             let lv_x = ox + lv_field_x + 5 * (3 - lv.len() as i32);
             crate::battle::draw_glyph_small(
                 fb,
@@ -549,7 +551,7 @@ impl DoubleBattle {
                 ink,
                 shadow,
             );
-            crate::battle::draw_text_small(fb, lv_x + 8, oy + 3, &lv, ink, shadow);
+            crate::battle::draw_text_small(fb, lv_x + 8, oy + 3, lv, ink, shadow);
             if let Some(status) = &status {
                 crate::battle::draw_status_badge_faded(fb, ox + stat_x, oy + 16, status,mix);
             }
@@ -909,6 +911,20 @@ impl DoubleBattle {
         // panel only needs the battle's own line. Its text prints at (10,122)
         // like a single battle's (sBattleTextColors[B_WIN_MSG]).
         let frame = firered_data::battle_bg::textbox_frame();
+        if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+            let stride = fb.width as usize * 4;
+            for py in 112..SCREEN_H as usize {
+                let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
+                let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
+                for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
+                    if src[3] == 0 {
+                        continue;
+                    }
+                    dst.copy_from_slice(&[src[0], src[1], src[2], 255]);
+                }
+            }
+            return;
+        }
         for py in 0..SCREEN_H as usize {
             for px in 0..SCREEN_W as usize {
                 let i = (py * SCREEN_W as usize + px) * 4;
@@ -1044,11 +1060,7 @@ impl DoubleBattle {
             crate::battle::draw_battle_bag_with_catalog(fb, &self.bag, state, self.player_female, self.studio_items.as_deref().unwrap_or_else(||firered_data::ItemDb::shared()));
             return;
         }
-        for y in 0..SCREEN_H {
-            for x in 0..SCREEN_W {
-                fb.set_pixel(x as u32, y as u32, Rgba::BLACK);
-            }
-        }
+        fb.clear(Rgba::BLACK);
         self.draw_field(fb);
         self.draw_message_frame(fb);
         match self.phase {

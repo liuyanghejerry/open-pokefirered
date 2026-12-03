@@ -27,8 +27,8 @@ use super::*;
                 if anim.script_fade().is_some_and(|f| f.battler_coeff(position)==16) {break;}
             }
             assert_eq!(anim.script_fade().unwrap().battler_coeff(position),16);
-            b.active_animation = Some(DoubleMoveAnimation {page:0,anim,positions:[(position+1)%4,position],
-                actors:(b.player.clone(),b.enemy.clone())});
+            b.active_animation = Some(Box::new(DoubleMoveAnimation {page:0,anim,positions:[(position+1)%4,position],
+                actors:(b.player.clone(),b.enemy.clone())}));
             let tinted = render(&b);
             let (side,slot)=battler_at(position);
             let species=&b.battler(side,slot).mon.species;
@@ -70,7 +70,7 @@ use super::*;
         let mut anim = MoveAnim::new(db,"TEST",true,false,0).unwrap();
         let species = std::array::from_fn(|i| { let (side,slot)=battler_at(i); b.battler(side,slot).mon.species.clone() });
         anim.configure_doubles(0,3,species).unwrap();
-        b.active_animation = Some(DoubleMoveAnimation { page:0,anim,positions:[0,3],actors:(b.player.clone(),b.enemy.clone()) });
+        b.active_animation = Some(Box::new(DoubleMoveAnimation { page:0,anim,positions:[0,3],actors:(b.player.clone(),b.enemy.clone()) }));
         let img = firered_data::BattleTerrain::from_id(b.terrain).image().unwrap();
         let mut shifted = false;
         let mut changed = false;

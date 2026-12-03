@@ -77,7 +77,7 @@ pub fn circle() -> (u32,u32,&'static [u8]) {
             pixels.extend_from_slice(&atlas[i..i+4]);
         }}pixels
     }));
-    (160,160,legacy.as_deref().unwrap_or(include_bytes!("../../../assets/credits_circle.bin")))
+    (160,160,legacy.as_deref().unwrap_or_else(|| crate::packed_rgba::CREDITS_CIRCLE_PACKED.as_static_slice()))
 }
 
 /// Editable presentation sequence; staff content remains in credits.json.
@@ -159,44 +159,23 @@ pub fn grounds() -> &'static Vec<CreditsGround> {
     static TABLE: OnceLock<Vec<CreditsGround>> = OnceLock::new();
     TABLE.get_or_init(|| {
         vec![
-            CreditsGround { name: "ground_city", w: 64, h: 256, pixels: authored("credits_ground_city").unwrap_or(include_bytes!("../../../assets/credits_ground_city.bin")) },
-            CreditsGround { name: "ground_dirt", w: 64, h: 256, pixels: authored("credits_ground_dirt").unwrap_or(include_bytes!("../../../assets/credits_ground_dirt.bin")) },
-            CreditsGround { name: "ground_grass", w: 64, h: 256, pixels: authored("credits_ground_grass").unwrap_or(include_bytes!("../../../assets/credits_ground_grass.bin")) },
+            CreditsGround { name: "ground_city", w: 64, h: 256, pixels: authored("credits_ground_city").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[0].as_static_slice()) },
+            CreditsGround { name: "ground_dirt", w: 64, h: 256, pixels: authored("credits_ground_dirt").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[1].as_static_slice()) },
+            CreditsGround { name: "ground_grass", w: 64, h: 256, pixels: authored("credits_ground_grass").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[2].as_static_slice()) },
         ]
     })
 }
 
-const SCENES_BIN: &[u8] = include_bytes!("../../../assets/credits_scenes.bin");
-
-/// Credits scene sprites (graphics/credits/*.png): the mon/player/
-/// pokeball art composited over the scrolling grounds during the staff
-/// roll (decomp CreditsScenes), keyed by the decomp file stem
-/// ("charizard_1", "pokeball", ...).
 pub fn scene_sprite(name: &str) -> Option<(u32, u32, &'static [u8])> {
-    static SCENES: OnceLock<std::collections::BTreeMap<String, (u32, u32, usize)>> =
-        OnceLock::new();
-    let scenes = SCENES.get_or_init(|| {
-        let index: std::collections::BTreeMap<String, serde_json::Value> = serde_json::from_str(
-            include_str!("../../../assets/credits_scenes.json"),
-        )
-        .expect("credits scenes parse");
-        index
-            .iter()
-            .map(|(name, entry)| {
-                (
-                    name.clone(),
-                    (
-                        entry["w"].as_u64().unwrap_or(0) as u32,
-                        entry["h"].as_u64().unwrap_or(0) as u32,
-                        entry["off"].as_u64().unwrap_or(0) as usize,
-                    ),
-                )
-            })
-            .collect()
-    });
-    let (w, h, off) = scenes.get(name)?;
-    let end = off + (w * h) as usize * 4;
-    Some((*w, *h, authored(&format!("credits_scene_{name}")).unwrap_or(&SCENES_BIN[*off..end])))
+    let &(n, w, h, ref packed) = crate::packed_rgba::CREDITS_SCENES_PACKED
+        .iter()
+        .find(|(scene_name, ..)| *scene_name == name)?;
+    let _ = n;
+    Some((
+        w,
+        h,
+        authored(&format!("credits_scene_{name}")).unwrap_or_else(|| packed.as_static_slice()),
+    ))
 }
 
 #[cfg(test)]

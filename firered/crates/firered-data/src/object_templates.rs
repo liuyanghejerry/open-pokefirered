@@ -60,11 +60,16 @@ impl Template {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ObjectTemplates([Template; TEMPLATE_COUNT]);
+pub struct ObjectTemplates(Box<[Template; TEMPLATE_COUNT]>);
 
 impl Default for ObjectTemplates {
     fn default() -> Self {
-        Self([Template::default(); TEMPLATE_COUNT])
+        Self(
+            vec![Template::default(); TEMPLATE_COUNT]
+                .into_boxed_slice()
+                .try_into()
+                .unwrap_or_else(|_| unreachable!()),
+        )
     }
 }
 
@@ -73,13 +78,21 @@ impl ObjectTemplates {
         if bytes.len() != BLOCK_SIZE {
             return Err("object templates must occupy 0x600 bytes");
         }
-        Ok(Self(std::array::from_fn(|i| {
-            Template::from_bytes(
-                bytes[i * TEMPLATE_SIZE..(i + 1) * TEMPLATE_SIZE]
-                    .try_into()
-                    .unwrap(),
-            )
-        })))
+        let slots: Vec<Template> = (0..TEMPLATE_COUNT)
+            .map(|i| {
+                Template::from_bytes(
+                    bytes[i * TEMPLATE_SIZE..(i + 1) * TEMPLATE_SIZE]
+                        .try_into()
+                        .unwrap(),
+                )
+            })
+            .collect();
+        Ok(Self(
+            slots
+                .into_boxed_slice()
+                .try_into()
+                .unwrap_or_else(|_| unreachable!()),
+        ))
     }
     pub fn bytes(&self) -> [u8; BLOCK_SIZE] {
         let mut bytes = [0; BLOCK_SIZE];

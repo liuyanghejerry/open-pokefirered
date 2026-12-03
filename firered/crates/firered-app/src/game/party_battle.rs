@@ -31,11 +31,11 @@ mod tests {
         g.party[0].status = Some(firered_data::battle::StatusCondition::Poison);
         g.party[1].moves[0].1 = 1;
         g.party[3].held_item = Some("LEFTOVERS".into());
-        g.party[2].mail = Some(firered_data::pokedex::MonMail {
-            words: vec!["HELLO".into(), "POKéMON".into()],
-            native_word_hints: Some([Some(0), Some(1), None, None, None, None, None, None, None]),
-            author: Some("FOREIGN".into()),
-        });
+        g.party[2].mail = Some(firered_data::pokedex::MonMail::from_parts(
+            vec!["HELLO".into(), "POKéMON".into()],
+            Some([Some(0), Some(1), None, None, None, None, None, None, None]),
+            Some("FOREIGN".into()),
+        ));
         g.party[4].is_egg = true;
         g.party[5].hp = 0;
         g

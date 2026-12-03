@@ -40,7 +40,7 @@ fn animation_visibility_and_rotation_render_each_of_the_four_positions() {
             let mut anim = MoveAnim::new(db,"TEST",true,position%2==0,0).unwrap();
             let species = std::array::from_fn(|i| { let (side,slot)=battler_at(i); b.battler(side,slot).mon.species.clone() });
             anim.configure_doubles(0,position,species).unwrap();
-            b.active_animation = Some(DoubleMoveAnimation { page:0,anim,positions:[0,position],actors:(b.player.clone(),b.enemy.clone()) });
+            b.active_animation = Some(Box::new(DoubleMoveAnimation { page:0,anim,positions:[0,position],actors:(b.player.clone(),b.enemy.clone()) }));
             let mut saw_effect = false;
             let mut saw_pixels = false;
             for _ in 0..100 {

@@ -8,40 +8,22 @@
 //! [`line`] drops the `$`, which is what the port's printer wants — the same
 //! convention `story_text::Branch::line` uses for its hand-picked rows.
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+include!(concat!(env!("OUT_DIR"), "/static_text_lines.rs"));
 
-const LINES_JSON: &str = include_str!("../../../assets/text/lines.json");
-
-#[derive(serde::Deserialize)]
-struct Raw {
-    #[serde(default)]
-    lines: HashMap<String, String>,
-    #[serde(default)]
-    braille: HashMap<String, String>,
-}
-
-struct Tables {
-    lines: HashMap<String, &'static str>,
-    braille: HashMap<String, &'static str>,
-}
-
-fn tables() -> &'static Tables {
-    static TABLES: OnceLock<Tables> = OnceLock::new();
-    TABLES.get_or_init(|| {
-        let raw: Raw = serde_json::from_str(LINES_JSON).expect("text lines parse");
-        let leak = |m: HashMap<String, String>| -> HashMap<String, &'static str> {
-            m.into_iter()
-                .map(|(k, v)| (k, &*Box::leak(v.into_boxed_str())))
-                .collect()
-        };
-        Tables { lines: leak(raw.lines), braille: leak(raw.braille) }
-    })
+#[inline]
+fn lookup(table: &'static [(u32, u32, u32, u32)], label: &str) -> Option<&'static str> {
+    let idx = table
+        .binary_search_by_key(&label, |&(ko, kl, _, _)| {
+            &TEXT_LINES_BLOB[ko as usize..(ko + kl) as usize]
+        })
+        .ok()?;
+    let &(_, _, vo, vl) = &table[idx];
+    Some(&TEXT_LINES_BLOB[vo as usize..(vo + vl) as usize])
 }
 
 /// The label's text exactly as the decomp writes it, `$` terminator included.
 pub fn get(label: &str) -> Option<&'static str> {
-    tables().lines.get(label).copied()
+    lookup(STATIC_LINES, label)
 }
 
 /// The label's text with the `$` terminator dropped (the port's printer wants
@@ -52,17 +34,17 @@ pub fn line(label: &str) -> Option<&'static str> {
 
 /// A braille slab's glyph codes (`data/text/braille.inc`; not printable text).
 pub fn braille(label: &str) -> Option<&'static str> {
-    tables().braille.get(label).copied()
+    lookup(STATIC_BRAILLE, label)
 }
 
 /// How many labels the table holds (audit/coverage numbers).
 pub fn len() -> usize {
-    tables().lines.len()
+    STATIC_LINES.len()
 }
 
 /// How many braille labels the table holds.
 pub fn braille_len() -> usize {
-    tables().braille.len()
+    STATIC_BRAILLE.len()
 }
 
 #[cfg(test)]

@@ -8,8 +8,6 @@
 use crate::Pokedex;
 use std::collections::BTreeMap;
 
-const ICONS_BIN: &[u8] = include_bytes!("../../../assets/pokemon_icons.bin");
-
 /// Icon width/height in pixels (decomp party menu icon).
 pub const ICON_W: usize = 32;
 pub const ICON_H: usize = 32;
@@ -19,25 +17,8 @@ pub const ICON_BYTES: usize = ICON_W * ICON_H * 4;
 /// laid out back to back.
 pub const ICON_STRIDE: usize = ICON_BYTES * 2;
 
-/// The egg's own icon (`graphics/pokemon/egg/icon.png`, the
-/// `gMonIconTable[SPECIES_EGG]` entry), two 32x32 frames like every other
-/// icon.  The egg carries no national dex number, so it is not part of the
-/// species-ordered sheet — and the ROM prints it for every unhatched mon
-/// (`MON_DATA_SPECIES_OR_EGG` hands the storage system `SPECIES_EGG`, M887).
 const EGG_ICON_BIN: &[u8] = include_bytes!("../../../assets/egg_icon.bin");
-
-/// Unown form icons: 28 letter variants (a..z, `!`, `?`) from the
-/// decomp's graphics/pokemon/unown/<letter>/icon.png top frame. Letter
-/// index matches crate::unown::letter_glyph (a=0 .. z=25, 26=`!`, 27=`?`).
-const UNOWN_ICONS_BIN: &[u8] = include_bytes!("../../../assets/unown_icons.bin");
-const UNOWN_ICONS_FRAME1: &[u8] = include_bytes!("../../../assets/unown_icons_frame1.bin");
 const DEOXYS_ICON_ATTACK: &[u8] = include_bytes!("../../../assets/deoxys_icon_attack.bin");
-/// Unown battle front sprites (graphics/pokemon/unown/<letter>/front.png,
-/// 64×64 RGBA × 28 letters).
-const UNOWN_FRONTS_BIN: &[u8] = include_bytes!("../../../assets/unown_fronts.bin");
-/// Battle front sprites: 386 species × 64×64 RGBA (top frame of
-/// graphics/pokemon/<species>/front.png), indexed by lowercase species.
-const BATTLE_FRONTS_BIN: &[u8] = include_bytes!("../../../assets/battle_fronts.bin");
 const BATTLE_FRONTS_INDEX: &str = include_str!("../../../assets/battle_fronts.json");
 /// Front sprite side in pixels.
 pub const FRONT_W: usize = 64;
@@ -45,13 +26,7 @@ pub const FRONT_H: usize = 64;
 /// RGBA bytes per front sprite.
 pub const FRONT_BYTES: usize = FRONT_W * FRONT_H * 4;
 
-/// Player-back battle sprites: 384 species × 64×64 RGBA (back.png; the
-/// egg/ghost specials have no back). Extracted by
-/// tools/firered-asset-converter/extract_backs.py (M350).
-const BACKS_BIN: &[u8] = include_bytes!("../../../assets/battle_backs.bin");
 const BACKS_INDEX: &str = include_str!("../../../assets/battle_backs.json");
-/// 64×64 RGBA × 28 letter forms.
-const UNOWN_BACKS_BIN: &[u8] = include_bytes!("../../../assets/unown_backs.bin");
 
 const SPINDA_INDICES: &[u8; 4096] = include_bytes!("../../../assets/spinda_front_indices.bin");
 const SPINDA_PALETTE: &[u8; 64] = include_bytes!("../../../assets/spinda_palette.bin");
@@ -80,30 +55,38 @@ fn spinda_front(mut personality: u32) -> Vec<u8> {
     indices.iter().flat_map(|index| SPINDA_PALETTE[*index as usize*4..*index as usize*4+4].iter().copied()).collect()
 }
 
+pub(crate) struct IconOffsets {
+    pub(crate) icon: std::collections::HashMap<String, usize>,
+    pub(crate) front: std::collections::HashMap<String, usize>,
+    pub(crate) back: std::collections::HashMap<String, usize>,
+}
+
 pub struct IconDb {
     preview: Option<std::sync::Arc<crate::studio_graphics::PreviewSprites>>,
     sources: BTreeMap<String,String>,
-    offsets: std::sync::Arc<BTreeMap<String, usize>>,
+    offsets: std::sync::Arc<IconOffsets>,
 }
 
 impl IconDb {
-    fn build_offsets(dex: &Pokedex) -> std::sync::Arc<BTreeMap<String, usize>> {
-        let mut offsets = BTreeMap::new();
+    fn build_offsets(dex: &Pokedex) -> std::sync::Arc<IconOffsets> {
+        let mut icon = std::collections::HashMap::with_capacity(512);
         for (i, name) in dex.species_names_iter().enumerate() {
-            offsets.insert(name.to_owned(), i * ICON_STRIDE);
+            icon.insert(name.to_owned(), i * ICON_STRIDE);
         }
-        // Battle front offsets: the extractor keys sheets by lowercase
-        // species dir name.
         let index: BTreeMap<String, usize> = serde_json::from_str(BATTLE_FRONTS_INDEX)
             .expect("fronts index parse");
-        for (dir, off) in &index {
-            offsets.insert(format!("FRONT:{}", dir), *off);
+        let mut front = std::collections::HashMap::with_capacity(index.len());
+        for (dir, off) in index {
+            front.insert(dir.to_ascii_uppercase(), off);
         }
-        let backs: BTreeMap<String, usize> =
+        let backs_raw: BTreeMap<String, usize> =
             serde_json::from_str(BACKS_INDEX).expect("backs index parse");
-        for (dir, off) in &backs {
-            offsets.insert(format!("BACK:{}", dir), *off);
+        let mut back = std::collections::HashMap::with_capacity(backs_raw.len());
+        for (dir, off) in backs_raw {
+            back.insert(dir.to_ascii_uppercase(), off);
         }
+        #[cfg_attr(not(feature = "studio-preview"), allow(unused_mut))]
+        let mut offsets = IconOffsets { icon, front, back };
         #[cfg(feature="studio-preview")]
         crate::studio_preview_resources::apply_icon_templates(&mut offsets);
         std::sync::Arc::new(offsets)
@@ -112,7 +95,7 @@ impl IconDb {
     pub fn load(dex: &Pokedex) -> Self {
         #[cfg(not(feature = "studio-preview"))]
         if dex.shares_default_species() {
-            static DEFAULT_OFFSETS: std::sync::OnceLock<std::sync::Arc<BTreeMap<String, usize>>> =
+            static DEFAULT_OFFSETS: std::sync::OnceLock<std::sync::Arc<IconOffsets>> =
                 std::sync::OnceLock::new();
             let offsets = DEFAULT_OFFSETS
                 .get_or_init(|| Self::build_offsets(dex))
@@ -179,8 +162,9 @@ impl IconDb {
         if species == "EGG" {
             return Self::egg_icon_sheet().get(frame * ICON_BYTES..(frame + 1) * ICON_BYTES);
         }
-        let off = *self.offsets.get(species)?;
-        ICONS_BIN.get(off + frame * ICON_BYTES..off + frame * ICON_BYTES + ICON_BYTES)
+        let off = *self.offsets.icon.get(species)?;
+        let slot = (off / ICON_BYTES) + frame;
+        crate::packed_rgba::POKEMON_ICON_FRAMES.get(slot).map(|p| p.as_slice())
     }
 
         /// RGBA pixels for the Unown letter form (a=0 .. ?=27).
@@ -189,9 +173,12 @@ impl IconDb {
     }
 
     pub fn unown_icon_frame(letter: u8, frame: usize) -> Option<&'static [u8]> {
-        let off = letter as usize * ICON_BYTES;
-        let sheet = if frame == 0 { UNOWN_ICONS_BIN } else { UNOWN_ICONS_FRAME1 };
-        sheet.get(off..off + ICON_BYTES)
+        let sheet = if frame == 0 {
+            &crate::packed_rgba::UNOWN_ICON_F0_SPRITES[..]
+        } else {
+            &crate::packed_rgba::UNOWN_ICON_F1_SPRITES[..]
+        };
+        sheet.get(letter as usize).map(|p| p.as_static_slice())
     }
 
     /// 64×64 battle front sprite RGBA pixels for a species (M339:
@@ -207,15 +194,19 @@ impl IconDb {
         if species == "UNOWN" {
             return None;
         }
-        let sp = species.to_lowercase();
-        let off = *self.offsets.get(&format!("FRONT:{}", sp))?;
-        BATTLE_FRONTS_BIN.get(off..off + FRONT_BYTES)
+        let off = match self.offsets.front.get(species) {
+            Some(&off) => off,
+            None if species.bytes().any(|b| b.is_ascii_lowercase()) => {
+                *self.offsets.front.get(&species.to_ascii_uppercase())?
+            }
+            None => return None,
+        };
+        crate::packed_rgba::BATTLE_FRONT_SPRITES.get(off / FRONT_BYTES).map(|p| p.as_slice())
     }
 
     /// 64×64 battle front sprite RGBA pixels for the Unown letter form.
     pub fn unown_front(letter: u8) -> Option<&'static [u8]> {
-        let off = letter as usize * FRONT_BYTES;
-        UNOWN_FRONTS_BIN.get(off..off + FRONT_BYTES)
+        crate::packed_rgba::UNOWN_FRONT_SPRITES.get(letter as usize).map(|p| p.as_static_slice())
     }
 
     /// 64×64 player-back battle sprite RGBA pixels for a species (M350:
@@ -230,15 +221,19 @@ impl IconDb {
         if species == "UNOWN" {
             return None;
         }
-        let sp = species.to_lowercase();
-        let off = *self.offsets.get(&format!("BACK:{}", sp))?;
-        BACKS_BIN.get(off..off + FRONT_BYTES)
+        let off = match self.offsets.back.get(species) {
+            Some(&off) => off,
+            None if species.bytes().any(|b| b.is_ascii_lowercase()) => {
+                *self.offsets.back.get(&species.to_ascii_uppercase())?
+            }
+            None => return None,
+        };
+        crate::packed_rgba::BATTLE_BACK_SPRITES.get(off / FRONT_BYTES).map(|p| p.as_slice())
     }
 
     /// 64×64 player-back sprite for the Unown letter form.
     pub fn unown_back(letter: u8) -> Option<&'static [u8]> {
-        let off = letter as usize * FRONT_BYTES;
-        UNOWN_BACKS_BIN.get(off..off + FRONT_BYTES)
+        crate::packed_rgba::UNOWN_BACK_SPRITES.get(letter as usize).map(|p| p.as_static_slice())
     }
 
     /// Form-aware front with owned Spinda spots and instance-owned Studio art.

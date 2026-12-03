@@ -34,21 +34,6 @@ pub const ART_SLOTS: [&str; 12] = [
     "mail_tropic", "mail_dream", "mail_fab", "mail_retro",
 ];
 
-const ART: [&[u8]; 12] = [
-    include_bytes!("../../../assets/mail/orange.bin"),
-    include_bytes!("../../../assets/mail/harbor.bin"),
-    include_bytes!("../../../assets/mail/glitter.bin"),
-    include_bytes!("../../../assets/mail/mech.bin"),
-    include_bytes!("../../../assets/mail/wood.bin"),
-    include_bytes!("../../../assets/mail/wave.bin"),
-    include_bytes!("../../../assets/mail/bead.bin"),
-    include_bytes!("../../../assets/mail/shadow.bin"),
-    include_bytes!("../../../assets/mail/tropic.bin"),
-    include_bytes!("../../../assets/mail/dream.bin"),
-    include_bytes!("../../../assets/mail/fab.bin"),
-    include_bytes!("../../../assets/mail/retro.bin"),
-];
-
 const PATTERN: &[u8] = include_bytes!("../../../assets/mail/pattern.bin");
 
 /// `ITEM_TO_MAIL`: the stationery index of a MAIL item, or None.
@@ -60,7 +45,10 @@ pub fn index_of(item: &str) -> Option<usize> {
 /// ROM's border band, which the backdrop shows through (the port draws the
 /// pattern underneath, see [`pattern`]).
 pub fn art(item: &str) -> Option<&'static [u8]> {
-    index_of(item).map(|i| crate::studio_screen_art::layer(ART_SLOTS[i]).unwrap_or(ART[i]))
+    index_of(item).map(|i| {
+        crate::studio_screen_art::layer(ART_SLOTS[i])
+            .unwrap_or_else(|| crate::packed_rgba::MAIL_ART_PACKED[i].as_static_slice())
+    })
 }
 
 /// The backdrop: `sBgTemplates` fills BG2 with the art sheet's tile 1

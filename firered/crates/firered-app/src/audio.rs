@@ -25,11 +25,138 @@ use firered_data::sfx;
 /// How loud the mix can get (`volume` 0..127, the song's own `VOL` scale).
 const MASTER: f32 = 0.55;
 
-#[derive(Debug,Clone)]
-enum VoiceSamples { Static(&'static [i16]), Owned(Arc<[i16]>) }
-impl std::ops::Deref for VoiceSamples {
-    type Target=[i16];
-    fn deref(&self)->&[i16]{match self{Self::Static(v)=>v,Self::Owned(v)=>v}}
+fn decode_bfp_lane_block(payload: &[u8], block_offset: usize) -> [i16; 16] {
+    let mut out = [0i16; 16];
+    if block_offset >= payload.len() {
+        return out;
+    }
+    let e = (payload[block_offset] & 0x0F) as i32;
+    let mut pos = block_offset + 1;
+    let mut idx = 0usize;
+    let mut pending: u32 = 0;
+    let mut bits = 0usize;
+    while idx < 16 && pos < payload.len() {
+        pending = (pending << 8) | payload[pos] as u32;
+        pos += 1;
+        bits += 8;
+        while bits >= 6 && idx < 16 {
+            bits -= 6;
+            let raw = (pending >> bits) & 0x3F;
+            let mut q = raw as i32;
+            if q > 31 {
+                q -= 64;
+            }
+            out[idx] = (q << e).clamp(-32768, 32767) as i16;
+            idx += 1;
+        }
+    }
+    out
+}
+
+#[derive(Debug, Clone)]
+enum VoiceSamples {
+    Pcm16Le(&'static [u8]),
+    Pcm8U(&'static [u8]),
+    Bfp6 {
+        payload: &'static [u8],
+        frames: usize,
+        channels: u8,
+        cached_block: u32,
+        cache: [[i16; 2]; 17],
+    },
+    Owned(Arc<[i16]>),
+}
+
+impl VoiceSamples {
+    fn from_static_wav(pcm: &'static [u8]) -> Option<Self> {
+        let parsed = firered_data::sfx::parse_wav(pcm);
+        let (bits, payload) = match &parsed {
+            Some(w) => (w.bits, w.pcm),
+            None => (16, pcm),
+        };
+        if bits == 6 {
+            let w = parsed?;
+            let channels = w.channels.clamp(1, 2) as u8;
+            let frames = w.samples as usize;
+            return Some(Self::Bfp6 {
+                payload,
+                frames,
+                channels,
+                cached_block: u32::MAX,
+                cache: [[0; 2]; 17],
+            });
+        }
+        if bits == 8 {
+            return Some(Self::Pcm8U(payload));
+        }
+        if payload.len() % 2 != 0 {
+            return None;
+        }
+        Some(Self::Pcm16Le(payload))
+    }
+
+    #[inline]
+    fn sample_len(&self) -> usize {
+        match self {
+            Self::Pcm16Le(bytes) => bytes.len() / 2,
+            Self::Pcm8U(bytes) => bytes.len(),
+            Self::Bfp6 {
+                frames, channels, ..
+            } => *frames * (*channels as usize),
+            Self::Owned(v) => v.len(),
+        }
+    }
+
+    #[inline]
+    fn sample_at(&mut self, i: usize) -> Option<i16> {
+        match self {
+            Self::Pcm16Le(bytes) => {
+                let b = bytes.get(i * 2..i * 2 + 2)?;
+                Some(i16::from_le_bytes([b[0], b[1]]))
+            }
+            Self::Pcm8U(bytes) => {
+                let &b = bytes.get(i)?;
+                Some(((b as i16) - 128) << 8)
+            }
+            Self::Bfp6 {
+                payload,
+                frames,
+                channels,
+                cached_block,
+                cache,
+            } => {
+                let ch = (*channels).max(1) as usize;
+                let frame_idx = i / ch;
+                if frame_idx >= *frames {
+                    return None;
+                }
+                let lane = (i % ch).min(1);
+                if *cached_block != u32::MAX {
+                    let start_frame = (*cached_block as usize) * 16;
+                    if frame_idx >= start_frame && frame_idx <= start_frame + 16 {
+                        return Some(cache[frame_idx - start_frame][lane]);
+                    }
+                }
+                let b = frame_idx / 16;
+                *cache = [[0; 2]; 17];
+                for c in 0..ch.min(2) {
+                    let decoded = decode_bfp_lane_block(payload, (b * ch + c) * 13);
+                    for s in 0..16 {
+                        if b * 16 + s < *frames {
+                            cache[s][c] = decoded[s];
+                        }
+                    }
+                    if (b + 1) * 16 < *frames {
+                        let next_decoded = decode_bfp_lane_block(payload, ((b + 1) * ch + c) * 13);
+                        cache[16][c] = next_decoded[0];
+                    }
+                }
+                *cached_block = b as u32;
+                Some(cache[frame_idx - b * 16][lane])
+            }
+            Self::Owned(v) => v.get(i).copied(),
+        }
+    }
 }
 
 /// One sounding SE: the decoded PCM, a read cursor and its gains.
@@ -136,19 +263,26 @@ impl Voice {
         )
     }
     /// Linear-interpolated stereo frame `(left, right)`.
-    fn frame(&self) -> (f32, f32) {
+    fn frame(&mut self) -> (f32, f32) {
         let ch = self.channels.max(1) as usize;
+        let len = self.samples.sample_len();
         let base = self.pos as usize * ch;
-        let read = |i: usize| -> f32 {
-            if i + ch < self.samples.len() {
-                let t = self.pos - self.pos.floor();
-                self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t
+        let t = self.pos - self.pos.floor();
+        let read_sample = |samples: &mut VoiceSamples, i: usize| -> f32 {
+            if i + ch < len {
+                let s0 = samples.sample_at(i).unwrap_or(0) as f32;
+                let s1 = samples.sample_at(i + ch).unwrap_or(0) as f32;
+                s0 * (1.0 - t) + s1 * t
             } else {
-                self.samples.get(i).copied().unwrap_or(0) as f32
+                samples.sample_at(i).unwrap_or(0) as f32
             }
         };
-        let l = read(base) / 32768.0;
-        let r = if ch > 1 { read(base + 1) / 32768.0 } else { l };
+        let l = read_sample(&mut self.samples, base) / 32768.0;
+        let r = if ch > 1 {
+            read_sample(&mut self.samples, base + 1) / 32768.0
+        } else {
+            l
+        };
         (l * self.gain_l, r * self.gain_r)
     }
 
@@ -157,22 +291,29 @@ impl Voice {
     /// identically for all pan values (`-64..=63`), preserving full mono SE/cry
     /// amplitude instead of attenuating hard-panned voices by -6 dB, while still
     /// downmixing 2-channel stereo music via `(L + R) * 0.5`.
-    fn frame_for_output(&self, stereo: bool) -> (f32, f32) {
+    fn frame_for_output(&mut self, stereo: bool) -> (f32, f32) {
         if stereo {
             return self.frame();
         }
         let ch = self.channels.max(1) as usize;
+        let len = self.samples.sample_len();
         let base = self.pos as usize * ch;
-        let read = |i: usize| -> f32 {
-            if i + ch < self.samples.len() {
-                let t = self.pos - self.pos.floor();
-                self.samples[i] as f32 * (1.0 - t) + self.samples[i + ch] as f32 * t
+        let t = self.pos - self.pos.floor();
+        let read_sample = |samples: &mut VoiceSamples, i: usize| -> f32 {
+            if i + ch < len {
+                let s0 = samples.sample_at(i).unwrap_or(0) as f32;
+                let s1 = samples.sample_at(i + ch).unwrap_or(0) as f32;
+                s0 * (1.0 - t) + s1 * t
             } else {
-                self.samples.get(i).copied().unwrap_or(0) as f32
+                samples.sample_at(i).unwrap_or(0) as f32
             }
         };
-        let l = read(base) / 32768.0;
-        let r = if ch > 1 { read(base + 1) / 32768.0 } else { l };
+        let l = read_sample(&mut self.samples, base) / 32768.0;
+        let r = if ch > 1 {
+            read_sample(&mut self.samples, base + 1) / 32768.0
+        } else {
+            l
+        };
         let gain = self.gain_l.max(self.gain_r);
         (l * gain, r * gain)
     }
@@ -304,8 +445,8 @@ impl Mixer {
         reverse: bool,
         cry_envelope: Option<CryEnvelope>,
     ) {
-        let Some(samples) = decode(pcm) else { return };
-        self.play_voice_samples(VoiceSamples::Static(samples),volume,pan,player,device_rate,source_rate,channels,pitch_rate,reverse,cry_envelope);
+        let Some(samples) = VoiceSamples::from_static_wav(pcm) else { return };
+        self.play_voice_samples(samples,volume,pan,player,device_rate,source_rate,channels,pitch_rate,reverse,cry_envelope);
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -315,7 +456,7 @@ impl Mixer {
         // before pushing both tracks. Song-table players still replace here.
         if !is_cry_player(player) { self.voices.retain(|v| v.player != player); }
         let channels = channels.max(1);
-        let frames = samples.len() / channels as usize;
+        let frames = samples.sample_len() / channels as usize;
         self.voices.push(Voice {
             samples,
             pos: if reverse { frames.saturating_sub(1) as f32 } else { 0.0 },
@@ -423,8 +564,8 @@ impl Mixer {
         source_rate: u32,
         duck: bool,
     ) {
-        let Some(samples) = decode(pcm) else { return; };
-        self.play_cry_samples(VoiceSamples::Static(samples), channels_of(pcm), params, pan, semis, device_rate, source_rate, duck);
+        let Some(samples) = VoiceSamples::from_static_wav(pcm) else { return; };
+        self.play_cry_samples(samples, channels_of(pcm), params, pan, semis, device_rate, source_rate, duck);
     }
 
     fn play_cry_view(&mut self, clip: firered_data::cries::CryView<'_>, mode: firered_data::cries::CryMode, pan: i8, device_rate: u32) -> bool {
@@ -726,7 +867,7 @@ impl Mixer {
             let (a, b) = v.frame_for_output(stereo);
             l += a * g;
             r += b * g;
-            let end = v.samples.len() as f32 / v.channels.max(1) as f32;
+            let end = v.samples.sample_len() as f32 / v.channels.max(1) as f32;
             if v.reverse {
                 v.pos -= v.step;
                 if v.pos < 0.0 {
@@ -856,62 +997,37 @@ fn channels_of(pcm: &'static [u8]) -> u16 {
     firered_data::sfx::parse_wav(pcm).map(|w| w.channels).unwrap_or(1)
 }
 
-/// Decode a rendered SE: 16-bit mono PCM out of a `parse_wav`-checked file.
-/// Returns a borrowed `&'static [i16]` view of the WAV's payload (the assets
-/// are `include_bytes!`ed, so the little-endian layout is already what a
-/// `&[i16]` would be on this target — the slice is built once and cached per
-/// asset by the caller through [`decode`]'s leak-free path below).
-pub fn decode(pcm: &'static [u8]) -> Option<&'static [i16]> {
-    // `assets/sfx/*.wav` are little-endian 16-bit mono; on a little-endian
-    // target the payload is bit-identical to `&[i16]`, so align it into a
-    // leaked box once (the asset table is small and process-lifetime).
-    static CACHE: Mutex<Vec<(usize, &'static [i16])>> = Mutex::new(Vec::new());
-    let key = pcm.as_ptr() as usize;
-    if let Ok(cache) = CACHE.lock() {
-        if let Some((_, samples)) = cache.iter().find(|(p, _)| *p == key) {
-            return Some(*samples);
-        }
-    }
-    // Only the `data` chunk is audio: at 8-bit the RIFF header would
-    // otherwise be decoded as 44 samples of noise, at 16-bit as 22.
+/// Decode a WAV/PCM asset into owned 16-bit interleaved samples without leaking
+/// into process-global memory (the live [`Mixer`] streams directly from
+/// `&'static [u8]` via [`VoiceSamples`] with zero heap allocations).
+pub fn decode(pcm: &'static [u8]) -> Option<Vec<i16>> {
     let parsed = firered_data::sfx::parse_wav(pcm);
     let (bits, payload) = match &parsed {
         Some(w) => (w.bits, w.pcm),
         None => (16, pcm),
     };
     if bits == 6 {
-        // The BFP middle rung (M798): the WAV's `bits` field is the marker and
-        // the payload is `bfp.py`'s blocks, one lane at a time.
         let (channels, frames) = match &parsed {
             Some(w) => (w.channels.max(1) as usize, w.samples as usize),
             None => return None,
         };
-        let decoded = firered_data::sfx::decode_bfp(payload, channels, frames);
-        let leaked: &'static [i16] = Box::leak(decoded.into_boxed_slice());
-        if let Ok(mut cache) = CACHE.lock() {
-            cache.push((key, leaked));
-        }
-        return Some(leaked);
+        return Some(firered_data::sfx::decode_bfp(payload, channels, frames));
     }
-    let mut buf = Vec::with_capacity(payload.len());
     if bits == 8 {
-        // The cries are the GBA's own 8-bit unsigned samples: 128 is zero.
+        let mut buf = Vec::with_capacity(payload.len());
         for b in payload.iter() {
             buf.push(((*b as i16) - 128) << 8);
         }
-    } else {
-        if payload.len() % 2 != 0 {
-            return None;
-        }
-        for c in payload.chunks_exact(2) {
-            buf.push(i16::from_le_bytes([c[0], c[1]]));
-        }
+        return Some(buf);
     }
-    let leaked: &'static [i16] = Box::leak(buf.into_boxed_slice());
-    if let Ok(mut cache) = CACHE.lock() {
-        cache.push((key, leaked));
+    if payload.len() % 2 != 0 {
+        return None;
     }
-    Some(leaked)
+    let mut buf = Vec::with_capacity(payload.len() / 2);
+    for c in payload.chunks_exact(2) {
+        buf.push(i16::from_le_bytes([c[0], c[1]]));
+    }
+    Some(buf)
 }
 
 /// The open device and its mixer, or the reason there is none.
@@ -1199,12 +1315,32 @@ mod tests {
 
     #[test]
     fn stereo_resampling_keeps_channels_separate_and_pause_holds_position() {
-        let samples: &'static [i16]=Box::leak(vec![1200,-800,1200,-800,1200,-800,1200,-800].into_boxed_slice());
-        let voice=Voice{samples:VoiceSamples::Static(samples),pos:0.5,step:0.5,gain_l:1.0,gain_r:1.0,player:BGM_PLAYER,cry_track:0,channels:2,looping:true,loop_start:0,song:0,reverse:false,cry_envelope:None,start_at:0,cry_link_until:None,fade:None};
+        let samples: Arc<[i16]>=Arc::from([1200i16,-800,1200,-800,1200,-800,1200,-800]);
+        let mut voice=Voice{samples:VoiceSamples::Owned(samples),pos:0.5,step:0.5,gain_l:1.0,gain_r:1.0,player:BGM_PLAYER,cry_track:0,channels:2,looping:true,loop_start:0,song:0,reverse:false,cry_envelope:None,start_at:0,cry_link_until:None,fade:None};
         assert_eq!(voice.frame(),(1200.0/32768.0,-800.0/32768.0));
         let mut m=Mixer::default();m.voices.push(voice);m.music_paused=true;
         for _ in 0..32 {assert_eq!(m.next_frame(),(0.0,0.0));}
         assert_eq!(m.voices[0].pos,0.5);m.music_paused=false;let (left,right)=m.next_frame();assert!(left>0.0&&left<0.1&&right<0.0&&right> -0.1);assert!((left/right+1.5).abs()<0.0001);assert_eq!(m.voices[0].pos,1.0);
+    }
+
+    #[test]
+    fn streaming_bfp_and_pcm_samples_match_eager_decode_sample_for_sample() {
+        let pcm = firered_data::sfx::music_wav("mus_pallet").expect("mus_pallet");
+        let expected = decode(pcm).expect("eager decode");
+        let mut streaming = VoiceSamples::from_static_wav(pcm).expect("streaming bfp");
+        assert_eq!(streaming.sample_len(), expected.len());
+        for (i, &want) in expected.iter().enumerate() {
+            assert_eq!(streaming.sample_at(i), Some(want), "bfp sample {i}");
+        }
+        assert_eq!(streaming.sample_at(expected.len()), None);
+
+        let cry = firered_data::cries::cry("PIKACHU").expect("pikachu cry");
+        let expected_cry = decode(cry.wav).expect("cry decode");
+        let mut streaming_cry = VoiceSamples::from_static_wav(cry.wav).expect("streaming pcm8u");
+        assert_eq!(streaming_cry.sample_len(), expected_cry.len());
+        for (i, &want) in expected_cry.iter().enumerate() {
+            assert_eq!(streaming_cry.sample_at(i), Some(want), "pcm8u sample {i}");
+        }
     }
 
     /// M747's 8-bit rungs gave way to M800's BFP codec, and M1056 put the whole

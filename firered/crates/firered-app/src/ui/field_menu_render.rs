@@ -171,16 +171,12 @@ impl StartMenu {
                     let light = Rgba::new(16, 173, 222, 255);
                     let fill = Rgba::new(0, 123, 198, 255);
                     let shade = Rgba::new(0, 115, 140, 255);
-                    let mut rows: Vec<(i32, Rgba)> = vec![(120, dark), (121, dark), (122, light)];
-                    rows.extend((123..=156).map(|y| (y, fill)));
-                    rows.push((157, shade));
-                    rows.push((158, dark));
-                    rows.push((159, dark));
-                    for (y, c) in rows {
-                        for x in 0..SCREEN_W {
-                            fb.set_pixel(x as u32, y as u32, c);
-                        }
-                    }
+                    let w = SCREEN_W as u32;
+                    fb.fill_rect(0, 120, w, 2, dark);
+                    fb.fill_rect(0, 122, w, 1, light);
+                    fb.fill_rect(0, 123, w, 34, fill);
+                    fb.fill_rect(0, 157, w, 1, shade);
+                    fb.fill_rect(0, 158, w, 2, dark);
                 }
                 if self.age >= self.root_draw_frames() {
                     let descs = firered_data::battle_bg::menu_descs();
