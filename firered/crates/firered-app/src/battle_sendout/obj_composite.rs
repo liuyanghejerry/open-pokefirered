@@ -28,8 +28,20 @@ impl Pool {
             [color.r, color.g, color.b]
         };
         let [bldcnt, bldalpha, bldy] = bg.blend_registers();
-        let mut objects = vec![None::<(u8, usize, bool)>; 240 * 160];
-        let mut obj_win = vec![false; 240 * 160];
+        // Packed per-pixel state (`u16` instead of 16-byte `Option<(u8, usize, bool)>` + `bool`):
+        //   bit 15 (0x8000): `obj_win`
+        //   bit 14 (0x4000): `has_object`
+        //   bit 13 (0x2000): `semi_transparent`
+        //   bits 10..=12:    `priority` (0..=7)
+        //   bits 0..=9:      `palette_index` (256..=511)
+        std::thread_local! {
+            static SCRATCH: std::cell::RefCell<Option<Box<[u16]>>> =
+                const { std::cell::RefCell::new(None) };
+        }
+        let mut packed = SCRATCH
+            .with(|cell| cell.borrow_mut().take())
+            .unwrap_or_else(|| vec![0u16; 240 * 160].into_boxed_slice());
+        packed.fill(0);
         // Published OAM order is already the native priority/subpriority/Y
         // sort. At OBJ/OBJ overlap the lower OAM entry wins, not priority bits.
         for o in &self.published_oam {
@@ -71,11 +83,12 @@ impl Pool {
                         continue;
                     }
                     let pixel = y as usize * 240 + x as usize;
+                    let cur = packed[pixel];
                     if o.obj_window {
-                        if obj_win[pixel] {
+                        if cur & 0x8000 != 0 {
                             continue;
                         }
-                    } else if objects[pixel].is_some() {
+                    } else if cur & 0x4000 != 0 {
                         continue;
                     }
                     let tile =
@@ -86,21 +99,22 @@ impl Pool {
                         continue;
                     }
                     if o.obj_window {
-                        obj_win[pixel] = true;
+                        packed[pixel] = cur | 0x8000;
                     } else {
-                        objects[pixel] = Some((
-                            o.priority,
-                            256 + usize::from(o.palette) * 16 + usize::from(q),
-                            o.semi_transparent,
-                        ));
+                        let pal_idx = (256 + u16::from(o.palette) * 16 + u16::from(q)) & 0x03FF;
+                        let prio_bits = (u16::from(o.priority) & 7) << 10;
+                        let semi_bit = if o.semi_transparent { 0x2000 } else { 0 };
+                        packed[pixel] = (cur & 0x8000) | 0x4000 | semi_bit | prio_bits | pal_idx;
                     }
                 }
             }
         }
         for y in 0..160 {
             for x in 0..240 {
-                let at = (y * 240 + x) * 4;
-                let mask = bg.window_mask_with_objwin(x, y, obj_win[y * 240 + x]);
+                let px_idx = y * 240 + x;
+                let entry = packed[px_idx];
+                let at = px_idx * 4;
+                let mask = bg.window_mask_with_objwin(x, y, entry & 0x8000 != 0);
                 // Each pixel keeps the closest two visible layers, including OBJ.
                 // Alpha blending uses the immediate second layer, not the next
                 // layer that happens to be enabled as a blending target.
@@ -133,10 +147,11 @@ impl Pool {
                         }
                     }
                 }
-                if mask & 16 != 0 {
-                    if let Some((priority, index, semi)) = objects[y * 240 + x] {
-                        insert((mix(palettes.rgb(index), true), priority, 4, semi));
-                    }
+                if mask & 16 != 0 && entry & 0x4000 != 0 {
+                    let priority = ((entry >> 10) & 7) as u8;
+                    let index = (entry & 0x03FF) as usize;
+                    let semi = entry & 0x2000 != 0;
+                    insert((mix(palettes.rgb(index), true), priority, 4, semi));
                 }
                 let mut rgb = top.0;
                 let mode = (bldcnt >> 6) & 3;
@@ -169,5 +184,6 @@ impl Pool {
                 fb.set_pixel(x as u32, y as u32, Rgba::new(rgb[0], rgb[1], rgb[2], 255));
             }
         }
+        SCRATCH.with(|cell| *cell.borrow_mut() = Some(packed));
     }
 }

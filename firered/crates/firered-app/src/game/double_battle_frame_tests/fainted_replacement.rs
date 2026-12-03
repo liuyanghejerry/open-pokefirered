@@ -41,7 +41,7 @@ fn game_residual_faints_use_sendout_before_spikes_and_repeat_until_reserves_exha
                     &mut g.rng,
                 );
                 b.spikes[id & 1] = 1;
-                g.double_battle = Some(b);
+                g.double_battle = Some(Box::new(b));
                 let mut reserves = Vec::new();
                 let mut ball_frames = 0;
                 let mut incoming_caption = false;

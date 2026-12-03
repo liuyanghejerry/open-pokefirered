@@ -734,7 +734,7 @@ impl FireRedGame {
 
     pub(super) fn reset_field_picture_windows(&mut self) {
         self.reset_field_picture_sprites();
-        self.field_pictures = FieldPictures::default();
+        *self.field_pictures = FieldPictures::default();
     }
 
     pub(super) fn reset_field_picture_sprites(&mut self) {

@@ -140,16 +140,60 @@ impl FireRedGame {
     }
 
     pub(super) fn draw_field_sprites_with_priorities(&self, fb:&mut FrameBuffer,cam_x:i32,cam_y:i32,priorities:Option<&mut [u8]>) {
-        self.draw_field_sprite_regions(fb,cam_x,cam_y,priorities,true);
+        self.draw_field_sprite_regions_with_layer(fb,cam_x,cam_y,priorities,true,None);
     }
 
-    pub(super) fn draw_field_sprite_regions(&self, fb:&mut FrameBuffer,cam_x:i32,cam_y:i32,mut priorities:Option<&mut [u8]>,bounded:bool) {
+    pub(super) fn draw_field_sprites_with_priorities_and_layer(
+        &self,
+        fb: &mut FrameBuffer,
+        cam_x: i32,
+        cam_y: i32,
+        priorities: Option<&mut [u8]>,
+        scratch_layer: Option<&mut FrameBuffer>,
+    ) {
+        self.draw_field_sprite_regions_with_layer(fb, cam_x, cam_y, priorities, true, scratch_layer);
+    }
+
+    pub(super) fn draw_field_sprite_regions(&self, fb:&mut FrameBuffer,cam_x:i32,cam_y:i32,priorities:Option<&mut [u8]>,bounded:bool) {
+        self.draw_field_sprite_regions_with_layer(fb,cam_x,cam_y,priorities,bounded,None);
+    }
+
+    fn draw_field_sprite_regions_with_layer(
+        &self,
+        fb: &mut FrameBuffer,
+        cam_x: i32,
+        cam_y: i32,
+        mut priorities: Option<&mut [u8]>,
+        bounded: bool,
+        mut provided_layer: Option<&mut FrameBuffer>,
+    ) {
         let cam_y_rank = cam_y;
         let player_hidden = self.player_script_hidden || self.warp_anim.as_ref().is_some_and(|w| w.player_hidden());
         // Reuse one transparent OBJ layer for the duration of this draw.
         let gamma=self.field_gamma_index();
-        let mut layer=(gamma!=0 || self.quest_log_playback.is_some() || self.sweet_scent.is_some() || priorities.is_some())
-            .then(Self::transparent_field_layer);
+        let need_layer = gamma != 0
+            || self.quest_log_playback.is_some()
+            || self.sweet_scent.is_some()
+            || priorities.is_some();
+        let mut fallback_layer = if need_layer && provided_layer.is_none() {
+            Some(Self::transparent_field_layer())
+        } else {
+            if let Some(layer) = provided_layer.as_deref_mut() {
+                if need_layer {
+                    layer.data.fill(0);
+                }
+            }
+            None
+        };
+        let mut layer: Option<&mut FrameBuffer> = if need_layer {
+            Some(
+                provided_layer
+                    .or_else(|| fallback_layer.as_mut())
+                    .expect("layer allocated when needed"),
+            )
+        } else {
+            None
+        };
         let mut previous_bounds=(0u32,0u32,0u32,0u32);
         for sprite in self.field_sprite_order(cam_y_rank).into_iter().rev() {
             // Fade the selected OBJ palettes before compositing. Keeping the
@@ -159,7 +203,7 @@ impl FireRedGame {
                 FieldSprite::Player => true,
                 FieldSprite::Npc(i) => {
                     let graphics=firered_data::object_graphics::ObjectGraphics::shared();
-                    let id=graphics.num(&format!("OBJ_EVENT_GFX_{}",self.npcs[i].sprite_name.to_uppercase())).unwrap_or(16);
+                    let id=self.npcs[i].graphics_id.unwrap_or_else(||graphics.num(&format!("OBJ_EVENT_GFX_{}",self.npcs[i].sprite_name.to_uppercase())).unwrap_or(16));
                     graphics.palette_slot(id,&self.vars)==0
                 }
                 _ => false,
@@ -170,7 +214,7 @@ impl FireRedGame {
             let scratch=tinted || weather_tinted || self.quest_log_playback.is_some() || priorities.is_some();
             let bounds=if bounded {self.field_sprite_draw_bounds(sprite,cam_x,cam_y)}else{(0,0,SCREEN_W as u32,SCREEN_H as u32)};
             let target=if scratch {
-                let target=layer.as_mut().unwrap();
+                let target=layer.as_deref_mut().unwrap();
                 let (x0,y0,x1,y1)=previous_bounds;
                 target.fill_rect(x0,y0,x1-x0,y1-y0,Rgba::new(0,0,0,0));
                 previous_bounds=bounds;
@@ -207,7 +251,7 @@ impl FireRedGame {
                     FieldSprite::Ground(i)=>self.ground_sprites.sprites[i].priority,
                     FieldSprite::SsAnne(i)=>self.ss_anne_sprites[i].priority(),
                 };
-                let layer=layer.as_ref().unwrap();
+                let layer=layer.as_deref().unwrap();
                 let (x0,y0,x1,y1)=bounds;
                 for y in y0..y1 { for x in x0..x1 {
                     let c=layer.get_pixel(x,y).unwrap();

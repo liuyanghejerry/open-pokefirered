@@ -149,9 +149,9 @@ fn hall_of_fame_credits_end_requests_reset_without_live_warp_or_extra_save() {
     let mut game = room();
     game.set_flag("FLAG_DONT_SHOW_MAP_NAME_POPUP");
     let map = crate::credits_roll_map::CreditsMapScene::new(game.map.clone(), 0, 0);
-    game.credits = Some(CreditsScreen::closing_entry_for_test(game.player_female, map));
+    game.credits = Some(Box::new(CreditsScreen::closing_entry_for_test(game.player_female, map)));
     let source_map = game.map.name().to_string();
-    idle_until(&mut game, |g| g.credits.as_ref().is_some_and(CreditsScreen::at_the_end));
+    idle_until(&mut game, |g| g.credits.as_deref().is_some_and(CreditsScreen::at_the_end));
     let mut input = InputState::new();
     input.press(GbButton::B);
     game.update(&input);

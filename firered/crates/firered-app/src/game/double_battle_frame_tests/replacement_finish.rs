@@ -120,7 +120,7 @@ fn game_fainted_replacement_spikes_retains_attack_damage_for_kings_rock() {
         &mut g.rng,
     );
     b.spikes[1] = 1;
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     let mut tail_start = None;
     let mut checked = false;
     for frame in 0..20_000u64 {

@@ -118,7 +118,7 @@ fn learning_transition_fixture(double: bool) -> FireRedGame {
         for mon in &mut foes {
             mon.hp = 1;
         }
-        g.double_battle = Some(DoubleBattle::new_trainer_shared(
+        g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
             &g.pokedex,
             &g.party,
             "YOUNG_COUPLE_GIA_JES",
@@ -126,7 +126,7 @@ fn learning_transition_fixture(double: bool) -> FireRedGame {
             20,
             foes,
             &mut g.rng,
-        ));
+        )));
     } else {
         g.party = vec![learner];
         g.start_trainer_battle("BUG_CATCHER_RICK");

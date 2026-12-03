@@ -96,7 +96,7 @@ fn fixture(incoming_player: bool, animate: bool) -> FireRedGame {
     } else {
         battle.player[0].sub_hp = 30;
     }
-    g.double_battle = Some(battle);
+    g.double_battle = Some(Box::new(battle));
     g
 }
 
@@ -261,7 +261,7 @@ fn game_simultaneous_faints_replace_both_sides_before_intimidate_and_trace() {
             make("GENGAR", "LEVITATE", "SPLASH", None),
         ];
         g.party = player;
-        g.double_battle = Some(DoubleBattle::new_trainer_shared(
+        g.double_battle = Some(Box::new(DoubleBattle::new_trainer_shared(
             &g.pokedex,
             &g.party,
             "ENTRY_FIXTURE",
@@ -269,7 +269,7 @@ fn game_simultaneous_faints_replace_both_sides_before_intimidate_and_trace() {
             1,
             enemy,
             &mut g.rng,
-        ));
+        )));
         let mut effects = Vec::new();
         let mut party_seen = [false; 2];
         let mut sendouts = Vec::new();

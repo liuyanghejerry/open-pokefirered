@@ -739,6 +739,7 @@ impl FireRedGame {
         }
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
         self.map = map;
+        self.prune_map_registry_working_set();
         // The loaded logical object replaces the previous actor's direction
         // lock; an old live lock must not suppress the saved movement default.
         self.actor.set_facing_locked(false);
@@ -827,6 +828,18 @@ impl FireRedGame {
         self.center_camera();
         self.camera.update(0.0);
         self.play_special_map_music();
+    }
+
+    /// Evict decoded native maps outside the active map and its connected neighbours.
+    pub(super) fn prune_map_registry_working_set(&mut self) {
+        let mut keep: Vec<&str> = Vec::with_capacity(1 + self.events.connections.len());
+        keep.push(self.map.name());
+        for c in &self.events.connections {
+            if let Some(name) = c.map_name.as_deref() {
+                keep.push(name);
+            }
+        }
+        self.registry.prune_except(&keep);
     }
 
     /// Switch maps using the native initial-avatar direction. Connected
@@ -1012,6 +1025,7 @@ impl FireRedGame {
         self.object_templates.load_header(map_name);
         self.events = self.studio_map_events.get(map.name()).cloned().unwrap_or_else(||MapEvents::parse(map.events_json()).expect("embedded events parse"));
         self.map = map;
+        self.prune_map_registry_working_set();
         // LoadMapFromWarp/CameraTransition set header weather before scripts.
         self.saved_weather=Some(self.registry.get(map_name).instance_weather());
         self.field_weather=self.saved_weather.unwrap();

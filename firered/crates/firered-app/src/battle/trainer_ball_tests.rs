@@ -631,7 +631,7 @@ fn actual_wild_fury_cutter_ball_fury_cutter_restarts_streak() {
     assert!(b.bag.add("POKE_BALL", 2));
     let mut g = crate::game::FireRedGame::new("Route1").unwrap();
     g.party = b.party.clone();g.rng = b.rng.clone();g.bag = b.bag.clone();
-    g.text_speed = 2;g.battle = Some(b);
+    g.text_speed = 2;g.battle = Some(Box::new(b));
     menu(&mut g);
     let pp = g.battle.as_ref().unwrap().player.moves[0].1;
     attack(&mut g);menu(&mut g);

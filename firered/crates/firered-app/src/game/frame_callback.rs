@@ -95,7 +95,7 @@ impl FireRedGame {
     pub(super) fn start_credits_roll(&mut self) {
         if credits_timeline::config()["enabled"].as_bool().unwrap_or(false) {
             self.credits=None;
-            self.authored_credits=Some(AuthoredCreditsScreen::new_authored(self.player_female));
+            self.authored_credits=Some(Box::new(AuthoredCreditsScreen::new_authored(self.player_female)));
             return;
         }
         self.authored_credits=None;
@@ -104,7 +104,7 @@ impl FireRedGame {
             self.camera.position.x.round() as i32,
             self.camera.position.y.round() as i32,
         );
-        self.credits = Some(CreditsScreen::new(self.player_female, map));
+        self.credits = Some(Box::new(CreditsScreen::new(self.player_female, map)));
     }
 
     pub(super) fn begin_hall_of_fame_pc(&mut self) {

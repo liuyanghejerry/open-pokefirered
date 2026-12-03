@@ -1453,12 +1453,12 @@
         use dotzuki_engine::render_config::RenderConfig;
         let mut g = game_on("PalletTown", 6, 8);
         let map = crate::credits_roll_map::CreditsMapScene::new(g.map.clone(), 0, 0);
-        g.credits = Some(CreditsScreen::closing_entry_for_test(false, map));
+        g.credits = Some(Box::new(CreditsScreen::closing_entry_for_test(false, map)));
         for _ in 0..1500 {
-            if g.credits.as_ref().is_some_and(CreditsScreen::at_the_end) { break; }
+            if g.credits.as_deref().is_some_and(CreditsScreen::at_the_end) { break; }
             idle_frames(&mut g, 1);
         }
-        assert!(g.credits.as_ref().is_some_and(CreditsScreen::at_the_end));
+        assert!(g.credits.as_deref().is_some_and(CreditsScreen::at_the_end));
         let mut fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
         g.draw(&mut fb);
         assert!(fb.data.chunks_exact(4).filter(|p| p[..3] != [0,0,0]).count() > 100);
@@ -1533,13 +1533,13 @@
     fn authored_credits_scene_sprites_use_selected_art() {
         use dotzuki_engine::render_config::RenderConfig;
         let mut g=game_on("PalletTown",6,8);
-        g.authored_credits = Some(AuthoredCreditsScreen {
+        g.authored_credits = Some(Box::new(AuthoredCreditsScreen {
             timeline: None,
             female: false,
             page: 0,
             frame: 0,
             scroll: 0,
-        });
+        }));
         let mut fb =
             FrameBuffer::new(RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32), Rgba::rgb(0, 0, 0));
         g.draw(&mut fb);
@@ -1559,13 +1559,13 @@
         // Page 4 (venusaur group) uses a different scene: the sprite
         // region palette shifts to green-dominant.
         let mut g2 = game_on("PalletTown", 6, 8);
-        g2.authored_credits = Some(AuthoredCreditsScreen {
+        g2.authored_credits = Some(Box::new(AuthoredCreditsScreen {
             timeline: None,
             female: false,
             page: 4,
             frame: 0,
             scroll: 0,
-        });
+        }));
         let mut fb2 = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -1584,13 +1584,13 @@
         // Walking-sheet scenes (player_male at page 16): the sheet frame
         // renders at the sprite region.
         let mut g3 = game_on("PalletTown", 6, 8);
-        g3.authored_credits = Some(AuthoredCreditsScreen {
+        g3.authored_credits = Some(Box::new(AuthoredCreditsScreen {
             timeline: None,
             female: false,
             page: 16,
             frame: 0,
             scroll: 0,
-        });
+        }));
         let mut fb3 = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -1608,13 +1608,13 @@
         assert!(colored3 > 100, "player walk scene drawn ({colored3} px)");
         // The pokeball page (page 28 group) renders the pokeball art.
         let mut g4 = game_on("PalletTown", 6, 8);
-        g4.authored_credits = Some(AuthoredCreditsScreen {
+        g4.authored_credits = Some(Box::new(AuthoredCreditsScreen {
             timeline: None,
             female: false,
             page: 28,
             frame: 0,
             scroll: 0,
-        });
+        }));
         let mut fb4 = FrameBuffer::new(
             RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
             Rgba::rgb(0, 0, 0),
@@ -1671,7 +1671,7 @@
         assert!(saw_staff);
         assert_eq!(maps.into_iter().collect::<Vec<_>>(), (0..13).collect::<Vec<_>>());
         assert_eq!(mons.into_iter().collect::<Vec<_>>(), (0..4).collect::<Vec<_>>());
-        assert!(g.credits.as_ref().is_some_and(CreditsScreen::at_the_end), "original THE END waits for input");
+        assert!(g.credits.as_deref().is_some_and(CreditsScreen::at_the_end), "original THE END waits for input");
         let saves = g.hof_test_saves.len();
         field029_tap(&mut g, GbButton::A);
         idle_frames(&mut g, 1);

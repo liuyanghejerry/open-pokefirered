@@ -3074,7 +3074,7 @@ enum BootPhase {
 /// The boot chain (`CB2_InitCopyrightScreenAfterBootup` → …): the © notice,
 /// then the GAME FREAK logo scene.
 pub struct BootScreens {
-    game: FireRedGame,
+    game: Box<FireRedGame>,
     phase: BootPhase,
     /// 交棒那一帧画的是**上一屏**的最后一帧：`SetMainCallback2` 只是换回调，
     /// 屏幕要下一帧才变。RESTART 交出来时上一帧正好是全黑的标题屏（淡黑早就走完
@@ -3091,7 +3091,7 @@ impl BootScreens {
         game.load_cold_help_save_globals_once();
         game.help.disable();
         game.help.set_context_dont_check_battle(0);
-        Self { game, phase: BootPhase::Bootup { t: 0 }, inherited_frame: false }
+        Self { game: Box::new(game), phase: BootPhase::Bootup { t: 0 }, inherited_frame: false }
     }
 
     /// `CB2_InitCopyrightScreenAfterTitleScreen()`（src/intro.c:1013-1016）：
@@ -3104,7 +3104,7 @@ impl BootScreens {
     pub fn after_title(mut game: FireRedGame) -> Self {
         game.help.disable();
         Self {
-            game,
+            game: Box::new(game),
             phase: BootPhase::Copyright { t: BOOTUP_FRAMES },
             inherited_frame: true,
         }
@@ -3172,7 +3172,7 @@ impl BootScreens {
             return None;
         }
         if matches!(self.phase, BootPhase::ExitToTitle) {
-            let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
+            let game = *std::mem::replace(&mut self.game, Box::new(FireRedGame::new("PalletTown").ok()?));
             return Some(game);
         }
         // `MainCB2_Intro` / `Task_CallIntroCallback` (`src/intro.c:1106-1115`):
@@ -3227,7 +3227,7 @@ impl BootScreens {
         s3.tick();
         let cue = s3.cue.take();
         if s3.done {
-            let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
+            let game = *std::mem::replace(&mut self.game, Box::new(FireRedGame::new("PalletTown").ok()?));
             if let Some(cue) = cue {
                 self.play_cue(cue);
             }
@@ -3237,7 +3237,7 @@ impl BootScreens {
             self.play_cue(cue);
         }
         if false {
-            let game = std::mem::replace(&mut self.game, FireRedGame::new("PalletTown").ok()?);
+            let game = *std::mem::replace(&mut self.game, Box::new(FireRedGame::new("PalletTown").ok()?));
             return Some(game);
         }
         None

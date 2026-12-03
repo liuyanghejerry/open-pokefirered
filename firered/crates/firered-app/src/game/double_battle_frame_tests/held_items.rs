@@ -140,7 +140,7 @@ fn game_baton_pass_herb_returns_to_moveend_and_then_next_action() {
     b.player[0].stages.attack = -3;
     b.player[0].stages.defense = 2;
     let old_pp = g.party[0].moves[0].1;
-    g.double_battle = Some(b);
+    g.double_battle = Some(Box::new(b));
     let mut item_seen = false;
     for frame in 0..20_000 {
         let b = g.double_battle.as_ref().unwrap();
@@ -234,7 +234,7 @@ fn game_moveend_items_wait_for_all_holders_before_shell_bell_history_and_next_ac
                 b.player[1].mon.moves[0].1,
                 b.enemy[1].mon.moves[0].1,
             ];
-            g.double_battle = Some(b);
+            g.double_battle = Some(Box::new(b));
             let mut holders = Vec::new();
             let mut text_frames = [0; 4];
             let mut saw_self_drop = false;
