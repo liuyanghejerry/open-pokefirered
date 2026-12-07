@@ -270,10 +270,10 @@ impl FireRedGame {
     }
 
     pub(super) fn rope_motion_state(&self)->firered_data::rope_motion::RopeMotion {
-        let py=self.actor.py().round() as i32;
+        let py=firered_data::platform::round_f32_i32(self.actor.py());
         firered_data::rope_motion::RopeMotion {data:[0;16],y2:self.player_jump_z as i16,
             priority:self.object_priority(ObjectSlotOwner::Player),
-            subpriority:self.object_subpriority(ObjectSlotOwner::Player,py,self.camera.position.y.round() as i32) as u8,
+            subpriority:self.object_subpriority(ObjectSlotOwner::Player,py,firered_data::platform::round_f32_i32(self.camera.position.y)) as u8,
             subsprite:self.object_subsprite_mode(ObjectSlotOwner::Player),fixed_priority:self.player_elevation.as_ref().is_some_and(|e|e.fixed_priority)}
     }
     pub(super) fn freeze_rope_field(&mut self) {

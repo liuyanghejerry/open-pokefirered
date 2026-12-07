@@ -22,6 +22,37 @@
 //! `cargo test`'s threads happened to overlap, which is what made the
 //! routine battery red at random.
 
+/// Bare-metal GBA Flash `.sav` persistence hooks (`target_os = "none"`).
+/// Avoids heap-heavy JSON string round-trips when reading/writing `SaveState`
+/// directly to the 128 KiB cartridge Flash while still supporting callers of
+/// `read_save()` / `write_save()`.
+#[derive(Clone, Copy)]
+pub struct BareMetalSaveBackend {
+    pub has_save: fn() -> bool,
+    pub read_state: fn() -> Option<Result<Box<firered_data::SaveState>, String>>,
+    pub read_hall_of_fame_state: fn() -> Result<Box<firered_data::SaveState>, String>,
+    pub write_state: fn(
+        state: &firered_data::SaveState,
+        include_hof: bool,
+        overwrite_different_file: bool,
+    ) -> Result<(), String>,
+    pub clear_save: fn() -> Result<(), String>,
+}
+
+#[cfg(target_os = "none")]
+static BARE_METAL_BACKEND: std::sync::Mutex<Option<BareMetalSaveBackend>> =
+    std::sync::Mutex::new(None);
+
+#[cfg(target_os = "none")]
+pub fn register_bare_metal_save_backend(backend: BareMetalSaveBackend) {
+    *BARE_METAL_BACKEND.lock().expect("bare-metal backend lock") = Some(backend);
+}
+
+#[cfg(target_os = "none")]
+fn bare_metal_backend() -> Option<BareMetalSaveBackend> {
+    *BARE_METAL_BACKEND.lock().expect("bare-metal backend lock")
+}
+
 /// A game normally uses the platform's fixed slot. Each Studio scene owns
 /// a fresh in-memory slot for the lifetime of that preview.
 #[derive(Default)]
@@ -39,6 +70,25 @@ impl SaveSlot {
         }
     }
 
+    pub(crate) fn read_state(&self) -> Option<Result<firered_data::SaveState, String>> {
+        match self {
+            Self::Platform => read_save_state(),
+            Self::Memory(saved) => saved
+                .as_deref()
+                .map(firered_data::SaveState::from_json),
+        }
+    }
+
+    #[inline(never)]
+    pub(crate) fn read_state_boxed(&self) -> Option<Result<Box<firered_data::SaveState>, String>> {
+        match self {
+            Self::Platform => read_save_state_boxed(),
+            Self::Memory(saved) => saved
+                .as_deref()
+                .map(|j| firered_data::SaveState::from_json(j).map(Box::new)),
+        }
+    }
+
     pub(crate) fn exists(&self) -> bool {
         match self {
             Self::Platform => has_save(),
@@ -53,11 +103,31 @@ impl SaveSlot {
         }
     }
 
+    pub(crate) fn read_hall_of_fame_state(&self) -> Result<firered_data::SaveState, String> {
+        match self {
+            Self::Platform => read_hall_of_fame_state(),
+            Self::Memory(saved) => {
+                let raw = saved.as_deref().ok_or_else(|| String::from("Hall of Fame save is absent"))?;
+                firered_data::SaveState::from_json(raw)
+            }
+        }
+    }
+
     pub(crate) fn write(&mut self, json: &str) -> Result<(), String> {
         match self {
             Self::Platform => write_save(json),
             Self::Memory(saved) => {
                 *saved = Some(json.to_owned());
+                Ok(())
+            }
+        }
+    }
+
+    pub(crate) fn write_state(&mut self, state: &firered_data::SaveState) -> Result<(), String> {
+        match self {
+            Self::Platform => write_save_state(state),
+            Self::Memory(saved) => {
+                *saved = Some(state.to_json());
                 Ok(())
             }
         }
@@ -71,6 +141,17 @@ impl SaveSlot {
                 *saved = Some(payload);
                 Ok(())
             }
+        }
+    }
+
+    pub(crate) fn write_regular_state(
+        &mut self,
+        state: &firered_data::SaveState,
+        overwrite_different_file: bool,
+    ) -> Result<(), String> {
+        match self {
+            Self::Platform => write_regular_save_state(state, overwrite_different_file),
+            Self::Memory(_) => self.write_regular(&state.to_json(), overwrite_different_file),
         }
     }
 
@@ -88,17 +169,17 @@ impl SaveSlot {
 }
 
 /// Native save file name (working-directory relative, repo root for the CLI).
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 const SAVE_FILE: &str = "save.json";
 
 // Each native engine worker owns its save location; never change process cwd.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 thread_local! {
     static SAVE_PATH: std::cell::RefCell<std::path::PathBuf> =
         std::cell::RefCell::new(std::path::PathBuf::from(SAVE_FILE));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 pub fn set_save_directory(directory: &std::path::Path) -> Result<(), String> {
     if !directory.is_absolute() { return Err("save directory must be absolute".into()); }
     std::fs::create_dir_all(directory).map_err(|e| e.to_string())?;
@@ -110,10 +191,78 @@ pub fn set_save_directory(directory: &std::path::Path) -> Result<(), String> {
 #[cfg(target_arch = "wasm32")]
 const WEB_SAVE_KEY: &str = "firered.save";
 
+/// Direct `SaveState` read without intermediate JSON string when supported by backend.
+pub fn read_save_state() -> Option<Result<firered_data::SaveState, String>> {
+    #[cfg(target_os = "none")]
+    {
+        return bare_metal_backend()
+            .and_then(|b| (b.read_state)())
+            .map(|r| r.map(|b| *b));
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        read_save().map(|r| r.and_then(|json| firered_data::SaveState::from_json(&json)))
+    }
+}
+
+#[inline(never)]
+pub fn read_save_state_boxed() -> Option<Result<Box<firered_data::SaveState>, String>> {
+    #[cfg(target_os = "none")]
+    {
+        return bare_metal_backend().and_then(|b| (b.read_state)());
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        read_save().map(|r| {
+            r.and_then(|json| firered_data::SaveState::from_json(&json).map(Box::new))
+        })
+    }
+}
+
+pub(crate) fn read_hall_of_fame_state() -> Result<firered_data::SaveState, String> {
+    #[cfg(target_os = "none")]
+    {
+        let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+        return (b.read_hall_of_fame_state)().map(|b| *b);
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        let raw = read_hall_of_fame_save()?;
+        firered_data::SaveState::from_json(&raw)
+    }
+}
+
+pub fn write_save_state(state: &firered_data::SaveState) -> Result<(), String> {
+    #[cfg(target_os = "none")]
+    {
+        let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+        return (b.write_state)(state, true, false);
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        write_save(&state.to_json())
+    }
+}
+
+pub fn write_regular_save_state(
+    state: &firered_data::SaveState,
+    overwrite_different_file: bool,
+) -> Result<(), String> {
+    #[cfg(target_os = "none")]
+    {
+        let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+        return (b.write_state)(state, false, overwrite_different_file);
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        write_regular_save(&state.to_json(), overwrite_different_file)
+    }
+}
+
 /// `Some(Ok(json))` — a save is present; `None` — no save stored;
 /// `Some(Err(e))` — present but unreadable.
 pub fn read_save() -> Option<Result<String, String>> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         SAVE_PATH.with(|path| read_save_at(&path.borrow()))
     }
@@ -121,12 +270,25 @@ pub fn read_save() -> Option<Result<String, String>> {
     {
         web_storage()?.get_item(WEB_SAVE_KEY).ok().flatten().map(Ok)
     }
+    #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
+    {
+        #[cfg(target_os = "none")]
+        {
+            return bare_metal_backend()
+                .and_then(|b| (b.read_state)())
+                .map(|r| r.map(|s| s.to_json()));
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            None
+        }
+    }
 }
 
 /// The PC performs a new SAVE_HALL_OF_FAME read on every visit. In particular,
 /// a denied browser read must take the error page rather than use RAM history.
 pub(crate) fn read_hall_of_fame_save() -> Result<String, String> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     { read_save().ok_or_else(|| "Hall of Fame save is absent".to_string())? }
     #[cfg(target_arch = "wasm32")]
     {
@@ -135,10 +297,22 @@ pub(crate) fn read_hall_of_fame_save() -> Result<String, String> {
             .map_err(|e| format!("localStorage get_item failed: {e:?}"))?
             .ok_or_else(|| "Hall of Fame save is absent".to_string())
     }
+    #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
+    {
+        #[cfg(target_os = "none")]
+        {
+            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+            return (b.read_hall_of_fame_state)().map(|s| s.to_json());
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            Err("Hall of Fame save is absent".into())
+        }
+    }
 }
 
 pub fn has_save() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         SAVE_PATH.with(|path| has_save_at(&path.borrow()))
     }
@@ -148,10 +322,21 @@ pub fn has_save() -> bool {
             .and_then(|s| s.get_item(WEB_SAVE_KEY).ok().flatten())
             .is_some()
     }
+    #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
+    {
+        #[cfg(target_os = "none")]
+        {
+            return bare_metal_backend().is_some_and(|b| (b.has_save)());
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            false
+        }
+    }
 }
 
 pub fn write_save(json: &str) -> Result<(), String> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         SAVE_PATH.with(|path| write_save_at(&path.borrow(), json))
     }
@@ -162,13 +347,27 @@ pub fn write_save(json: &str) -> Result<(), String> {
             .set_item(WEB_SAVE_KEY, json)
             .map_err(|e| format!("localStorage set_item failed: {e:?}"))
     }
+    #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
+    {
+        #[cfg(target_os = "none")]
+        {
+            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+            let state = firered_data::SaveState::from_json(json)?;
+            return (b.write_state)(&state, true, false);
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let _ = json;
+            Err("save backend unavailable".into())
+        }
+    }
 }
 
 /// SAVE_NORMAL does not write the separate Hall of Fame sectors. The host
 /// stores both owners in one atomic JSON slot, so retain only the persisted
 /// bank fields. SAVE_OVERWRITE_DIFFERENT_FILE explicitly erases that bank.
 pub fn write_regular_save(json: &str, overwrite_different_file: bool) -> Result<(), String> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         SAVE_PATH.with(|path| write_regular_save_at(&path.borrow(), json, overwrite_different_file))
     }
@@ -183,9 +382,24 @@ pub fn write_regular_save(json: &str, overwrite_different_file: bool) -> Result<
         storage.set_item(WEB_SAVE_KEY, &payload)
             .map_err(|e| format!("localStorage set_item failed: {e:?}"))
     }
+    #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
+    {
+        #[cfg(target_os = "none")]
+        {
+            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+            let state = firered_data::SaveState::from_json(json)?;
+            return (b.write_state)(&state, false, overwrite_different_file);
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let _ = (json, overwrite_different_file);
+            Err("save backend unavailable".into())
+        }
+    }
 }
 
 /// Path-taking core for private-slot verification; never changes process CWD.
+#[cfg(feature = "std")]
 pub fn write_regular_save_at(path: &std::path::Path, json: &str, overwrite_different_file: bool) -> Result<(), String> {
     let previous = if overwrite_different_file { None } else { read_save_at(path) };
     let payload = regular_save_payload(json, previous, overwrite_different_file)?;
@@ -211,6 +425,7 @@ fn regular_save_payload(json: &str, previous: Option<Result<String, String>>, er
     serde_json::to_string(&incoming).map_err(|e| e.to_string())
 }
 
+#[cfg(feature = "std")]
 pub fn is_binary_gba_sav_path(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
@@ -220,6 +435,7 @@ pub fn is_binary_gba_sav_path(path: &std::path::Path) -> bool {
 /// The same read at an explicit path (M879) — the default slot is
 /// `save.json` under the working directory, but the tests use their own
 /// throwaway path rather than changing the process cwd.
+#[cfg(feature = "std")]
 pub fn read_save_at(path: &std::path::Path) -> Option<Result<String, String>> {
     match std::fs::read(path) {
         Ok(bytes) => {
@@ -236,12 +452,13 @@ pub fn read_save_at(path: &std::path::Path) -> Option<Result<String, String>> {
     }
 }
 
+#[cfg(feature = "std")]
 pub fn has_save_at(path: &std::path::Path) -> bool {
     path.is_file()
 }
 
 pub fn clear_save() -> Result<(), String> {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         SAVE_PATH.with(|path| clear_save_at(&path.borrow()))
     }
@@ -252,8 +469,21 @@ pub fn clear_save() -> Result<(), String> {
             .remove_item(WEB_SAVE_KEY)
             .map_err(|e| format!("localStorage remove_item failed: {e:?}"))
     }
+    #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
+    {
+        #[cfg(target_os = "none")]
+        {
+            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
+            return (b.clear_save)();
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            Ok(())
+        }
+    }
 }
 
+#[cfg(feature = "std")]
 pub fn clear_save_at(path: &std::path::Path) -> Result<(), String> {
     match std::fs::remove_file(path) {
         Ok(()) => Ok(()),
@@ -267,6 +497,7 @@ pub fn clear_save_at(path: &std::path::Path) -> Result<(), String> {
 /// (the title screen's own `LoadGameSave`, which runs on the same filesystem
 /// in another test thread) sees either the old save or the new one and never
 /// a half-written file.
+#[cfg(feature = "std")]
 pub fn write_save_at(path: &std::path::Path, json: &str) -> Result<(), String> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");

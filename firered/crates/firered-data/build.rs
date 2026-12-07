@@ -9,14 +9,332 @@ fn main() {
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
     generate_studio_audio(&assets_dir, &out_dir);
+    generate_static_cries_meta(&manifest_dir, &out_dir);
     generate_static_text_lines(&assets_dir, &out_dir);
     generate_static_field_text_native(&assets_dir, &out_dir);
     generate_static_move_anims(&assets_dir, &out_dir);
     generate_static_move_anim_gfx(&assets_dir, &out_dir);
     generate_static_packed_rgba(&manifest_dir, &assets_dir, &out_dir);
+    generate_all_static_tables(&manifest_dir, &assets_dir, &out_dir);
+    generate_static_move_display_names(&assets_dir, &out_dir);
+    generate_static_trainer_common(&assets_dir, &out_dir);
+    generate_static_quest_log_text(&assets_dir, &out_dir);
+}
+
+fn generate_static_quest_log_text(assets_dir: &Path, out_dir: &Path) {
+    let path = assets_dir.join("quest_log_text_native.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    #[derive(Deserialize)]
+    struct RawItemText {
+        name: Vec<u8>,
+        pocket: u16,
+        move_id: Option<u16>,
+    }
+    #[derive(Deserialize)]
+    struct RawTrainerText {
+        name: Vec<u8>,
+        class: u16,
+    }
+    #[derive(Deserialize)]
+    struct RawTables {
+        templates: BTreeMap<String, Vec<u8>>,
+        species: Vec<Option<Vec<u8>>>,
+        moves: Vec<Option<Vec<u8>>>,
+        items: Vec<Option<RawItemText>>,
+        trainers: Vec<Option<RawTrainerText>>,
+        map_names: Vec<Vec<u8>>,
+        tables: BTreeMap<String, Vec<serde_json::Value>>,
+        constants: BTreeMap<String, u16>,
+        charmap: BTreeMap<String, Vec<u8>>,
+    }
+    let raw: RawTables =
+        serde_json::from_slice(&fs::read(&path).expect("read quest_log_text_native.json"))
+            .expect("parse quest_log_text_native.json");
+
+    let mut code = String::new();
+    let _ = writeln!(code, "struct StaticItemText {{ name: &'static [u8], pocket: u16, move_id: Option<u16> }}");
+    let _ = writeln!(code, "struct StaticTrainerText {{ name: &'static [u8], class: u16 }}");
+
+    let _ = writeln!(code, "static STATIC_QL_TEMPLATES: &[(&str, &[u8])] = &[");
+    for (k, v) in &raw.templates {
+        let _ = writeln!(code, "    ({k:?}, &{v:?}),");
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_SPECIES: &[Option<&[u8]>] = &[");
+    for opt in &raw.species {
+        match opt {
+            Some(v) => { let _ = writeln!(code, "    Some(&{v:?}),"); }
+            None => code.push_str("    None,\n"),
+        }
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_MOVES: &[Option<&[u8]>] = &[");
+    for opt in &raw.moves {
+        match opt {
+            Some(v) => { let _ = writeln!(code, "    Some(&{v:?}),"); }
+            None => code.push_str("    None,\n"),
+        }
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_ITEMS: &[Option<StaticItemText>] = &[");
+    for opt in &raw.items {
+        match opt {
+            Some(it) => {
+                let _ = writeln!(
+                    code,
+                    "    Some(StaticItemText {{ name: &{:?}, pocket: {}, move_id: {:?} }}),",
+                    it.name, it.pocket, it.move_id
+                );
+            }
+            None => code.push_str("    None,\n"),
+        }
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_TRAINERS: &[Option<StaticTrainerText>] = &[");
+    for opt in &raw.trainers {
+        match opt {
+            Some(tr) => {
+                let _ = writeln!(
+                    code,
+                    "    Some(StaticTrainerText {{ name: &{:?}, class: {} }}),",
+                    tr.name, tr.class
+                );
+            }
+            None => code.push_str("    None,\n"),
+        }
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_MAP_NAMES: &[&[u8]] = &[");
+    for v in &raw.map_names {
+        let _ = writeln!(code, "    &{v:?},");
+    }
+    code.push_str("];\n");
+
+    let mut str_tables: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut num_tables: BTreeMap<&str, Vec<u16>> = BTreeMap::new();
+    for (k, vals) in &raw.tables {
+        if vals.first().and_then(|v| v.as_str()).is_some() {
+            str_tables.insert(k.as_str(), vals.iter().map(|v| v.as_str().unwrap()).collect());
+        } else {
+            num_tables.insert(k.as_str(), vals.iter().map(|v| v.as_u64().unwrap() as u16).collect());
+        }
+    }
+    let _ = writeln!(code, "static STATIC_QL_STR_TABLES: &[(&str, &[&str])] = &[");
+    for (k, vals) in &str_tables {
+        let _ = writeln!(code, "    ({k:?}, &{vals:?}),");
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_NUM_TABLES: &[(&str, &[u16])] = &[");
+    for (k, vals) in &num_tables {
+        let _ = writeln!(code, "    ({k:?}, &{vals:?}),");
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_CONSTANTS: &[(&str, u16)] = &[");
+    for (k, v) in &raw.constants {
+        let _ = writeln!(code, "    ({k:?}, {v}),");
+    }
+    code.push_str("];\n");
+
+    let mut single_charmap: BTreeMap<char, Vec<u8>> = BTreeMap::new();
+    let mut rev: [Option<&str>; 256] = [None; 256];
+    for (k, seq) in &raw.charmap {
+        if seq.len() == 1 {
+            rev[seq[0] as usize] = Some(k.as_str());
+        }
+        let mut chars = k.chars();
+        if let (Some(ch), None) = (chars.next(), chars.next()) {
+            single_charmap.insert(ch, seq.clone());
+        }
+    }
+    let _ = writeln!(code, "static STATIC_QL_CHARMAP: &[(char, &[u8])] = &[");
+    for (ch, seq) in &single_charmap {
+        let _ = writeln!(code, "    ({ch:?}, &{seq:?}),");
+    }
+    code.push_str("];\n");
+
+    let _ = writeln!(code, "static STATIC_QL_REV: [Option<&str>; 256] = [");
+    for entry in &rev {
+        match entry {
+            Some(s) => { let _ = writeln!(code, "    Some({s:?}),"); }
+            None => code.push_str("    None,\n"),
+        }
+    }
+    code.push_str("];\n");
+
+    fs::write(out_dir.join("static_quest_log_text.rs"), code).unwrap();
+}
+
+fn generate_static_move_display_names(assets_dir: &Path, out_dir: &Path) {
+    let path = assets_dir.join("easy_chat_native/writer-groups.json");
+    println!("cargo:rerun-if-changed={}", path.display());
+    #[derive(Deserialize)]
+    struct RawGroup {
+        id: String,
+        words: Vec<String>,
+    }
+    let groups: Vec<RawGroup> =
+        serde_json::from_slice(&fs::read(&path).expect("read writer-groups.json"))
+            .expect("parse writer-groups.json");
+    let mut map: BTreeMap<String, String> = BTreeMap::new();
+    for gid in ["MOVE_1", "MOVE_2"] {
+        if let Some(g) = groups.iter().find(|g| g.id == gid) {
+            for word in &g.words {
+                let key: String = word
+                    .chars()
+                    .filter(|c| !matches!(c, '_' | ' ' | '-'))
+                    .collect();
+                map.insert(key, word.clone());
+            }
+        }
+    }
+    let mut code = format!(
+        "static STATIC_MOVE_DISPLAY_NAMES: [(&str, &str); {}] = [\n",
+        map.len()
+    );
+    for (k, v) in &map {
+        let _ = writeln!(code, "    ({k:?}, {v:?}),");
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_move_display_names.rs"), code).unwrap();
+}
+
+fn generate_static_trainer_common(assets_dir: &Path, out_dir: &Path) {
+    let path = assets_dir.join("trainer_common_native/trainer_battle.inc");
+    println!("cargo:rerun-if-changed={}", path.display());
+    let src = fs::read_to_string(&path).expect("read trainer_battle.inc");
+    let mut blocks: BTreeMap<String, Vec<(String, Vec<String>)>> = BTreeMap::new();
+    let mut current: Option<String> = None;
+    for raw in src.lines() {
+        let line = raw.split('@').next().unwrap().trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(label) = line.strip_suffix("::") {
+            if let Some(prev) = &current {
+                let rows = blocks.get_mut(prev).unwrap();
+                if !prev.starts_with("Movement_")
+                    && rows.last().is_some_and(|(cmd, _)| {
+                        !matches!(
+                            cmd.as_str(),
+                            "goto" | "end" | "return" | "gotopostbattlescript" | "gotobeatenscript"
+                        )
+                    })
+                {
+                    rows.push(("goto".to_string(), vec![label.to_string()]));
+                }
+            }
+            blocks.insert(label.to_string(), Vec::new());
+            current = Some(label.to_string());
+            continue;
+        }
+        let Some(label) = &current else { continue };
+        let (cmd, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+        let args: Vec<String> = rest
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .collect();
+        blocks
+            .get_mut(label)
+            .unwrap()
+            .push((cmd.to_string(), args));
+    }
+
+    let mut code = String::from(
+        "#[cfg(target_os = \"none\")]\n\
+         pub fn trainer_common_statements(label: &str) -> Option<&'static [Stmt]> {\n\
+             static BLOCKS: &[(&str, &[Stmt])] = &[\n",
+    );
+    for (label, rows) in &blocks {
+        let _ = writeln!(code, "        ({label:?}, &[");
+        for (cmd, args) in rows {
+            let _ = write!(code, "            Stmt {{ cmd: {cmd:?}, args: &[");
+            for (i, a) in args.iter().enumerate() {
+                if i > 0 {
+                    code.push_str(", ");
+                }
+                let _ = write!(code, "{a:?}");
+            }
+            code.push_str("] },\n");
+        }
+        code.push_str("        ]),\n");
+    }
+    code.push_str(
+        "    ];\n\
+             BLOCKS.binary_search_by_key(&label, |&(k, _)| k).ok().map(|i| BLOCKS[i].1)\n\
+         }\n",
+    );
+    fs::write(out_dir.join("static_trainer_common.rs"), code).unwrap();
+}
+
+include!("build_static_tables.rs");
+
+fn generate_static_cries_meta(manifest_dir: &Path, out_dir: &Path) {
+    let cries_gen_path = manifest_dir.join("src/cries_gen.rs");
+    println!("cargo:rerun-if-changed={}", cries_gen_path.display());
+    let src = fs::read_to_string(&cries_gen_path).expect("read src/cries_gen.rs");
+    let mut code = String::from(
+        "#[derive(Debug, Clone, Copy, PartialEq, Eq)]\n\
+         pub struct CryFile {\n\
+             pub species: &'static str,\n\
+             pub cry_id: u16,\n\
+             pub rate: u32,\n\
+             pub frames: u32,\n\
+             pub bytes: u32,\n\
+             pub wav: &'static [u8],\n\
+         }\n\
+         pub static CRY_FILES: &[CryFile] = &[\n",
+    );
+    for block in src.split("CryFile {").skip(1) {
+        let end = block.find('}').expect("CryFile closing brace");
+        let body = &block[..end];
+        let mut species = "";
+        let mut cry_id = 0u16;
+        let mut rate = 10512u32;
+        let mut frames = 0u32;
+        let mut bytes = 0u32;
+        for line in body.lines() {
+            let line = line.trim();
+            if let Some(rest) = line.strip_prefix("species:") {
+                let first = rest.find('"').unwrap() + 1;
+                let last = rest.rfind('"').unwrap();
+                species = &rest[first..last];
+            } else if let Some(rest) = line.strip_prefix("cry_id:") {
+                cry_id = rest.trim().trim_end_matches(',').parse().unwrap();
+            } else if let Some(rest) = line.strip_prefix("rate:") {
+                rate = rest.trim().trim_end_matches(',').parse().unwrap();
+            } else if let Some(rest) = line.strip_prefix("frames:") {
+                frames = rest.trim().trim_end_matches(',').parse().unwrap();
+            } else if let Some(rest) = line.strip_prefix("bytes:") {
+                bytes = rest.trim().trim_end_matches(',').parse().unwrap();
+            }
+        }
+        let _ = writeln!(
+            code,
+            "    CryFile {{ species: {species:?}, cry_id: {cry_id}, rate: {rate}, frames: {frames}, bytes: {bytes}, wav: &[] }},"
+        );
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_cries_meta.rs"), code).unwrap();
 }
 
 fn generate_studio_audio(assets_dir: &Path, out_dir: &Path) {
+    if env::var("CARGO_FEATURE_STUDIO").is_err() {
+        fs::write(
+            out_dir.join("studio_audio_files.rs"),
+            "pub static FILES: &[(&str, &[u8])] = &[];\n",
+        )
+        .unwrap();
+        return;
+    }
     let dir = assets_dir.join("editor/audio");
     println!("cargo:rerun-if-changed={}", dir.display());
     println!("cargo:rerun-if-changed={}", dir.with_extension("json").display());
@@ -461,6 +779,21 @@ impl BlobDedup {
         self.seen.insert(bytes.to_vec(), off);
         off
     }
+
+    fn intern_aligned4(&mut self, bytes: &[u8]) -> u32 {
+        if let Some(&off) = self.seen.get(bytes) {
+            if off % 4 == 0 {
+                return off;
+            }
+        }
+        while self.buf.len() % 4 != 0 {
+            self.buf.push(0);
+        }
+        let off = self.buf.len() as u32;
+        self.buf.extend_from_slice(bytes);
+        self.seen.insert(bytes.to_vec(), off);
+        off
+    }
 }
 
 fn rle_encode_packbits(data: &[u8]) -> Vec<u8> {
@@ -530,7 +863,7 @@ impl RgbaPacker {
         }
         let color_count = pal_bytes.len() / 4;
         if color_count > 256 {
-            let data_off = self.blob.intern(rgba);
+            let data_off = self.blob.intern_aligned4(rgba);
             return format!(
                 "PackedRgba::new({}, 0, {}, {}, MODE_RAW)",
                 px_count,
@@ -538,7 +871,8 @@ impl RgbaPacker {
                 rgba.len()
             );
         }
-        let pal_off = self.pals.intern(&pal_bytes);
+        let allow_rle = env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("none");
+        let pal_off = self.pals.intern_aligned4(&pal_bytes);
         if color_count <= 16 {
             let mut nibbles = vec![0u8; px_count.div_ceil(2)];
             for (p, chunk) in rgba.chunks_exact(4).enumerate() {
@@ -549,51 +883,53 @@ impl RgbaPacker {
                     nibbles[p >> 1] |= idx;
                 }
             }
-            let rle = rle_encode_packbits(&nibbles);
-            if rle.len() < nibbles.len() {
-                let data_off = self.blob.intern(&rle);
-                format!(
-                    "PackedRgba::new({}, {}, {}, {}, MODE_4BPP_RLE)",
-                    px_count,
-                    pal_off,
-                    data_off,
-                    rle.len()
-                )
-            } else {
-                let data_off = self.blob.intern(&nibbles);
-                format!(
-                    "PackedRgba::new({}, {}, {}, {}, MODE_4BPP)",
-                    px_count,
-                    pal_off,
-                    data_off,
-                    nibbles.len()
-                )
+            if allow_rle {
+                let rle = rle_encode_packbits(&nibbles);
+                if rle.len() < nibbles.len() {
+                    let data_off = self.blob.intern(&rle);
+                    return format!(
+                        "PackedRgba::new({}, {}, {}, {}, MODE_4BPP_RLE)",
+                        px_count,
+                        pal_off,
+                        data_off,
+                        rle.len()
+                    );
+                }
             }
+            let data_off = self.blob.intern(&nibbles);
+            format!(
+                "PackedRgba::new({}, {}, {}, {}, MODE_4BPP)",
+                px_count,
+                pal_off,
+                data_off,
+                nibbles.len()
+            )
         } else {
             let mut indices = Vec::with_capacity(px_count);
             for chunk in rgba.chunks_exact(4) {
                 indices.push(pal_map[&[chunk[0], chunk[1], chunk[2], chunk[3]]] as u8);
             }
-            let rle = rle_encode_packbits(&indices);
-            if rle.len() < indices.len() {
-                let data_off = self.blob.intern(&rle);
-                format!(
-                    "PackedRgba::new({}, {}, {}, {}, MODE_8BPP_RLE)",
-                    px_count,
-                    pal_off,
-                    data_off,
-                    rle.len()
-                )
-            } else {
-                let data_off = self.blob.intern(&indices);
-                format!(
-                    "PackedRgba::new({}, {}, {}, {}, MODE_8BPP)",
-                    px_count,
-                    pal_off,
-                    data_off,
-                    indices.len()
-                )
+            if allow_rle {
+                let rle = rle_encode_packbits(&indices);
+                if rle.len() < indices.len() {
+                    let data_off = self.blob.intern(&rle);
+                    return format!(
+                        "PackedRgba::new({}, {}, {}, {}, MODE_8BPP_RLE)",
+                        px_count,
+                        pal_off,
+                        data_off,
+                        rle.len()
+                    );
+                }
             }
+            let data_off = self.blob.intern(&indices);
+            format!(
+                "PackedRgba::new({}, {}, {}, {}, MODE_8BPP)",
+                px_count,
+                pal_off,
+                data_off,
+                indices.len()
+            )
         }
     }
 

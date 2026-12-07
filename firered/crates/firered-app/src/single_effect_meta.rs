@@ -1,9 +1,6 @@
-use std::{collections::BTreeMap,sync::OnceLock};
 /// Source assembly metadata for ordinary successful move paths.
-pub(crate) fn flags(effect:&str)->(bool,bool,bool) {
-    static DATA:OnceLock<BTreeMap<String,(bool,bool,bool)>>=OnceLock::new();
-    DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/single_effect_metadata.json")).expect("effect metadata"))
-        .get(effect).copied().unwrap_or((false,false,false))
+pub(crate) fn flags(effect: &str) -> (bool, bool, bool) {
+    firered_data::static_catalogs::single_effect_flags(effect)
 }
 
 /// Cmd_seteffectwithchance: roll first, then effect/no-effect guards.

@@ -1097,7 +1097,7 @@ impl SfxBus {
         // Script IsCryFinished now polls the separate ducking task below,
         // whose endpoint is the linked primary, independently of release tails.
         let cry_frames = self.preview_cries.clip_by_id(req.id)
-            .map(|c| (c.seconds() * 60.0).round() as u32)
+            .map(|c| c.duration_gba_frames())
             .unwrap_or(DEFAULT_CRY_FRAMES);
         self.cry_free_at = self.frame.saturating_add(cry_frames);
         let primary_frames = self.preview_cries.clip_by_id(req.id)

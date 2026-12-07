@@ -35,9 +35,20 @@ impl DoubleBattle {
         trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, rng: &mut EncounterRng,
         map_weather: u8,
     ) -> Self {
-        let battle=Self::new_trainer_rng(dex,player_party,trainer_id,trainer_name,
-            money_mult,enemy_party,rng.clone(),false,map_weather);
-        *rng=battle.rng.clone();
+        *Self::new_trainer_shared_with_weather_boxed(
+            dex, player_party, trainer_id, trainer_name, money_mult, enemy_party, rng, map_weather,
+        )
+    }
+
+    #[inline(never)]
+    pub(crate) fn new_trainer_shared_with_weather_boxed(
+        dex: &Pokedex, player_party: &[Mon], trainer_id: &str,
+        trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, rng: &mut EncounterRng,
+        map_weather: u8,
+    ) -> Box<Self> {
+        let battle = Self::new_trainer_rng_boxed(dex, player_party, trainer_id, trainer_name,
+            money_mult, enemy_party, rng.clone(), false, map_weather);
+        *rng = battle.rng.clone();
         battle
     }
 
@@ -56,6 +67,18 @@ impl DoubleBattle {
         trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, rng: EncounterRng,
         immediate_entry: bool, map_weather: u8,
     ) -> Self {
+        *Self::new_trainer_rng_boxed(
+            dex, player_party, trainer_id, trainer_name, money_mult, enemy_party, rng,
+            immediate_entry, map_weather,
+        )
+    }
+
+    #[inline(never)]
+    pub(super) fn new_trainer_rng_boxed(
+        dex: &Pokedex, player_party: &[Mon], trainer_id: &str,
+        trainer_name: &str, money_mult: u8, enemy_party: Vec<Mon>, rng: EncounterRng,
+        immediate_entry: bool, map_weather: u8,
+    ) -> Box<Self> {
         let map_weather = if map_weather <= 4 { map_weather } else { 0 };
         let player_slots = firered_data::battle::party::initial_double(player_party, true)
             .map(|slot| slot.expect("double battle admission requires two eligible player mons"));
@@ -84,7 +107,7 @@ impl DoubleBattle {
             crate::battle::tray_balls(player_party),
             crate::battle::tray_balls(&enemy_party),
         );
-        let mut b = Self {
+        let mut b = Box::new(Self {
             catalog: std::sync::Arc::new(dex.clone()),
             studio_cry_sources:dex.cry_sources(),
             studio_cries:dex.preview_cries(),
@@ -252,7 +275,7 @@ impl DoubleBattle {
             mirror_move: Default::default(),
             lightning_rod_redirected: [false; 4],
             rampage_pp_allowed: false,
-        };
+        });
         b.native_absent = std::array::from_fn(|id| {let (side,slot)=battler_at(id);!b.battler(side,slot).alive()});
         if let Some(line) = crate::battle::weather_continues_line(map_weather) { b.messages.push(line.into()); }
         b.refresh_move_info(dex);

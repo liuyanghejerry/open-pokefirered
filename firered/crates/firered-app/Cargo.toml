@@ -15,41 +15,39 @@ path = "src/bin/studio_animation_preview.rs"
 required-features = ["studio-preview"]
 
 [features]
-default = ["desktop"]
+default = ["std", "desktop", "studio", "johto", "debug-state"]
+std = ["firered-data/std", "firered-data/serde", "firered-data/pcm-assets", "serde/std", "serde_json/std"]
+studio = ["firered-data/studio"]
+johto = ["firered-data/johto"]
+debug-state = []
 # Optional pointer navigation, dialogue taps and touch cards. Traditional controls are the default.
 click-navigation = []
 # Isolated authoring preview APIs; kept out of ordinary game builds.
-studio-preview = ["firered-data/studio-preview"]
+studio-preview = ["std", "studio", "firered-data/studio-preview", "dotzuki-engine/image"]
 # Mobile shells own presentation and must not link Winit/NativeActivity.
-desktop = ["dep:dotzuki-app", "dotzuki-renderer/gpu", "dep:winit"]
+desktop = ["std", "dep:dotzuki-app", "dotzuki-renderer/gpu", "dotzuki-engine/image", "dep:winit", "dep:env_logger", "dep:clap"]
 # TCP debug server (M356): closed-loop out-of-process driving for the
 # Python regression harness (scripts/). Native only.
-debug-server = ["desktop"]
+debug-server = ["desktop", "debug-state"]
 # Audio output (M512): plays the rendered SEs through cpal. Off by default —
 # the default build links no audio crate at all, and headless runs (tests,
 # the regression harness, screenshots) never open a device.
-audio = ["dep:cpal", "audio-mixer"]
+audio = ["std", "dep:cpal", "audio-mixer"]
 # Portable PCM mixer; web output supplies the device.
-audio-mixer = []
+audio-mixer = ["firered-data/pcm-assets"]
 web-audio = ["dep:wasm-bindgen"]
 
 [dependencies]
-firered-data = { path = "../firered-data" }
-# `image`: dotzuki-engine 0.8.2 gated `FrameBuffer::save_png` (the screenshot
-# and oracle-fixture writer) behind this feature; host-only, and the web shell
-# does not use it.
-dotzuki-engine = { workspace = true, features = ["image"] }
+firered-data = { path = "../firered-data", default-features = false, features = ["serde"] }
+dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }
 dotzuki-app = { workspace = true, optional = true }
 log = "0.4"
-env_logger = "0.11"
-clap = { version = "4", features = ["derive"] }
+env_logger = { version = "0.11", optional = true }
+clap = { version = "4", features = ["derive"], optional = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
 cpal = { version = "0.15", optional = true }
-# std Instant panics on wasm32 ("time not implemented"); web_time is std's
-# type on native and performance.now() in the browser.
-web-time = "1"
 
 # Winit requires an explicit Activity backend on Android. Keep it target-local
 # so desktop and web builds do not pull in Android platform glue.

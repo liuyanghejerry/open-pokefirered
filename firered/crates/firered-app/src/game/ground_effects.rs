@@ -236,7 +236,10 @@ impl FireRedGame {
             ObjectSlotOwner::Npc(i) => (self.npcs[i].px, self.npcs[i].py),
             ObjectSlotOwner::Camera(i) => self.camera_events[i].position,
         };
-        (x.round() as i32 + 8, y.round() as i32 + 16 - i32::from(self.shadow_graphics_info(owner).height / 2))
+        (
+            firered_data::platform::round_f32_i32(x) + 8,
+            firered_data::platform::round_f32_i32(y) + 16 - i32::from(self.shadow_graphics_info(owner).height / 2),
+        )
     }
 
     pub(super) fn start_shadow(&mut self, owner: ObjectSlotOwner, from: (i32, i32), dir: Direction, distance: i32) {

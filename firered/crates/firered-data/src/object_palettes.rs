@@ -1,49 +1,37 @@
 //! Native sprite tag allocation and fixed object/reflection palette writes.
 //! Palette RAM and its actual VBlank publication remain in the caller's
 //! shared 512-colour owner. The allocator does not own a palette copy.
-use std::sync::OnceLock;
-
 pub const TAG_NONE:u16=0xffff;
 pub const OBJECT_TAG_NONE:u16=0x11ff;
 pub const NOT_FOUND:u8=0xff;
 
-#[derive(serde::Deserialize)]
-struct Palette {tag:u16,offset:usize}
-#[derive(serde::Deserialize)]
-struct Tables {
-    palettes:Vec<Palette>,field_effect_palettes:Vec<Palette>,tag_sets:[[u16;10];4],reflection_map:[u8;16],
-    player_pairs:Vec<(u16,[u16;4])>,special_pairs:Vec<(u16,[u16;4])>,graphics_tags:Vec<u16>,
-}
-fn tables()->&'static Tables {
-    static TABLES:OnceLock<Tables>=OnceLock::new();
-    TABLES.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_palettes.json"))
-        .expect("original object palette tags and pairs"))
-}
+include!(concat!(env!("OUT_DIR"), "/static_object_palettes.rs"));
+
 pub fn raw_palette(tag:u16)->Option<[u16;16]> {
-    let row=tables().palettes.iter().find(|p|p.tag==tag)?;
-    Some(palette_words(row))
+    let &(_, offset)=STATIC_OBJ_PALETTES.iter().find(|&&(t, _)|t==tag)?;
+    Some(palette_words(offset))
 }
 /// The two general effects use the generic sprite-tag allocator, not the
 /// fixed ObjectEvent table used by FindObjectEventPaletteIndexByTag.
 pub fn field_effect_palette(tag:u16)->Option<[u16;16]> {
-    Some(palette_words(tables().field_effect_palettes.iter().find(|p|p.tag==tag)?))
+    let &(_, offset)=STATIC_FIELD_EFFECT_PALETTES.iter().find(|&&(t, _)|t==tag)?;
+    Some(palette_words(offset))
 }
-fn palette_words(row:&Palette)->[u16;16] {
+fn palette_words(offset:usize)->[u16;16] {
     let raw=include_bytes!("../../../assets/object_palettes.bin");
-    std::array::from_fn(|i|u16::from_le_bytes([raw[row.offset+i*2],raw[row.offset+i*2+1]]))
+    std::array::from_fn(|i|u16::from_le_bytes([raw[offset+i*2],raw[offset+i*2+1]]))
 }
 /// `resolved` is GetObjectEventGraphicsInfo's already-resolved 0..151 ID.
-pub fn graphics_tag(resolved:u8)->Option<u16> {tables().graphics_tags.get(usize::from(resolved)).copied()}
+pub fn graphics_tag(resolved:u8)->Option<u16> {STATIC_OBJ_GRAPHICS_TAGS.get(usize::from(resolved)).copied()}
 
 /// Fixed OBJ banks used by UpdateObjectReflectionSprite on the FireRed field.
-pub fn reflection_slot(slot:u8)->u8 { tables().reflection_map[usize::from(slot)] }
+pub fn reflection_slot(slot:u8)->u8 { STATIC_OBJ_REFLECTION_MAP[usize::from(slot)] }
 
 pub fn reflection_palette(tag:u16,slot:u8)->Option<[u16;16]> {
-    let t=tables();
-    let paired=match slot {0=>Some(&t.player_pairs),10=>Some(&t.special_pairs),_=>None};
+    let paired=match slot {0=>Some(STATIC_OBJ_PLAYER_PAIRS),10=>Some(STATIC_OBJ_SPECIAL_PAIRS),_=>None};
     let tag=if let Some(pairs)=paired {
         pairs.iter().find(|(base,_)|*base==tag)?.1[0]
-    } else { *t.tag_sets[0].get(usize::from(reflection_slot(slot)))? };
+    } else { *STATIC_OBJ_TAG_SETS[0].get(usize::from(reflection_slot(slot)))? };
     raw_palette(tag)
 }
 
@@ -104,7 +92,7 @@ impl State {
         s.load_palette(offset,&colors)?;s.apply_global_tint(offset,16)
     }
     pub fn init_objects(&mut self,reflection_type:u8,s:&mut impl Services)->Result<(),String> {
-        let tags=*tables().tag_sets.get(usize::from(reflection_type))
+        let tags=*STATIC_OBJ_TAG_SETS.get(usize::from(reflection_type))
             .ok_or("reflection type outside native 4-row table")?;
         self.free_and_reserve_objects();self.special_tag=OBJECT_TAG_NONE;self.reflection_type=reflection_type;
         let count=if reflection_type==1 {6}else {10};
@@ -113,24 +101,24 @@ impl State {
     }
     pub fn player_reflection(&mut self,tag:u16,slot:u8,s:&mut impl Services)->Result<(),String> {
         self.patch(tag,slot,s)?;
-        if let Some((_,pair))=tables().player_pairs.iter().find(|(base,_)|*base==tag) {
-            let mirror=*tables().reflection_map.get(usize::from(slot)).ok_or("invalid reflection slot")?;
+        if let Some((_,pair))=STATIC_OBJ_PLAYER_PAIRS.iter().find(|(base,_)|*base==tag) {
+            let mirror=*STATIC_OBJ_REFLECTION_MAP.get(usize::from(slot)).ok_or("invalid reflection slot")?;
             let reflection=*pair.get(usize::from(self.reflection_type)).ok_or("invalid reflection type")?;
             self.patch(reflection,mirror,s)?;
         }Ok(())
     }
     pub fn special_reflection(&mut self,tag:u16,slot:u8,s:&mut impl Services)->Result<(),String> {
         self.special_tag=tag;self.patch(tag,slot,s)?;
-        if let Some((_,pair))=tables().special_pairs.iter().find(|(base,_)|*base==tag) {
-            let mirror=*tables().reflection_map.get(usize::from(slot)).ok_or("invalid reflection slot")?;
+        if let Some((_,pair))=STATIC_OBJ_SPECIAL_PAIRS.iter().find(|(base,_)|*base==tag) {
+            let mirror=*STATIC_OBJ_REFLECTION_MAP.get(usize::from(slot)).ok_or("invalid reflection slot")?;
             let reflection=*pair.get(usize::from(self.reflection_type)).ok_or("invalid reflection type")?;
             self.patch(reflection,mirror,s)?;
         }Ok(())
     }
     pub fn object_tag(&self,slot:u8)->Result<u16,String> {
         let r=usize::from(self.reflection_type);
-        if slot<10 {return tables().tag_sets.get(r).map(|row|row[usize::from(slot)]).ok_or_else(||"invalid reflection type".into());}
-        match tables().special_pairs.iter().find(|(tag,_)|*tag==self.special_tag) {
+        if slot<10 {return STATIC_OBJ_TAG_SETS.get(r).map(|row|row[usize::from(slot)]).ok_or_else(||"invalid reflection type".into());}
+        match STATIC_OBJ_SPECIAL_PAIRS.iter().find(|(tag,_)|*tag==self.special_tag) {
             Some((_,pair))=>pair.get(r).copied().ok_or_else(||"invalid reflection type".into()),
             None=>Ok(OBJECT_TAG_NONE),
         }

@@ -303,6 +303,23 @@ impl Prompt {
                 crate::fade::blend_rgb(color, f.color(), f.bg_coeff())
             })
         };
+        #[cfg(target_os = "none")]
+        {
+            let frame = firered_data::battle_bg::textbox_frame_packed();
+            for py in 112..160usize {
+                for px in 0..240usize {
+                    let c_px = frame.rgba_at(py * 240 + px);
+                    if c_px[3] != 0 {
+                        fb.set_pixel(
+                            px as u32,
+                            py as u32,
+                            mix(dotzuki_renderer::Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
+                        );
+                    }
+                }
+            }
+        }
+        #[cfg(not(target_os = "none"))]
         crate::battle::blit_rgba_faded(
             fb,
             firered_data::battle_bg::textbox_frame(),

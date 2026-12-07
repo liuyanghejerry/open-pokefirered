@@ -10,13 +10,7 @@
 
 use serde::Deserialize;
 
-const REMATCHES_JSON: &str = include_str!("../../../assets/rematches.json");
-
-#[derive(Deserialize)]
-struct RematchFile {
-    #[serde(flatten)]
-    entries: std::collections::BTreeMap<String, RematchEntry>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_rematches.rs"));
 
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,70 +23,113 @@ pub struct RematchEntry {
 /// original trainer; the stage to fight next is `stages[rematch_state]`
 /// where rematch_state counts completed rematches (0 = the base row is
 /// beaten, fight stages[1]).
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct RematchTable {
-    entries: std::collections::BTreeMap<String, (String, Vec<String>)>,
+    overrides: Option<std::collections::BTreeMap<String, (String, Vec<String>)>>,
 }
 
 impl RematchTable {
     pub fn load() -> Self {
-        let f: RematchFile = serde_json::from_str(REMATCHES_JSON).expect("rematches parse");
-        Self {
-            entries: f
-                .entries
-                .into_iter()
-                .map(|(k, v)| (k, (v.map, v.stages)))
-                .collect(),
-        }
+        Self { overrides: None }
+    }
+
+    fn materialize(&mut self) -> &mut std::collections::BTreeMap<String, (String, Vec<String>)> {
+        self.overrides.get_or_insert_with(|| {
+            STATIC_REMATCHES
+                .iter()
+                .map(|&(k, map, stages)| {
+                    (
+                        k.to_string(),
+                        (
+                            map.to_string(),
+                            stages.iter().map(|s| (*s).to_string()).collect(),
+                        ),
+                    )
+                })
+                .collect()
+        })
     }
 
     /// Apply an isolated Studio patch. None disables a saved chain in this instance.
     pub fn with_overrides(records: &std::collections::BTreeMap<String, Option<RematchEntry>>, trainers: &crate::TrainerDb) -> Result<Self, String> {
         if records.len() > 256 { return Err("再战草稿最多256项".into()); }
+        if records.is_empty() {
+            return Ok(Self::load());
+        }
         let mut table = Self::load();
+        let entries = table.materialize();
         for (id, record) in records {
             if let Some(record) = record {
                 if trainers.get(id).is_none() || record.map.is_empty() || record.map.len()>128 || !(2..=64).contains(&record.stages.len()) || record.stages.first()!=Some(id) || record.stages.iter().any(|s| trainers.get(s).is_none()) {
                     return Err(format!("再战草稿阶段或训练师无效：{id}"));
                 }
-                table.entries.insert(id.clone(), (record.map.clone(), record.stages.clone()));
-            } else { table.entries.remove(id); }
+                entries.insert(id.clone(), (record.map.clone(), record.stages.clone()));
+            } else { entries.remove(id); }
         }
         Ok(table)
     }
 
     /// Is this trainer rematchable at all?
     pub fn is_rematchable(&self, trainer_id: &str) -> bool {
-        self.entries.contains_key(trainer_id)
+        match &self.overrides {
+            Some(ov) => ov.contains_key(trainer_id),
+            None => STATIC_REMATCHES
+                .binary_search_by_key(&trainer_id, |&(k, _, _)| k)
+                .is_ok(),
+        }
     }
 
     /// The trainer id of the NEXT rematch for `trainer_id` given how many
     /// rematches were already won (`rematches_won`). None = the chain is
     /// exhausted (the decomp's GetNextAvailableRematchTrainer returns 0).
     pub fn next_stage(&self, trainer_id: &str, rematches_won: u32) -> Option<String> {
-        let (_, stages) = self.entries.get(trainer_id)?;
-        stages
-            .get((rematches_won as usize).saturating_add(1))
-            .cloned()
-            .or_else(|| stages.last().cloned())
+        let idx = (rematches_won as usize).saturating_add(1);
+        match &self.overrides {
+            Some(ov) => {
+                let (_, stages) = ov.get(trainer_id)?;
+                stages.get(idx).cloned().or_else(|| stages.last().cloned())
+            }
+            None => {
+                let pos = STATIC_REMATCHES
+                    .binary_search_by_key(&trainer_id, |&(k, _, _)| k)
+                    .ok()?;
+                let stages = STATIC_REMATCHES[pos].2;
+                stages
+                    .get(idx)
+                    .or_else(|| stages.last())
+                    .map(|s| (*s).to_string())
+            }
+        }
     }
 
     /// The map the rematchable trainer stands on (vs_seeker.c MAP column).
     pub fn map_of(&self, trainer_id: &str) -> Option<&str> {
-        self.entries.get(trainer_id).map(|(m, _)| m.as_str())
+        match &self.overrides {
+            Some(ov) => ov.get(trainer_id).map(|(m, _)| m.as_str()),
+            None => STATIC_REMATCHES
+                .binary_search_by_key(&trainer_id, |&(k, _, _)| k)
+                .ok()
+                .map(|i| STATIC_REMATCHES[i].1),
+        }
     }
 
     /// Every rematchable base trainer id (for the overworld marking pass).
     pub fn all_ids(&self) -> Vec<String> {
-        self.entries.keys().cloned().collect()
+        match &self.overrides {
+            Some(ov) => ov.keys().cloned().collect(),
+            None => STATIC_REMATCHES.iter().map(|&(k, _, _)| k.to_string()).collect(),
+        }
     }
 
     pub fn len(&self) -> usize {
-        self.entries.len()
+        match &self.overrides {
+            Some(ov) => ov.len(),
+            None => STATIC_REMATCHES.len(),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.len() == 0
     }
 }
 
@@ -187,21 +224,16 @@ impl<'de> serde::Deserialize<'de> for TrainerRematches {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug)]
 pub struct NativeRematchRow {
-    pub map: String,
-    pub slots: [Option<String>; 6],
+    pub map: &'static str,
+    pub slots: [Option<&'static str>; 6],
 }
-pub struct NativeRematches(Vec<NativeRematchRow>);
+pub struct NativeRematches(&'static [NativeRematchRow]);
+static SHARED_NATIVE_REMATCHES: NativeRematches = NativeRematches(STATIC_NATIVE_REMATCHES);
 impl NativeRematches {
     pub fn shared() -> &'static Self {
-        static TABLE: std::sync::OnceLock<NativeRematches> = std::sync::OnceLock::new();
-        TABLE.get_or_init(|| {
-            Self(
-                serde_json::from_str(include_str!("../../../assets/native_rematches.json"))
-                    .expect("native rematches"),
-            )
-        })
+        &SHARED_NATIVE_REMATCHES
     }
     pub fn row(&self, base: &str) -> Option<&NativeRematchRow> {
         self.0.iter().find(|r| r.slots[0].as_deref() == Some(base))
@@ -211,7 +243,7 @@ impl NativeRematches {
             r.slots
                 .iter()
                 .flatten()
-                .any(|name| name == trainer && name != "SKIP")
+                .any(|&name| name == trainer && name != "SKIP")
         })
     }
     pub fn rows(&self) -> &[NativeRematchRow] {

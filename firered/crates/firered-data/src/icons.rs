@@ -19,14 +19,13 @@ pub const ICON_STRIDE: usize = ICON_BYTES * 2;
 
 const EGG_ICON_BIN: &[u8] = include_bytes!("../../../assets/egg_icon.bin");
 const DEOXYS_ICON_ATTACK: &[u8] = include_bytes!("../../../assets/deoxys_icon_attack.bin");
-const BATTLE_FRONTS_INDEX: &str = include_str!("../../../assets/battle_fronts.json");
 /// Front sprite side in pixels.
 pub const FRONT_W: usize = 64;
 pub const FRONT_H: usize = 64;
 /// RGBA bytes per front sprite.
 pub const FRONT_BYTES: usize = FRONT_W * FRONT_H * 4;
 
-const BACKS_INDEX: &str = include_str!("../../../assets/battle_backs.json");
+include!(concat!(env!("OUT_DIR"), "/static_icon_offsets.rs"));
 
 const SPINDA_INDICES: &[u8; 4096] = include_bytes!("../../../assets/spinda_front_indices.bin");
 const SPINDA_PALETTE: &[u8; 64] = include_bytes!("../../../assets/spinda_palette.bin");
@@ -55,10 +54,61 @@ fn spinda_front(mut personality: u32) -> Vec<u8> {
     indices.iter().flat_map(|index| SPINDA_PALETTE[*index as usize*4..*index as usize*4+4].iter().copied()).collect()
 }
 
-pub(crate) struct IconOffsets {
+#[derive(Default, Clone)]
+pub(crate) struct CustomIconOffsets {
     pub(crate) icon: std::collections::HashMap<String, usize>,
     pub(crate) front: std::collections::HashMap<String, usize>,
     pub(crate) back: std::collections::HashMap<String, usize>,
+}
+
+#[derive(Default, Clone)]
+pub(crate) struct IconOffsets {
+    pub(crate) custom: Option<Box<CustomIconOffsets>>,
+}
+
+impl IconOffsets {
+    #[inline]
+    pub(crate) fn icon_get(&self, species: &str) -> Option<usize> {
+        if let Some(c) = &self.custom {
+            if let Some(&off) = c.icon.get(species) {
+                return Some(off);
+            }
+        }
+        STATIC_ICON_OFFSETS
+            .binary_search_by_key(&species, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_ICON_OFFSETS[i].1)
+    }
+
+    #[inline]
+    pub(crate) fn front_get(&self, species: &str) -> Option<usize> {
+        if let Some(c) = &self.custom {
+            if let Some(&off) = c.front.get(species) {
+                return Some(off);
+            }
+        }
+        STATIC_FRONT_OFFSETS
+            .binary_search_by_key(&species, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_FRONT_OFFSETS[i].1)
+    }
+
+    #[inline]
+    pub(crate) fn back_get(&self, species: &str) -> Option<usize> {
+        if let Some(c) = &self.custom {
+            if let Some(&off) = c.back.get(species) {
+                return Some(off);
+            }
+        }
+        STATIC_BACK_OFFSETS
+            .binary_search_by_key(&species, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_BACK_OFFSETS[i].1)
+    }
+
+    pub(crate) fn custom_mut(&mut self) -> &mut CustomIconOffsets {
+        self.custom.get_or_insert_with(|| Box::new(CustomIconOffsets::default()))
+    }
 }
 
 pub struct IconDb {
@@ -69,24 +119,14 @@ pub struct IconDb {
 
 impl IconDb {
     fn build_offsets(dex: &Pokedex) -> std::sync::Arc<IconOffsets> {
-        let mut icon = std::collections::HashMap::with_capacity(512);
-        for (i, name) in dex.species_names_iter().enumerate() {
-            icon.insert(name.to_owned(), i * ICON_STRIDE);
-        }
-        let index: BTreeMap<String, usize> = serde_json::from_str(BATTLE_FRONTS_INDEX)
-            .expect("fronts index parse");
-        let mut front = std::collections::HashMap::with_capacity(index.len());
-        for (dir, off) in index {
-            front.insert(dir.to_ascii_uppercase(), off);
-        }
-        let backs_raw: BTreeMap<String, usize> =
-            serde_json::from_str(BACKS_INDEX).expect("backs index parse");
-        let mut back = std::collections::HashMap::with_capacity(backs_raw.len());
-        for (dir, off) in backs_raw {
-            back.insert(dir.to_ascii_uppercase(), off);
-        }
         #[cfg_attr(not(feature = "studio-preview"), allow(unused_mut))]
-        let mut offsets = IconOffsets { icon, front, back };
+        let mut offsets = IconOffsets::default();
+        if !dex.shares_default_species() {
+            let c = offsets.custom_mut();
+            for (i, name) in dex.species_names_iter().enumerate() {
+                c.icon.insert(name.to_owned(), i * ICON_STRIDE);
+            }
+        }
         #[cfg(feature="studio-preview")]
         crate::studio_preview_resources::apply_icon_templates(&mut offsets);
         std::sync::Arc::new(offsets)
@@ -98,7 +138,7 @@ impl IconDb {
             static DEFAULT_OFFSETS: std::sync::OnceLock<std::sync::Arc<IconOffsets>> =
                 std::sync::OnceLock::new();
             let offsets = DEFAULT_OFFSETS
-                .get_or_init(|| Self::build_offsets(dex))
+                .get_or_init(|| std::sync::Arc::new(IconOffsets::default()))
                 .clone();
             return Self {
                 offsets,
@@ -132,8 +172,8 @@ impl IconDb {
     pub fn battle_override(&self,species:&str,back:bool)->Option<&[u8]>{
         let kind=if back {"battle_back"} else {"battle_front"};
         if let Some(image)=self.bound_image(kind,species,0){return Some(image);}
-        let data=Pokedex::shared().species(species)?;
-        let key=if back {data.back_sprite.as_deref()} else {data.front_sprite.as_deref()}?;
+        let (front_key, back_key, _) = Pokedex::shared().species_sprite_keys(species)?;
+        let key=if back {back_key} else {front_key}?;
         crate::studio_species_art::frame(key,64,0)
     }
 
@@ -154,7 +194,7 @@ impl IconDb {
     /// Sheets without a second frame repeat frame 0.
     pub fn icon_frame(&self, species: &str, frame: usize) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("species_icon",species,frame) {return Some(image)}
-        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.icon_sprite.as_deref()) {
+        if let Some((_, _, Some(key))) = Pokedex::shared().species_sprite_keys(species) {
             if let Some(pixels) = crate::studio_species_art::frame(key,32,frame.min(1)) { return Some(pixels); }
         }
         let species=self.graphics_source(species);
@@ -162,7 +202,7 @@ impl IconDb {
         if species == "EGG" {
             return Self::egg_icon_sheet().get(frame * ICON_BYTES..(frame + 1) * ICON_BYTES);
         }
-        let off = *self.offsets.icon.get(species)?;
+        let off = self.offsets.icon_get(species)?;
         let slot = (off / ICON_BYTES) + frame;
         crate::packed_rgba::POKEMON_ICON_FRAMES.get(slot).map(|p| p.as_slice())
     }
@@ -186,7 +226,7 @@ impl IconDb {
     /// forms live in unown_front(); Castform defaults to its normal form.
     pub fn front(&self, species: &str) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("battle_front",species,0) {return Some(image)}
-        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.front_sprite.as_deref()) {
+        if let Some((Some(key), _, _)) = Pokedex::shared().species_sprite_keys(species) {
             if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
         }
         let species=self.graphics_source(species);
@@ -194,14 +234,88 @@ impl IconDb {
         if species == "UNOWN" {
             return None;
         }
-        let off = match self.offsets.front.get(species) {
-            Some(&off) => off,
+        let off = match self.offsets.front_get(species) {
+            Some(off) => off,
             None if species.bytes().any(|b| b.is_ascii_lowercase()) => {
-                *self.offsets.front.get(&species.to_ascii_uppercase())?
+                self.offsets.front_get(&species.to_ascii_uppercase())?
             }
             None => return None,
         };
         crate::packed_rgba::BATTLE_FRONT_SPRITES.get(off / FRONT_BYTES).map(|p| p.as_slice())
+    }
+
+    /// Zero-heap `PackedRgba` descriptor for a native non-Spinda/non-Castform front sprite, if unoverridden.
+    pub fn front_packed(
+        &self,
+        species: &str,
+        personality: u32,
+    ) -> Option<&'static crate::packed_rgba::PackedRgba> {
+        if self.bound_image("battle_front", species, 0).is_some() {
+            return None;
+        }
+        if let Some((Some(key), _, _)) = Pokedex::shared().species_sprite_keys(species) {
+            if crate::studio_species_art::frame(key, 64, 0).is_some() {
+                return None;
+            }
+        }
+        let species = self.graphics_source(species);
+        if species == "CASTFORM" || species == "SPINDA" {
+            return None;
+        }
+        if species == "UNOWN" {
+            if let Some(off) = self.offsets.front_get(species) {
+                if let Some(p) = crate::packed_rgba::BATTLE_FRONT_SPRITES.get(off / FRONT_BYTES) {
+                    return Some(p);
+                }
+            }
+            let letter = crate::unown::unown_letter(personality);
+            return crate::packed_rgba::UNOWN_FRONT_SPRITES.get(letter as usize);
+        }
+        let off = match self.offsets.front_get(species) {
+            Some(off) => off,
+            None if species.bytes().any(|b| b.is_ascii_lowercase()) => {
+                self.offsets.front_get(&species.to_ascii_uppercase())?
+            }
+            None => return None,
+        };
+        crate::packed_rgba::BATTLE_FRONT_SPRITES.get(off / FRONT_BYTES)
+    }
+
+    /// Zero-heap `PackedRgba` descriptor for a species' 64×64 player-back battle sprite.
+    pub fn back_packed(
+        &self,
+        species: &str,
+        personality: u32,
+    ) -> Option<&'static crate::packed_rgba::PackedRgba> {
+        if self.bound_image("battle_back", species, 0).is_some() {
+            return None;
+        }
+        if let Some((_, Some(key), _)) = Pokedex::shared().species_sprite_keys(species) {
+            if crate::studio_species_art::frame(key, 64, 0).is_some() {
+                return None;
+            }
+        }
+        let species = self.graphics_source(species);
+        if species == "CASTFORM" {
+            return None;
+        }
+        if species == "UNOWN" {
+            if let Some(off) = self.offsets.back_get(species) {
+                if let Some(p) = crate::packed_rgba::BATTLE_BACK_SPRITES.get(off / FRONT_BYTES) {
+                    return Some(p);
+                }
+            }
+            let letter = crate::unown::unown_letter(personality);
+            return crate::packed_rgba::UNOWN_BACK_SPRITES.get(letter as usize);
+        }
+        let off = match self.offsets.back_get(species) {
+            Some(off) => off,
+            None if species.bytes().any(|b| b.is_ascii_lowercase()) => {
+                self.offsets.back_get(&species.to_ascii_uppercase())?
+            }
+            None => return None,
+        };
+        crate::packed_rgba::BATTLE_BACK_SPRITES.get(off / FRONT_BYTES)
     }
 
     /// 64×64 battle front sprite RGBA pixels for the Unown letter form.
@@ -213,7 +327,7 @@ impl IconDb {
     /// graphics/pokemon/<species>/back.png top frame).
     pub fn back(&self, species: &str) -> Option<&[u8]> {
         if let Some(image)=self.bound_image("battle_back",species,0) {return Some(image)}
-        if let Some(key) = Pokedex::shared().species(species).and_then(|s| s.back_sprite.as_deref()) {
+        if let Some((_, Some(key), _)) = Pokedex::shared().species_sprite_keys(species) {
             if let Some(pixels) = crate::studio_species_art::frame(key,64,0) { return Some(pixels); }
         }
         let species=self.graphics_source(species);
@@ -221,10 +335,10 @@ impl IconDb {
         if species == "UNOWN" {
             return None;
         }
-        let off = match self.offsets.back.get(species) {
-            Some(&off) => off,
+        let off = match self.offsets.back_get(species) {
+            Some(off) => off,
             None if species.bytes().any(|b| b.is_ascii_lowercase()) => {
-                *self.offsets.back.get(&species.to_ascii_uppercase())?
+                self.offsets.back_get(&species.to_ascii_uppercase())?
             }
             None => return None,
         };

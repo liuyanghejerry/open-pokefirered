@@ -34,7 +34,7 @@ use crate::mystery_gift_native::{MysteryGiftSave876, MYSTERY_GIFT_BYTES};
 use crate::native_mail::{NativeMail, NativeMailBank, MAIL_BYTES, MAIL_SLOTS, NO_MAIL};
 use crate::object_templates::{ObjectTemplates, BLOCK_SIZE as OBJ_TEMPLATES_BYTES};
 use crate::pokedex::{Mon, MonRibbons, Pokedex};
-use crate::quest_log::{SavedScenes, SCENE_BYTES, SCENE_COUNT};
+use crate::quest_log::SavedScenes;
 use crate::ram_script_native::{RamScript1004, RAM_SCRIPT_BYTES};
 use crate::rematches::TrainerRematches;
 use crate::roamer::RoamerState;
@@ -179,7 +179,6 @@ pub fn decode_gen3_text(bytes: &[u8]) -> String {
     if end == 0 {
         return String::new();
     }
-    let (eng, jpn) = hall_of_fame::gen3_decode_luts();
     let mut out = String::with_capacity(end);
     let mut japanese = false;
     let mut i = 0;
@@ -203,11 +202,7 @@ pub fn decode_gen3_text(bytes: &[u8]) -> String {
             i += 2;
             continue;
         }
-        out.push(if japanese {
-            jpn[b as usize]
-        } else {
-            eng[b as usize]
-        });
+        out.push(hall_of_fame::decode_gen3_byte(b, japanese));
         i += 1;
     }
     out
@@ -822,14 +817,33 @@ fn write_player_object_event(sb1: &mut [u8], s: &SaveState, map_num_u16: u16) {
     sb1[base + 0x22] = 1;
 }
 
-/// Serialize `SaveState` into raw `(sb2, sb1, pc)` buffers with the given `encryption_key`.
-pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+/// Scratch slice size (`32 KiB`) allowing zero-heap Flash `.sav` read/write streaming.
+pub const SAV_STREAM_SCRATCH_BYTES: usize = 32_768;
+
+/// Serialize `SaveState` into raw `(sb2, sb1)` buffers (`0x0F24 + 0x3D68` bytes) with `encryption_key`.
+pub fn serialize_sb2_sb1(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>) {
+    let mut sb2 = vec![0u8; SB2_SIZE];
+    let mut sb1 = vec![0u8; SB1_SIZE];
+    serialize_sb2_sb1_into(s, encryption_key, &mut sb2, &mut sb1);
+    (sb2, sb1)
+}
+
+/// Serialize `SaveState` into caller-provided `sb2` (`>= SB2_SIZE`) and `sb1` (`>= SB1_SIZE`) slices (`0 B` heap).
+pub fn serialize_sb2_sb1_into(
+    s: &SaveState,
+    encryption_key: u32,
+    mut sb2: &mut [u8],
+    mut sb1: &mut [u8],
+) {
     let dex = Pokedex::shared();
     let items = ItemDb::shared();
     let key16 = (encryption_key & 0xFFFF) as u16;
 
     // ── 1. SaveBlock2 (`0x0F24`) ────────────────────────────────────────────
-    let mut sb2 = vec![0u8; SB2_SIZE];
+    sb2 = &mut sb2[..SB2_SIZE];
+    sb1 = &mut sb1[..SB1_SIZE];
+    sb2.fill(0);
+    sb1.fill(0);
     encode_gen3_text_into(&s.player_name, 7, &mut sb2[0x000..0x008], 0);
     sb2[0x008] = u8::from(s.player_female);
     sb2[0x009] = if s.continue_game_warp_status { 0x80 } else { 0 };
@@ -917,7 +931,6 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     write_u32(&mut sb2, 0xF20, encryption_key);
 
     // ── 2. SaveBlock1 (`0x3D68`) ────────────────────────────────────────────
-    let mut sb1 = vec![0u8; SB1_SIZE];
     write_i16(&mut sb1, 0x0000, s.x as i16);
     write_i16(&mut sb1, 0x0002, s.y as i16);
     let map_num_u16 = map_numeric_of(&s.map).unwrap_or(0x0300);
@@ -1048,7 +1061,13 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     }
 
     // Flags (`0x0EE0..0x1000`, 288 B):
-    let mut flag_set = FlagSet::from_names(&s.flags);
+    let mut flag_set = FlagSet::new();
+    if let Some(snap) = &s.native_flags_snapshot {
+        flag_set.restore_native_snapshot(snap);
+    }
+    for name in &s.flags {
+        flag_set.set(name);
+    }
     for tr in &s.defeated_trainers {
         let f = if tr.starts_with("TRAINER_") || tr.starts_with("FLAG_DEFEATED_") {
             tr.replacen("TRAINER_", "FLAG_DEFEATED_", 1)
@@ -1111,10 +1130,7 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
     }
 
     if let Some(ref ql) = s.quest_log {
-        let bytes = ql.bytes();
-        if bytes.len() == SCENE_BYTES * SCENE_COUNT {
-            sb1[0x1300..0x2CA0].copy_from_slice(bytes);
-        }
+        ql.write_into(&mut sb1[0x1300..0x2CA0]);
     }
     if let Some(hints) = s.easy_chat_profile_native_hints {
         for (i, h) in hints.into_iter().enumerate() {
@@ -1257,10 +1273,29 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
         sb1[base + 8] = flags_byte;
         sb1[base + 9] = s.tower_unk9[mode];
     }
+}
 
-    // ── 3. PokemonStorage (`0x83D0`) ────────────────────────────────────────
-    let mut pc = vec![0u8; PC_STORAGE_SIZE];
-    pc[0] = s.pc_current_box.min((TOTAL_PC_BOXES - 1) as u8);
+/// Populate `out` with the slice `pc_storage[range_start .. range_start + out.len()]`
+/// of `PokemonStorage` (`0x83D0` bytes total) without allocating a 33.7 KiB buffer.
+pub fn fill_pc_storage_range(s: &SaveState, range_start: usize, out: &mut [u8]) {
+    out.fill(0);
+    let range_end = (range_start + out.len()).min(PC_STORAGE_SIZE);
+    if range_start >= range_end {
+        return;
+    }
+    let write_overlap = |src_off: usize, bytes: &[u8], dst: &mut [u8]| {
+        let src_end = src_off + bytes.len();
+        let lo = src_off.max(range_start);
+        let hi = src_end.min(range_end);
+        if lo < hi {
+            dst[lo - range_start..hi - range_start].copy_from_slice(&bytes[lo - src_off..hi - src_off]);
+        }
+    };
+    if range_start == 0 {
+        out[0] = s.pc_current_box.min((TOTAL_PC_BOXES - 1) as u8);
+    }
+    let dex = Pokedex::shared();
+    let items = ItemDb::shared();
     const DEFAULT_BOX_NAMES: [&str; 14] = [
         "BOX1", "BOX2", "BOX3", "BOX4", "BOX5", "BOX6", "BOX7",
         "BOX8", "BOX9", "BOX10", "BOX11", "BOX12", "BOX13", "BOX14",
@@ -1270,35 +1305,45 @@ pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>
             for (slot_i, mon) in b_ref.occupied_slots() {
                 if slot_i < PC_BOX_CAPACITY {
                     let cell_off = 4 + (box_i * PC_BOX_CAPACITY + slot_i) * 80;
-                    let bytes = encode_box_mon(
-                        mon,
-                        dex,
-                        items,
-                        &s.player_name,
-                        s.trainer_id,
-                        s.player_female,
-                    );
-                    pc[cell_off..cell_off + 80].copy_from_slice(&bytes);
+                    if cell_off + 80 > range_start && cell_off < range_end {
+                        let bytes = encode_box_mon(
+                            mon,
+                            dex,
+                            items,
+                            &s.player_name,
+                            s.trainer_id,
+                            s.player_female,
+                        );
+                        write_overlap(cell_off, &bytes, out);
+                    }
                 }
             }
-            encode_gen3_text_into(
-                &b_ref.name,
-                8,
-                &mut pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9],
-                0,
-            );
-            pc[0x83C2 + box_i] = b_ref.wallpaper;
+            let name_off = 0x8344 + box_i * 9;
+            if name_off + 9 > range_start && name_off < range_end {
+                let mut name_buf = [0u8; 9];
+                encode_gen3_text_into(&b_ref.name, 8, &mut name_buf, 0);
+                write_overlap(name_off, &name_buf, out);
+            }
+            let wp_off = 0x83C2 + box_i;
+            write_overlap(wp_off, &[b_ref.wallpaper], out);
         } else {
-            encode_gen3_text_into(
-                DEFAULT_BOX_NAMES[box_i],
-                8,
-                &mut pc[0x8344 + box_i * 9..0x8344 + (box_i + 1) * 9],
-                0,
-            );
-            pc[0x83C2 + box_i] = (box_i % 4) as u8;
+            let name_off = 0x8344 + box_i * 9;
+            if name_off + 9 > range_start && name_off < range_end {
+                let mut name_buf = [0u8; 9];
+                encode_gen3_text_into(DEFAULT_BOX_NAMES[box_i], 8, &mut name_buf, 0);
+                write_overlap(name_off, &name_buf, out);
+            }
+            let wp_off = 0x83C2 + box_i;
+            write_overlap(wp_off, &[(box_i % 4) as u8], out);
         }
     }
+}
 
+/// Serialize `SaveState` into raw `(sb2, sb1, pc)` buffers with the given `encryption_key`.
+pub fn serialize_blocks(s: &SaveState, encryption_key: u32) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let (sb2, sb1) = serialize_sb2_sb1(s, encryption_key);
+    let mut pc = vec![0u8; PC_STORAGE_SIZE];
+    fill_pc_storage_range(s, 0, &mut pc);
     (sb2, sb1, pc)
 }
 
@@ -1435,9 +1480,621 @@ pub fn write_gba_sav_slot(s: &SaveState, existing: Option<&[u8]>) -> [u8; GBA_SA
     sav
 }
 
-/// Deserialize a 128 KiB GBA `.sav` image into `SaveState`.
-pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
-    let (_counter, _slot_idx, sb2, sb1, pc) = extract_active_blocks(sav)?;
+/// Hardware or emulated 128 KiB GBA Flash SRAM interface (`32 × 4,096 B` sectors).
+/// Allows bare-metal `firered-gba` to probe, read, and write full BPRE `.sav` images
+/// in `< 20 KiB` peak transient RAM without allocating a 128 KiB image buffer.
+pub trait FlashMedia {
+    fn read_sector(&mut self, phys_sector: usize, out: &mut [u8; SECTOR_SIZE]);
+    fn write_sector(&mut self, phys_sector: usize, data: &[u8; SECTOR_SIZE]) -> Result<(), &'static str>;
+}
+
+#[derive(Clone, Copy)]
+struct FlashSlotMap {
+    counter: u32,
+    encryption_key: u32,
+    logical_to_phys: [u8; SECTORS_PER_SLOT],
+}
+
+fn probe_flash_slot<M: FlashMedia>(
+    media: &mut M,
+    first_sector: usize,
+    sec: &mut [u8; SECTOR_SIZE],
+) -> Option<FlashSlotMap> {
+    let mut found = [u8::MAX; SECTORS_PER_SLOT];
+    let mut slot_counter: Option<u32> = None;
+    let mut enc_key = DEFAULT_ENCRYPTION_KEY;
+    for phys in first_sector..first_sector + SECTORS_PER_SLOT {
+        media.read_sector(phys, sec);
+        let id = usize::from(read_u16(sec, 0xFF4));
+        let csum = read_u16(sec, 0xFF6);
+        let sig = read_u32(sec, 0xFF8);
+        let ctr = read_u32(sec, 0xFFC);
+        if sig != SECTOR_SIGNATURE || id >= SECTORS_PER_SLOT || found[id] != u8::MAX {
+            return None;
+        }
+        if csum != sector_checksum(&sec[..SECTOR_PAYLOAD_SIZES[id]]) {
+            return None;
+        }
+        if let Some(prev) = slot_counter {
+            if prev != ctr {
+                return None;
+            }
+        } else {
+            slot_counter = Some(ctr);
+        }
+        if id == 0 {
+            enc_key = read_u32(sec, 0xF20);
+        }
+        found[id] = phys as u8;
+    }
+    if found.iter().any(|&p| p == u8::MAX) {
+        return None;
+    }
+    Some(FlashSlotMap {
+        counter: slot_counter?,
+        encryption_key: enc_key,
+        logical_to_phys: found,
+    })
+}
+
+fn pick_active_flash_slot<M: FlashMedia>(
+    media: &mut M,
+    sec: &mut [u8; SECTOR_SIZE],
+) -> Option<FlashSlotMap> {
+    let s0 = probe_flash_slot(media, 0, sec);
+    let s1 = probe_flash_slot(media, SECTORS_PER_SLOT, sec);
+    match (s0, s1) {
+        (Some(a), Some(b)) => {
+            if is_newer_counter(b.counter, a.counter) {
+                Some(b)
+            } else {
+                Some(a)
+            }
+        }
+        (Some(a), None) => Some(a),
+        (None, Some(b)) => Some(b),
+        (None, None) => None,
+    }
+}
+
+/// Fast 4 KiB-scratch check whether `media` contains at least one valid BPRE save slot.
+pub fn has_valid_gba_sav<M: FlashMedia>(media: &mut M) -> bool {
+    let mut sec = Box::new([0u8; SECTOR_SIZE]);
+    pick_active_flash_slot(media, &mut sec).is_some()
+}
+
+pub fn has_valid_gba_sav_with_scratch<M: FlashMedia>(media: &mut M, scratch: &mut [u8]) -> bool {
+    let sec: &mut [u8; SECTOR_SIZE] = (&mut scratch[..SECTOR_SIZE]).try_into().unwrap();
+    pick_active_flash_slot(media, sec).is_some()
+}
+
+/// Wipe all 32 Flash sectors to `0xFF` (`ClearSaveData`).
+pub fn clear_gba_sav_streaming<M: FlashMedia>(media: &mut M) -> Result<(), String> {
+    let mut scratch = vec![0u8; SECTOR_SIZE];
+    clear_gba_sav_streaming_with_scratch(media, &mut scratch)
+}
+
+pub fn clear_gba_sav_streaming_with_scratch<M: FlashMedia>(
+    media: &mut M,
+    scratch: &mut [u8],
+) -> Result<(), String> {
+    let blank: &mut [u8; SECTOR_SIZE] = (&mut scratch[..SECTOR_SIZE]).try_into().unwrap();
+    blank.fill(0xFF);
+    for phys in 0..32 {
+        media.write_sector(phys, blank).map_err(String::from)?;
+    }
+    Ok(())
+}
+
+fn write_hof_sectors_streaming<M: FlashMedia>(
+    media: &mut M,
+    s: &SaveState,
+    sec: &mut [u8; SECTOR_SIZE],
+    hof_raw: &mut [u8],
+) -> Result<(), String> {
+    if s.hall_of_fame.is_empty() && s.hall_of_fame_records.is_empty() {
+        return Ok(());
+    }
+    let dex = Pokedex::shared();
+    let total_teams = s
+        .hall_of_fame
+        .len()
+        .max(s.hall_of_fame_records.len())
+        .min(hall_of_fame::MAX_TEAMS);
+    let hof_len = hall_of_fame::MAX_TEAMS * hall_of_fame::TEAM_BYTES;
+    let hof_raw = &mut hof_raw[..hof_len];
+    hof_raw.fill(0);
+    for t_i in 0..total_teams {
+        let team = if let Some(Some(native_team)) = s.hall_of_fame_records.get(t_i) {
+            *native_team
+        } else if let Some(legacy_team) = s.hall_of_fame.get(t_i) {
+            let mons: Vec<Mon> = legacy_team
+                .iter()
+                .take(6)
+                .map(|(sp, lv)| Mon::new(dex, sp, *lv, &["TACKLE"]))
+                .collect();
+            HallOfFameTeam::from_party(&mons, dex)
+        } else {
+            HallOfFameTeam::default()
+        };
+        hof_raw[t_i * hall_of_fame::TEAM_BYTES..(t_i + 1) * hall_of_fame::TEAM_BYTES]
+            .copy_from_slice(&team.to_native_bytes());
+    }
+    for (sec_offset, chunk_range) in [(28usize, 0..0x0F80), (29usize, 0x0F80..6000)] {
+        sec.fill(0);
+        let slice = &hof_raw[chunk_range];
+        sec[..slice.len()].copy_from_slice(slice);
+        let hof_csum = sector_checksum(&sec[..0x0F80]);
+        write_u16(sec, 0xFF4, hof_csum);
+        write_u16(sec, 0xFF6, 0);
+        write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
+        write_u32(sec, 0xFFC, 0);
+        media.write_sector(sec_offset, sec).map_err(String::from)?;
+    }
+    Ok(())
+}
+
+/// Write `SaveState` to 128 KiB Flash using `< 20 KiB` peak RAM (streaming 4 KiB sectors).
+pub fn write_gba_sav_streaming<M: FlashMedia>(
+    media: &mut M,
+    s: &SaveState,
+    include_hof: bool,
+    overwrite_different_file: bool,
+) -> Result<(), String> {
+    let mut scratch = vec![0u8; SAV_STREAM_SCRATCH_BYTES];
+    write_gba_sav_streaming_with_scratch(media, s, include_hof, overwrite_different_file, &mut scratch)
+}
+
+/// Zero-heap variant of [`write_gba_sav_streaming`] using caller-supplied `scratch` (`>= SAV_STREAM_SCRATCH_BYTES`).
+pub fn write_gba_sav_streaming_with_scratch<M: FlashMedia>(
+    media: &mut M,
+    s: &SaveState,
+    include_hof: bool,
+    overwrite_different_file: bool,
+    scratch: &mut [u8],
+) -> Result<(), String> {
+    let (sec_slice, rest) = scratch.split_at_mut(SECTOR_SIZE);
+    let sec: &mut [u8; SECTOR_SIZE] = sec_slice.try_into().unwrap();
+    let mut next_counter = 1u32;
+    let mut enc_key = DEFAULT_ENCRYPTION_KEY;
+    if let Some(prev) = pick_active_flash_slot(media, sec) {
+        next_counter = prev.counter.wrapping_add(1);
+        if prev.encryption_key != 0 {
+            enc_key = prev.encryption_key;
+        }
+    }
+    if overwrite_different_file && !include_hof {
+        sec.fill(0xFF);
+        media.write_sector(28, sec).map_err(String::from)?;
+        media.write_sector(29, sec).map_err(String::from)?;
+    }
+    let slot_idx = (next_counter as usize) % 2;
+    let base_sector = slot_idx * SECTORS_PER_SLOT;
+    {
+        let (sb2, sb1_rest) = rest.split_at_mut(SB2_SIZE);
+        let sb1 = &mut sb1_rest[..SB1_SIZE];
+        serialize_sb2_sb1_into(s, enc_key, sb2, sb1);
+        for logical_id in 0..=4 {
+            let phys = base_sector + logical_id;
+            sec.fill(0);
+            let payload_len = SECTOR_PAYLOAD_SIZES[logical_id];
+            if logical_id == 0 {
+                sec[..payload_len].copy_from_slice(&sb2[..payload_len]);
+            } else {
+                let off = (logical_id - 1) * SECTOR_CHUNK;
+                sec[..payload_len].copy_from_slice(&sb1[off..off + payload_len]);
+            }
+            let csum = sector_checksum(&sec[..payload_len]);
+            write_u16(sec, 0xFF4, logical_id as u16);
+            write_u16(sec, 0xFF6, csum);
+            write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
+            write_u32(sec, 0xFFC, next_counter);
+            media.write_sector(phys, sec).map_err(String::from)?;
+        }
+    }
+
+    for logical_id in 5..=13 {
+        let phys = base_sector + logical_id;
+        sec.fill(0);
+        let payload_len = SECTOR_PAYLOAD_SIZES[logical_id];
+        let off = (logical_id - 5) * SECTOR_CHUNK;
+        fill_pc_storage_range(s, off, &mut sec[..payload_len]);
+        let csum = sector_checksum(&sec[..payload_len]);
+        write_u16(sec, 0xFF4, logical_id as u16);
+        write_u16(sec, 0xFF6, csum);
+        write_u32(sec, 0xFF8, SECTOR_SIGNATURE);
+        write_u32(sec, 0xFFC, next_counter);
+        media.write_sector(phys, sec).map_err(String::from)?;
+    }
+
+    if include_hof {
+        write_hof_sectors_streaming(media, s, sec, rest)?;
+    }
+
+    if let Some(ref tt_set) = s.ereader_trainer_tower {
+        use crate::trainer_tower::ereader::{SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL};
+        let raw = tt_set.as_bytes();
+        sec.fill(0);
+        write_u32(sec, 0, SPECIAL_SECTOR_SENTINEL);
+        sec[4..4 + SEC30_SIZE].copy_from_slice(&raw[..SEC30_SIZE]);
+        media.write_sector(30, sec).map_err(String::from)?;
+        sec.fill(0);
+        write_u32(sec, 0, SPECIAL_SECTOR_SENTINEL);
+        sec[4..4 + SEC31_SIZE].copy_from_slice(&raw[SEC30_SIZE..SEC30_SIZE + SEC31_SIZE]);
+        media.write_sector(31, sec).map_err(String::from)?;
+    }
+    Ok(())
+}
+
+fn read_hof_sectors<M: FlashMedia>(
+    media: &mut M,
+    sec: &mut [u8; SECTOR_SIZE],
+) -> Option<(Vec<Vec<(String, u8)>>, Vec<Option<HallOfFameTeam>>)> {
+    let dex = Pokedex::shared();
+    media.read_sector(28, sec);
+    if read_u32(sec, 0xFF8) != SECTOR_SIGNATURE
+        || read_u16(sec, 0xFF4) != sector_checksum(&sec[..0x0F80])
+    {
+        return None;
+    }
+    let mut hof_raw = Vec::with_capacity(6000);
+    hof_raw.extend_from_slice(&sec[..0x0F80]);
+    media.read_sector(29, sec);
+    if read_u32(sec, 0xFF8) != SECTOR_SIGNATURE
+        || read_u16(sec, 0xFF4) != sector_checksum(&sec[..0x0F80])
+    {
+        return None;
+    }
+    hof_raw.extend_from_slice(&sec[..2032]);
+    let mut hall_of_fame = Vec::new();
+    let mut hall_of_fame_records = Vec::new();
+    for chunk in hof_raw.chunks_exact(hall_of_fame::TEAM_BYTES) {
+        let arr: [u8; hall_of_fame::TEAM_BYTES] = chunk.try_into().unwrap();
+        let team = HallOfFameTeam::from_native_bytes(arr);
+        if team.mons.iter().any(|m| !m.is_empty()) {
+            let legacy_row: Vec<(String, u8)> = team
+                .mons
+                .iter()
+                .filter(|m| !m.is_empty())
+                .map(|m| {
+                    (
+                        m.species_name(dex).unwrap_or_else(|| "NONE".into()),
+                        m.level,
+                    )
+                })
+                .collect();
+            hall_of_fame.push(legacy_row);
+            hall_of_fame_records.push(Some(team));
+        }
+    }
+    Some((hall_of_fame, hall_of_fame_records))
+}
+
+#[inline(never)]
+fn alloc_empty_save_state_shell() -> Box<SaveState> {
+    Box::new(empty_save_state_shell())
+}
+
+fn empty_save_state_shell() -> SaveState {
+    SaveState {
+        ereader_trainer: None,
+        ereader_trainer_tower: None,
+        tower_unk9: [0; 4],
+        enigma_berry: None,
+        map: String::new(),
+        location_warp_id: None,
+        x: 0,
+        y: 0,
+        facing: FACING_DOWN,
+        party: Vec::new(),
+        native_mail: None,
+        fame_checker: None,
+        mystery_gift: None,
+        ram_script: None,
+        bag: Bag::starter(),
+        registered_item: None,
+        defeated_trainers: Vec::new(),
+        badge_flags_independent: true,
+        two_island_customers_scripted: true,
+        picked_items: Vec::new(),
+        ledges_hopped: 0,
+        money: 0,
+        berry_powder: 0,
+        berry_pressing_speeds: [0; 4],
+        berry_picking_best: 0,
+        pokemon_jump_best: 0,
+        game_corner_scores: crate::save::GameCornerScores::default(),
+        player_name: String::new(),
+        easy_chat_profile: Vec::new(),
+        easy_chat_profile_native_hints: None,
+        player_female: false,
+        rival_name: String::new(),
+        trainer_id: 0,
+        got_bike: false,
+        safari_active: false,
+        safari_steps: 0,
+        coins: 0,
+        daycare: None,
+        daycare_four_island: None,
+        daycare2: None,
+        daycare_egg: None,
+        daycare_breeding: crate::daycare::BreedingState::default(),
+        hall_of_fame: Vec::new(),
+        trainer_card_photo: None,
+        hall_of_fame_records: Vec::new(),
+        dex_seen: Vec::new(),
+        dex_caught: Vec::new(),
+        dex_personalities: crate::save::DexPersonalities::default(),
+        national_dex_magic: None,
+        story_flags: Vec::new(),
+        game_stats: Vec::new(),
+        flags: Vec::new(),
+        vars: Vec::new(),
+        selphy_request_is_native: true,
+        repel_steps: 0,
+        running_shoes: false,
+        start_menu_opened: false,
+        flash_active: false,
+        flash_level: None,
+        text_speed: 1,
+        battle_anim: true,
+        battle_style_set: false,
+        sound_stereo: false,
+        button_mode: 0,
+        frame_type: 0,
+        dynamic_warp_origin: None,
+        dynamic_warp_origin_id: None,
+        dynamic_warp_dest: None,
+        dynamic_warp_dest_id: None,
+        boulder_moves: Vec::new(),
+        object_template_writes: Vec::new(),
+        object_templates: None,
+        saved_bgm: None,
+        saved_weather: None,
+        map_view: None,
+        map_layout_id: None,
+        field_objects: None,
+        auxiliary_objects: None,
+        object_copyable_movements: None,
+        quest_log_object_components: None,
+        object_animation_pause_backups: None,
+        object_jump_landing_disabled: None,
+        object_offscreen: None,
+        object_invisible: None,
+        object_ground: None,
+        object_animation_control: None,
+        object_coordinates: None,
+        quest_log: None,
+        smashed_rocks: Vec::new(),
+        cut_trees: Vec::new(),
+        pc_mons: Vec::new(),
+        pc_boxes: Vec::new(),
+        pc_current_box: 0,
+        pc_items: Bag::pc(),
+        last_heal: None,
+        last_heal_id: None,
+        last_heal_warp: None,
+        continue_game_warp: None,
+        continue_game_warp_status: false,
+        total_steps: 0,
+        play_frames: 0,
+        roamer: None,
+        vs_seeker_steps: 0,
+        trainer_rematches: crate::rematches::TrainerRematches::default(),
+        vs_seeker_ready_steps: 0,
+        rematch_wins: Vec::new(),
+        escape_warp: None,
+        escape_warp_data: None,
+        tower_records: Vec::new(),
+        tower_prize_modes: Vec::new(),
+        tower_challenge: None,
+        link_battle_records: Vec::new(),
+        union_room_registered_texts: None,
+        native_flags_snapshot: None,
+    }
+}
+
+/// Read ONLY the Hall of Fame sectors (`28..30`) from 128 KiB Flash (`< 10 KiB` peak RAM).
+pub fn read_gba_sav_hof_streaming<M: FlashMedia>(media: &mut M) -> Result<SaveState, String> {
+    let mut scratch = vec![0u8; SAV_STREAM_SCRATCH_BYTES];
+    read_gba_sav_hof_streaming_with_scratch(media, &mut scratch)
+}
+
+pub fn read_gba_sav_hof_streaming_with_scratch<M: FlashMedia>(
+    media: &mut M,
+    scratch: &mut [u8],
+) -> Result<SaveState, String> {
+    let sec: &mut [u8; SECTOR_SIZE] = (&mut scratch[..SECTOR_SIZE]).try_into().unwrap();
+    let (hof, hof_records) = read_hof_sectors(media, sec)
+        .ok_or_else(|| String::from("Hall of Fame save is absent"))?;
+    let mut state = alloc_empty_save_state_shell();
+    state.hall_of_fame = hof;
+    state.hall_of_fame_records = hof_records;
+    Ok(*state)
+}
+
+/// Stream-decode a full `SaveState` from 128 KiB Flash in `< 20 KiB` peak transient RAM
+/// (never allocating `sb2 + sb1` at the same time as `PokemonStorage` or a 128 KiB buffer).
+pub fn read_gba_sav_streaming<M: FlashMedia>(media: &mut M) -> Option<Result<SaveState, String>> {
+    let mut scratch = vec![0u8; SAV_STREAM_SCRATCH_BYTES];
+    read_gba_sav_streaming_with_scratch(media, &mut scratch)
+}
+
+pub fn read_gba_sav_streaming_with_scratch<M: FlashMedia>(
+    media: &mut M,
+    scratch: &mut [u8],
+) -> Option<Result<SaveState, String>> {
+    read_gba_sav_streaming_boxed_with_scratch(media, scratch).map(|r| r.map(|b| *b))
+}
+
+#[inline(never)]
+pub fn read_gba_sav_streaming_boxed_with_scratch<M: FlashMedia>(
+    media: &mut M,
+    scratch: &mut [u8],
+) -> Option<Result<Box<SaveState>, String>> {
+    let (sec_slice, rest) = scratch.split_at_mut(SECTOR_SIZE);
+    let mut sec: &mut [u8; SECTOR_SIZE] = sec_slice.try_into().unwrap();
+    let Some(slot) = pick_active_flash_slot(media, &mut sec) else {
+        // Check if any sector in 0..28 has non-0xFF/non-0x00 data (corrupted vs empty):
+        for phys in 0..28 {
+            media.read_sector(phys, &mut sec);
+            if sec.iter().any(|&b| b != 0xFF && b != 0x00) {
+                return Some(Err("Corrupted BPRE Flash save sectors".into()));
+            }
+        }
+        return None;
+    };
+
+    // 1. Read SB2 + SB1 (`19.2 KiB` total) into caller scratch (`0 B` heap!).
+    let mut state = {
+        let (sb2, sb1_rest) = rest.split_at_mut(SB2_SIZE);
+        let sb1 = &mut sb1_rest[..SB1_SIZE];
+        media.read_sector(usize::from(slot.logical_to_phys[0]), &mut sec);
+        sb2.copy_from_slice(&sec[..SB2_SIZE]);
+        let mut off = 0usize;
+        for id in 1..=4 {
+            media.read_sector(usize::from(slot.logical_to_phys[id]), &mut sec);
+            let n = SECTOR_PAYLOAD_SIZES[id];
+            sb1[off..off + n].copy_from_slice(&sec[..n]);
+            off += n;
+        }
+        match decode_blocks_without_pc(sb2, sb1) {
+            Ok(st) => st,
+            Err(e) => return Some(Err(e)),
+        }
+    };
+
+    // 2. Stream sectors `5..=13` (`PokemonStorage`, `0x83D0` bytes) with a tiny 160-byte carry buffer!
+    let dex = Pokedex::shared();
+    let items = ItemDb::shared();
+    let growth_arc = Growth::shared();
+    let growth = growth_arc.as_ref();
+    let mut pc_current_box = 0u8;
+    let mut box_mons: [Vec<Mon>; TOTAL_PC_BOXES] = core::array::from_fn(|_| Vec::new());
+    let mut box_pos: [Vec<u8>; TOTAL_PC_BOXES] = core::array::from_fn(|_| Vec::new());
+    let mut tail_meta = [0u8; 0x83D0 - 0x8344]; // 140 bytes (`names` + `wallpapers`)
+    let mut stream_pos = 0usize;
+    let mut carry = [0u8; 80];
+    let mut carry_len = 0usize;
+    let mut next_mon_idx = 0usize;
+
+    for id in 5..=13 {
+        media.read_sector(usize::from(slot.logical_to_phys[id]), &mut sec);
+        let payload = &sec[..SECTOR_PAYLOAD_SIZES[id]];
+        if id == 5 && !payload.is_empty() {
+            pc_current_box = payload[0].min((TOTAL_PC_BOXES - 1) as u8);
+        }
+        // Copy overlap with `0x8344..0x83D0` (`tail_meta`):
+        let chunk_start = stream_pos;
+        let chunk_end = stream_pos + payload.len();
+        let meta_lo = chunk_start.max(0x8344);
+        let meta_hi = chunk_end.min(0x83D0);
+        if meta_lo < meta_hi {
+            tail_meta[meta_lo - 0x8344..meta_hi - 0x8344]
+                .copy_from_slice(&payload[meta_lo - chunk_start..meta_hi - chunk_start]);
+        }
+        // Stream 420 × 80-byte BoxPokemon records in `0x0004 .. 0x8344`:
+        let mon_lo = chunk_start.max(4);
+        let mon_hi = chunk_end.min(0x8344);
+        if mon_lo < mon_hi {
+            let mut slice = &payload[mon_lo - chunk_start..mon_hi - chunk_start];
+            if carry_len > 0 {
+                let need = 80 - carry_len;
+                let take = need.min(slice.len());
+                carry[carry_len..carry_len + take].copy_from_slice(&slice[..take]);
+                carry_len += take;
+                slice = &slice[take..];
+                if carry_len == 80 {
+                    if let Some(mon) = decode_box_or_party_mon(
+                        &carry,
+                        dex,
+                        items,
+                        growth,
+                        &state.player_name,
+                        state.trainer_id,
+                    ) {
+                        let box_i = next_mon_idx / PC_BOX_CAPACITY;
+                        let slot_i = next_mon_idx % PC_BOX_CAPACITY;
+                        box_mons[box_i].push(mon);
+                        box_pos[box_i].push(slot_i as u8);
+                    }
+                    next_mon_idx += 1;
+                    carry_len = 0;
+                }
+            }
+            while slice.len() >= 80 && next_mon_idx < TOTAL_PC_BOXES * PC_BOX_CAPACITY {
+                let rec = &slice[..80];
+                slice = &slice[80..];
+                if let Some(mon) = decode_box_or_party_mon(
+                    rec,
+                    dex,
+                    items,
+                    growth,
+                    &state.player_name,
+                    state.trainer_id,
+                ) {
+                    let box_i = next_mon_idx / PC_BOX_CAPACITY;
+                    let slot_i = next_mon_idx % PC_BOX_CAPACITY;
+                    box_mons[box_i].push(mon);
+                    box_pos[box_i].push(slot_i as u8);
+                }
+                next_mon_idx += 1;
+            }
+            if !slice.is_empty() {
+                carry[..slice.len()].copy_from_slice(slice);
+                carry_len = slice.len();
+            }
+        }
+        stream_pos = chunk_end;
+    }
+
+    let mut pc_boxes = Vec::with_capacity(TOTAL_PC_BOXES);
+    for (box_i, (mons, slot_positions)) in box_mons.into_iter().zip(box_pos).enumerate() {
+        let raw_name = decode_gen3_text(&tail_meta[box_i * 9..(box_i + 1) * 9]);
+        let name = if raw_name.is_empty() {
+            format!("BOX{}", box_i + 1)
+        } else {
+            raw_name
+        };
+        let wallpaper = tail_meta[(0x83C2 - 0x8344) + box_i];
+        pc_boxes.push(PcBox {
+            name,
+            wallpaper,
+            mons,
+            slot_positions,
+        });
+    }
+    state.pc_current_box = pc_current_box;
+    state.pc_boxes = pc_boxes;
+
+    if let Some((hof, hof_records)) = read_hof_sectors(media, &mut sec) {
+        state.hall_of_fame = hof;
+        state.hall_of_fame_records = hof_records;
+    }
+
+    // Sectors 30..32 (`EReaderTrainerTowerSet`):
+    {
+        use crate::trainer_tower::{
+            EReaderTrainerTowerSet,
+            ereader::{EREADER_TOWER_SET_BYTES, SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL},
+        };
+        media.read_sector(30, &mut sec);
+        if read_u32(&*sec, 0) == SPECIAL_SECTOR_SENTINEL {
+            let mut raw = Vec::with_capacity(EREADER_TOWER_SET_BYTES);
+            raw.extend_from_slice(&sec[4..4 + SEC30_SIZE]);
+            media.read_sector(31, &mut sec);
+            if read_u32(&*sec, 0) == SPECIAL_SECTOR_SENTINEL {
+                raw.extend_from_slice(&sec[4..4 + SEC31_SIZE]);
+                state.ereader_trainer_tower = EReaderTrainerTowerSet::from_slice(&raw).ok();
+            }
+        }
+    }
+
+    Some(Ok(state))
+}
+
+#[inline(never)]
+fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, String> {
     let dex = Pokedex::shared();
     let items = ItemDb::shared();
     let growth_arc = Growth::shared();
@@ -1680,16 +2337,32 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
     let flag_snap: [u8; 288] = sb1[0x0EE0..0x1000].try_into().unwrap();
     let mut flag_set = FlagSet::new();
     flag_set.restore_native_snapshot(&flag_snap);
-    let flags = flag_set.saved_names();
+    #[cfg(not(target_os = "none"))]
+    let (flags, native_flags_snapshot) = (flag_set.saved_names(), None);
+    #[cfg(target_os = "none")]
+    let (flags, native_flags_snapshot) = (Vec::new(), Some(Box::new(flag_snap)));
     let got_bike = flag_set.get("FLAG_GOT_BICYCLE") == Some(true);
     let running_shoes = flag_set.get("FLAG_SYS_B_DASH") == Some(true);
     let start_menu_opened = flag_set.get("FLAG_OPENED_START_MENU") == Some(true);
     let flash_active = flag_set.get("FLAG_SYS_FLASH_ACTIVE") == Some(true);
     let safari_active = flag_set.get("FLAG_SYS_SAFARI_MODE") == Some(true);
-    let defeated_trainers: Vec<String> = flags
-        .iter()
-        .filter_map(|f| f.strip_prefix("FLAG_DEFEATED_").map(|rest| format!("TRAINER_{rest}")))
-        .collect();
+    let mut defeated_trainers: Vec<String> = Vec::new();
+    let flags_tbl = crate::flags::Flags::shared();
+    for (byte_i, &b) in flag_snap.iter().enumerate() {
+        if b == 0 {
+            continue;
+        }
+        for sub in 0..8u16 {
+            if (b & (1 << sub)) != 0 {
+                let bit = (byte_i as u16) * 8 + sub;
+                if let Some(fname) = flags_tbl.name_by_num(bit) {
+                    if let Some(rest) = fname.strip_prefix("FLAG_DEFEATED_") {
+                        defeated_trainers.push(format!("TRAINER_{rest}"));
+                    }
+                }
+            }
+        }
+    }
 
     let vars_tbl = Vars::shared();
     let mut vars = Vec::new();
@@ -1875,6 +2548,101 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
         tower_unk9[mode] = sb1[base + 9];
     }
 
+    let mut st = alloc_empty_save_state_shell();
+    st.ereader_trainer = ereader_trainer;
+    st.tower_unk9 = tower_unk9;
+    st.enigma_berry = enigma_berry;
+    st.map = map;
+    st.location_warp_id = location_warp_id;
+    st.x = x;
+    st.y = y;
+    st.facing = facing;
+    st.party = party;
+    st.native_mail = native_mail;
+    st.fame_checker = fame_checker;
+    st.mystery_gift = mystery_gift;
+    st.ram_script = ram_script;
+    st.bag = bag;
+    st.registered_item = registered_item;
+    st.defeated_trainers = defeated_trainers;
+    st.badge_flags_independent = true;
+    st.two_island_customers_scripted = true;
+    st.ledges_hopped = ledges_hopped;
+    st.money = money;
+    st.berry_powder = berry_powder;
+    st.berry_pressing_speeds = berry_pressing_speeds;
+    st.berry_picking_best = berry_picking_best;
+    st.pokemon_jump_best = pokemon_jump_best;
+    st.game_corner_scores = game_corner_scores;
+    st.player_name = player_name;
+    st.easy_chat_profile_native_hints = easy_chat_profile_native_hints;
+    st.player_female = player_female;
+    st.rival_name = rival_name;
+    st.trainer_id = trainer_id;
+    st.got_bike = got_bike;
+    st.safari_active = safari_active;
+    st.coins = coins;
+    st.daycare = daycare;
+    st.daycare_four_island = daycare_four_island;
+    st.daycare2 = daycare2;
+    st.daycare_breeding = daycare_breeding;
+    st.dex_seen = dex_seen;
+    st.dex_caught = dex_caught;
+    st.dex_personalities = dex_personalities;
+    st.national_dex_magic = national_dex_magic;
+    st.game_stats = game_stats_pairs;
+    st.flags = flags;
+    st.vars = vars;
+    st.selphy_request_is_native = true;
+    st.repel_steps = repel_steps;
+    st.running_shoes = running_shoes;
+    st.start_menu_opened = start_menu_opened;
+    st.flash_active = flash_active;
+    st.flash_level = flash_level;
+    st.text_speed = text_speed;
+    st.battle_anim = battle_anim;
+    st.battle_style_set = battle_style_set;
+    st.sound_stereo = sound_stereo;
+    st.button_mode = button_mode;
+    st.frame_type = frame_type;
+    st.dynamic_warp_origin = dynamic_warp_origin;
+    st.dynamic_warp_origin_id = dynamic_warp_origin_id;
+    st.object_templates = object_templates;
+    st.saved_bgm = saved_bgm;
+    st.saved_weather = saved_weather;
+    st.map_view = map_view;
+    st.map_layout_id = map_layout_id;
+    st.quest_log = quest_log;
+    st.pc_items = pc_items;
+    st.last_heal = last_heal;
+    st.last_heal_warp = last_heal_warp;
+    st.continue_game_warp = continue_game_warp;
+    st.continue_game_warp_status = continue_game_warp_status;
+    st.total_steps = total_steps;
+    st.play_frames = play_frames;
+    st.roamer = roamer;
+    st.vs_seeker_steps = vs_seeker_steps;
+    st.trainer_rematches = trainer_rematches;
+    st.vs_seeker_ready_steps = vs_seeker_ready_steps;
+    st.escape_warp = escape_warp;
+    st.escape_warp_data = escape_warp_data;
+    st.tower_records = tower_records;
+    st.tower_prize_modes = tower_prize_modes;
+    st.link_battle_records = link_battle_records;
+    st.union_room_registered_texts = union_room_registered_texts;
+    st.native_flags_snapshot = native_flags_snapshot;
+    Ok(st)
+}
+
+/// Deserialize a 128 KiB GBA `.sav` image into `SaveState`.
+pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
+    let (_counter, _slot_idx, sb2, sb1, pc) = extract_active_blocks(sav)?;
+    let mut state = decode_blocks_without_pc(&sb2, &sb1)?;
+    let dex = Pokedex::shared();
+    let items = ItemDb::shared();
+    let growth_arc = Growth::shared();
+    let growth = growth_arc.as_ref();
+
     // ── PokemonStorage decode ───────────────────────────────────────────────
     let pc_current_box = pc[0].min((TOTAL_PC_BOXES - 1) as u8);
     let mut pc_boxes = Vec::with_capacity(TOTAL_PC_BOXES);
@@ -1901,8 +2669,8 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
                 dex,
                 items,
                 growth,
-                &player_name,
-                trainer_id,
+                &state.player_name,
+                state.trainer_id,
             ) {
                 mons.push(mon);
                 slot_positions.push(slot_i as u8);
@@ -1915,10 +2683,10 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
             slot_positions,
         });
     }
+    state.pc_current_box = pc_current_box;
+    state.pc_boxes = pc_boxes;
 
     // ── Hall of Fame sectors `28..30` decode ────────────────────────────────
-    let mut hall_of_fame = Vec::new();
-    let mut hall_of_fame_records = Vec::new();
     if sav.len() >= 30 * SECTOR_SIZE {
         let sec28 = &sav[28 * SECTOR_SIZE..29 * SECTOR_SIZE];
         let sec29 = &sav[29 * SECTOR_SIZE..30 * SECTOR_SIZE];
@@ -1947,14 +2715,14 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
                             )
                         })
                         .collect();
-                    hall_of_fame.push(legacy_row);
-                    hall_of_fame_records.push(Some(team));
+                    state.hall_of_fame.push(legacy_row);
+                    state.hall_of_fame_records.push(Some(team));
                 }
             }
         }
     }
 
-    let ereader_trainer_tower = if sav.len() >= 32 * SECTOR_SIZE {
+    if sav.len() >= 32 * SECTOR_SIZE {
         use crate::trainer_tower::{
             EReaderTrainerTowerSet,
             ereader::{EREADER_TOWER_SET_BYTES, SEC30_SIZE, SEC31_SIZE, SPECIAL_SECTOR_SENTINEL},
@@ -1967,129 +2735,11 @@ pub fn from_gba_sav_bytes(sav: &[u8]) -> Result<SaveState, String> {
             let mut raw = Vec::with_capacity(EREADER_TOWER_SET_BYTES);
             raw.extend_from_slice(&sec30[4..4 + SEC30_SIZE]);
             raw.extend_from_slice(&sec31[4..4 + SEC31_SIZE]);
-            EReaderTrainerTowerSet::from_slice(&raw).ok()
-        } else {
-            None
+            state.ereader_trainer_tower = EReaderTrainerTowerSet::from_slice(&raw).ok();
         }
-    } else {
-        None
-    };
+    }
 
-    Ok(SaveState {
-        ereader_trainer,
-        ereader_trainer_tower,
-        tower_unk9,
-        enigma_berry,
-        map,
-        location_warp_id,
-        x,
-        y,
-        facing,
-        party,
-        native_mail,
-        fame_checker,
-        mystery_gift,
-        ram_script,
-        bag,
-        registered_item,
-        defeated_trainers,
-        badge_flags_independent: true,
-        two_island_customers_scripted: true,
-        picked_items: Vec::new(),
-        ledges_hopped,
-        money,
-        berry_powder,
-        berry_pressing_speeds,
-        berry_picking_best,
-        pokemon_jump_best,
-        game_corner_scores,
-        player_name,
-        easy_chat_profile: Vec::new(),
-        easy_chat_profile_native_hints,
-        player_female,
-        rival_name,
-        trainer_id,
-        got_bike,
-        safari_active,
-        safari_steps: 0,
-        coins,
-        daycare,
-        daycare_four_island,
-        daycare2,
-        daycare_egg: None,
-        daycare_breeding,
-        hall_of_fame,
-        trainer_card_photo: None,
-        hall_of_fame_records,
-        dex_seen,
-        dex_caught,
-        dex_personalities,
-        national_dex_magic,
-        story_flags: Vec::new(),
-        game_stats: game_stats_pairs,
-        flags,
-        vars,
-        selphy_request_is_native: true,
-        repel_steps,
-        running_shoes,
-        start_menu_opened,
-        flash_active,
-        flash_level,
-        text_speed,
-        battle_anim,
-        battle_style_set,
-        sound_stereo,
-        button_mode,
-        frame_type,
-        dynamic_warp_origin,
-        dynamic_warp_origin_id,
-        dynamic_warp_dest: None,
-        dynamic_warp_dest_id: None,
-        boulder_moves: Vec::new(),
-        object_template_writes: Vec::new(),
-        object_templates,
-        saved_bgm,
-        saved_weather,
-        map_view,
-        map_layout_id,
-        field_objects: None,
-        auxiliary_objects: None,
-        object_copyable_movements: None,
-        quest_log_object_components: None,
-        object_animation_pause_backups: None,
-        object_jump_landing_disabled: None,
-        object_offscreen: None,
-        object_invisible: None,
-        object_ground: None,
-        object_animation_control: None,
-        object_coordinates: None,
-        quest_log,
-        smashed_rocks: Vec::new(),
-        cut_trees: Vec::new(),
-        pc_mons: Vec::new(),
-        pc_boxes,
-        pc_current_box,
-        pc_items,
-        last_heal,
-        last_heal_id: None,
-        last_heal_warp,
-        continue_game_warp,
-        continue_game_warp_status,
-        total_steps,
-        play_frames,
-        roamer,
-        vs_seeker_steps,
-        trainer_rematches,
-        vs_seeker_ready_steps,
-        rematch_wins: Vec::new(),
-        escape_warp,
-        escape_warp_data,
-        tower_records,
-        tower_prize_modes,
-        tower_challenge: None,
-        link_battle_records,
-        union_room_registered_texts,
-    })
+    Ok(*state)
 }
 
 #[cfg(test)]
@@ -2349,5 +2999,57 @@ mod tests {
         let back_pop = from_gba_sav_bytes(&raw_pop).unwrap();
         assert_eq!(back_pop.link_battle_records, s.link_battle_records);
         assert_eq!(back_pop.union_room_registered_texts, Some(reg));
+    }
+
+    #[test]
+    fn flash_media_streaming_matches_full_image_roundtrip_and_dual_slot_alternation() {
+        struct MemFlash(Box<[u8; GBA_SAV_SIZE]>);
+        impl FlashMedia for MemFlash {
+            fn read_sector(&mut self, phys: usize, out: &mut [u8; SECTOR_SIZE]) {
+                out.copy_from_slice(&self.0[phys * SECTOR_SIZE..(phys + 1) * SECTOR_SIZE]);
+            }
+            fn write_sector(&mut self, phys: usize, data: &[u8; SECTOR_SIZE]) -> Result<(), &'static str> {
+                self.0[phys * SECTOR_SIZE..(phys + 1) * SECTOR_SIZE].copy_from_slice(data);
+                Ok(())
+            }
+        }
+
+        let mut flash = MemFlash(Box::new([0xFFu8; GBA_SAV_SIZE]));
+        assert!(!has_valid_gba_sav(&mut flash));
+        assert!(read_gba_sav_streaming(&mut flash).is_none());
+
+        let retail = include_bytes!("../../../assets/1636 - Pokemon Fire Red (U)(Squirrels).sav");
+        flash.0.copy_from_slice(retail);
+        assert!(has_valid_gba_sav(&mut flash));
+        let mut s = read_gba_sav_streaming(&mut flash).unwrap().unwrap();
+        let expected = from_gba_sav_bytes(retail).unwrap();
+        assert_eq!(s.to_json(), expected.to_json());
+
+        // Populate PC boxes across sector boundaries + Hall of Fame, then stream-write twice!
+        let dex = Pokedex::shared();
+        s.pc_boxes[0].insert_slot(29, Mon::new(dex, "CHARIZARD", 55, &["FLAMETHROWER"])).unwrap();
+        s.pc_boxes[1].insert_slot(18, Mon::new(dex, "BLASTOISE", 52, &["SURF"])).unwrap();
+        s.pc_boxes[13].insert_slot(29, Mon::new(dex, "VENUSAUR", 50, &["SOLAR_BEAM"])).unwrap();
+        let hof_team = HallOfFameTeam::from_party(&[Mon::new(dex, "PIKACHU", 60, &["THUNDERBOLT"])], dex);
+        s.hall_of_fame_records = vec![Some(hof_team)];
+
+        let mut fresh_flash = MemFlash(Box::new([0xFFu8; GBA_SAV_SIZE]));
+        write_gba_sav_streaming(&mut fresh_flash, &s, true, false).unwrap();
+        let full_expected = to_gba_sav_bytes(&s);
+        assert_eq!(&fresh_flash.0[..], &full_expected[..]);
+
+        let hof_only = read_gba_sav_hof_streaming(&mut fresh_flash).unwrap();
+        assert_eq!(hof_only.hall_of_fame_records, vec![Some(hof_team)]);
+
+        s.x = 12;
+        s.y = 14;
+        write_gba_sav_streaming(&mut fresh_flash, &s, false, false).unwrap();
+        let reloaded = read_gba_sav_streaming(&mut fresh_flash).unwrap().unwrap();
+        assert_eq!((reloaded.x, reloaded.y), (12, 14));
+        assert_eq!(reloaded.pc_boxes[1].get_slot(18).unwrap().species, "BLASTOISE");
+        assert_eq!(reloaded.hall_of_fame_records, vec![Some(hof_team)]);
+
+        clear_gba_sav_streaming(&mut fresh_flash).unwrap();
+        assert!(!has_valid_gba_sav(&mut fresh_flash));
     }
 }

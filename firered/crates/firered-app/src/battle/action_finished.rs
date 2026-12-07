@@ -181,20 +181,30 @@ impl Owner {
     fn complete(&mut self, services: &mut impl Services) {
         let ticket = self.ticket.unwrap();
         let terminal = ticket.terminal.expect("selected action terminal");
-        let Value::Object(mut receipt) = services.action_finished(ticket.native_attacker, terminal)
-        else {
-            panic!("ActionFinished service receipt must be an object");
-        };
-        // Metadata comes from this selected ticket and cannot be replaced by
-        // a service snapshot (which may contain identically named fields).
-        receipt.insert("serial".into(), ticket.serial.into());
-        receipt.insert("scheduled_actor".into(), ticket.scheduled_actor.into());
-        receipt.insert("native_attacker".into(), ticket.native_attacker.into());
-        receipt.insert("kind".into(), format!("{:?}", ticket.kind).into());
-        receipt.insert("terminal".into(), format!("{terminal:?}").into());
-        self.completed = ticket.serial;
-        self.last = Some(Value::Object(receipt));
-        self.ticket = None;
+        #[cfg(target_os = "none")]
+        {
+            let _ = services.action_finished(ticket.native_attacker, terminal);
+            self.completed = ticket.serial;
+            self.ticket = None;
+            return;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let Value::Object(mut receipt) = services.action_finished(ticket.native_attacker, terminal)
+            else {
+                panic!("ActionFinished service receipt must be an object");
+            };
+            // Metadata comes from this selected ticket and cannot be replaced by
+            // a service snapshot (which may contain identically named fields).
+            receipt.insert("serial".into(), ticket.serial.into());
+            receipt.insert("scheduled_actor".into(), ticket.scheduled_actor.into());
+            receipt.insert("native_attacker".into(), ticket.native_attacker.into());
+            receipt.insert("kind".into(), format!("{:?}", ticket.kind).into());
+            receipt.insert("terminal".into(), format!("{terminal:?}").into());
+            self.completed = ticket.serial;
+            self.last = Some(Value::Object(receipt));
+            self.ticket = None;
+        }
     }
 
     pub(super) fn native_attacker(&self)->usize {self.native_attacker}

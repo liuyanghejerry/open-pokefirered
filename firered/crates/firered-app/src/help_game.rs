@@ -5,33 +5,64 @@ use crate::help_system::{Effect, Facts};
 
 include!("help_game/center_map_ids.rs");
 
+#[derive(Clone, Debug)]
+pub(crate) struct HelpStartupSave {
+    pub player_name: String,
+    pub progress: ProgressFacts,
+    pub known_bill: bool,
+    pub seen_intro: bool,
+}
+
 impl FireRedGame {
     pub(crate) fn debug_help_owner(&self) -> serde_json::Value {
         let seen = self.help_startup_save.as_deref().map_or_else(
             || self.has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO"),
-            |save| save.flags.iter().any(|flag| flag == "FLAG_SYS_SAW_HELP_SYSTEM_INTRO"));
+            |save| save.seen_intro);
         serde_json::json!({"key":self.help_owner_key,"seen_intro_flag":seen,
             "startup_save_loaded":self.help_save_globals_loaded,"startup_owner":self.help_startup_save.is_some()})
     }
     pub(crate) fn load_cold_help_save_globals_once(&mut self) {
         if self.help_save_globals_loaded { return; }
-        let save = self.save_slot.read().map(|raw| raw.and_then(|raw|
-            SaveState::from_json(&raw).map_err(|error| error.to_string())));
-        self.import_help_save_globals(save.as_ref());
+        let save = self.save_slot.read_state_boxed();
+        self.import_help_save_globals_ref(save.as_ref().map(|r| r.as_deref().map_err(String::as_str)));
     }
 
     pub(crate) fn import_help_save_globals(&mut self, save: Option<&Result<SaveState, String>>) {
+        self.import_help_save_globals_ref(save.map(|r| r.as_ref().map_err(String::as_str)));
+    }
+
+    pub(crate) fn import_help_save_globals_ref(&mut self, save: Option<Result<&SaveState, &str>>) {
         self.help_save_globals_loaded = true;
         self.help.save_status = match save { None => 0, Some(Ok(_)) => 1, Some(Err(_)) => 2 };
-        self.help_startup_save = save.and_then(|result| result.as_ref().ok()).map(|save| Box::new(save.clone()));
-        if let Some(save) = self.help_startup_save.as_deref() {
+        if let Some(Ok(save)) = save {
             self.text_speed = save.text_speed;
             self.frame_type = save.frame_type;
             self.button_mode = save.button_mode;
             self.battle_anim = save.battle_anim;
             self.battle_style_set = save.battle_style_set;
             self.sfx.set_sound_stereo(save.sound_stereo);
+            let caught = self
+                .pokedex
+                .species_names_iter()
+                .skip(1)
+                .take(151)
+                .filter(|name| save.dex_caught.iter().any(|c| c == *name))
+                .count() as u16;
+            let progress = ProgressFacts::from_flags(
+                |flag| save.has_flag(flag),
+                save.bag.count("TOWN_MAP") != 0,
+                caught,
+            );
+            let known_bill = save.has_flag("FLAG_SYS_NOT_SOMEONES_PC");
+            let seen_intro = save.has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
+            self.help_startup_save = Some(Box::new(HelpStartupSave {
+                player_name: save.player_name.clone(),
+                progress,
+                known_bill,
+                seen_intro,
+            }));
         } else {
+            self.help_startup_save = None;
             // `Sav2_ClearSetDefault()` (`src/save.c` / `src/title_screen.c:731`):
             // empty or corrupt save resets SaveBlock2 options to defaults.
             self.text_speed = 1;
@@ -45,6 +76,11 @@ impl FireRedGame {
     }
 
     pub(crate) fn leave_help_startup_owner(&mut self) { self.help_startup_save = None; }
+
+    #[cfg(target_os = "none")]
+    pub(crate) fn release_title_cold_map_buffers(&mut self) {
+        self.registry.prune_except(&[]);
+    }
 
     pub(crate) fn enable_help_for_current_playback(&mut self) {
         // Recap callbacks retain HELP exclusion through the final palette
@@ -77,21 +113,34 @@ impl FireRedGame {
             }
             return false;
         }
-        let startup = self.help_startup_save.as_deref();
-        let caught_names = startup.map_or(&self.dex_caught, |save| &save.dex_caught);
-        let caught = self
-            .pokedex
-            .species_names_iter()
-            .skip(1)
-            .take(151)
-            .filter(|name| caught_names.iter().any(|c| c == *name))
-            .count() as u16;
-        let has_flag = |flag: &str| startup.map_or_else(|| self.has_flag(flag),
-            |save| save.flags.iter().any(|name| name == flag));
-        let has_map = startup.map_or_else(|| self.bag.count("TOWN_MAP") != 0,
-            |save| save.bag.count("TOWN_MAP") != 0);
-        let progress = ProgressFacts::from_flags(has_flag, has_map, caught);
-        let player_name = startup.map_or(&self.player_name, |save| &save.player_name);
+        let (progress, player_name, known_bill, saved_seen_intro): (ProgressFacts, &str, bool, bool) =
+            if let Some(startup) = self.help_startup_save.as_deref() {
+                (
+                    startup.progress,
+                    startup.player_name.as_str(),
+                    startup.known_bill,
+                    startup.seen_intro,
+                )
+            } else {
+                let caught = self
+                    .pokedex
+                    .species_names_iter()
+                    .skip(1)
+                    .take(151)
+                    .filter(|name| self.dex_caught.iter().any(|c| c == *name))
+                    .count() as u16;
+                let progress = ProgressFacts::from_flags(
+                    |flag| self.has_flag(flag),
+                    self.bag.count("TOWN_MAP") != 0,
+                    caught,
+                );
+                (
+                    progress,
+                    self.player_name.as_str(),
+                    self.has_flag("FLAG_SYS_NOT_SOMEONES_PC"),
+                    self.has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO"),
+                )
+            };
         let mut player_buf = [0xffu8; 32];
         let mut player_len = 0usize;
         let mut player_vec: Option<Vec<u8>> = None;
@@ -118,8 +167,6 @@ impl FireRedGame {
             player_buf[player_len] = 0xff;
             &player_buf[..=player_len]
         };
-        let known_bill = has_flag("FLAG_SYS_NOT_SOMEONES_PC");
-        let saved_seen_intro = has_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");
         self.help.renderer.set_vars(player, known_bill,
             content::common_text("gString_Bill").expect("HELP BILL label").encoded,
             content::common_text("gString_Someone").expect("HELP SOMEONE label").encoded);
@@ -139,7 +186,6 @@ impl FireRedGame {
             // PlayTimeCounter_Update and VBlank remain outside CallCallbacks.
             if play_time_running { self.tick_play_time(); }
             self.sfx.finish_suspended_frame();
-            self.last_frame = Instant::now();
         }
         suspended
     }
@@ -162,7 +208,7 @@ impl FireRedGame {
                     let flag = "FLAG_SYS_SAW_HELP_SYSTEM_INTRO";
                     self.set_flag(flag);
                     if let Some(save) = &mut self.help_startup_save {
-                        if !save.flags.iter().any(|name| name == flag) { save.flags.push(flag.into()); }
+                        save.seen_intro = true;
                     }
                 }
                 // Fame consumes these video services above. Other owners

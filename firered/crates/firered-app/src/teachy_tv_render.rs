@@ -66,13 +66,28 @@ struct Grass { x:i16,y:i16,age:u16,mode:bool,split:bool,frame:u8,ended:bool }
 struct Sprites {
     host:Host, grass:Vec<Option<Grass>>, arrows:bool, scroll:u16, arrow_age:u16, arrow_y:i16,
 }
-#[derive(Clone)]
 struct Bg {
-    maps:[[u16;1024];4], text:TextWindow, menu:TextWindow,
+    maps:Box<[[u16;1024];4]>, text:TextWindow, menu:TextWindow,
     text_shown:bool, menu_shown:bool,
 }
+impl Clone for Bg {
+    fn clone(&self) -> Self {
+        let mut m = Self::alloc_maps();
+        *m = *self.maps;
+        Self {
+            maps: m,
+            text: self.text.clone(),
+            menu: self.menu.clone(),
+            text_shown: self.text_shown,
+            menu_shown: self.menu_shown,
+        }
+    }
+}
 impl Bg {
-    fn new()->Self {Self{maps:[[0;1024];4],text:TextWindow::new(208,32,12),
+    fn alloc_maps() -> Box<[[u16;1024];4]> {
+        vec![[0u16;1024];4].into_boxed_slice().try_into().unwrap_or_else(|_| unreachable!())
+    }
+    fn new()->Self {Self{maps:Self::alloc_maps(),text:TextWindow::new(208,32,12),
         menu:TextWindow::new(176,96,0),text_shown:false,menu_shown:false}}
 }
 pub(crate) struct TeachyTvGraphics {

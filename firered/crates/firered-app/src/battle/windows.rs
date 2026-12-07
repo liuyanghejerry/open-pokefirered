@@ -6,23 +6,28 @@ pub(super) const BATTLE_YES_NO_CURSOR: &[u8; 128] = include_bytes!("../../../../
 
 /// Cmd_yesnobox / Cmd_trygivecaughtmonnick: HandleBattleWindow(23,8,29,13), B_WIN_YESNO.
 pub(crate) fn draw_battle_yes_no_choice(target: &mut FrameBuffer, cursor: usize, mix: impl Fn(Rgba) -> Rgba) {
-    let mut window = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(target.width,target.height),Rgba::new(0,0,0,0));
+    let mut window = FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(56, 48), Rgba::new(0, 0, 0, 0));
     let fb = &mut window;
-    draw_user_window(fb,192,72,40,32);
-    draw_text_shadow_ls(fb,200,74,"Yes",MENU_INK,MENU_INK_SHADOW,1);
-    draw_text_shadow_ls(fb,200,90,"No",MENU_INK,MENU_INK_SHADOW,1);
+    draw_user_window(fb, 8, 8, 40, 32);
+    draw_text_shadow_ls(fb, 16, 10, "Yes", MENU_INK, MENU_INK_SHADOW, 1);
+    draw_text_shadow_ls(fb, 16, 26, "No", MENU_INK, MENU_INK_SHADOW, 1);
     let palette = &firered_data::text_window_gen::USER_FRAME_PALETTES[user_frame_type() as usize % 10];
-    for y in 0..16usize { for x in 0..8usize {
-        let index=BATTLE_YES_NO_CURSOR[y*8+x];
-        if index != 0 {
-            let colour=palette[index as usize];
-            fb.set_pixel((192+x) as u32,(72+cursor*16+y) as u32,Rgba::rgb(colour[0],colour[1],colour[2]));
+    for y in 0..16usize {
+        for x in 0..8usize {
+            let index = BATTLE_YES_NO_CURSOR[y * 8 + x];
+            if index != 0 {
+                let colour = palette[index as usize];
+                fb.set_pixel((8 + x) as u32, (8 + cursor * 16 + y) as u32, Rgba::rgb(colour[0], colour[1], colour[2]));
+            }
         }
-    } }
-    for y in 64..112u32 { for x in 184..240u32 {
-        if let Some(c) = fb.get_pixel(x,y).filter(|c| c.a != 0) { target.set_pixel(x,y,mix(c)); }
-    } }
-
+    }
+    for y in 0..48u32 {
+        for x in 0..56u32 {
+            if let Some(c) = fb.get_pixel(x, y).filter(|c| c.a != 0) {
+                target.set_pixel(184 + x, 64 + y, mix(c));
+            }
+        }
+    }
 }
 
 

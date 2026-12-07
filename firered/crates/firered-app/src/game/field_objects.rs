@@ -442,8 +442,8 @@ impl FireRedGame {
         firered_data::object_visibility::SpriteBounds {
             position:((px+8) as i16,(py+16-i32::from(h)/2) as i16),offset,
             corner:(-(w as i16/2) as i8,-(h as i16/2) as i8),
-            camera_offset:Some((-(self.camera.position.x.round() as i32) as i16,
-                                (-(self.camera.position.y.round() as i32) - i32::from(self.fall_camera_pan)) as i16)),
+            camera_offset:Some((-(firered_data::platform::round_f32_i32(self.camera.position.x)) as i16,
+                                (-(firered_data::platform::round_f32_i32(self.camera.position.y)) - i32::from(self.fall_camera_pan)) as i16)),
             dimensions,ss_anne_departure:self.map.name()=="SSAnne_Exterior" && local==1,
         }
     }
@@ -1372,7 +1372,13 @@ impl FireRedGame {
     pub(super) fn respawn_objects_for_camera(&mut self, cull: bool) {
         let player = self.object_view_center();
         let state = self.spawn_state(self.actor.tile(), false);
-        let (sprites, npcs, parked) = Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref());
+        let (sprites, npcs, parked) = Self::spawn_npcs_inner(
+            self.map.name(),
+            &self.events,
+            &state,
+            self.studio_npc_assets.as_deref(),
+            Some(&self.npcs),
+        );
         for flag in parked {
             self.set_flag(&flag);
         }

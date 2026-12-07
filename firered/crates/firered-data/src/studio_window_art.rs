@@ -1,12 +1,16 @@
 //! Editable 4bpp window sheets. Native assets remain the fallback.
+#[cfg(any(test, not(target_os = "none")))]
 use serde_json::Value;
+#[cfg(any(test, not(target_os = "none")))]
 use std::{collections::HashMap,sync::OnceLock};
 struct Frame { pixels:Vec<u8>, palette:[[u8;3];16] }
+#[cfg(any(test, not(target_os = "none")))]
 fn dimensions(slot:&str)->Option<(usize,usize)>{
  match slot {"standard"=>Some((24,24)),"dialogue"=>Some((48,24)),"signpost"=>Some((40,32)),_=>{
  let n=slot.strip_prefix("user_")?.parse::<usize>().ok()?;
  (1..=10).contains(&n).then_some((24,24))}}
 }
+#[cfg(any(test, not(target_os = "none")))]
 fn decode(bundle:&Value,slot:&str,key:&str)->Option<Frame>{
  let (w,h)=dimensions(slot)?;
  let sprite=bundle["sprites"].as_array()?.iter().find(|s|s["id"].as_str()==Some(key))?;
@@ -22,13 +26,25 @@ fn decode(bundle:&Value,slot:&str,key:&str)->Option<Frame>{
  Some(Frame{pixels,palette})
 }
 fn custom(slot:&str)->Option<&'static Frame>{
+ #[cfg(target_os = "none")]
+ {
+  let _ = slot;
+  return None;
+ }
+ #[cfg(not(target_os = "none"))]
+ {
  static ART:OnceLock<HashMap<String,Frame>>=OnceLock::new();
  ART.get_or_init(||{
- let doc:Value=serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library");
+ let raw = crate::studio_preview_resources::pixel_library();
+ if raw.trim() == r#"{"version":1,"tilesets":[]}"# {
+  return HashMap::new();
+ }
+ let doc:Value=serde_json::from_str(raw).expect("Studio pixel library");
  let mut out=HashMap::new();
  for b in doc["tilesets"].as_array().into_iter().flatten(){for (slot,key) in b["window_frames"].as_object().into_iter().flatten(){
  if let Some(frame)=key.as_str().and_then(|key|decode(b,slot,key)){out.insert(slot.clone(),frame);}}}out
  }).get(slot)
+ }
 }
 pub fn field(signpost:bool)->(&'static [u8],usize,&'static [[u8;3];16]){
  let slot=if signpost{"signpost"}else{"dialogue"};let width=if signpost{40}else{48};
@@ -43,7 +59,9 @@ pub fn standard()->(&'static [u8],&'static [[u8;3];16]){
  (crate::text_window_gen::STD_TILES,&PALETTE)
 }
 pub fn user(index:usize)->(&'static [u8],&'static [[u8;3];16]){
- let index=index%10;if let Some(f)=custom(&format!("user_{}",index+1)){return (&f.pixels,&f.palette)}
+ let index=index%10;
+ #[cfg(not(target_os = "none"))]
+ if let Some(f)=custom(&format!("user_{}",index+1)){return (&f.pixels,&f.palette)}
  (&crate::text_window_gen::USER_FRAME_TILES[index*288..][..288],&crate::text_window_gen::USER_FRAME_PALETTES[index])
 }
 #[cfg(test)] mod tests{

@@ -14,6 +14,7 @@ ALLOWED_DEPENDENCIES = {
     "firered-app": {"firered-data"},
     "firered-web": {"firered-app", "firered-data"},
     "firered-mobile": {"firered-app"},
+    "firered-gba": {"firered-app", "firered-data"},
     "map_probe": {"firered-data"},
 }
 FACADE_LIMITS = {"game.rs": 600, "battle.rs": 900, "double_battle.rs": 600}
@@ -125,6 +126,17 @@ def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
             errors.append(f"workspace member is missing: {member}")
         for directory in matches:
             manifest = read_manifest(directory / "Cargo.toml")
+            name = manifest["package"]["name"]
+            manifests[name] = manifest
+            directories[name] = directory.resolve()
+            if name not in ALLOWED_DEPENDENCIES:
+                errors.append(f"{name}: declare its responsibility and allowed dependencies first")
+    for excluded in workspace.get("exclude", []):
+        for directory in sorted(root.glob(excluded)):
+            cargo_toml = directory / "Cargo.toml"
+            if not cargo_toml.is_file():
+                continue
+            manifest = read_manifest(cargo_toml)
             name = manifest["package"]["name"]
             manifests[name] = manifest
             directories[name] = directory.resolve()

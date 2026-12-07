@@ -292,8 +292,11 @@ impl DoubleBattle {
         }
         let ticket = self.action_finished.ticket.take().unwrap();
         let (side, slot) = battler_at(ticket.attacker);
+        #[cfg(not(target_os = "none"))]
         let before_move = self.battler(side, slot).last_hit_move.clone();
+        #[cfg(not(target_os = "none"))]
         let before_type = self.battler(side, slot).last_hit_type;
+        #[cfg(not(target_os = "none"))]
         let before_source = self.battler(side, slot).last_hit_by;
         if ticket.terminal != Terminal::NothingIsFainted {
             self.clear_native_action_registers();
@@ -312,19 +315,22 @@ impl DoubleBattle {
         self.native_switch_hitmarker &= !firered_data::opponent_switch::native::HITMARKER_CHARGING;
         self.rampage_pp_allowed = false;
         self.action_finished.completed += 1;
-        self.action_finished.last = Some(serde_json::json!({
-            "serial":ticket.serial,"scheduled_actor":ticket.scheduled,
-            "native_attacker":ticket.attacker,"terminal":format!("{:?}",ticket.terminal),
-            "scanned_faints":ticket.scanned_faints,
-            "replacements_started":ticket.replacements_started,
-            "last_landed_before":before_move,"last_hit_type_before":before_type,
-            "last_hit_by_before":before_source.map(|(side,slot)|battler_index(side,slot)),
-            "last_landed_after":self.battler(side,slot).last_hit_move,
-            "last_hit_type_after":self.battler(side,slot).last_hit_type,
-            "last_hit_by_after":self.battler(side,slot).last_hit_by.map(|(side,slot)|battler_index(side,slot)),
-            "current_move_after":self.current_move,"chosen_after":self.current_chosen_move,
-            "physical_slot_after":self.current_move_slot.map(|(side,slot,cell)|(battler_index(side,slot),cell))
-        }));
+        #[cfg(not(target_os = "none"))]
+        {
+            self.action_finished.last = Some(serde_json::json!({
+                "serial":ticket.serial,"scheduled_actor":ticket.scheduled,
+                "native_attacker":ticket.attacker,"terminal":format!("{:?}",ticket.terminal),
+                "scanned_faints":ticket.scanned_faints,
+                "replacements_started":ticket.replacements_started,
+                "last_landed_before":before_move,"last_hit_type_before":before_type,
+                "last_hit_by_before":before_source.map(|(side,slot)|battler_index(side,slot)),
+                "last_landed_after":self.battler(side,slot).last_hit_move,
+                "last_hit_type_after":self.battler(side,slot).last_hit_type,
+                "last_hit_by_after":self.battler(side,slot).last_hit_by.map(|(side,slot)|battler_index(side,slot)),
+                "current_move_after":self.current_move,"chosen_after":self.current_chosen_move,
+                "physical_slot_after":self.current_move_slot.map(|(side,slot,cell)|(battler_index(side,slot),cell))
+            }));
+        }
         true
     }
 

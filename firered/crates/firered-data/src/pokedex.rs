@@ -4,7 +4,7 @@
 
 use serde::Deserialize;
 
-const POKEDEX_JSON: &str = include_str!("../../../assets/pokedex.json");
+include!(concat!(env!("OUT_DIR"), "/static_pokedex.rs"));
 #[path = "species_numbers.rs"]
 pub mod species_numbers;
 
@@ -170,20 +170,103 @@ pub const TARGET_BOTH: u8 = 1 << 3;
 pub const TARGET_USER: u8 = 1 << 4;
 pub const TARGET_FOES_AND_ALLY: u8 = 1 << 5;
 
-// Deserialize target with a private name to avoid clashing with the public one.
-#[derive(Deserialize)]
-struct PokedexJson {
-    #[serde(default)]
-    types: std::collections::BTreeMap<String, u8>,
-    species: Vec<SpeciesData>,
-    moves: Vec<MoveData>,
-    /// Bit-index → move name for the TM/HM compatibility bits (58).
-    #[serde(default)]
-    tmhm_moves: Vec<String>,
+impl StaticSpecies {
+    fn to_owned(&self) -> SpeciesData {
+        SpeciesData {
+            name: self.name.to_string(),
+            studio_retired: self.studio_retired,
+            display: self.display.map(str::to_string),
+            cry: self.cry.map(str::to_string),
+            front_sprite: self.front_sprite.map(str::to_string),
+            back_sprite: self.back_sprite.map(str::to_string),
+            icon_sprite: self.icon_sprite.map(str::to_string),
+            footprint_sprite: self.footprint_sprite.map(str::to_string),
+            base_hp: self.base_hp,
+            base_atk: self.base_atk,
+            base_def: self.base_def,
+            base_speed: self.base_speed,
+            base_spatk: self.base_spatk,
+            base_spdef: self.base_spdef,
+            types: self.types.iter().map(|s| (*s).to_string()).collect(),
+            catch_rate: self.catch_rate,
+            exp_yield: self.exp_yield,
+            wild_held_items: [
+                self.wild_held_items[0].map(str::to_string),
+                self.wild_held_items[1].map(str::to_string),
+            ],
+            flee_rate: self.flee_rate,
+            ev_yield: self.ev_yield,
+            abilities: self.abilities.iter().map(|s| (*s).to_string()).collect(),
+            gender_ratio: self.gender_ratio,
+            base_friendship: self.base_friendship,
+            tmhm: self.tmhm,
+            egg_groups: [
+                self.egg_groups[0].to_string(),
+                self.egg_groups[1].to_string(),
+            ],
+            egg_cycles: self.egg_cycles,
+        }
+    }
+}
+
+impl StaticMove {
+    fn to_owned(&self) -> MoveData {
+        MoveData {
+            name: self.name.to_string(),
+            display_name: self.display_name.map(str::to_string),
+            description: self.description.map(str::to_string),
+            studio_retired: self.studio_retired,
+            display: self.display.map(str::to_string),
+            power: self.power,
+            move_type: self.move_type.to_string(),
+            type_id: self.type_id,
+            accuracy: self.accuracy,
+            pp: self.pp,
+            effect: self.effect.to_string(),
+            stat_change: None,
+            secondary_effect_chance: self.secondary_effect_chance,
+            priority: self.priority,
+            protect_affected: self.protect_affected,
+            target_user: self.target_user,
+            makes_contact: self.makes_contact,
+            magic_coat: self.magic_coat,
+            snatch: self.snatch,
+            mirror_move: self.mirror_move,
+            kings_rock: self.kings_rock,
+            target: self.target,
+        }
+    }
 }
 
 fn default_true() -> bool {
     true
+}
+
+#[derive(Clone)]
+struct CustomSpeciesCatalog {
+    species: std::sync::Arc<Vec<SpeciesData>>,
+    species_index: std::sync::Arc<std::collections::HashMap<String, usize>>,
+}
+
+#[derive(Clone)]
+struct CustomMovesCatalog {
+    moves: std::sync::Arc<Vec<MoveData>>,
+    move_index: std::sync::Arc<std::collections::HashMap<String, usize>>,
+}
+
+enum SpeciesNamesIter<'a> {
+    Static(std::slice::Iter<'static, StaticSpecies>),
+    Custom(std::slice::Iter<'a, SpeciesData>),
+}
+
+impl<'a> Iterator for SpeciesNamesIter<'a> {
+    type Item = &'a str;
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Static(it) => it.next().map(|s| s.name),
+            Self::Custom(it) => it.next().map(|s| s.name.as_str()),
+        }
+    }
 }
 
 /// Full imported dataset (species by name, moves by name, type name -> id).
@@ -201,16 +284,27 @@ pub struct Pokedex {
     cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
     presentations:std::collections::BTreeMap<String,std::sync::Arc<SpeciesPresentation>>,
     growth: std::sync::Arc<crate::growth::Growth>,
-    species: std::sync::Arc<Vec<SpeciesData>>,
-    species_index: std::sync::Arc<std::collections::HashMap<String, usize>>,
-    moves: std::sync::Arc<Vec<MoveData>>,
-    move_index: std::sync::Arc<std::collections::HashMap<String, usize>>,
-    types: std::sync::Arc<std::collections::BTreeMap<String, u8>>,
-    /// Bit-index → move name for the TM/HM compatibility bits.
-    tmhm_moves: std::sync::Arc<Vec<String>>,
+    custom_species: Option<CustomSpeciesCatalog>,
+    custom_moves: Option<CustomMovesCatalog>,
 }
 
 impl Pokedex {
+    #[inline]
+    fn lazy_static_species(idx: usize) -> Option<&'static SpeciesData> {
+        static CACHE: crate::static_catalogs::LazyIdxCache<SpeciesData> =
+            crate::static_catalogs::LazyIdxCache::new();
+        let row = STATIC_SPECIES.get(idx)?;
+        Some(CACHE.get_or_init(idx, || row.to_owned()))
+    }
+
+    #[inline]
+    fn lazy_static_move(idx: usize) -> Option<&'static MoveData> {
+        static CACHE: crate::static_catalogs::LazyIdxCache<MoveData> =
+            crate::static_catalogs::LazyIdxCache::new();
+        let row = STATIC_MOVES.get(idx)?;
+        Some(CACHE.get_or_init(idx, || row.to_owned()))
+    }
+
     fn build_species_index(
         species: &[SpeciesData],
     ) -> std::sync::Arc<std::collections::HashMap<String, usize>> {
@@ -231,6 +325,29 @@ impl Pokedex {
         std::sync::Arc::new(map)
     }
 
+    fn ensure_custom_species(&mut self) -> &mut CustomSpeciesCatalog {
+        self.custom_species.get_or_insert_with(|| {
+            let species: Vec<SpeciesData> =
+                STATIC_SPECIES.iter().map(StaticSpecies::to_owned).collect();
+            let species_index = Self::build_species_index(&species);
+            CustomSpeciesCatalog {
+                species: std::sync::Arc::new(species),
+                species_index,
+            }
+        })
+    }
+
+    fn ensure_custom_moves(&mut self) -> &mut CustomMovesCatalog {
+        self.custom_moves.get_or_insert_with(|| {
+            let moves: Vec<MoveData> = STATIC_MOVES.iter().map(StaticMove::to_owned).collect();
+            let move_index = Self::build_move_index(&moves);
+            CustomMovesCatalog {
+                moves: std::sync::Arc::new(moves),
+                move_index,
+            }
+        })
+    }
+
     /// The embedded dex, parsed once (the `IconDb::shared` pattern).
     pub fn shared() -> &'static Pokedex {
         static SHARED: std::sync::OnceLock<Pokedex> = std::sync::OnceLock::new();
@@ -238,11 +355,19 @@ impl Pokedex {
     }
 
     fn load_fresh() -> Self {
-        let raw: PokedexJson = serde_json::from_str(POKEDEX_JSON).expect("embedded pokedex parses");
-        #[cfg(feature="studio-preview")]
-        let raw = {let mut raw=raw;crate::studio_preview_resources::apply_species_art(&mut raw.species);raw};
-        let species_index = Self::build_species_index(&raw.species);
-        let move_index = Self::build_move_index(&raw.moves);
+        #[cfg(feature = "studio-preview")]
+        let custom_species = {
+            let mut species: Vec<SpeciesData> =
+                STATIC_SPECIES.iter().map(StaticSpecies::to_owned).collect();
+            crate::studio_preview_resources::apply_species_art(&mut species);
+            let species_index = Self::build_species_index(&species);
+            Some(CustomSpeciesCatalog {
+                species: std::sync::Arc::new(species),
+                species_index,
+            })
+        };
+        #[cfg(not(feature = "studio-preview"))]
+        let custom_species = None;
         Self {
             habitats:crate::dex_habitats::DexHabitats::shared(),
             entries: crate::DexEntries::shared().clone(),
@@ -256,12 +381,8 @@ impl Pokedex {
             cry_sources:Default::default(),
             presentations:Default::default(),
             growth: crate::growth::Growth::shared(),
-            species: std::sync::Arc::new(raw.species),
-            species_index,
-            moves: std::sync::Arc::new(raw.moves),
-            move_index,
-            types: std::sync::Arc::new(raw.types),
-            tmhm_moves: std::sync::Arc::new(raw.tmhm_moves),
+            custom_species,
+            custom_moves: None,
         }
     }
 
@@ -276,15 +397,57 @@ impl Pokedex {
         }
     }
 
-    #[cfg(not(feature = "studio-preview"))]
     pub(crate) fn shares_default_species(&self) -> bool {
-        std::sync::Arc::ptr_eq(&self.species, &Self::shared().species)
+        self.custom_species.is_none()
+    }
+
+    /// Read `(front_sprite, back_sprite, footprint_sprite)` without materializing `SpeciesData` on heap.
+    pub(crate) fn species_sprite_keys(
+        &self,
+        name: &str,
+    ) -> Option<(Option<&str>, Option<&str>, Option<&str>)> {
+        if let Some(c) = &self.custom_species {
+            let &idx = c.species_index.get(name)?;
+            let hit = c.species.get(idx)?;
+            if hit.studio_retired {
+                return None;
+            }
+            return Some((
+                hit.front_sprite.as_deref(),
+                hit.back_sprite.as_deref(),
+                hit.footprint_sprite.as_deref(),
+            ));
+        }
+        let pos = STATIC_SPECIES_BY_NAME
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()?;
+        let row = &STATIC_SPECIES[usize::from(STATIC_SPECIES_BY_NAME[pos].1)];
+        if row.studio_retired {
+            return None;
+        }
+        Some((row.front_sprite, row.back_sprite, row.footprint_sprite))
+    }
+
+    pub fn species_count(&self) -> usize {
+        self.custom_species
+            .as_ref()
+            .map_or(STATIC_SPECIES_COUNT, |c| c.species.len())
     }
 
     pub fn species(&self, name: &str) -> Option<&SpeciesData> {
-        let &idx = self.species_index.get(name)?;
-        let hit = self.species.get(idx)?;
-        (!hit.studio_retired).then_some(hit)
+        if let Some(c) = &self.custom_species {
+            let &idx = c.species_index.get(name)?;
+            let hit = c.species.get(idx)?;
+            return (!hit.studio_retired).then_some(hit);
+        }
+        let pos = STATIC_SPECIES_BY_NAME
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()?;
+        let idx = usize::from(STATIC_SPECIES_BY_NAME[pos].1);
+        if STATIC_SPECIES[idx].studio_retired {
+            return None;
+        }
+        Self::lazy_static_species(idx)
     }
 
     /// National index (position in the species table; the NONE dummy sits
@@ -358,7 +521,14 @@ impl Pokedex {
     /// statistics record, so this method does not promote them to normal mons.
     pub fn national_no(&self, name: &str) -> Option<u16> {
         // Retired authored records keep their reserved numeric identity.
-        let &idx = self.species_index.get(name)?;
+        let idx = if let Some(c) = &self.custom_species {
+            *c.species_index.get(name)?
+        } else {
+            let pos = STATIC_SPECIES_BY_NAME
+                .binary_search_by_key(&name, |&(k, _)| k)
+                .ok()?;
+            usize::from(STATIC_SPECIES_BY_NAME[pos].1)
+        };
         match species_numbers::native_species_id(name) {
             Some(id) => species_numbers::native_to_national(id),
             None => u16::try_from(idx).ok(),
@@ -387,10 +557,24 @@ impl Pokedex {
     /// CanMonLearnTMHM (pokemon.c:5722): the species' 64-bit learnset
     /// bitfield checked against the machine for `move`.
     pub fn can_learn_tmhm(&self, species: &str, mv: &str) -> bool {
-        let Some(bit) = self.tmhm_moves.iter().position(|m| m == mv) else {
+        let Some(bit) = STATIC_TMHM_MOVES.iter().position(|&m| m == mv) else {
             return false;
         };
-        match self.species(species).and_then(|s| s.tmhm) {
+        let tmhm = if let Some(c) = &self.custom_species {
+            c.species_index
+                .get(species)
+                .and_then(|&idx| c.species.get(idx))
+                .filter(|s| !s.studio_retired)
+                .and_then(|s| s.tmhm)
+        } else {
+            STATIC_SPECIES_BY_NAME
+                .binary_search_by_key(&species, |&(k, _)| k)
+                .ok()
+                .map(|p| usize::from(STATIC_SPECIES_BY_NAME[p].1))
+                .filter(|&idx| !STATIC_SPECIES[idx].studio_retired)
+                .and_then(|idx| STATIC_SPECIES[idx].tmhm)
+        };
+        match tmhm {
             Some([lo, hi]) => {
                 if bit < 32 {
                     lo >> bit & 1 == 1
@@ -404,22 +588,26 @@ impl Pokedex {
 
     /// Every species name in table order (including the NONE dummy at 0).
     pub fn species_names(&self) -> Vec<String> {
-        self.species.iter().map(|s| s.name.clone()).collect()
+        self.species_names_iter().map(str::to_string).collect()
     }
 
     /// Zero-allocation iterator over every species name in table order (including NONE at 0).
     pub fn species_names_iter(&self) -> impl Iterator<Item = &str> {
-        self.species.iter().map(|s| s.name.as_str())
+        match &self.custom_species {
+            Some(c) => SpeciesNamesIter::Custom(c.species.iter()),
+            None => SpeciesNamesIter::Static(STATIC_SPECIES.iter()),
+        }
     }
 
     /// Apply owned preview records without changing shared data or existing ids.
     pub fn apply_move_overrides(&mut self, records: impl IntoIterator<Item=MoveData>) {
-        let moves = std::sync::Arc::make_mut(&mut self.moves);
+        let cat = self.ensure_custom_moves();
+        let moves = std::sync::Arc::make_mut(&mut cat.moves);
         for record in records {
             if let Some(slot)=moves.iter_mut().find(|m|m.name==record.name){*slot=record;}
             else{moves.push(record);}
         }
-        self.move_index = Self::build_move_index(moves);
+        cat.move_index = Self::build_move_index(moves);
     }
 
     pub fn set_preview_graphics(&mut self,sources:std::collections::BTreeMap<String,String>,images:std::sync::Arc<crate::studio_graphics::PreviewSprites>){
@@ -475,66 +663,105 @@ impl Pokedex {
             let display_name=self.presentations.get(&species.name).map(|p|p.display_name.clone()).unwrap_or_else(||crate::studio_species::display_name(&species.name).map(str::to_string));
             self.presentations.insert(species.name.clone(),std::sync::Arc::new(SpeciesPresentation{species:species.name.clone(),display_name,gender_ratio:species.gender_ratio}));
             std::sync::Arc::make_mut(&mut self.growth).apply_species(species.name.clone(),growth);
-            let species_vec = std::sync::Arc::make_mut(&mut self.species);
+            let cat = self.ensure_custom_species();
+            let species_vec = std::sync::Arc::make_mut(&mut cat.species);
             if let Some(slot)=species_vec.iter_mut().find(|s|s.name==species.name){*slot=species;}
             else{species_vec.push(species);}
         }
-        self.species_index = Self::build_species_index(&self.species);
+        if let Some(cat) = &mut self.custom_species {
+            cat.species_index = Self::build_species_index(&cat.species);
+        }
     }
 
     pub fn move_(&self, name: &str) -> Option<&MoveData> {
-        let &idx = self.move_index.get(name)?;
-        let hit = self.moves.get(idx)?;
-        (!hit.studio_retired).then_some(hit)
+        if let Some(c) = &self.custom_moves {
+            let &idx = c.move_index.get(name)?;
+            let hit = c.moves.get(idx)?;
+            return (!hit.studio_retired).then_some(hit);
+        }
+        let pos = STATIC_MOVES_BY_NAME
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()?;
+        let idx = usize::from(STATIC_MOVES_BY_NAME[pos].1);
+        if STATIC_MOVES[idx].studio_retired {
+            return None;
+        }
+        Self::lazy_static_move(idx)
+    }
+
+    fn move_at_slot(&self, id: usize) -> Option<&MoveData> {
+        if let Some(c) = &self.custom_moves {
+            return c.moves.get(id);
+        }
+        Self::lazy_static_move(id)
     }
 
     /// All known moves (METRONOME picker).
     pub fn all_moves(&self) -> impl Iterator<Item = &MoveData> {
-        self.moves.iter()
+        let n = self.moves_count() as usize;
+        (0..n).filter_map(move |i| self.move_at_slot(i))
     }
 
     /// `MOVES_COUNT`: the table's length, NONE dummy included — the bound
     /// `Cmd_metronome` re-rolls against (`battle_script_commands.c:7526`).
     pub fn moves_count(&self) -> u32 {
-        self.moves.len() as u32
+        self.custom_moves
+            .as_ref()
+            .map_or(STATIC_MOVES_COUNT, |c| c.moves.len()) as u32
     }
 
     /// O(1) lookup of a move's index in the `moves` table (including retired rows).
     #[inline]
     pub(crate) fn move_table_position(&self, name: &str) -> Option<usize> {
-        self.move_index.get(name).copied()
+        if let Some(c) = &self.custom_moves {
+            return c.move_index.get(name).copied();
+        }
+        STATIC_MOVES_BY_NAME
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()
+            .map(|p| usize::from(STATIC_MOVES_BY_NAME[p].1))
     }
 
     /// A move by its numeric id, which is the table index (`MOVE_POUND` = 1).
     pub fn move_by_id(&self, id: u32) -> Option<&MoveData> {
-        self.moves.get(id as usize).filter(|m| !m.studio_retired)
+        let idx = id as usize;
+        if let Some(c) = &self.custom_moves {
+            return c.moves.get(idx).filter(|m| !m.studio_retired);
+        }
+        if STATIC_MOVES.get(idx)?.studio_retired {
+            return None;
+        }
+        Self::lazy_static_move(idx)
     }
 
     /// Numeric id of a `TYPE_*` name (None if unknown).
     pub fn type_id(&self, type_name: &str) -> Option<u8> {
-        self.types.get(type_name).copied()
+        STATIC_TYPES
+            .binary_search_by_key(&type_name, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_TYPES[i].1)
     }
 
     /// Reverse lookup: numeric id -> `TYPE_*` name (None if unknown).
     pub fn type_name(&self, id: u8) -> Option<&str> {
-        self.types
+        STATIC_TYPES
             .iter()
-            .find(|(_, v)| **v == id)
-            .map(|(k, _)| k.as_str())
+            .find(|&&(_, v)| v == id)
+            .map(|&(k, _)| k)
     }
 }
 
-/// The name every message prints for a species. The ROM's own species-name
-/// table (`gSpeciesNames`, src/data/text/species_names.h:31/34) carries the
-/// gender glyphs for the two Nidoran — `NIDORAN♀` / `NIDORAN♂` — because the
-/// names are the only thing telling the pair apart; this port's species keys
-/// are the `SPECIES_*` constants (`NIDORAN_F` / `NIDORAN_M`), so the draw path
-/// maps them back. `UpdateNickInHealthbox` skips the *separate* gender symbol
-/// when the nickname is one of these two names (battle_interface.c:1503), so a
-/// box prints the glyph exactly once. The same original table also preserves
-/// the punctuation in FARFETCH'D, MR. MIME and HO-OH instead of their keys.
 pub fn species_display_name(species: &str) -> &str {
     if let Some(label)=crate::studio_species::display_name(species) { return label; }
+    if let Ok(pos) = STATIC_SPECIES_BY_NAME.binary_search_by_key(&species, |&(k, _)| k) {
+        let idx = usize::from(STATIC_SPECIES_BY_NAME[pos].1);
+        if !STATIC_SPECIES[idx].studio_retired {
+            if let Some(display) = STATIC_SPECIES[idx].display.filter(|s| !s.is_empty()) {
+                return display;
+            }
+        }
+    }
+    #[cfg(feature = "studio-preview")]
     if let Some(display) = Pokedex::shared().species(species).and_then(|s| s.display.as_deref()).filter(|s| !s.is_empty()) {
         return display;
     }
@@ -565,19 +792,13 @@ pub fn gender_of(species: &str, personality: u32) -> Gender {
     }
 }
 
-/// The species' `genderRatio` (cached: the table is parsed once).
+/// The species' `genderRatio` (O(log N) ROM binary search, zero heap).
 pub fn gender_ratio(species: &str) -> u8 {
-    static RATIOS: std::sync::OnceLock<std::collections::HashMap<String, u8>> =
-        std::sync::OnceLock::new();
-    let ratios = RATIOS.get_or_init(|| {
-        serde_json::from_str::<PokedexJson>(POKEDEX_JSON)
-            .expect("embedded pokedex parses")
-            .species
-            .into_iter()
-            .map(|s| (s.name.clone(), s.gender_ratio))
-            .collect()
-    });
-    ratios.get(species).copied().unwrap_or(255)
+    STATIC_SPECIES_BY_NAME
+        .binary_search_by_key(&species, |&(k, _)| k)
+        .ok()
+        .map(|p| STATIC_SPECIES[usize::from(STATIC_SPECIES_BY_NAME[p].1)].gender_ratio)
+        .unwrap_or(255)
 }
 
 /// `MON_MALE` / `MON_FEMALE` / `MON_GENDERLESS` (include/constants/pokemon.h).
@@ -1455,20 +1676,21 @@ mod tests {
     #[test]
     fn retired_species_hide_lookup_without_shifting_national_numbers() {
         let mut dex=Pokedex::load();let index=dex.national_no("BULBASAUR").unwrap();
-        let following=dex.national_no("IVYSAUR").unwrap();let count=dex.species.len();
-        std::sync::Arc::make_mut(&mut dex.species)[index as usize].studio_retired=true;
+        let following=dex.national_no("IVYSAUR").unwrap();let count=dex.species_count();
+        std::sync::Arc::make_mut(&mut dex.ensure_custom_species().species)[index as usize].studio_retired=true;
         assert!(dex.species("BULBASAUR").is_none());
         assert!(dex.species("IVYSAUR").is_some());
         assert_eq!(dex.national_no("IVYSAUR"),Some(following));
         assert_eq!(dex.national_no("BULBASAUR"),Some(index));
-        assert_eq!(dex.species.len(),count);
+        assert_eq!(dex.species_count(),count);
     }
 
     #[test]
     fn retired_moves_keep_numeric_slots_without_exposing_executable_moves() {
         let mut dex=Pokedex::load();let count=dex.moves_count();
-        let index=dex.moves.iter().position(|m|m.name=="EMBER").unwrap();
-        let next=dex.moves[index+1].name.clone();std::sync::Arc::make_mut(&mut dex.moves)[index].studio_retired=true;
+        let index=dex.all_moves().position(|m|m.name=="EMBER").unwrap();
+        let next=dex.all_moves().nth(index+1).unwrap().name.clone();
+        std::sync::Arc::make_mut(&mut dex.ensure_custom_moves().moves)[index].studio_retired=true;
         assert!(dex.move_("EMBER").is_none());assert!(dex.move_by_id(index as u32).is_none());
         assert_eq!(dex.move_by_id(index as u32+1).unwrap().name,next);assert_eq!(dex.moves_count(),count);
         assert_eq!(dex.all_moves().nth(index+1).unwrap().name,next);
@@ -1510,8 +1732,8 @@ mod tests {
     #[test]
     fn pokedex_loads() {
         let d = Pokedex::load();
-        assert!(d.species.len() > 380);
-        assert!(d.moves.len() > 350);
+        assert!(d.species_count() > 380);
+        assert!(d.moves_count() > 350);
     }
 
     #[test]
@@ -1580,7 +1802,7 @@ mod tests {
         let ditto = d.species("DITTO").unwrap();
         assert_eq!(ditto.egg_groups, ["DITTO".to_string(), "DITTO".to_string()]);
         // Every species carries both fields.
-        for s in d.species.iter() {
+        for s in STATIC_SPECIES {
             assert_eq!(s.egg_groups.len(), 2);
             assert!(s.egg_cycles > 0);
         }

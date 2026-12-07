@@ -1,7 +1,7 @@
 //! Native FldEff_Shadow geometry and masks. The shadow sprite uses palette
 //! slot zero, index 15 (black in the player palette), with index zero transparent.
 
-use std::sync::OnceLock;
+include!(concat!(env!("OUT_DIR"), "/static_field_shadows.rs"));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ShadowInfo {
@@ -11,16 +11,9 @@ pub struct ShadowInfo {
 }
 
 pub fn graphics_info(id: u8) -> ShadowInfo {
-    static TABLE: OnceLock<Vec<[u8; 2]>> = OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        serde_json::from_str(include_str!(
-            "../../../assets/field_effects/shadow_metadata.json"
-        ))
-        .expect("native shadow metadata")
-    });
     // GetObjectEventGraphicsInfo's invalid-ID fallback; variable IDs must
     // first pass through ObjectGraphics::info_id, which resolves VarGet once.
-    let [height, size] = table[usize::from(if id < 152 { id } else { 16 })];
+    let [height, size] = STATIC_FIELD_SHADOWS[usize::from(if id < 152 { id } else { 16 })];
     ShadowInfo {
         height,
         size,

@@ -783,15 +783,69 @@ impl GameFreakScene {
     }
 }
 
+#[inline]
 fn fill(fb: &mut FrameBuffer, c: Rgba) {
-    fb.clear(c);
+    let word = u32::from_le_bytes([c.r, c.g, c.b, c.a]);
+    let (prefix, words, suffix) = unsafe { fb.data.align_to_mut::<u32>() };
+    if prefix.is_empty() && suffix.is_empty() {
+        words.fill(word);
+    } else {
+        fb.clear(c);
+    }
+}
+
+#[inline(always)]
+fn div255_exact(v: u32) -> u8 {
+    // Exact integer identity for all `0 <= v < 65535` (zero software division!).
+    ((v + 1 + (v >> 8)) >> 8) as u8
+}
+
+#[inline(always)]
+fn put_fb_pixel(fb: &mut FrameBuffer, px_idx: usize, r: u8, g: u8, b: u8) {
+    let ptr = fb.data.as_mut_ptr();
+    if (ptr as usize & 3) == 0 {
+        unsafe {
+            (ptr as *mut u32)
+                .add(px_idx)
+                .write(u32::from_le_bytes([r, g, b, 255]));
+        }
+    } else {
+        let o = px_idx * 4;
+        fb.data[o..o + 4].copy_from_slice(&[r, g, b, 255]);
+    }
+}
+
+#[inline(always)]
+fn blend_fb_pixel(fb: &mut FrameBuffer, px_idx: usize, sr: u8, sg: u8, sb: u8, a: u32) {
+    if a >= 255 {
+        put_fb_pixel(fb, px_idx, sr, sg, sb);
+    } else {
+        let inv = 255 - a;
+        let ptr = fb.data.as_mut_ptr();
+        if (ptr as usize & 3) == 0 {
+            unsafe {
+                let p = (ptr as *mut u32).add(px_idx);
+                let dst = *p;
+                let r = div255_exact(sr as u32 * a + (dst & 0xFF) * inv);
+                let g = div255_exact(sg as u32 * a + ((dst >> 8) & 0xFF) * inv);
+                let b = div255_exact(sb as u32 * a + ((dst >> 16) & 0xFF) * inv);
+                *p = u32::from_le_bytes([r, g, b, 255]);
+            }
+        } else {
+            let o = px_idx * 4;
+            let r = div255_exact(sr as u32 * a + fb.data[o] as u32 * inv);
+            let g = div255_exact(sg as u32 * a + fb.data[o + 1] as u32 * inv);
+            let b = div255_exact(sb as u32 * a + fb.data[o + 2] as u32 * inv);
+            fb.data[o..o + 4].copy_from_slice(&[r, g, b, 255]);
+        }
+    }
 }
 
 /// Paint an RGBA sheet clipped to a vertical band.
 #[allow(clippy::too_many_arguments)]
 fn blit_alpha(
     fb: &mut FrameBuffer,
-    px: &[u8],
+    px: &firered_data::PackedRgba,
     w: usize,
     h: usize,
     ox: i32,
@@ -800,32 +854,38 @@ fn blit_alpha(
     top: i32,
     bottom: i32,
 ) {
+    if alpha == 0 {
+        return;
+    }
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
     for y in 0..h {
         let sy = oy + y as i32;
-        if sy < top || sy >= bottom || sy < 0 || sy >= GBA_SCREEN_HEIGHT as i32 {
+        if sy < top || sy >= bottom || sy < 0 || sy >= GBA_SCREEN_HEIGHT as i32 || sy as usize >= fb_h {
             continue;
         }
+        let row_px = sy as usize * fb_w;
         for x in 0..w {
             let sx = ox + x as i32;
-            if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 {
+            if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 || sx as usize >= fb_w {
                 continue;
             }
-            let i = (y * w + x) * 4;
-            let a = px[i + 3] as u32 * alpha as u32 / 16;
+            let c_u32 = px.rgba_u32_at(y * w + x);
+            let ca = c_u32 >> 24;
+            if ca == 0 {
+                continue;
+            }
+            let a = (ca * alpha as u32) >> 4;
             if a == 0 {
                 continue;
             }
-            let dst = fb.get_pixel(sx as u32, sy as u32).unwrap_or(Rgba::BLACK);
-            let blend = |s: u8, d: u8| ((s as u32 * a + d as u32 * (255 - a)) / 255) as u8;
-            fb.set_pixel(
-                sx as u32,
-                sy as u32,
-                Rgba::new(
-                    blend(px[i], dst.r),
-                    blend(px[i + 1], dst.g),
-                    blend(px[i + 2], dst.b),
-                    255,
-                ),
+            blend_fb_pixel(
+                fb,
+                row_px + sx as usize,
+                c_u32 as u8,
+                (c_u32 >> 8) as u8,
+                (c_u32 >> 16) as u8,
+                a,
             );
         }
     }
@@ -835,7 +895,7 @@ fn blit_alpha(
 #[allow(clippy::too_many_arguments)]
 fn blit_frame(
     fb: &mut FrameBuffer,
-    px: &[u8],
+    px: &firered_data::PackedRgba,
     sheet_w: usize,
     sheet_h: usize,
     fw: usize,
@@ -847,55 +907,83 @@ fn blit_frame(
     top: i32,
     bottom: i32,
 ) {
+    if alpha == 0 {
+        return;
+    }
     let rows_per_frame = sheet_h / fh;
     let cols_per_frame = sheet_w / fw;
     let (cx, cy) = (frame % cols_per_frame, frame / cols_per_frame);
     if cy >= rows_per_frame {
         return;
     }
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
     for y in 0..fh {
         let sy = oy + y as i32;
-        if sy < top || sy >= bottom || sy < 0 || sy >= GBA_SCREEN_HEIGHT as i32 {
+        if sy < top || sy >= bottom || sy < 0 || sy >= GBA_SCREEN_HEIGHT as i32 || sy as usize >= fb_h {
             continue;
         }
+        let row_px = sy as usize * fb_w;
         for x in 0..fw {
             let sx = ox + x as i32;
-            if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 {
+            if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 || sx as usize >= fb_w {
                 continue;
             }
-            let i = (((cy * fh + y) * sheet_w) + cx * fw + x) * 4;
-            let a = px[i + 3] as u32 * alpha as u32 / 16;
+            let c_u32 = px.rgba_u32_at(((cy * fh + y) * sheet_w) + cx * fw + x);
+            let ca = c_u32 >> 24;
+            if ca == 0 {
+                continue;
+            }
+            let a = (ca * alpha as u32) >> 4;
             if a == 0 {
                 continue;
             }
-            let dst = fb.get_pixel(sx as u32, sy as u32).unwrap_or(Rgba::BLACK);
-            let blend = |s: u8, d: u8| ((s as u32 * a + d as u32 * (255 - a)) / 255) as u8;
-            fb.set_pixel(
-                sx as u32,
-                sy as u32,
-                Rgba::new(
-                    blend(px[i], dst.r),
-                    blend(px[i + 1], dst.g),
-                    blend(px[i + 2], dst.b),
-                    255,
-                ),
+            blend_fb_pixel(
+                fb,
+                row_px + sx as usize,
+                c_u32 as u8,
+                (c_u32 >> 8) as u8,
+                (c_u32 >> 16) as u8,
+                a,
             );
         }
     }
 }
 
 /// The backdrop, clipped to the band.
-fn blit_band(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, top: i32, bottom: i32) {
-    for y in top.max(0)..bottom.min(GBA_SCREEN_HEIGHT as i32) {
-        for x in 0..GBA_SCREEN_WIDTH as i32 {
-            let i = (y as usize * w + x as usize) * 4;
-            if i + 3 >= px.len() || y as usize >= h {
+fn blit_band(
+    fb: &mut FrameBuffer,
+    px: &firered_data::PackedRgba,
+    w: usize,
+    h: usize,
+    top: i32,
+    bottom: i32,
+) {
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
+    let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
+    for y in top.max(0)..bottom.min(GBA_SCREEN_HEIGHT as i32).min(fb_h as i32) {
+        if y as usize >= h {
+            continue;
+        }
+        let row_px = y as usize * fb_w;
+        let src_row = y as usize * w;
+        for x in 0..x_end {
+            let idx = src_row + x;
+            if idx >= px.pixel_count() {
                 continue;
             }
-            if px[i + 3] == 0 {
+            let c_u32 = px.rgba_u32_at(idx);
+            if (c_u32 >> 24) == 0 {
                 continue;
             }
-            fb.set_pixel(x as u32, y as u32, Rgba::new(px[i], px[i + 1], px[i + 2], 255));
+            put_fb_pixel(
+                fb,
+                row_px + x,
+                c_u32 as u8,
+                (c_u32 >> 8) as u8,
+                (c_u32 >> 16) as u8,
+            );
         }
     }
 }
@@ -1095,26 +1183,16 @@ impl Scene1 {
         if self.white > 0 {
             // The white fade lives on the scene's own palettes (`BlendPalette`'s
             // 5-bit blend, `src/blend_palette.c:5-20`), so it wipes the *band*
-            // only — the letterbox stays black.
-            let mut band = FrameBuffer::new(
-                dotzuki_engine::render_config::RenderConfig::new(
-                    GBA_SCREEN_WIDTH as u32,
-                    (GF_BAND_BOTTOM - GF_BAND_TOP) as u32,
-                ),
-                Rgba::BLACK,
-            );
-            for y in 0..(GF_BAND_BOTTOM - GF_BAND_TOP) as u32 {
-                for x in 0..GBA_SCREEN_WIDTH as u32 {
-                    if let Some(c) = fb.get_pixel(x, (GF_BAND_TOP as u32) + y) {
-                        band.set_pixel(x, y, c);
-                    }
-                }
-            }
-            crate::game::apply_white_fade(&mut band, self.white);
-            for y in 0..(GF_BAND_BOTTOM - GF_BAND_TOP) as u32 {
-                for x in 0..GBA_SCREEN_WIDTH as u32 {
-                    if let Some(c) = band.get_pixel(x, y) {
-                        fb.set_pixel(x, (GF_BAND_TOP as u32) + y, c);
+            // only — the letterbox stays black. Blend in-place with 0 heap alloc.
+            let y_coeff = self.white.min(16) as u32;
+            let row_start = (GF_BAND_TOP as usize) * (GBA_SCREEN_WIDTH as usize) * 4;
+            let row_end = (GF_BAND_BOTTOM as usize) * (GBA_SCREEN_WIDTH as usize) * 4;
+            if let Some(slice) = fb.data.get_mut(row_start..row_end) {
+                for px in slice.chunks_exact_mut(4) {
+                    for c in 0..3 {
+                        let v5 = (px[c] as u32) >> 3;
+                        let n5 = v5 + (((31 - v5) * y_coeff) >> 4);
+                        px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
                     }
                 }
             }
@@ -1124,21 +1202,21 @@ impl Scene1 {
 
 /// One 240x160 window out of a strip, at `y` (clamped: the ROM's backgrounds
 /// stop at their own edges).
-fn blit_window(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, y: i32) {
+fn blit_window(fb: &mut FrameBuffer, px: &firered_data::PackedRgba, w: usize, h: usize, y: i32) {
     for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
         let src_y = y + sy;
         if src_y < 0 || src_y >= h as i32 {
             continue;
         }
         for sx in 0..GBA_SCREEN_WIDTH as usize {
-            let i = (src_y as usize * w + sx) * 4;
-            if px[i + 3] == 0 {
+            let c_px = px.rgba_at(src_y as usize * w + sx);
+            if c_px[3] == 0 {
                 continue;
             }
             fb.set_pixel(
                 sx as u32,
                 sy as u32,
-                Rgba::new(px[i], px[i + 1], px[i + 2], 255),
+                Rgba::new(c_px[0], c_px[1], c_px[2], 255),
             );
         }
     }
@@ -1244,23 +1322,22 @@ fn back_texel(tile: usize, w: usize, u: i32, v: i32) -> Option<Rgba> {
     let t = tile + (vi / 8) * (w / 8) + ui / 8;
     let x = (t % 8) * 8 + ui % 8;
     let y = (t / 8) * 8 + vi % 8;
-    let px: &[u8] = &art::S3_GENGAR_BACK_RGBA;
-    let i = (y * SCENE3_BACK_SHEET_W + x) * 4;
-    if px[i + 3] == 0 {
+    let c_px = art::S3_GENGAR_BACK_RGBA.rgba_at(y * SCENE3_BACK_SHEET_W + x);
+    if c_px[3] == 0 {
         None
     } else {
-        Some(Rgba::new(px[i], px[i + 1], px[i + 2], 255))
+        Some(Rgba::new(c_px[0], c_px[1], c_px[2], 255))
     }
 }
 
 /// One pixel of the Nidorino's own stacked frames (64x320, five 64x64).
 fn nidorino_texel(frame: usize, u: i32, v: i32) -> Option<Rgba> {
-    let i = ((frame * art::S3_MON_H + v as usize) * art::S3_MON_W + u as usize) * 4;
-    let px: &[u8] = &art::S3_NIDORINO_RGBA;
-    if px[i + 3] == 0 {
+    let idx = (frame * art::S3_MON_H + v as usize) * art::S3_MON_W + u as usize;
+    let c_px = art::S3_NIDORINO_RGBA.rgba_at(idx);
+    if c_px[3] == 0 {
         None
     } else {
-        Some(Rgba::new(px[i], px[i + 1], px[i + 2], 255))
+        Some(Rgba::new(c_px[0], c_px[1], c_px[2], 255))
     }
 }
 
@@ -1268,16 +1345,24 @@ fn nidorino_texel(frame: usize, u: i32, v: i32) -> Option<Rgba> {
 /// screen's pixel (x, y) reads the strip's ((x0 + x) mod w, (y0 + y) mod h).
 /// The second shot's layers all pan across their whole map (256 px wide by
 /// 256 or 512 tall — `screenSize` 0 and 2 in `sBgTemplates_Scene2`).
-fn blit_wrapped(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, x0: i32, y0: i32, white: i32) {
+fn blit_wrapped(
+    fb: &mut FrameBuffer,
+    px: &firered_data::PackedRgba,
+    w: usize,
+    h: usize,
+    x0: i32,
+    y0: i32,
+    white: i32,
+) {
     for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
         let src_y = (y0 + sy).rem_euclid(h as i32) as usize;
         for sx in 0..GBA_SCREEN_WIDTH as usize {
             let src_x = (x0 + sx as i32).rem_euclid(w as i32) as usize;
-            let i = (src_y * w + src_x) * 4;
-            if px[i + 3] == 0 {
+            let c_px = px.rgba_at(src_y * w + src_x);
+            if c_px[3] == 0 {
                 continue;
             }
-            let c = Rgba::new(px[i], px[i + 1], px[i + 2], 255);
+            let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
             fb.set_pixel(sx as u32, sy as u32, white_blend(c, white));
         }
     }
@@ -1285,7 +1370,15 @@ fn blit_wrapped(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, x0: i32, y0
 
 /// One 64x64 object set down by its *centre* (`CreateSprite`'s convention:
 /// the OAM position is the sprite's centre).
-fn blit_sprite(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, cx: i32, cy: i32, white: i32) {
+fn blit_sprite(
+    fb: &mut FrameBuffer,
+    px: &firered_data::PackedRgba,
+    w: usize,
+    h: usize,
+    cx: i32,
+    cy: i32,
+    white: i32,
+) {
     let x0 = cx - w as i32 / 2;
     let y0 = cy - h as i32 / 2;
     for y in 0..h as i32 {
@@ -1298,11 +1391,11 @@ fn blit_sprite(fb: &mut FrameBuffer, px: &[u8], w: usize, h: usize, cx: i32, cy:
             if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 {
                 continue;
             }
-            let i = ((y * w as i32 + x) * 4) as usize;
-            if px[i + 3] == 0 {
+            let c_px = px.rgba_at((y * w as i32 + x) as usize);
+            if c_px[3] == 0 {
                 continue;
             }
-            let c = Rgba::new(px[i], px[i + 1], px[i + 2], 255);
+            let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
             fb.set_pixel(sx as u32, sy as u32, white_blend(c, white));
         }
     }
@@ -2837,21 +2930,15 @@ impl Scene3 {
         // white fade while it runs, or over the white the black fade's own
         // `CpuFill16` left in the unfaded palette.
         let level = self.fade.level_bg;
-        let s3_bg: &[u8] = &art::S3_BG_RGBA;
         for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
             let src_y = sy.rem_euclid(art::S3_BG_H as i32) as usize;
             for sx in 0..GBA_SCREEN_WIDTH as i32 {
                 let src_x = ((self.bg_x >> 8) + sx).rem_euclid(art::S3_BG_W as i32) as usize;
-                let i = (src_y * art::S3_BG_W + src_x) * 4;
-                if s3_bg[i + 3] == 0 {
+                let c_px = art::S3_BG_RGBA.rgba_at(src_y * art::S3_BG_W + src_x);
+                if c_px[3] == 0 {
                     continue;
                 }
-                let c = Rgba::new(
-                    s3_bg[i],
-                    s3_bg[i + 1],
-                    s3_bg[i + 2],
-                    255,
-                );
+                let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
                 let c = if self.fade_from_white {
                     black_blend(Rgba::WHITE, level)
                 } else {
@@ -3000,7 +3087,6 @@ impl Scene3 {
                 (self.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8,
             )
         };
-        let s3_gengar: &[u8] = &art::S3_GENGAR_RGBA;
         for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
             if !self.layer_hidden {
                 let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
@@ -3010,19 +3096,14 @@ impl Scene3 {
                     }
                     let src_x =
                         (gengar_x + sx as i32).rem_euclid(art::S3_BG_W as i32) as usize;
-                    let i = (src_y * art::S3_BG_W + src_x) * 4;
-                    if s3_gengar[i + 3] == 0 {
+                    let c_px = art::S3_GENGAR_RGBA.rgba_at(src_y * art::S3_BG_W + src_x);
+                    if c_px[3] == 0 {
                         continue;
                     }
                     fb.set_pixel(
                         sx as u32,
                         sy as u32,
-                        Rgba::new(
-                            s3_gengar[i],
-                            s3_gengar[i + 1],
-                            s3_gengar[i + 2],
-                            255,
-                        ),
+                        Rgba::new(c_px[0], c_px[1], c_px[2], 255),
                     );
                 }
             }
@@ -3072,7 +3153,7 @@ enum BootPhase {
 /// The boot chain (`CB2_InitCopyrightScreenAfterBootup` → …): the © notice,
 /// then the GAME FREAK logo scene.
 pub struct BootScreens {
-    game: Box<FireRedGame>,
+    game: Option<Box<FireRedGame>>,
     phase: BootPhase,
     /// 交棒那一帧画的是**上一屏**的最后一帧：`SetMainCallback2` 只是换回调，
     /// 屏幕要下一帧才变。RESTART 交出来时上一帧正好是全黑的标题屏（淡黑早就走完
@@ -3081,15 +3162,30 @@ pub struct BootScreens {
 }
 
 impl BootScreens {
-    /// The external output device drains accepted sound commands each frame.
-    pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus { &mut self.game.sfx }
+    #[inline]
+    fn game_ref(&self) -> &FireRedGame {
+        self.game.as_deref().expect("boot game owned")
+    }
 
-    pub fn new(mut game: FireRedGame) -> Self {
+    #[inline]
+    fn game_mut(&mut self) -> &mut FireRedGame {
+        self.game.as_deref_mut().expect("boot game owned")
+    }
+
+    /// The external output device drains accepted sound commands each frame.
+    pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus { &mut self.game_mut().sfx }
+
+    #[inline(never)]
+    pub fn new_boxed(mut game: Box<FireRedGame>) -> Self {
         crate::game::init_keys();
         game.load_cold_help_save_globals_once();
         game.help.disable();
         game.help.set_context_dont_check_battle(0);
-        Self { game: Box::new(game), phase: BootPhase::Bootup { t: 0 }, inherited_frame: false }
+        Self { game: Some(game), phase: BootPhase::Bootup { t: 0 }, inherited_frame: false }
+    }
+
+    pub fn new(game: FireRedGame) -> Self {
+        Self::new_boxed(Box::new(game))
     }
 
     /// `CB2_InitCopyrightScreenAfterTitleScreen()`（src/intro.c:1013-1016）：
@@ -3099,13 +3195,31 @@ impl BootScreens {
     /// `Sav2_ClearSetDefault` / `SetPokemonCryStereo`（那些在
     /// `CB2_InitCopyrightScreenAfterBootup` 里，:1002-1010），也没有开机初始化
     /// 那 11 帧 —— 版权页自己的钟从第 1 帧起。
-    pub fn after_title(mut game: FireRedGame) -> Self {
+    #[inline(never)]
+    pub fn after_title_boxed(mut game: Box<FireRedGame>) -> Self {
         game.help.disable();
         Self {
-            game: Box::new(game),
+            game: Some(game),
             phase: BootPhase::Copyright { t: BOOTUP_FRAMES },
             inherited_frame: true,
         }
+    }
+
+    pub fn after_title(game: FireRedGame) -> Self {
+        Self::after_title_boxed(Box::new(game))
+    }
+
+    /// Boxed boot frame step (zero stack unbox/rebox on handoff to TitleScreen).
+    #[inline(never)]
+    pub fn update_boxed(&mut self, input: &InputState) -> Option<Box<FireRedGame>> {
+        crate::game::set_input_button_mode(self.game_ref().button_mode);
+        let processed = crate::game::read_keys(input);
+        self.game_mut().advance_vblank_rng();
+        if self.game_mut().process_help_callback_with_play_time(&processed, false) { return None; }
+        let mut result = self.update_boot_callback(&processed);
+        if let Some(game) = &mut result { game.finish_outer_sound_frame_if_unconsumed(); }
+        else if let Some(game) = &mut self.game { game.finish_outer_sound_frame_if_unconsumed(); }
+        result
     }
 
     /// One frame of the boot chain. `Some(game)` once it is over and the title
@@ -3113,14 +3227,7 @@ impl BootScreens {
     /// (`IntroCB_ExitToTitleScreen`'s hand-over) is the frame the ROM's title
     /// screen is set up on.
     pub fn update(&mut self, input: &InputState) -> Option<FireRedGame> {
-        crate::game::set_input_button_mode(self.game.button_mode);
-        let processed = crate::game::read_keys(input);
-        self.game.advance_vblank_rng();
-        if self.game.process_help_callback_with_play_time(&processed, false) { return None; }
-        let mut result = self.update_boot_callback(&processed);
-        if let Some(game) = &mut result { game.finish_outer_sound_frame_if_unconsumed(); }
-        else { self.game.finish_outer_sound_frame_if_unconsumed(); }
-        result
+        self.update_boxed(input).map(|b| *b)
     }
 
     pub fn runtime_debug_snapshot_json(&self) -> String {
@@ -3139,12 +3246,12 @@ impl BootScreens {
             "phase": phase,
             "t": t,
             "inherited_frame": self.inherited_frame,
-            "help": self.game.help.debug_state(),
+            "help": self.game_ref().help.debug_state(),
         })
         .to_string()
     }
 
-    fn update_boot_callback(&mut self, input: &InputState) -> Option<FireRedGame> {
+    fn update_boot_callback(&mut self, input: &InputState) -> Option<Box<FireRedGame>> {
         self.inherited_frame = false;
         if let BootPhase::Bootup { t } = &mut self.phase {
             *t += 1;
@@ -3170,8 +3277,7 @@ impl BootScreens {
             return None;
         }
         if matches!(self.phase, BootPhase::ExitToTitle) {
-            let game = *std::mem::replace(&mut self.game, Box::new(FireRedGame::new("PalletTown").ok()?));
-            return Some(game);
+            return self.game.take();
         }
         // `MainCB2_Intro` / `Task_CallIntroCallback` (`src/intro.c:1106-1115`):
         // `JOY_NEW(A_BUTTON | START_BUTTON | SELECT_BUTTON)` jumps immediately
@@ -3225,34 +3331,55 @@ impl BootScreens {
         s3.tick();
         let cue = s3.cue.take();
         if s3.done {
-            let game = *std::mem::replace(&mut self.game, Box::new(FireRedGame::new("PalletTown").ok()?));
             if let Some(cue) = cue {
                 self.play_cue(cue);
             }
-            return Some(game);
+            return self.game.take();
         }
         if let Some(cue) = cue {
             self.play_cue(cue);
-        }
-        if false {
-            let game = *std::mem::replace(&mut self.game, Box::new(FireRedGame::new("PalletTown").ok()?));
-            return Some(game);
         }
         None
     }
 
     /// Hands one of the movie's own cues to the game's sound engine.
     fn play_cue(&mut self, cue: BootCue) {
+        let game = self.game_mut();
         match cue {
             BootCue::Music(id) => {
-                self.game.sfx.bgm(id);
+                game.sfx.bgm(id);
             }
             BootCue::Se(id) => {
-                self.game.sfx.play(id);
+                game.sfx.play(id);
             }
             BootCue::Cry { species, pan, mode } => {
-                self.game.sfx.cry(species, mode, pan);
+                game.sfx.cry(species, mode, pan);
             }
+        }
+    }
+
+    pub fn static_mode3_frame_key(&self) -> Option<u64> {
+        if self.inherited_frame {
+            return Some(0xB000_0003);
+        }
+        match &self.phase {
+            BootPhase::Bootup { .. } => Some(0xB000_0001),
+            BootPhase::Copyright { t } => {
+                let ct = t.saturating_sub(BOOTUP_FRAMES);
+                if ct <= COPYRIGHT_WHITE_FRAMES {
+                    Some(0xB000_0001)
+                } else if ct >= HOLD_UNTIL - BOOTUP_FRAMES + FADE_FRAMES {
+                    Some(0xB000_0003)
+                } else if ct > COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES
+                    && ct < HOLD_UNTIL - BOOTUP_FRAMES
+                {
+                    Some(0xB000_0002)
+                } else {
+                    None
+                }
+            }
+            BootPhase::Setup { .. } | BootPhase::ExitToTitle => Some(0xB000_0003),
+            _ => None,
         }
     }
 
@@ -3281,39 +3408,36 @@ impl BootScreens {
 /// 从 `BOOTUP_FRAMES` 之后算，RESTART 那一路（`BootScreens::after_title`）就是
 /// 从版权页自己的第 1 帧起的。
 fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
-    fill(fb, Rgba::BLACK);
-    let px: &[u8] = &art::COPYRIGHT_RGBA;
-    for y in 0..GBA_SCREEN_HEIGHT as usize {
-        for x in 0..GBA_SCREEN_WIDTH as usize {
-            let i = (y * GBA_SCREEN_WIDTH as usize + x) * 4;
-            if px[i + 3] == 0 {
-                continue;
-            }
-            fb.set_pixel(x as u32, y as u32, Rgba::new(px[i], px[i + 1], px[i + 2], 255));
-        }
-    }
     // 版权页自己的钟。
-    let t = t.saturating_sub(BOOTUP_FRAMES);
-    // The palette blend: sixteen units in (t 0..16), a hold, then sixteen out —
-    // `BlendPalette`'s own 5-bit white blend (this revision's copyright fade is
-    // `RGB_WHITEALPHA`, src/intro.c:936-947).
-    if t <= COPYRIGHT_WHITE_FRAMES {
-        // The screen is white while the notice's own palette has not landed
-        // yet (`PLTT[0]` = `RGB_WHITE`): every pixel is index 0.
-        crate::game::apply_white_fade(fb, FADE_FRAMES as i32);
+    let ct = t.saturating_sub(BOOTUP_FRAMES);
+    if ct <= COPYRIGHT_WHITE_FRAMES {
+        fill(fb, Rgba::WHITE);
         return;
     }
-    if t <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
-        // …then steps back out of that white, two units every two frames.
-        let step = (t - COPYRIGHT_WHITE_FRAMES + 1) / 2;
+    if ct >= HOLD_UNTIL - BOOTUP_FRAMES + FADE_FRAMES {
+        fill(fb, Rgba::BLACK);
+        return;
+    }
+    fill(fb, Rgba::BLACK);
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
+    let y_end = (GBA_SCREEN_HEIGHT as usize).min(fb_h);
+    let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
+    art::COPYRIGHT_RGBA.blit_keyed_rect_to_fb(
+        &mut fb.data,
+        fb_w,
+        GBA_SCREEN_WIDTH as usize,
+        0,
+        y_end,
+        x_end,
+    );
+    if ct <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
+        let step = (ct - COPYRIGHT_WHITE_FRAMES + 1) / 2;
         crate::game::apply_white_fade(fb, (16 - 2 * step) as i32);
         return;
     }
-    if t >= HOLD_UNTIL - BOOTUP_FRAMES {
-        // The way out is `BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16,
-        // RGB_BLACK)` (`case 140`, src/intro.c:966-970) — *black*, whatever the
-        // lead-in's colour was.
-        let out = (t - (HOLD_UNTIL - BOOTUP_FRAMES)) as i32;
+    if ct >= HOLD_UNTIL - BOOTUP_FRAMES {
+        let out = (ct - (HOLD_UNTIL - BOOTUP_FRAMES)) as i32;
         crate::game::apply_black_fade(fb, out.min(FADE_FRAMES as i32));
     }
 }
@@ -3339,13 +3463,23 @@ impl Root {
     }
 
     #[inline(never)]
+    pub fn new_boxed(game: Box<FireRedGame>) -> Self {
+        Self::Boot(Box::new(BootScreens::new_boxed(game)))
+    }
+
+    #[inline(never)]
     pub fn new(game: FireRedGame) -> Self {
-        Self::Boot(Box::new(BootScreens::new(game)))
+        Self::new_boxed(Box::new(game))
+    }
+
+    #[inline(never)]
+    pub fn from_title_boxed(game: Box<FireRedGame>) -> Self {
+        Self::Title(Box::new(crate::title::TitleScreen::from_boxed(game)))
     }
 
     #[inline(never)]
     pub fn from_title(game: FireRedGame) -> Self {
-        Self::Title(Box::new(crate::title::TitleScreen::new(game)))
+        Self::from_title_boxed(Box::new(game))
     }
 
     /// Soft-resets the active Kanto session directly to the Title Screen with
@@ -3356,16 +3490,16 @@ impl Root {
         let game = match self {
             Self::Title(t) => {
                 t.request_soft_reset();
-                t.take_soft_reset()
+                t.take_soft_reset_boxed()
             }
             Self::Boot(b) => {
-                b.game.request_soft_reset();
-                b.game.take_soft_reset()
+                b.game_mut().request_soft_reset();
+                b.game_mut().take_soft_reset_boxed()
             }
         };
         if let Some(game) = game {
             crate::game::init_keys();
-            *self = Self::from_title(game);
+            *self = Self::from_title_boxed(game);
         }
     }
 
@@ -3373,6 +3507,62 @@ impl Root {
         match self {
             Self::Boot(b) => b.sound_bus_mut(),
             Self::Title(t) => t.sound_bus_mut(),
+        }
+    }
+
+    pub fn gba_field_view(&self) -> Option<crate::gba_ppu::GbaFieldView<'_>> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.gba_field_view(),
+        }
+    }
+
+    pub fn current_field_map(&self) -> Option<&firered_data::GameMap> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => Some(t.current_field_map()),
+        }
+    }
+
+    pub fn static_mode3_frame_key(&self) -> Option<u64> {
+        match self {
+            Self::Boot(b) => b.static_mode3_frame_key(),
+            Self::Title(t) => t.static_mode3_frame_key(),
+        }
+    }
+
+    pub fn mode3_underlay_key(&self) -> Option<u64> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.mode3_underlay_key(),
+        }
+    }
+
+    pub fn try_draw_mode3_incremental(
+        &mut self,
+        fb: &mut FrameBuffer,
+        prev_underlay_key: Option<u64>,
+    ) -> Option<u64> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.try_draw_mode3_incremental(fb, prev_underlay_key),
+        }
+    }
+
+    pub fn gba_runtime_status(&self) -> crate::gba_ppu::GbaRuntimeStatus<'_> {
+        match self {
+            Self::Boot(_) => crate::gba_ppu::GbaRuntimeStatus {
+                phase: "boot",
+                map_name: "",
+                player_x: 0,
+                player_y: 0,
+                party_len: 0,
+                trainer_id: 0,
+                in_battle: false,
+                menu_open: false,
+                dialogue_open: false,
+            },
+            Self::Title(t) => t.gba_runtime_status(),
         }
     }
 
@@ -3420,8 +3610,8 @@ impl Root {
     /// Construction is a cold operation, separate from every outer frame.
     #[inline(never)]
     pub fn for_map(map: &str, from_title: bool) -> Result<Self, String> {
-        let game = FireRedGame::new(map)?;
-        Ok(if from_title { Self::from_title(game) } else { Self::new(game) })
+        let game = FireRedGame::new_boxed(map)?;
+        Ok(if from_title { Self::from_title_boxed(game) } else { Self::new_boxed(game) })
     }
 
     /// Exactly one existing Boot/Title callback. A handoff never ticks the
@@ -3445,8 +3635,8 @@ impl Root {
     #[inline(never)]
     fn tick_boot(&mut self, input: &InputState) {
         if let Self::Boot(b) = self {
-            if let Some(game) = b.update(input) {
-                *self = Self::from_title(game);
+            if let Some(game) = b.update_boxed(input) {
+                *self = Self::from_title_boxed(game);
             }
         }
     }
@@ -3454,8 +3644,8 @@ impl Root {
     #[inline(never)]
     fn finish_soft_reset(&mut self) -> bool {
         if let Self::Title(t) = self {
-            if let Some(game) = t.take_soft_reset() {
-                *self = Self::new(game);
+            if let Some(game) = t.take_soft_reset_boxed() {
+                *self = Self::new_boxed(game);
                 return true;
             }
         }
@@ -3465,10 +3655,10 @@ impl Root {
     #[inline(never)]
     fn finish_title_restart(&mut self) {
         if let Self::Title(t) = self {
-            if let Some(game) = t.take_boot_restart() {
+            if let Some(game) = t.take_boot_restart_boxed() {
                 // after_title retains the inherited (black) handoff frame;
                 // the next update begins the copyright callback.
-                *self = Self::Boot(Box::new(BootScreens::after_title(game)));
+                *self = Self::Boot(Box::new(BootScreens::after_title_boxed(game)));
             }
         }
     }
@@ -3961,7 +4151,10 @@ mod root_owner_handoff_tests {
 
     fn rng(root: &Root) -> (u32, u64) {
         match root {
-            Root::Boot(b) => (b.game.rng.state(), b.game.rng.calls()),
+            Root::Boot(b) => {
+                let g = b.game.as_ref().expect("boot game");
+                (g.rng.state(), g.rng.calls())
+            }
             Root::Title(t) => {
                 let v: serde_json::Value = serde_json::from_str(&t.runtime_debug_snapshot_json()).unwrap();
                 (v["game"]["rng"].as_u64().unwrap() as u32, v["game"]["rng_calls"].as_u64().unwrap())

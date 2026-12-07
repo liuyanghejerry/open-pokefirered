@@ -60,7 +60,7 @@ impl Battle {
             self.switch_in_clear(false, true);
             vec![
                 Step::EnemyDisplay {
-                    mon: self.enemy.clone(),
+                    mon: Box::new(self.enemy.clone()),
                     status: self.enemy_status,
                     reset_hp: true,
                 },

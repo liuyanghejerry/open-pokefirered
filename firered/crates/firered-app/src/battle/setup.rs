@@ -19,10 +19,21 @@ impl Battle {
         trainer_name: String,
         seed: u32,
     ) -> Self {
+        *Self::new_trainer_boxed(pokedex, party, trainer_mons, trainer_name, seed)
+    }
+
+    #[inline(never)]
+    pub(crate) fn new_trainer_boxed(
+        pokedex: &Pokedex,
+        party: Vec<Mon>,
+        trainer_mons: Vec<Mon>,
+        trainer_name: String,
+        seed: u32,
+    ) -> Box<Self> {
         let mut iter = trainer_mons.into_iter();
         let first = iter.next().unwrap_or_else(|| Mon::new(pokedex, "GEODUDE", 5, &["TACKLE"]));
         let last_level = iter.clone().last().map(|m| m.level).unwrap_or(first.level);
-        let mut b = Self::new_with_ivs(pokedex, party, &first.species, first.level, seed, [0; 6]);
+        let mut b = Self::new_with_ivs_boxed(pokedex, party, &first.species, first.level, seed, [0; 6]);
         b.enemy = first;
         b.reset_single_form(false);
         b.enemy.shiny = false;
@@ -56,7 +67,19 @@ impl Battle {
         seed: u32,
         ivs: [u8; 6],
     ) -> Self {
-        let mut b = Self::new_with_ivs(pokedex, party, species, level, seed, ivs);
+        *Self::new_safari_boxed(pokedex, party, species, level, seed, ivs)
+    }
+
+    #[inline(never)]
+    pub(crate) fn new_safari_boxed(
+        pokedex: &Pokedex,
+        party: Vec<Mon>,
+        species: &str,
+        level: u8,
+        seed: u32,
+        ivs: [u8; 6],
+    ) -> Box<Self> {
+        let mut b = Self::new_with_ivs_boxed(pokedex, party, species, level, seed, ivs);
         b.safari = true;
         let flee_rate = pokedex.species(species).map(|s| s.flee_rate).unwrap_or(0);
         // safariEscapeFactor = safariZoneFleeRate * 100 / 1275, floored at 2
@@ -80,13 +103,25 @@ impl Battle {
         seed: u32,
         ivs: [u8; 6],
     ) -> Self {
+        *Self::new_with_ivs_boxed(pokedex, party, species, level, seed, ivs)
+    }
+
+    #[inline(never)]
+    pub(crate) fn new_with_ivs_boxed(
+        pokedex: &Pokedex,
+        party: Vec<Mon>,
+        species: &str,
+        level: u8,
+        seed: u32,
+        ivs: [u8; 6],
+    ) -> Box<Self> {
         let enemy = Mon::new_with_ivs(pokedex, species, level, &["TACKLE"], ivs);
         // The shiny check stays false here: wild callers install the real
         // rolled personality + the trainer id and evaluate GET_SHINY_VALUE
         // (start_wild_battle); trainer mons are never shiny.
         let player = party.get(0).cloned().unwrap_or_else(|| Mon::new(pokedex, "CHARMANDER", 5, &["SCRATCH"]));
         let player_status = primary_status(player.status);
-        let mut b = Self {
+        let mut b = Box::new(Self {
             studio_habitats:pokedex.habitat_snapshot(),
             studio_cry_sources:pokedex.cry_sources(),
             studio_cries:pokedex.preview_cries(),
@@ -462,7 +497,7 @@ impl Battle {
             step_beat: B_WAIT_TIME_LONG,
             learn_page: None,
             learn_se_left: 0,
-            native_text:None,native_message_wait:None,native_text_audio:Vec::new(),native_se_playing:false,
+            native_text:None,native_text_pool:None,native_text_epoch_seed:0,native_message_wait:None,native_text_audio:Vec::new(),native_se_playing:false,
             nickname_prompt_ready:false,native_nickname_command:crate::battle_text::NicknameCommand::WaitState,native_text_link:false,native_text_quest_log_playback:false,
             pending_exp_grant: None,
             exp_sound_pending: false,
@@ -500,7 +535,7 @@ impl Battle {
             run_tries: 0,
             outcome: None,
             rng: EncounterRng::new(seed),
-        };
+        });
         // Slot bookkeeping for the exp economy: origin tracks which game
         // party slot each battle slot came from (switches permute the
         // battle copy), sent_in marks the mons that entered battle

@@ -5,9 +5,19 @@
 
 use firered_data::SaveState;
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[cfg(feature = "std")]
+pub type LinkDir = std::path::PathBuf;
+#[cfg(not(feature = "std"))]
+pub type LinkDir = String;
+
+#[cfg(feature = "std")]
+pub type LinkPath = std::path::Path;
+#[cfg(not(feature = "std"))]
+pub type LinkPath = str;
+
+#[cfg(all(feature = "std", not(target_arch = "wasm32")))]
 const WIRELESS_FILE: &str = "mg_wireless.json";
 static NEXT_SEQ: AtomicU64 = AtomicU64::new(1);
 
@@ -36,14 +46,14 @@ pub struct WirelessOffer {
     pub recipient_species_icon: u16,
 }
 
-pub fn default_link_dir() -> Option<PathBuf> {
-    #[cfg(not(target_arch = "wasm32"))]
+pub fn default_link_dir() -> Option<LinkDir> {
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         std::env::var_os("FIRERED_LINK_DIR")
             .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
+            .map(std::path::PathBuf::from)
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     {
         None
     }
@@ -51,7 +61,7 @@ pub fn default_link_dir() -> Option<PathBuf> {
 
 pub fn next_offer_id() -> u64 {
     let seq = NEXT_SEQ.fetch_add(1, Ordering::Relaxed);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -59,7 +69,7 @@ pub fn next_offer_id() -> u64 {
             .unwrap_or(0);
         nanos ^ ((std::process::id() as u64) << 32) ^ seq
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     {
         seq
     }
@@ -103,21 +113,21 @@ pub fn save_species_icon(save: &SaveState) -> u16 {
     25 // SPECIES_PIKACHU fallback
 }
 
-pub fn read_offer(dir: &Path) -> Option<WirelessOffer> {
-    #[cfg(not(target_arch = "wasm32"))]
+pub fn read_offer(dir: &LinkPath) -> Option<WirelessOffer> {
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         let raw = std::fs::read_to_string(dir.join(WIRELESS_FILE)).ok()?;
         serde_json::from_str(&raw).ok()
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     {
         let _ = dir;
         None
     }
 }
 
-pub fn write_offer(dir: &Path, offer: &WirelessOffer) -> Result<(), String> {
-    #[cfg(not(target_arch = "wasm32"))]
+pub fn write_offer(dir: &LinkPath, offer: &WirelessOffer) -> Result<(), String> {
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         let seq = NEXT_SEQ.fetch_add(1, Ordering::Relaxed);
@@ -126,21 +136,21 @@ pub fn write_offer(dir: &Path, offer: &WirelessOffer) -> Result<(), String> {
         std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, dir.join(WIRELESS_FILE)).map_err(|e| e.to_string())
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     {
         let _ = (dir, offer);
-        Err("wireless link file unavailable on wasm32".into())
+        Err("wireless link file unavailable".into())
     }
 }
 
-pub fn remove_offer_if_id(dir: &Path, offer_id: u64) {
-    #[cfg(not(target_arch = "wasm32"))]
+pub fn remove_offer_if_id(dir: &LinkPath, offer_id: u64) {
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     {
         if read_offer(dir).is_some_and(|o| o.offer_id == offer_id) {
             let _ = std::fs::remove_file(dir.join(WIRELESS_FILE));
         }
     }
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     {
         let _ = (dir, offer_id);
     }

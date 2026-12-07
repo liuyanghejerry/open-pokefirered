@@ -680,6 +680,34 @@ pub(super) const SEND_OUT_EMERGE_LEAD: u32 = 1;
 /// this picture — the matrix is then the rotation composed with the scale,
 /// both in 8.8 ([`mon_affine_matrix`]); `None` is the diagonal scale alone, the
 /// matrix this has always drawn (M1029).
+#[derive(Clone, Copy)]
+pub(crate) enum MonArt<'a> {
+    Rgba(&'a [u8]),
+    Packed(&'a firered_data::packed_rgba::PackedRgba),
+    FaintRows(&'a firered_data::packed_rgba::PackedRgba, usize),
+}
+
+impl MonArt<'_> {
+    #[inline(always)]
+    pub(crate) fn pixel_at(self, u: usize, v: usize) -> [u8; 4] {
+        let idx = v * 64 + u;
+        match self {
+            Self::Rgba(art) => {
+                let i = idx * 4;
+                [art[i], art[i + 1], art[i + 2], art[i + 3]]
+            }
+            Self::Packed(packed) => packed.rgba_at(idx),
+            Self::FaintRows(packed, max_y) => {
+                if v >= max_y {
+                    [0, 0, 0, 0]
+                } else {
+                    packed.rgba_at(idx)
+                }
+            }
+        }
+    }
+}
+
 pub(crate) fn blit_affine_mon(
     fb: &mut dotzuki_engine::render::FrameBuffer,
     cx: i32,
@@ -689,9 +717,21 @@ pub(crate) fn blit_affine_mon(
     art: &[u8],
     paint: impl Fn(u8, u8, u8) -> Rgba,
 ) {
+    blit_affine_mon_src(fb, cx, cy, m, rot, MonArt::Rgba(art), paint);
+}
+
+pub(crate) fn blit_affine_mon_src(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: i32,
+    rot: Option<i32>,
+    art: MonArt<'_>,
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
     let pa = 65_536 / m.max(1);
     let matrix = rot.map_or((pa, 0, 0, pa), |rot| mon_affine_matrix(m, rot as u16));
-    blit_affine_mon_matrix(fb, cx, cy, matrix, art, paint);
+    blit_affine_mon_matrix_src(fb, cx, cy, matrix, art, paint);
 }
 
 /// The same box sampled through a **full** OAM matrix `(a, b, c, d)` in 8.8
@@ -705,8 +745,22 @@ pub(crate) fn blit_affine_mon_alpha(
     fb:&mut dotzuki_engine::render::FrameBuffer,cx:i32,cy:i32,m:i32,rot:Option<i32>,art:&[u8],alpha:u8,
     paint:impl Fn(u8,u8,u8)->Rgba,
 ) {
-    let pa=65_536/m.max(1);let matrix=rot.map_or((pa,0,0,pa),|r|mon_affine_matrix(m,r as u16));
-    blit_affine_mon_matrix_alpha(fb,cx,cy,matrix,art,alpha,paint);
+    blit_affine_mon_alpha_src(fb, cx, cy, m, rot, MonArt::Rgba(art), alpha, paint);
+}
+
+pub(crate) fn blit_affine_mon_alpha_src(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: i32,
+    rot: Option<i32>,
+    art: MonArt<'_>,
+    alpha: u8,
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
+    let pa = 65_536 / m.max(1);
+    let matrix = rot.map_or((pa, 0, 0, pa), |r| mon_affine_matrix(m, r as u16));
+    blit_affine_mon_matrix_alpha_src(fb, cx, cy, matrix, art, alpha, paint);
 }
 
 pub(crate) fn blit_affine_mon_matrix(
@@ -717,16 +771,51 @@ pub(crate) fn blit_affine_mon_matrix(
     art: &[u8],
     paint: impl Fn(u8, u8, u8) -> Rgba,
 ) {
-    blit_affine_mon_matrix_alpha(fb,cx,cy,m,art,16,paint);
+    blit_affine_mon_matrix_src(fb, cx, cy, m, MonArt::Rgba(art), paint);
+}
+
+pub(crate) fn blit_affine_mon_matrix_src(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: (i32, i32, i32, i32),
+    art: MonArt<'_>,
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
+    blit_affine_mon_matrix_alpha_src(fb, cx, cy, m, art, 16, paint);
 }
 
 pub(crate) fn blit_affine_mon_matrix_alpha(
     fb:&mut dotzuki_engine::render::FrameBuffer,cx:i32,cy:i32,m:(i32,i32,i32,i32),art:&[u8],alpha:u8,
     paint:impl Fn(u8,u8,u8)->Rgba,
 ) {
-    if alpha==0 {return;}
+    blit_affine_mon_matrix_alpha_src(fb, cx, cy, m, MonArt::Rgba(art), alpha, paint);
+}
+
+pub(crate) fn blit_affine_mon_matrix_alpha_src(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: (i32, i32, i32, i32),
+    art: MonArt<'_>,
+    alpha: u8,
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
+    if alpha == 0 {
+        return;
+    }
+    let fb_w = fb.width as usize;
+    let fast_direct = fb_w == SCREEN_W as usize && fb.height == SCREEN_H as u32 && alpha >= 16;
     for dy in -64..64 {
+        let y = cy + dy;
+        if !(0..SCREEN_H).contains(&y) {
+            continue;
+        }
         for dx in -64..64 {
+            let x = cx + dx;
+            if !(0..SCREEN_W).contains(&x) {
+                continue;
+            }
             let u = ((m.0 * dx + m.1 * dy) >> 8) + 32;
             if !(0..64).contains(&u) {
                 continue;
@@ -735,21 +824,30 @@ pub(crate) fn blit_affine_mon_matrix_alpha(
             if !(0..64).contains(&v) {
                 continue;
             }
-            let i = ((v * 64 + u) * 4) as usize;
-            if art[i + 3] == 0 {
+            let px = art.pixel_at(u as usize, v as usize);
+            if px[3] == 0 {
                 continue;
             }
-            let (x, y) = (cx + dx, cy + dy);
-            if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
-                continue;
+            let fg = paint(px[0], px[1], px[2]);
+            if fast_direct {
+                let d = (y as usize * fb_w + x as usize) * 4;
+                fb.data[d..d + 4].copy_from_slice(&[fg.r, fg.g, fg.b, 255]);
+            } else {
+                let color = if alpha >= 16 {
+                    fg
+                } else {
+                    let bg = fb.get_pixel(x as u32, y as u32).unwrap_or(Rgba::BLACK);
+                    let mix = |a: u8, b: u8| {
+                        ((((u16::from(a >> 3) * u16::from(alpha)
+                            + u16::from(b >> 3) * u16::from(16 - alpha))
+                            >> 4)
+                            .min(31))
+                            << 3) as u8
+                    };
+                    Rgba::rgb(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b))
+                };
+                fb.set_pixel(x as u32, y as u32, color);
             }
-            let fg=paint(art[i],art[i+1],art[i+2]);
-            let color=if alpha>=16 {fg} else {
-                let bg=fb.get_pixel(x as u32,y as u32).unwrap_or(Rgba::BLACK);
-                let mix=|a:u8,b:u8|((((u16::from(a>>3)*u16::from(alpha)+u16::from(b>>3)*u16::from(16-alpha))>>4).min(31))<<3) as u8;
-                Rgba::rgb(mix(fg.r,bg.r),mix(fg.g,bg.g),mix(fg.b,bg.b))
-            };
-            fb.set_pixel(x as u32,y as u32,color);
         }
     }
 }

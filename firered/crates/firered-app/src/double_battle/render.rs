@@ -244,37 +244,27 @@ impl DoubleBattle {
         let mon_mix = |c, position| script_fade.map_or(c, |f|
             crate::fade::blend_rgb_target(c, f.target5(), f.battler_coeff(position)));
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
-        if let Some(img) = terrain.image() {
-            // The asset's margins (M881 sideways, M1034 vertically): the view
-            // starts `margin` pixels in and `vmargin` rows down, the same way
-            // `battle.rs`'s `blit_bg` reads them.
-            let margin = img.margin();
-            let vmargin = img.vmargin();
+        if let Some((_, width, height, packed)) = terrain.packed_image() {
+            let margin = width.saturating_sub(SCREEN_W as usize) / 2;
+            let vmargin = height.saturating_sub(SCREEN_H as usize) / 2;
             let (dx,dy) = self.active_animation.as_ref()
                 .map(|a| (a.anim.terrain_x(),a.anim.terrain_y())).unwrap_or((0,0));
-            for y in 0..img.height.min(SCREEN_H as usize) {
+            for y in 0..height.min(SCREEN_H as usize) {
                 for x in 0..SCREEN_W as usize {
-                    // Sample the asset's real border pixels, matching singles;
-                    // clamp extreme offsets instead of wrapping to the other edge.
-                    let row = (vmargin as i32 + y as i32 + dy).clamp(0,img.height as i32-1) as usize;
-                    let column = (margin as i32 + x as i32 + dx).clamp(0,img.width as i32-1) as usize;
-                    let i = (row * img.width + column) * 4;
-                    if img.pixels[i + 3] == 0 {
+                    let row = (vmargin as i32 + y as i32 + dy).clamp(0,height as i32-1) as usize;
+                    let column = (margin as i32 + x as i32 + dx).clamp(0,width as i32-1) as usize;
+                    let c_px = packed.rgba_at(row * width + column);
+                    if c_px[3] == 0 {
                         continue;
                     }
                     fb.set_pixel(
                         x as u32,
                         y as u32,
-                        field_mix(Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255)),
+                        field_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
                     );
                 }
             }
         }
-        // The burst: ten frames of white wash per mon (the player's from t=81,
-        // the foe's from t=33 of its own side's clock, either right-hand mon
-        // 25 frames later). Like the single battle's it is a *background*
-        // fade — the sprites keep their own colours through it — so it lands
-        // here, under the battlers (docs/regression-m449/450).
         let burst = [0usize, 1].iter().any(|&side| {
             let Some(t) = self.sendout[side] else {
                 return false;
@@ -286,9 +276,12 @@ impl DoubleBattle {
             })
         });
         if burst {
-            let key = terrain
-                .image()
-                .map(|img| (img.view_pixel(0, 0)[0], img.view_pixel(0, 0)[1], img.view_pixel(0, 0)[2]));
+            let key = terrain.packed_image().map(|(_, w, h, packed)| {
+                let margin = w.saturating_sub(SCREEN_W as usize) / 2;
+                let vmargin = h.saturating_sub(SCREEN_H as usize) / 2;
+                let c0 = packed.rgba_at(vmargin * w + margin);
+                (c0[0], c0[1], c0[2])
+            });
             for y in 0..112u32 {
                 for x in 0..SCREEN_W as u32 {
                     let is_frame = key.is_some_and(|(r, g, b)| {
@@ -586,37 +579,27 @@ impl DoubleBattle {
         let mon_mix = |c, position| obj_mix(script_fade.map_or(c, |f|
             crate::fade::blend_rgb_target(c, f.target5(), f.battler_coeff(position))));
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
-        if let Some(img) = terrain.image() {
-            // The asset's margins (M881 sideways, M1034 vertically): the view
-            // starts `margin` pixels in and `vmargin` rows down, the same way
-            // `battle.rs`'s `blit_bg` reads them.
-            let margin = img.margin();
-            let vmargin = img.vmargin();
+        if let Some((_, width, height, packed)) = terrain.packed_image() {
+            let margin = width.saturating_sub(SCREEN_W as usize) / 2;
+            let vmargin = height.saturating_sub(SCREEN_H as usize) / 2;
             let (dx,dy) = self.active_animation.as_ref()
                 .map(|a| (a.anim.terrain_x(),a.anim.terrain_y())).unwrap_or((0,0));
-            for y in 0..img.height.min(SCREEN_H as usize) {
+            for y in 0..height.min(SCREEN_H as usize) {
                 for x in 0..SCREEN_W as usize {
-                    // Sample the asset's real border pixels, matching singles;
-                    // clamp extreme offsets instead of wrapping to the other edge.
-                    let row = (vmargin as i32 + y as i32 + dy).clamp(0,img.height as i32-1) as usize;
-                    let column = (margin as i32 + x as i32 + dx).clamp(0,img.width as i32-1) as usize;
-                    let i = (row * img.width + column) * 4;
-                    if img.pixels[i + 3] == 0 {
+                    let row = (vmargin as i32 + y as i32 + dy).clamp(0,height as i32-1) as usize;
+                    let column = (margin as i32 + x as i32 + dx).clamp(0,width as i32-1) as usize;
+                    let c_px = packed.rgba_at(row * width + column);
+                    if c_px[3] == 0 {
                         continue;
                     }
                     fb.set_pixel(
                         x as u32,
                         y as u32,
-                        field_mix(Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255)),
+                        field_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
                     );
                 }
             }
         }
-        // The burst: ten frames of white wash per mon (the player's from t=81,
-        // the foe's from t=33 of its own side's clock, either right-hand mon
-        // 25 frames later). Like the single battle's it is a *background*
-        // fade — the sprites keep their own colours through it — so it lands
-        // here, under the battlers (docs/regression-m449/450).
         let burst = [0usize, 1].iter().any(|&side| {
             let Some(t) = self.sendout[side] else {
                 return false;
@@ -628,9 +611,12 @@ impl DoubleBattle {
             })
         });
         if burst {
-            let key = terrain
-                .image()
-                .map(|img| (img.view_pixel(0, 0)[0], img.view_pixel(0, 0)[1], img.view_pixel(0, 0)[2]));
+            let key = terrain.packed_image().map(|(_, w, h, packed)| {
+                let margin = w.saturating_sub(SCREEN_W as usize) / 2;
+                let vmargin = h.saturating_sub(SCREEN_H as usize) / 2;
+                let c0 = packed.rgba_at(vmargin * w + margin);
+                (c0[0], c0[1], c0[2])
+            });
             for y in 0..112u32 {
                 for x in 0..SCREEN_W as u32 {
                     let is_frame = key.is_some_and(|(r, g, b)| {
@@ -910,32 +896,49 @@ impl DoubleBattle {
         // black panel: the boxes already carry name/level/HP, so the text
         // panel only needs the battle's own line. Its text prints at (10,122)
         // like a single battle's (sBattleTextColors[B_WIN_MSG]).
-        let frame = firered_data::battle_bg::textbox_frame();
-        if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
-            let stride = fb.width as usize * 4;
+        #[cfg(target_os = "none")]
+        {
+            let frame = firered_data::battle_bg::textbox_frame_packed();
             for py in 112..SCREEN_H as usize {
-                let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
-                let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
-                for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
-                    if src[3] == 0 {
+                for px in 0..SCREEN_W as usize {
+                    let c_px = frame.rgba_at(py * SCREEN_W as usize + px);
+                    if c_px[3] == 0 {
                         continue;
                     }
-                    dst.copy_from_slice(&[src[0], src[1], src[2], 255]);
+                    fb.set_pixel(px as u32, py as u32, Rgba::new(c_px[0], c_px[1], c_px[2], 255));
                 }
             }
             return;
         }
-        for py in 0..SCREEN_H as usize {
-            for px in 0..SCREEN_W as usize {
-                let i = (py * SCREEN_W as usize + px) * 4;
-                if frame[i + 3] == 0 {
-                    continue;
+        #[cfg(not(target_os = "none"))]
+        {
+            let frame = firered_data::battle_bg::textbox_frame();
+            if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+                let stride = fb.width as usize * 4;
+                for py in 112..SCREEN_H as usize {
+                    let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
+                    let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
+                    for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
+                        if src[3] == 0 {
+                            continue;
+                        }
+                        dst.copy_from_slice(&[src[0], src[1], src[2], 255]);
+                    }
                 }
-                fb.set_pixel(
-                    px as u32,
-                    py as u32,
-                    Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255),
-                );
+                return;
+            }
+            for py in 0..SCREEN_H as usize {
+                for px in 0..SCREEN_W as usize {
+                    let i = (py * SCREEN_W as usize + px) * 4;
+                    if frame[i + 3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(
+                        px as u32,
+                        py as u32,
+                        Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255),
+                    );
+                }
             }
         }
     }

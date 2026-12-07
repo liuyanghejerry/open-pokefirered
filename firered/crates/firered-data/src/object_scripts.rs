@@ -12,40 +12,337 @@
 //! Both paths of `goto_if_questlog` belong to the closure. The runtime reads
 //! the current Quest Log state into VAR_RESULT and jumps when it equals 2.
 
+#[cfg(not(target_os = "none"))]
 use std::collections::HashMap;
+#[cfg(not(target_os = "none"))]
 use std::sync::OnceLock;
 
+include!(concat!(env!("OUT_DIR"), "/static_object_scripts.rs"));
+include!(concat!(env!("OUT_DIR"), "/static_trainer_common.rs"));
+
+#[cfg(not(target_os = "none"))]
 const SCRIPTS_JSON: &str = include_str!("../../../assets/scripts/objects.json");
+#[cfg(not(target_os = "none"))]
 const TRIGGERS_JSON: &str = include_str!("../../../assets/scripts/triggers.json");
+#[cfg(not(target_os = "none"))]
 const MAP_SCRIPTS_JSON: &str = include_str!("../../../assets/scripts/map_scripts.json");
 
 /// One asm-macro call: the command and its argument tokens, as written.
+#[cfg(not(target_os = "none"))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stmt {
     pub cmd: &'static str,
     pub args: Vec<&'static str>,
 }
 
+#[cfg(target_os = "none")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stmt {
+    pub cmd: &'static str,
+    pub args: &'static [&'static str],
+}
+
+impl Stmt {
+    #[inline]
+    pub fn from_vec(cmd: &'static str, args: Vec<&'static str>) -> Self {
+        #[cfg(not(target_os = "none"))]
+        {
+            Self { cmd, args }
+        }
+        #[cfg(target_os = "none")]
+        {
+            let args: &'static [&'static str] = if args.is_empty() {
+                &[]
+            } else {
+                Box::leak(args.into_boxed_slice())
+            };
+            Self { cmd, args }
+        }
+    }
+}
+
+#[cfg(target_os = "none")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StmtMap(pub(crate) &'static [(&'static str, (u32, u32))]);
+
+#[cfg(target_os = "none")]
+impl StmtMap {
+    #[inline]
+    pub fn get(&self, label: &str) -> Option<&'static [Stmt]> {
+        self.0
+            .binary_search_by_key(&label, |&(k, _)| k)
+            .ok()
+            .map(|i| {
+                let (s, e) = self.0[i].1;
+                &STATIC_ALL_STMTS[s as usize..e as usize]
+            })
+    }
+
+    #[inline]
+    pub fn contains_key(&self, label: &str) -> bool {
+        self.0.binary_search_by_key(&label, |&(k, _)| k).is_ok()
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    #[inline]
+    pub fn iter(
+        &self,
+    ) -> core::iter::Map<
+        core::slice::Iter<'static, (&'static str, (u32, u32))>,
+        fn(&'static (&'static str, (u32, u32))) -> (&'static &'static str, &'static [Stmt]),
+    > {
+        self.0
+            .iter()
+            .map(|(k, (s, e))| (k, &STATIC_ALL_STMTS[*s as usize..*e as usize]))
+    }
+
+    #[inline]
+    pub fn values(
+        &self,
+    ) -> core::iter::Map<
+        core::slice::Iter<'static, (&'static str, (u32, u32))>,
+        fn(&'static (&'static str, (u32, u32))) -> &'static [Stmt],
+    > {
+        self.0
+            .iter()
+            .map(|&(_, (s, e))| &STATIC_ALL_STMTS[s as usize..e as usize])
+    }
+}
+
+#[cfg(target_os = "none")]
+impl<'a> IntoIterator for &'a StmtMap {
+    type Item = (&'static &'static str, &'static [Stmt]);
+    type IntoIter = core::iter::Map<
+        core::slice::Iter<'static, (&'static str, (u32, u32))>,
+        fn(&'static (&'static str, (u32, u32))) -> (&'static &'static str, &'static [Stmt]),
+    >;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+#[cfg(target_os = "none")]
+impl core::ops::Index<&str> for StmtMap {
+    type Output = [Stmt];
+    fn index(&self, label: &str) -> &[Stmt] {
+        self.get(label).expect("script label present")
+    }
+}
+
 /// One object's compiled script.
+#[cfg(not(target_os = "none"))]
 pub struct Script {
     pub runnable: bool,
     /// label -> statements. The object's own label is in here too.
     pub stmts: HashMap<&'static str, Vec<Stmt>>,
 }
 
-struct Tables {
-    disconnected_counters: std::collections::HashSet<String>,
-    scripts: HashMap<&'static str, Script>,
-    supported: Vec<&'static str>,
-    objects: usize,
-    compiled: usize,
-    runnable: usize,
+#[cfg(target_os = "none")]
+pub struct Script {
+    pub runnable: bool,
+    pub stmts: StmtMap,
+}
+
+/// The specials whose own C function stores its answer in `gSpecialVar_Result`.
+pub fn special_writes_result(name: &str) -> bool {
+    STATIC_SPECIALS_WRITING_RESULT
+        .binary_search_by_key(&name, |&k| k)
+        .is_ok()
+}
+
+/// Whether Studio explicitly saved this script as authored content.
+pub fn is_authored(label: &str) -> bool {
+    STATIC_AUTHORED_SCRIPTS
+        .binary_search_by_key(&label, |&k| k)
+        .is_ok()
+}
+
+#[cfg(target_os = "none")]
+mod gba_impl {
+    use super::*;
+
+    #[inline]
+    fn find_script(table: &'static [(&'static str, Script)], label: &str) -> Option<&'static Script> {
+        table
+            .binary_search_by_key(&label, |(k, _)| *k)
+            .ok()
+            .map(|i| &table[i].1)
+    }
+
+    pub fn get(label: &str) -> Option<&'static Script> {
+        find_script(STATIC_OBJ_SCRIPTS, label)
+    }
+
+    pub fn statements(root: &str, label: &str) -> Option<&'static [Stmt]> {
+        if let Some(body) = find_script(STATIC_MAP_SCRIPTS, root)
+            .or_else(|| get(root))
+            .or_else(|| find_script(STATIC_TRIG_SCRIPTS, root))
+            .and_then(|script| script.stmts.get(label))
+        {
+            return Some(body);
+        }
+        if let Some(body) = find_script(STATIC_MAP_SCRIPTS, label)
+            .or_else(|| get(label))
+            .or_else(|| find_script(STATIC_TRIG_SCRIPTS, label))
+            .filter(|script| script.runnable)
+            .and_then(|script| script.stmts.get(label))
+        {
+            return Some(body);
+        }
+        STATIC_SCRIPT_EXPORTS
+            .binary_search_by_key(&label, |&(k, _)| k)
+            .ok()
+            .map(|i| {
+                let (s, e) = STATIC_SCRIPT_EXPORTS[i].1;
+                &STATIC_ALL_STMTS[s as usize..e as usize]
+            })
+    }
+
+    pub fn is_runnable(label: &str) -> bool {
+        get(label).is_some_and(|s| s.runnable)
+    }
+
+    pub fn is_runnable_without_link(label: &str) -> bool {
+        is_runnable(label)
+            || STATIC_DISCONNECTED_COUNTERS
+                .binary_search_by_key(&label, |&k| k)
+                .is_ok()
+    }
+
+    pub fn map_script_label(map: &str, tag: &str) -> Option<&'static str> {
+        let idx = STATIC_MAP_SCRIPT_HOOKS
+            .binary_search_by_key(&map, |&(k, _)| k)
+            .ok()?;
+        let hooks = STATIC_MAP_SCRIPT_HOOKS[idx].1;
+        hooks
+            .binary_search_by_key(&tag, |&(k, _)| k)
+            .ok()
+            .map(|i| hooks[i].1)
+    }
+
+    pub fn is_authored_map_hook(map: &str, tag: &str) -> bool {
+        STATIC_MAP_AUTHORED_HOOKS
+            .binary_search_by_key(&map, |&(k, _)| k)
+            .ok()
+            .is_some_and(|i| STATIC_MAP_AUTHORED_HOOKS[i].1.iter().any(|&t| t == tag))
+    }
+
+    pub fn is_map_script_runnable(map: &str, tag: &str) -> bool {
+        map_script_label(map, tag).is_some_and(is_map_label_runnable)
+    }
+
+    pub fn map_script_stats() -> (usize, usize, usize) {
+        STATIC_MAP_STATS
+    }
+
+    pub fn is_authored_condition(label: &str) -> bool {
+        STATIC_MAP_CONDITIONS
+            .binary_search_by_key(&label, |&(k, _)| k)
+            .is_ok()
+    }
+
+    pub fn map_script_table(label: &str) -> Vec<(&'static str, &'static str, &'static str)> {
+        if let Ok(idx) = STATIC_MAP_CONDITIONS.binary_search_by_key(&label, |&(k, _)| k) {
+            return STATIC_MAP_CONDITIONS[idx].1.to_vec();
+        }
+        let Some(script) = find_script(STATIC_MAP_SCRIPTS, label) else {
+            return Vec::new();
+        };
+        let mut rows = Vec::new();
+        for stmts in script.stmts.values() {
+            for st in stmts {
+                if st.cmd == "map_script_2" && st.args.len() >= 3 {
+                    rows.push((st.args[0], st.args[1], st.args[2]));
+                }
+            }
+        }
+        rows
+    }
+
+    pub fn get_trigger(label: &str) -> Option<&'static Script> {
+        find_script(STATIC_MAP_SCRIPTS, label).or_else(|| find_script(STATIC_TRIG_SCRIPTS, label))
+    }
+
+    pub fn is_trigger_runnable(label: &str) -> bool {
+        get_trigger(label).is_some_and(|s| s.runnable)
+    }
+
+    pub fn is_map_label_runnable(label: &str) -> bool {
+        if let Ok(idx) = STATIC_MAP_CONDITIONS.binary_search_by_key(&label, |&(k, _)| k) {
+            return STATIC_MAP_CONDITIONS[idx]
+                .1
+                .iter()
+                .all(|&(_, _, sc)| get(sc).or_else(|| get_trigger(sc)).is_some_and(|s| s.runnable));
+        }
+        find_script(STATIC_MAP_SCRIPTS, label)
+            .map(|s| s.runnable)
+            .unwrap_or_else(|| {
+                STATIC_MAP_AUTHORED_HOOKS.iter().any(|&(map, tags)| {
+                    tags.iter()
+                        .any(|&tag| map_script_label(map, tag) == Some(label))
+                }) && get(label).is_some_and(|s| s.runnable)
+            })
+    }
+
+    pub fn trigger_stats() -> (usize, usize, usize) {
+        STATIC_TRIG_STATS
+    }
+
+    pub fn stats() -> (usize, usize, usize) {
+        STATIC_OBJ_STATS
+    }
+
+    pub fn supported() -> &'static [&'static str] {
+        STATIC_SUPPORTED_CMDS
+    }
+
+    pub fn runnable_labels() -> Vec<&'static str> {
+        STATIC_OBJ_SCRIPTS
+            .iter()
+            .filter(|(_, s)| s.runnable)
+            .map(|(k, _)| *k)
+            .collect()
+    }
+
+    pub fn runnable_scripts() -> impl Iterator<Item = (&'static str, &'static Script)> {
+        STATIC_OBJ_SCRIPTS
+            .iter()
+            .chain(STATIC_TRIG_SCRIPTS.iter())
+            .chain(STATIC_MAP_SCRIPTS.iter())
+            .filter(|(_, s)| s.runnable)
+            .map(|(k, s)| (*k, s))
+    }
+}
+
+#[cfg(target_os = "none")]
+pub use gba_impl::*;
+
+#[cfg(not(target_os = "none"))]
+mod host_impl {
+    use super::*;
+
+pub(super) struct Tables {
+    pub(super) disconnected_counters: std::collections::HashSet<String>,
+    pub(super) scripts: HashMap<&'static str, Script>,
+    pub(super) supported: Vec<&'static str>,
+    pub(super) objects: usize,
+    pub(super) compiled: usize,
+    pub(super) runnable: usize,
 }
 
 /// Newly authored scripts do not carry the extractor's implicit giveitem
 /// closure. Reuse the corpus' standard implementation, including its full-bag
 /// branch, messages and fanfare, rather than reimplementing item rewards.
-fn attach_item_standard_scripts(scripts: &mut HashMap<&'static str, Script>) {
+pub(super) fn attach_item_standard_scripts(scripts: &mut HashMap<&'static str, Script>) {
     let Some(donor) = scripts.iter()
         .filter(|(_, s)| s.stmts.contains_key("Std_ObtainItem"))
         .min_by_key(|(name, _)| **name).map(|(_, s)| s) else { return; };
@@ -77,7 +374,7 @@ fn attach_item_standard_scripts(scripts: &mut HashMap<&'static str, Script>) {
 /// Studio records are independently authored lexical scopes, unlike the
 /// extractor's pre-expanded closures. Link reachable external entries once at
 /// load time so the existing interpreter and debugger share the same source.
-fn link_external_scripts(scripts: &mut HashMap<&'static str, Script>) {
+pub(super) fn link_external_scripts(scripts: &mut HashMap<&'static str, Script>) {
     fn target_index(stmt: &Stmt) -> Option<usize> {
         match stmt.cmd {
             "call" | "goto" => Some(0),
@@ -193,7 +490,7 @@ fn convert_raw_script(rs: RawScript<'static>, interner: &mut StrInterner) -> Scr
     }
 }
 
-fn tables() -> &'static Tables {
+pub(super) fn tables() -> &'static Tables {
     static TABLES: OnceLock<Tables> = OnceLock::new();
     TABLES.get_or_init(|| {
         #[derive(serde::Deserialize)]
@@ -248,50 +545,9 @@ fn tables() -> &'static Tables {
     })
 }
 
-/// The specials whose own C function stores its answer in
-/// `gSpecialVar_Result` (`assets/scripts/specials.json` — the decomp's
-/// `src/*.c` scanned for that assignment, M772). `ScrCmd_special` itself
-/// stores nothing (src/scrcmd.c:1350-1360), so a **plain** `special X` has to
-/// write VAR_RESULT for these names; the ones that only fill strings or other
-/// vars (`BufferMonNickname`, `GetDaycareCost`) must not touch it.
-pub fn special_writes_result(name: &str) -> bool {
-    #[derive(serde::Deserialize)]
-    struct Raw {
-        specials: Vec<String>,
-    }
-    static TABLE: OnceLock<Raw> = OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/scripts/specials.json"))
-            .expect("specials parse")
-    });
-    table.specials.iter().any(|s| s == name)
-}
-
 /// The compiled script behind an object event's label.
 pub fn get(label: &str) -> Option<&'static Script> {
     tables().scripts.get(label)
-}
-
-/// Whether Studio explicitly saved this script as authored content.
-pub fn is_authored(label: &str) -> bool {
-    static ALL_AUTHORED: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
-    ALL_AUTHORED
-        .get_or_init(|| {
-            #[derive(serde::Deserialize)]
-            struct AuthoredMeta {
-                #[serde(default)]
-                studio_authored_scripts: Vec<String>,
-            }
-            [SCRIPTS_JSON, TRIGGERS_JSON, MAP_SCRIPTS_JSON]
-                .into_iter()
-                .flat_map(|raw| {
-                    let meta: AuthoredMeta =
-                        serde_json::from_str(raw).expect("native script metadata parses");
-                    meta.studio_authored_scripts
-                })
-                .collect()
-        })
-        .contains(label)
 }
 
 /// Resolve a frame in its original closure first, then an exported runnable
@@ -350,7 +606,7 @@ pub fn is_runnable_without_link(label: &str) -> bool {
 /// (`trigger_tables`), so `start_script` resolves them too — what differs is
 /// only *when* they run (`MapHeaderRunScriptType` at a map load,
 /// `TryRunOnFrameMapScript` per frame, src/script.c:400-450).
-fn map_script_tables() -> &'static MapScripts {
+pub(super) fn map_script_tables() -> &'static MapScripts {
     static TABLES: OnceLock<MapScripts> = OnceLock::new();
     TABLES.get_or_init(|| {
         #[derive(serde::Deserialize)]
@@ -387,15 +643,15 @@ fn map_script_tables() -> &'static MapScripts {
 
 /// One map's script table: tag -> label, plus the compiled scripts.
 #[derive(serde::Deserialize)]
-struct StudioMapCondition { var: String, value: String, script: String }
+pub(super) struct StudioMapCondition { var: String, value: String, script: String }
 
-struct MapScripts {
-    conditions: HashMap<String, Vec<StudioMapCondition>>,
-    authored: HashMap<String, Vec<String>>,
-    maps: HashMap<&'static str, HashMap<&'static str, &'static str>>,
-    scripts: HashMap<&'static str, Script>,
-    compiled: usize,
-    runnable: usize,
+pub(super) struct MapScripts {
+    pub(super) conditions: HashMap<String, Vec<StudioMapCondition>>,
+    pub(super) authored: HashMap<String, Vec<String>>,
+    pub(super) maps: HashMap<&'static str, HashMap<&'static str, &'static str>>,
+    pub(super) scripts: HashMap<&'static str, Script>,
+    pub(super) compiled: usize,
+    pub(super) runnable: usize,
 }
 
 /// The label a map's script table carries for `tag` (`on_load`,
@@ -451,7 +707,7 @@ pub fn map_script_table(label: &str) -> Vec<(&'static str, &'static str, &'stati
 /// map data carries (`GetCoordEventScriptAtPosition`,
 /// src/field_control_avatar.c:1044-1062), so the port needs these compiled to
 /// run the Trainer Tower's lobby entry trigger and its floor battle rows.
-fn trigger_tables() -> &'static Tables {
+pub(super) fn trigger_tables() -> &'static Tables {
     static TABLES: OnceLock<Tables> = OnceLock::new();
     TABLES.get_or_init(|| {
         #[derive(serde::Deserialize)]
@@ -547,9 +803,15 @@ pub fn runnable_scripts() -> impl Iterator<Item = (&'static str, &'static Script
         .filter(|(_, script)| script.runnable)
         .map(|(&label, script)| (label, script))
 }
+}
+
+#[cfg(not(target_os = "none"))]
+pub use host_impl::*;
 
 #[cfg(test)]
 mod tests {
+    #[cfg(target_os = "none")]
+    use super::host_impl::*;
     use super::*;
 
     #[test]

@@ -57,12 +57,14 @@ impl FireRedGame {
             return false;
         }
         let (sx, sy) = self.field_shake.pan();
+        let cam_rx = firered_data::platform::round_f32_i32(self.camera.position.x) as f32;
+        let cam_ry = firered_data::platform::round_f32_i32(self.camera.position.y) as f32;
         let mut target = (
-            ((x + self.camera.position.x.round() + sx as f32) / MT as f32).floor() as i32,
-            ((y + self.camera.position.y.round() + sy as f32) / MT as f32).floor() as i32,
+            firered_data::platform::floor_f32_i32((x + cam_rx + sx as f32) / MT as f32),
+            firered_data::platform::floor_f32_i32((y + cam_ry + sy as f32) / MT as f32),
         );
-        let wx = x + self.camera.position.x.round() + sx as f32;
-        let wy = y + self.camera.position.y.round() + sy as f32;
+        let wx = x + cam_rx + sx as f32;
+        let wy = y + cam_ry + sy as f32;
         // NPC sprites extend above their occupied tile. Match their drawn
         // pixels so clicking a head selects the speaker, not the ground behind.
         let npc_hit = self.npcs.iter().enumerate().rev().find_map(|(i, npc)| {
@@ -78,8 +80,8 @@ impl FireRedGame {
                 return None;
             }
             let (fw, fh) = sheet.frame_size();
-            let fx = wx.floor() as i32 - npc.px.round() as i32;
-            let fy = wy.floor() as i32 - (npc.py + npc.jump_z as f32).round() as i32 + sheet.lift();
+            let fx = firered_data::platform::floor_f32_i32(wx) - firered_data::platform::round_f32_i32(npc.px);
+            let fy = firered_data::platform::floor_f32_i32(wy) - firered_data::platform::round_f32_i32(npc.py + npc.jump_z as f32) + sheet.lift();
             if fx < 0 || fy < 0 || fx >= fw as i32 || fy >= fh as i32 {
                 return None;
             }

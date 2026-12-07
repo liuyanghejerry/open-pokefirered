@@ -60,7 +60,7 @@ pub struct FireRedGame {
     /// Legacy non-live/evolution lesson's HM refusal; live battles use Prompt.
     pub(super) battle_learn_hm_retry: bool,
     pub(super) battle_move_learning: bool,
-    pub(super) native_battle_reshow:Option<battle_reshow_game::Return>,
+    pub(super) native_battle_reshow: Option<Box<battle_reshow_game::Return>>,
     pub(super) native_battle_learn: Option<crate::live_battle_learn::Prompt>,
     /// The player's bag (persisted by save/load).
     pub bag: firered_data::Bag,
@@ -236,7 +236,7 @@ pub struct FireRedGame {
     pub(super) pending_help_effects: Vec<crate::help_system::Effect>,
     pub(super) help_outer_sound_frame_started: bool,
     /// Read-only save globals for the title owner; no field/map load occurs.
-    pub(super) help_startup_save: Option<Box<SaveState>>,
+    pub(super) help_startup_save: Option<Box<crate::game::help_game::HelpStartupSave>>,
     pub(super) help_save_globals_loaded: bool,
     /// The tile's own forced movement (`ForcedMovement_*`): the direction it
     /// carries the player and the movement action's speed — a current sweeps
@@ -485,6 +485,7 @@ pub struct FireRedGame {
     pub(super) immediate_script_context: bool,
     /// SaveBlock1 destination coordinates are available before object spawn.
     pub(super) transition_player_coords: Option<(i32, i32)>,
+    pub(super) tileset_anim_gen: u32,
     pub script_lock_all: bool,
     /// A cutscene's remaining steps (M560): the hand-written scenes are the
     /// ROM's `msgbox` / `applymovement` / `waitmovement` / `removeobject`
@@ -1044,7 +1045,6 @@ pub struct FireRedGame {
     pub(super) items: firered_data::ItemDb,
     /// Game Corner prize tables (items + mons by coins), by map.
     pub(super) prizes: firered_data::PrizeTables,
-    pub(super) last_frame: Instant,
     pub(super) show_debug: bool,
     /// The KEY ITEMS pocket's registered item (`gSaveBlock1Ptr->registeredItem`):
     /// SELECT uses it in the field.
@@ -1078,6 +1078,7 @@ pub struct FireRedGame {
     /// Where the debug server's `save` command writes (None = save errors).
     /// `pub` because the bin (a separate crate since the lib/bin split) sets
     /// it from `--save`.
+    #[cfg(feature = "std")]
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
     pub debug_save_path: Option<std::path::PathBuf>,
     /// Reusable overworld layer/priority scratch buffers (`draw` only; zero gameplay state).

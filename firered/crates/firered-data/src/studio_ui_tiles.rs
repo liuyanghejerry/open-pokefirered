@@ -33,6 +33,7 @@ fn decode(bundle:&Value,slot:&str,ids:&Value)->Option<Bank>{
  let packed=tiles.chunks_exact(2).map(|p|(p[0]<<4)|p[1]).collect();
  Some(Bank{tiles,palette,maps,packed})
 }
+#[cfg(not(target_os = "none"))]
 fn bank(slot:&str)->Option<&'static Bank>{
  static BANKS:OnceLock<HashMap<String,Bank>>=OnceLock::new();
  BANKS.get_or_init(||{
@@ -45,6 +46,8 @@ fn bank(slot:&str)->Option<&'static Bank>{
   }result
  }).get(slot)
 }
+#[cfg(target_os = "none")]
+fn bank(_slot:&str)->Option<&'static Bank>{None}
 pub(crate) fn packed(slot:&str)->Option<&'static [u8]>{bank(slot).map(|b|b.packed.as_slice())}
 pub(crate) fn tiles(slot:&str)->Option<&'static [u8]>{bank(slot).map(|b|b.tiles.as_slice())}
 pub(crate) fn palette(slot:&str)->Option<&'static [u8]>{bank(slot).map(|b|b.palette.as_slice())}

@@ -34,40 +34,169 @@ impl Windows {
             shown: [false; 3],
         }
     }
+
+    fn reset_fill(&mut self, fill: u8) {
+        for w in &mut self.pixels {
+            w.fill(fill);
+        }
+        self.shown = [false; 3];
+    }
 }
 
-pub(crate) struct QuestLogGraphics {
+#[cfg(not(target_os = "none"))]
+struct WindowsBank {
     cpu: Windows,
     queued: Windows,
     visible: Windows,
+}
+#[cfg(not(target_os = "none"))]
+impl WindowsBank {
+    fn new() -> Self {
+        Self {
+            cpu: Windows::new(),
+            queued: Windows::new(),
+            visible: Windows::new(),
+        }
+    }
+}
+
+#[cfg(target_os = "none")]
+struct WindowsBank {
+    cpu: Windows,
+    vis_shown: [bool; 3],
+}
+#[cfg(target_os = "none")]
+impl WindowsBank {
+    fn new() -> Self {
+        Self {
+            cpu: Windows::new(),
+            vis_shown: [false; 3],
+        }
+    }
+}
+
+pub(crate) struct QuestLogGraphics {
+    windows: Option<Box<WindowsBank>>,
     pending: bool,
+    generation: u64,
     header_bytes: Vec<u8>,
     description_bytes: Vec<u8>,
 }
 impl QuestLogGraphics {
     pub(crate) fn new() -> Self {
         Self {
-            cpu: Windows::new(),
-            queued: Windows::new(),
-            visible: Windows::new(),
+            windows: None,
             pending: false,
+            generation: 1,
             header_bytes: Vec::new(),
             description_bytes: Vec::new(),
         }
     }
+    pub(crate) fn release_heap(&mut self) {
+        self.windows = None;
+        self.pending = false;
+        self.generation = self.generation.wrapping_add(1).max(1);
+        self.header_bytes = Vec::new();
+        self.description_bytes = Vec::new();
+    }
+    pub(crate) fn visible_generation(&self) -> u64 {
+        let Some(b) = &self.windows else {
+            return 0;
+        };
+        #[cfg(not(target_os = "none"))]
+        let shown = b.visible.shown;
+        #[cfg(target_os = "none")]
+        let shown = b.vis_shown;
+        if shown.iter().any(|&s| s) {
+            self.generation.max(1)
+        } else {
+            0
+        }
+    }
+    /// Pack visible Quest Log top/bottom/description windows into Mode 0 `BG0`
+    /// (`30×20` tiles on Screenblock 31 + up to `240` 4bpp tiles in Charblock 2, palette bank 15).
+    pub(crate) fn fill_mode0_bg0(
+        &self,
+        bg0_sb: &mut [u16; 1024],
+        bg0_tiles_cb2: &mut [u16; 241 * 16],
+    ) -> usize {
+        bg0_sb.fill(0);
+        bg0_tiles_cb2[..16].fill(0);
+        let Some(b) = &self.windows else {
+            return 0;
+        };
+        #[cfg(not(target_os = "none"))]
+        let (vis_shown, vis_pixels) = (&b.visible.shown, &b.visible.pixels);
+        #[cfg(target_os = "none")]
+        let (vis_shown, vis_pixels) = (&b.vis_shown, &b.cpu.pixels);
+        if !vis_shown.iter().any(|&s| s) {
+            return 0;
+        }
+        let mut next_tile = 1usize;
+        for ty in (0..2usize).chain(14..20usize) {
+            let y_base = ty * 8;
+            for tx in 0..30usize {
+                let x_base = tx * 8;
+                let mut indexed = [0u8; 64];
+                let mut any_nonzero = false;
+                for py in 0..8usize {
+                    let y = y_base + py;
+                    for px in 0..8usize {
+                        let x = x_base + px;
+                        let mut idx = 0u8;
+                        if y < 16 {
+                            if vis_shown[0] {
+                                idx = vis_pixels[0].at(x, y);
+                            }
+                        } else {
+                            if y >= 144 && vis_shown[1] {
+                                idx = vis_pixels[1].at(x, y - 144);
+                            }
+                            if vis_shown[2] {
+                                let d = vis_pixels[2].at(x, y - 112);
+                                if d != 0 {
+                                    idx = d;
+                                }
+                            }
+                        }
+                        if idx != 0 {
+                            any_nonzero = true;
+                            indexed[py * 8 + px] = idx & 0x0F;
+                        }
+                    }
+                }
+                if any_nonzero && next_tile < 241 {
+                    crate::gba_ppu::pack_tile_4bpp_u16(
+                        &indexed,
+                        (&mut bg0_tiles_cb2[next_tile * 16..(next_tile + 1) * 16])
+                            .try_into()
+                            .unwrap(),
+                    );
+                    bg0_sb[ty * 32 + tx] = 0xF000 | (next_tile as u16);
+                    next_tile += 1;
+                }
+            }
+        }
+        if next_tile > 1 { next_tile } else { 0 }
+    }
+    fn bank_mut(&mut self) -> &mut WindowsBank {
+        self.windows.get_or_insert_with(|| Box::new(WindowsBank::new()))
+    }
     pub(crate) fn debug_windows(&self) -> serde_json::Value {
+        #[cfg(not(target_os = "none"))]
+        let shown = self.windows.as_ref().map(|b| b.visible.shown).unwrap_or([false; 3]);
+        #[cfg(target_os = "none")]
+        let shown = self.windows.as_ref().map(|b| b.vis_shown).unwrap_or([false; 3]);
         serde_json::json!({
-            "header_shown": self.visible.shown[0],
+            "header_shown": shown[0],
             "header_text": firered_data::quest_log::text::decode_bytes(&self.header_bytes),
-            "description_shown": self.visible.shown[2],
+            "description_shown": shown[2],
             "description_text": firered_data::quest_log::text::decode_bytes(&self.description_bytes),
         })
     }
     pub(crate) fn apply(&mut self, event: &GraphicsEvent) {
         match event {
             GraphicsEvent::Header { scene_num } => {
-                self.cpu = Windows::new();
-                self.cpu.shown = [true, true, false];
                 let mut text = HEADER[..HEADER.len() - 1].to_vec();
                 if *scene_num != 0 {
                     text.push(if *scene_num < 10 {
@@ -77,13 +206,21 @@ impl QuestLogGraphics {
                     });
                 }
                 text.push(0xff);
-                print_native(&mut self.cpu.pixels[0], &text, 2, 2, 2);
-                self.header_bytes = text;
+                self.header_bytes = text.clone();
                 self.description_bytes.clear();
-                self.queued = self.cpu.clone();
+                let b = self.bank_mut();
+                b.cpu.reset_fill(15);
+                b.cpu.shown = [true, true, false];
+                print_native(&mut b.cpu.pixels[0], &text, 2, 2, 2);
+                #[cfg(not(target_os = "none"))]
+                {
+                    b.queued = b.cpu.clone();
+                }
             }
             GraphicsEvent::Description { native_bytes } => {
-                let w = &mut self.cpu.pixels[2];
+                self.description_bytes = native_bytes.to_vec();
+                let b = self.bank_mut();
+                let w = &mut b.cpu.pixels[2];
                 for y in 0..48 {
                     for x in 0..240 {
                         let tile = if y < 8 {
@@ -93,8 +230,8 @@ impl QuestLogGraphics {
                         } else {
                             1
                         };
-                        let b = DESCRIPTION[tile * 32 + (y % 8) * 4 + (x % 8) / 2];
-                        w.set(x as i32, y as i32, if x % 2 == 0 { b & 15 } else { b >> 4 });
+                        let byte = DESCRIPTION[tile * 32 + (y % 8) * 4 + (x % 8) / 2];
+                        w.set(x as i32, y as i32, if x % 2 == 0 { byte & 15 } else { byte >> 4 });
                     }
                 }
                 // Source indexes three Y values with its newline count in the
@@ -103,62 +240,99 @@ impl QuestLogGraphics {
                 let count = native_bytes
                     .iter()
                     .take(256)
-                    .take_while(|&&b| b != 0xff)
-                    .filter(|&&b| b == 0xfe)
+                    .take_while(|&&byte| byte != 0xff)
+                    .filter(|&&byte| byte == 0xfe)
                     .count();
                 print_native(w, native_bytes, 2, [17, 10, 3][count.min(2)], 0);
-                self.description_bytes = native_bytes.to_vec();
-                self.cpu.shown[2] = true;
-                self.queued.pixels[2] = self.cpu.pixels[2].clone();
-                self.queued.shown = self.cpu.shown;
+                b.cpu.shown[2] = true;
+                #[cfg(not(target_os = "none"))]
+                {
+                    b.queued.pixels[2] = b.cpu.pixels[2].clone();
+                    b.queued.shown = b.cpu.shown;
+                }
             }
             GraphicsEvent::CloseDescription => {
-                self.cpu.shown[2] = false;
-                self.cpu.pixels[2].fill(15);
                 self.description_bytes.clear();
-                self.cpu.shown[1] = true;
-                self.queued.pixels[2] = self.cpu.pixels[2].clone();
-                self.queued.shown = self.cpu.shown;
+                let b = self.bank_mut();
+                b.cpu.shown[2] = false;
+                b.cpu.pixels[2].fill(15);
+                b.cpu.shown[1] = true;
+                #[cfg(not(target_os = "none"))]
+                {
+                    b.queued.pixels[2] = b.cpu.pixels[2].clone();
+                    b.queued.shown = b.cpu.shown;
+                }
             }
             GraphicsEvent::CommitBottomBar => {
-                self.cpu.shown[1] = true;
-                self.queued.shown = self.cpu.shown;
+                let b = self.bank_mut();
+                b.cpu.shown[1] = true;
+                #[cfg(not(target_os = "none"))]
+                {
+                    b.queued.shown = b.cpu.shown;
+                }
             }
             GraphicsEvent::FillTopBar => {
                 // Task_EndQuestLog state0 changes CPU pixels but does not
                 // CopyWindowToVram until RestoreScreen's next callback.
-                self.cpu.pixels[0].fill(15);
+                let b = self.bank_mut();
+                b.cpu.pixels[0].fill(15);
                 return;
             }
             GraphicsEvent::RestoreRow { row } => {
                 if *row < 16 {
-                    self.cpu.pixels[0].fill_rect(0, 15 - i32::from(*row), 240, 1, 0);
-                    self.cpu.pixels[1].fill_rect(0, i32::from(*row), 240, 1, 0);
-                    self.queued.pixels[0] = self.cpu.pixels[0].clone();
-                    self.queued.pixels[1] = self.cpu.pixels[1].clone();
+                    let b = self.bank_mut();
+                    b.cpu.pixels[0].fill_rect(0, 15 - i32::from(*row), 240, 1, 0);
+                    b.cpu.pixels[1].fill_rect(0, i32::from(*row), 240, 1, 0);
+                    #[cfg(not(target_os = "none"))]
+                    {
+                        b.queued.pixels[0] = b.cpu.pixels[0].clone();
+                        b.queued.pixels[1] = b.cpu.pixels[1].clone();
+                    }
                 }
             }
             GraphicsEvent::RemoveWindows => {
-                self.cpu.shown = [false; 3];
-                self.queued.shown = self.cpu.shown;
+                if let Some(b) = &mut self.windows {
+                    b.cpu.shown = [false; 3];
+                    #[cfg(not(target_os = "none"))]
+                    {
+                        b.queued.shown = b.cpu.shown;
+                    }
+                }
             }
         }
         self.pending = true;
     }
     pub(crate) fn vblank(&mut self) {
         if self.pending {
-            self.visible = self.queued.clone();
+            if let Some(b) = &mut self.windows {
+                #[cfg(not(target_os = "none"))]
+                {
+                    b.visible = b.queued.clone();
+                }
+                #[cfg(target_os = "none")]
+                {
+                    b.vis_shown = b.cpu.shown;
+                }
+            }
+            self.generation = self.generation.wrapping_add(1).max(1);
             self.pending = false;
         }
     }
     /// Draw over the actual live field surface using its committed palette.
     /// Zero indices expose the field, including every row of the final wipe.
     pub(crate) fn draw(&self, fb: &mut FrameBuffer, visible_palette: &[u16; 512]) {
+        let Some(b) = &self.windows else {
+            return;
+        };
+        #[cfg(not(target_os = "none"))]
+        let (vis_shown, vis_pixels) = (&b.visible.shown, &b.visible.pixels);
+        #[cfg(target_os = "none")]
+        let (vis_shown, vis_pixels) = (&b.vis_shown, &b.cpu.pixels);
         for (i, y0) in [0, 144, 112].into_iter().enumerate() {
-            if !self.visible.shown[i] {
+            if !vis_shown[i] {
                 continue;
             }
-            let w = &self.visible.pixels[i];
+            let w = &vis_pixels[i];
             for y in 0..w.height() {
                 for x in 0..w.width() {
                     let index = w.at(x, y) as usize;

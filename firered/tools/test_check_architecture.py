@@ -165,6 +165,25 @@ app = { package = "firered-app", path = "crates/firered-app", features = ["click
         )
         self.assertIn("mounts external Rust source", self.failures())
 
+    def test_excluded_standalone_shell_is_checked_for_engine_and_boundary_rules(self):
+        revision = "a" * 40
+        self.workspace.write_text(self.workspace.read_text() + f'''exclude = ["crates/firered-gba"]
+[workspace.dependencies]
+renderer = {{ package = "dotzuki-renderer", git = "https://example.test/engine", rev = "{revision}" }}
+''')
+        self.append("firered-app", 'renderer = { workspace = true }\n')
+        gba_toml = self.manifest("firered-gba")
+        gba_toml.parent.mkdir(parents=True)
+        gba_toml.write_text(f'''[package]
+name = "firered-gba"
+[dependencies]
+app = {{ package = "firered-app", path = "../firered-app", default-features = false }}
+renderer = {{ package = "dotzuki-renderer", git = "https://example.test/engine", rev = "{revision}" }}
+''')
+        self.assertEqual(check(self.root), [])
+        gba_toml.write_text(gba_toml.read_text().replace(revision, "b" * 40))
+        self.assertIn("share one upstream revision", self.failures())
+
 
 if __name__ == "__main__":
     unittest.main()

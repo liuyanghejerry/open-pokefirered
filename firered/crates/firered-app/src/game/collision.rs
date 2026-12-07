@@ -46,8 +46,7 @@ pub(super) struct Collide<'a> {
 /// Shared by all owners; a real elevation-15 cell is a different value.
 pub(super) fn virtual_grid_block(map: &GameMap, events: &MapEvents, registry: &MapRegistry, x: i32, y: i32) -> u16 {
     map.backup_block_at(x, y).unwrap_or_else(|| {
-        let dims = |name: &str| registry.find(name)
-            .map(|m| (m.map_width() as i32, m.map_height() as i32));
+        let dims = |name: &str| registry.dimensions_of(name);
         firered_data::events::resolve_connection_view(events, map.map_width() as i32,
             map.map_height() as i32, x, y, &dims)
             .and_then(|(name, nx, ny)| registry.find(name).and_then(|m| m.backup_block_at(nx, ny)))
@@ -125,10 +124,7 @@ impl Collide<'_> {
 /// Where a step onto off-map `(x, y)` leads: `(map_name, nx, ny)` in the
 /// neighbor, requiring the landing tile to exist and be walkable there.
 pub(super) fn connection_destination(map: &GameMap, events: &MapEvents, registry: &MapRegistry, x: i32, y: i32) -> Option<(String, i32, i32)> {
-    let dims = |name: &str| {
-        let m = registry.find(name)?;
-        Some((m.map_width() as i32, m.map_height() as i32))
-    };
+    let dims = |name: &str| registry.dimensions_of(name);
     let (name, nx, ny) = resolve_connection(events, map.map_width() as i32,
                                             map.map_height() as i32, x, y, &dims)?;
     let Some(dest) = registry.find(name) else {

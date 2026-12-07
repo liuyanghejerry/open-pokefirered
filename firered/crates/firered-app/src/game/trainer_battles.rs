@@ -875,6 +875,7 @@ impl FireRedGame {
         }
     }
 
+    #[inline(never)]
     pub(super) fn start_trainer_battle(&mut self, trainer_id: &str) {
         self.rematch_battle_callback = false;
         // Pre-starter guard: with no POKéMON the player can't battle anyone.
@@ -946,51 +947,90 @@ impl FireRedGame {
             firered_data::battle_transition::trainer_transition(kind, enemy_level, player_level)
         };
         self.begin_trainer_transition(transition);
-        if is_double {
-            let display = db
-                .get(trainer_id)
-                .map(|t| self.trainer_display(t))
-                .unwrap_or_else(|| trainer_id.to_string());
-            let money_mult = db.get(trainer_id).map(|t| t.money_mult).unwrap_or(0);
-            let trainer_class = db.get(trainer_id).map(|t| t.class.clone()).unwrap_or_default();
-            let trainer_pic = db.get(trainer_id).and_then(|t|t.pic.clone());
-            let mut db = DoubleBattle::new_trainer_shared_with_weather(
-                &self.pokedex,
-                &self.party,
-                trainer_id,
-                &display,
-                money_mult,
-                mons,
-                &mut self.rng,
-                self.map.instance_battle_weather(self.field_weather),
-            );
-            if let Some(draft)=&self.studio_scene_draft{
-                db.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();
-                db.studio_animations=draft.animations.clone();
-                if let Some(trainer)=draft.trainers.iter().find(|t|t.id==trainer_id){db.trainer_items=crate::battle::TrainerItems::from_list(&trainer.items);}
+        #[cfg(target_os = "none")]
+        {
+            if self.events.connections.is_empty() {
+                self.registry.prune_except(&[]);
             }
-            db.badges = self.badge_boosts();
-            db.speed_badge = self.has_flag("FLAG_BADGE03_GET");
-            db.terrain = self.battle_terrain(Some(trainer_class.as_str())).id();
-            let (animation, entry) = self.battle_intro_terrain(Some(trainer_class.as_str()));
-            db.configure_opening_terrain(animation, entry);
-            db.trainer_pic = trainer_pic;
-            db.bag = self.bag.clone();
-            // The end pages print the player's name and the money a loss will
-            // cost (M713): freeze both like the singles do (M703).
-            db.player_name = self.player_name.clone();
-            db.player_trainer_id = self.trainer_id;
-            db.player_female = self.player_female;
-            db.obedience = self.obedience_context();
-            db.badge_count = self.badge_count() as u8;
-            db.player_money = self.money;
-            // `trainerbattle_double`'s own `lose_text` rides the win's middle
-            // page (M714), exactly like the singles' `pending_defeat_text`.
-            db.trainer_defeat_text = self.pending_defeat_text.take();
-            db.set_enigma_berry(self.enigma_berry.clone());
-            db.turn_actions = std::mem::take(&mut self.battle_actions);
-            self.double_battle = Some(Box::new(db));
-            return;
+            if self.native_field_message.idle_and_unmapped() {
+                let _ = self.native_retire_inactive_field_message_window();
+            }
+        }
+        if is_double {
+            self.install_double_trainer_battle(&db, trainer_id, mons);
+        } else {
+            self.install_single_trainer_battle(&db, trainer_id, mons);
+        }
+    }
+
+    #[inline(never)]
+    fn install_double_trainer_battle(
+        &mut self,
+        db: &firered_data::TrainerDb,
+        trainer_id: &str,
+        mons: Vec<Mon>,
+    ) {
+        let display = db
+            .get(trainer_id)
+            .map(|t| self.trainer_display(t))
+            .unwrap_or_else(|| trainer_id.to_string());
+        let money_mult = db.get(trainer_id).map(|t| t.money_mult).unwrap_or(0);
+        let trainer_class = db.get(trainer_id).map(|t| t.class.clone()).unwrap_or_default();
+        let trainer_pic = db.get(trainer_id).and_then(|t| t.pic.clone());
+        let mut d = DoubleBattle::new_trainer_shared_with_weather_boxed(
+            &self.pokedex,
+            &self.party,
+            trainer_id,
+            &display,
+            money_mult,
+            mons,
+            &mut self.rng,
+            self.map.instance_battle_weather(self.field_weather),
+        );
+        if let Some(draft) = &self.studio_scene_draft {
+            d.studio_moves = draft
+                .moves
+                .iter()
+                .map(|m| (m.record.name.clone(), (m.record.clone(), m.animation_source.clone())))
+                .collect();
+            d.studio_animations = draft.animations.clone();
+            if let Some(trainer) = draft.trainers.iter().find(|t| t.id == trainer_id) {
+                d.trainer_items = crate::battle::TrainerItems::from_list(&trainer.items);
+            }
+        }
+        d.badges = self.badge_boosts();
+        d.speed_badge = self.has_flag("FLAG_BADGE03_GET");
+        d.terrain = self.battle_terrain(Some(trainer_class.as_str())).id();
+        let (animation, entry) = self.battle_intro_terrain(Some(trainer_class.as_str()));
+        d.configure_opening_terrain(animation, entry);
+        d.trainer_pic = trainer_pic;
+        d.bag = self.bag.clone();
+        d.player_name = self.player_name.clone();
+        d.player_trainer_id = self.trainer_id;
+        d.player_female = self.player_female;
+        d.obedience = self.obedience_context();
+        d.badge_count = self.badge_count() as u8;
+        d.player_money = self.money;
+        d.trainer_defeat_text = self.pending_defeat_text.take();
+        d.set_enigma_berry(self.enigma_berry.clone());
+        d.turn_actions = std::mem::take(&mut self.battle_actions);
+        self.double_battle = Some(d);
+    }
+
+    #[inline(never)]
+    fn install_single_trainer_battle(
+        &mut self,
+        db: &firered_data::TrainerDb,
+        trainer_id: &str,
+        mons: Vec<Mon>,
+    ) {
+        #[cfg(target_os = "none")]
+        {
+            self.registry.prune_except(&[]);
+            if self.native_field_message.idle_and_unmapped() {
+                let _ = self.native_retire_inactive_field_message_window();
+            }
+            self.dialogue = None;
         }
         let ai_flags = db.get(trainer_id).map(|t| t.ai_flags).unwrap_or(1);
         let trainer_items: Vec<String> =
@@ -999,7 +1039,7 @@ impl FireRedGame {
             .get(trainer_id)
             .map(|t| self.trainer_display(t))
             .unwrap_or_else(|| trainer_id.to_string());
-        let mut b = crate::battle::Battle::new_trainer(
+        let mut b = crate::battle::Battle::new_trainer_boxed(
             &self.pokedex,
             self.party.clone(),
             mons,
@@ -1027,10 +1067,6 @@ impl FireRedGame {
         b.obedience = self.obedience_context();
         b.player_money = self.money;
         b.badge_count = self.badge_count() as u8;
-        // The early rival fights answer the loss with their own script
-        // (`HandleEndTurn_BattleLost`'s MULTISTRING_CHOOSER, src/battle_main.c:
-        // 3786-3792): the macro's flags word carries RIVAL_BATTLE_HEAL_AFTER
-        // as bit 0.
         if let Some((_, flags)) = self.early_rival_battle.as_ref().filter(|(tid, _)| tid == trainer_id) {
             b.configure_early_rival(*flags);
         }
@@ -1042,12 +1078,10 @@ impl FireRedGame {
         b.rng = self.rng.clone();
         let (animation, entry) = self.battle_intro_terrain(db.get(trainer_id).map(|t| t.class.as_str()));
         if !b.connect_native_trainer_opening(animation, entry, crate::battle_sendout::NativeFlags(8)) {
-            // The first-battle tutorial retains its own opening controller.
-            // It has only one opponent; never reveal an unseen reserve here.
             self.dex_see_with_personality(&b.enemy.species, b.enemy.personality);
         }
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(Box::new(b));
+        self.battle = Some(b);
     }
 
 }
