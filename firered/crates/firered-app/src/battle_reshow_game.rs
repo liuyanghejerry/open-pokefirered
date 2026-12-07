@@ -5,7 +5,7 @@ use crate::battle_reshow::{Reshow,Video,VBlank};
 pub(super) struct Return{pub owner:Reshow,pub video:Video,pub returned_to_battle:bool,who:usize,slot:Option<usize>,pub callbacks:u64}
 impl FireRedGame{
     pub(super) fn begin_native_battle_summary_return(&mut self,who:usize,slot:Option<usize>)->bool{
-        let mut saved=Return{owner:Reshow::default(),video:Video::default(),returned_to_battle:false,who,slot,callbacks:0};
+        let mut saved=Box::new(Return{owner:Reshow::default(),video:Video::default(),returned_to_battle:false,who,slot,callbacks:0});
         if let Some(battle)=self.battle.as_mut() {
             if !battle.native_reshow_supported(){return false;}
             battle.native_reshow_begin(&mut saved.owner,&mut saved.video,&mut self.native_field_tasks,&mut self.sfx).expect("native Reshow actual begin resources");

@@ -1493,14 +1493,44 @@ pub(crate) fn draw_palette_faded_with_descriptions(fb:&mut FrameBuffer,layout:pm
     draw_palette_faded_with_icons_and_descriptions(IconDb::shared(),fb,layout,screen,fade,std_message_visible,descriptions,None);
 }
 fn draw_palette_faded_with_icons_and_descriptions(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:&crate::fade::PaletteFade,std_message_visible:bool,descriptions:&[Option<&[u8]>],multiple:Option<u8>) {
+    #[cfg(target_os = "none")]
+    {
+        draw_layers_with_descriptions(icons, fb, layout, screen, None, std_message_visible, Some(descriptions), multiple);
+        let coeff = fade.bg_coeff();
+        if coeff != 0 {
+            for pixel in fb.data.chunks_exact_mut(4) {
+                let color = crate::fade::blend_rgb(Rgba::new(pixel[0], pixel[1], pixel[2], pixel[3]), fade.color(), coeff);
+                pixel[0] = color.r; pixel[1] = color.g; pixel[2] = color.b;
+            }
+        }
+        return;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
     let mut objects=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0));
     draw_layers_with_descriptions(icons,fb,layout,screen,Some(&mut objects),std_message_visible,Some(descriptions),multiple);
     apply_palette_fade(fb,&objects,fade);
+    }
 }
 
 /// A real menu callback supplies the entire published party OBJ owner.
 /// The background/window compositor remains shared with other party callers.
 pub(crate) fn draw_with_sprites(icons:&IconDb,fb:&mut FrameBuffer,layout:pm::Layout,screen:&PartyScreen,fade:Option<&crate::fade::PaletteFade>,snapshot:&sprites::PartySprites) {
+    #[cfg(target_os = "none")]
+    {
+        draw_layers_with_sprites(icons, fb, layout, screen, None, true, None, None, Some(snapshot));
+        if let Some(fade) = fade {
+            let coeff = fade.bg_coeff();
+            if coeff != 0 {
+                for pixel in fb.data.chunks_exact_mut(4) {
+                    let color = crate::fade::blend_rgb(Rgba::new(pixel[0], pixel[1], pixel[2], pixel[3]), fade.color(), coeff);
+                    pixel[0] = color.r; pixel[1] = color.g; pixel[2] = color.b;
+                }
+            }
+        }
+        return;
+    }
+    #[cfg(not(target_os = "none"))]
     if let Some(fade) = fade {
         let mut objects=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width,fb.height),Rgba::new(0,0,0,0));
         draw_layers_with_sprites(icons,fb,layout,screen,Some(&mut objects),true,None,None,Some(snapshot));

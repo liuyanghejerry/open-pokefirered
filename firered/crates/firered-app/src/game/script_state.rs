@@ -16,7 +16,11 @@ impl FireRedGame {
         if name == "VAR_LAST_TALKED" { self.last_talked_object = Some(value.to_string()); }
         if let Some(slot)=name.strip_prefix("VAR_OBJ_GFX_ID_") {
             if let Some(graphics)=firered_data::events::graphics_name(value) {
-                if !self.sprites.iter().any(|(n,_)|n==&graphics) {
+                #[cfg(target_os = "none")]
+                let push_legacy_sheet = self.studio_npc_assets.is_some();
+                #[cfg(not(target_os = "none"))]
+                let push_legacy_sheet = true;
+                if push_legacy_sheet && !self.sprites.iter().any(|(n,_)|n==&graphics) {
                     let sheet=self.studio_npc_assets.as_ref().map_or_else(||SpriteSheet::npc(&graphics),|a|a.npc(&graphics)).unwrap_or_else(SpriteSheet::blank);
                     self.sprites.push((graphics.clone(),sheet));
                 }
@@ -580,7 +584,11 @@ impl FireRedGame {
         self.flags.set(flag);
         self.story_flags
             .retain(|f| f.strip_prefix("hidden:") != Some(flag));
-        if !self.story_flags.iter().any(|f| f == flag) {
+        #[cfg(not(target_os = "none"))]
+        let mirror_in_story = true;
+        #[cfg(target_os = "none")]
+        let mirror_in_story = self.flags.get(flag).is_none();
+        if mirror_in_story && !self.story_flags.iter().any(|f| f == flag) {
             self.story_flags.push(flag.to_string());
         }
         // The one flag the field keeps its own copy of: `FLAG_SYS_B_DASH` is

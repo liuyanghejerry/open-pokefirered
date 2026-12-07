@@ -19,8 +19,8 @@ pub struct GateCounters {
 
 /// Interpreter over one move's animation command stream.
 pub struct MoveAnim<'a> {
-    pub(in crate::move_anim) trainer_ball: Option<ball_throw::State>,
-    pub(in crate::move_anim) safari: Option<safari::State>,
+    pub(in crate::move_anim) trainer_ball: Option<Box<ball_throw::State>>,
+    pub(in crate::move_anim) safari: Option<Box<safari::State>>,
     pub(in crate::move_anim) db: &'a MoveAnimsDb,
     pub(in crate::move_anim) entry: std::borrow::Cow<'a,[AnimCmd]>,
     pub(in crate::move_anim) owned_db: Option<std::sync::Arc<MoveAnimsDb>>,
@@ -79,8 +79,8 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) scaling_oam: [Option<battler_affine::Oam>; 4],
     pub(in crate::move_anim) drawn_attract_alpha: u8,
     pub(in crate::move_anim) clear_mon_bg_runs: u32,
-    pub(in crate::move_anim) scanline_dx: Option<[i16; 112]>,
-    pub(in crate::move_anim) drawn_scanline_dx: Option<[i16; 112]>,
+    pub(in crate::move_anim) scanline_dx: Option<Box<[i16; 112]>>,
+    pub(in crate::move_anim) drawn_scanline_dx: Option<Box<[i16; 112]>>,
     pub(in crate::move_anim) substitute_picture: [Option<bool>;4],
     pub(in crate::move_anim) drawn_substitute_picture: [Option<bool>;4],
     pub(in crate::move_anim) picture_alpha:[u8;4],pub(in crate::move_anim) drawn_picture_alpha:[u8;4],
@@ -88,7 +88,7 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
     pub(in crate::move_anim) drawn_mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
     pub(in crate::move_anim) role_play: Option<RolePlaySilhouette>, pub(in crate::move_anim) drawn_role_play: Option<RolePlaySilhouette>,
-    pub(in crate::move_anim) bg_palette_blend: [Option<(u8,[i32;3])>;16], pub(in crate::move_anim) drawn_bg_palette_blend: [Option<(u8,[i32;3])>;16],
+    pub(in crate::move_anim) bg_palette_blend: Box<[Option<(u8,[i32;3])>;16]>, pub(in crate::move_anim) drawn_bg_palette_blend: Box<[Option<(u8,[i32;3])>;16]>,
     pub(in crate::move_anim) mon_bg_copies: [Option<MonBgCopy>;2], pub(in crate::move_anim) drawn_mon_bg_copies: [Option<MonBgCopy>;2],
     pub(in crate::move_anim) mon_bg_hidden: [bool;4], pub(in crate::move_anim) drawn_mon_bg_hidden: [bool;4],
     pub(in crate::move_anim) next_task_serial: u64, pub(in crate::move_anim) current_task_priority: u8,
@@ -377,7 +377,7 @@ impl<'a> MoveAnim<'a> {
         if let Some((fade,pass))=pending {
             apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);
             self.drawn_mon_palette_blend=self.mon_palette_blend;
-            self.drawn_bg_palette_blend=self.bg_palette_blend;
+            *self.drawn_bg_palette_blend=*self.bg_palette_blend;
             *self.drawn_raw_bg=*self.raw_bg_faded;
             return true;
         }
@@ -553,7 +553,7 @@ impl<'a> MoveAnim<'a> {
             substitute_picture:[None;4],drawn_substitute_picture:[None;4],picture_alpha:[16;4],drawn_picture_alpha:[16;4],picture_matrix:[None;4],drawn_picture_matrix:[None;4],
             mon_palette_blend: [None; 4], drawn_mon_palette_blend: [None; 4],
             role_play: None, drawn_role_play: None,
-            bg_palette_blend: [None;16], drawn_bg_palette_blend: [None;16],
+            bg_palette_blend: Box::new([None;16]), drawn_bg_palette_blend: Box::new([None;16]),
             mon_bg_copies: [None,None], drawn_mon_bg_copies: [None,None],
             mon_bg_hidden: [false;4], drawn_mon_bg_hidden: [false;4],
             next_task_serial: 0, current_task_priority: 0,
@@ -637,7 +637,7 @@ impl<'a> MoveAnim<'a> {
     /// Bind before launching the real Special_BallThrow command stream.
     pub(crate) fn bind_trainer_ball(&mut self, kind: crate::ball_anim::BallKind) {
         assert_eq!(self.frame, 0, "ball context precedes the animation callback");
-        self.trainer_ball = Some(ball_throw::State::new(kind));
+        self.trainer_ball = Some(Box::new(ball_throw::State::new(kind)));
     }
     pub(crate) fn trainer_ball_doing(&self) -> bool {
         self.trainer_ball.as_ref().is_some_and(|b| b.doing)
@@ -646,17 +646,17 @@ impl<'a> MoveAnim<'a> {
         self.trainer_ball.as_ref().and_then(|b| b.drawn.map(|(x,y)| (b.kind,x,y)))
     }
     pub(crate) fn trainer_ball_projection(&self) -> Option<serde_json::Value> {
-        self.trainer_ball.as_ref().map(ball_throw::State::projection)
+        self.trainer_ball.as_deref().map(ball_throw::State::projection)
     }
 
     /// General Safari scripts receive the controller's actual battler roles;
     /// the DecideAnimSides task changes them on the command that owns it.
     pub(crate) fn bind_safari(&mut self, reaction: u8) {
         assert_eq!(self.frame, 0, "Safari context precedes the animation callback");
-        self.safari = Some(safari::State::new(reaction));
+        self.safari = Some(Box::new(safari::State::new(reaction)));
     }
     pub(crate) fn safari_animation_projection(&self) -> Option<serde_json::Value> {
-        self.safari.as_ref().map(safari::State::projection)
+        self.safari.as_deref().map(safari::State::projection)
     }
     pub(crate) fn drawn_safari_player_pose(&self) -> Option<(usize, i32)> {
         self.safari.as_ref().map(|state| state.drawn_player)
@@ -805,6 +805,7 @@ impl<'a> MoveAnim<'a> {
 
     pub(crate) fn extrasensory_scanline_dx(&self, y: i32) -> i32 {
         self.drawn_scanline_dx
+            .as_deref()
             .and_then(|buf| buf.get(y as usize).copied())
             .map_or(0, i32::from)
     }

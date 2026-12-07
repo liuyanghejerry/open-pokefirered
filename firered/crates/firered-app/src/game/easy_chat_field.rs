@@ -162,7 +162,6 @@ impl FireRedGame {
         self.run_field_easy_chat_task(id);
         self.finish_field_easy_chat_entry();
         self.refresh_help_context();
-        self.last_frame = super::Instant::now();
         true
     }
 

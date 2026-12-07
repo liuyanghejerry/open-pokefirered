@@ -407,7 +407,10 @@ impl FireRedGame {
         // BOB_PLAYER_AND_MON tracks the player's sprite position; get-on/off
         // uses BOB_MON_ONLY and leaves the blob on its water tile.
         let (x,y)=if self.surf_effect.is_none() && self.stop_surf.is_none() {
-            (self.actor.px().round() as i32,self.actor.py().round() as i32)
+            (
+                firered_data::platform::round_f32_i32(self.actor.px()),
+                firered_data::platform::round_f32_i32(self.actor.py()),
+            )
         } else {(blob.tile.0*MT,blob.tile.1*MT)};
         let cx=x+MT/2-cam_x;
         let cy=y+MT/2-cam_y;
@@ -446,8 +449,8 @@ impl FireRedGame {
             _ => 4,
         };
         let sheet = firered_data::maps::SpriteSheet::player_field_move_for_gender(self.player_female);
-        let screen_x = self.actor.px().round() as i32 - cam_x;
-        let screen_y = self.actor.py().round() as i32 - cam_y - MT;
+        let screen_x = firered_data::platform::round_f32_i32(self.actor.px()) - cam_x;
+        let screen_y = firered_data::platform::round_f32_i32(self.actor.py()) - cam_y - MT;
         for fy in 0..PLAYER_FRAME_H {
             let py = screen_y + fy as i32;
             if py < 0 || py >= SCREEN_H {

@@ -852,6 +852,17 @@ impl Anim {
 /// A GBA OBJ affine blit: the sprite's own box is `w x h` at (x, y), and the
 /// texture is sampled through `matrix` (8.8 fixed point, `0x100` = 1:1) around
 /// the box's centre — `texel = (px - cx) * m / 256 + cx`.
+#[inline]
+fn evo_affine_texel(p: i32, span: i32, matrix: i32) -> i32 {
+    let c2 = span - 1;
+    let num = (2 * p - c2) * matrix + (c2 << 8);
+    if num >= 0 {
+        (num + 256) / 512
+    } else {
+        (num - 256) / 512
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn affine_blit(
     fb: &mut FrameBuffer,
@@ -865,18 +876,15 @@ pub fn affine_blit(
     if matrix <= 0 {
         return;
     }
-    let (cx, cy) = ((w - 1) as f32 / 2.0, (h - 1) as f32 / 2.0);
-    // The OAM matrix is the *screen-to-texture* map: a texel step of `m / 256`
-    // per screen pixel, so a bigger `m` walks the whole art in fewer pixels —
-    // the sprite looks smaller (measured off the live scene: the cycle at
-    // `tPreEvoScale` 0x10 hides the old form, docs/regression-m864).
-    let inv = matrix as f32 / 256.0;
     let tile = assets::SPARKLE_TILE;
     for py in 0..h {
+        let ty = evo_affine_texel(py, h, matrix);
+        if !(0..8).contains(&ty) {
+            continue;
+        }
         for px in 0..w {
-            let tx = ((px as f32 - cx) * inv + cx).round() as i32;
-            let ty = ((py as f32 - cy) * inv + cy).round() as i32;
-            if !(0..8).contains(&tx) || !(0..8).contains(&ty) {
+            let tx = evo_affine_texel(px, w, matrix);
+            if !(0..8).contains(&tx) {
                 continue;
             }
             let byte = tile[(ty * 4 + tx / 2) as usize];
@@ -909,13 +917,14 @@ pub fn draw_mon(
         return;
     }
     let (w, h) = (64i32, 64i32);
-    let (cx, cy) = (31.5f32, 31.5f32);
-    let inv = matrix as f32 / 256.0;
     for py in 0..h {
+        let ty = evo_affine_texel(py, h, matrix);
+        if !(0..64).contains(&ty) {
+            continue;
+        }
         for px in 0..w {
-            let tx = ((px as f32 - cx) * inv + cx).round() as i32;
-            let ty = ((py as f32 - cy) * inv + cy).round() as i32;
-            if !(0..64).contains(&tx) || !(0..64).contains(&ty) {
+            let tx = evo_affine_texel(px, w, matrix);
+            if !(0..64).contains(&tx) {
                 continue;
             }
             let i = ((ty * 64 + tx) * 4) as usize;
@@ -961,13 +970,14 @@ pub fn draw_silhouette(fb: &mut FrameBuffer, art: &[u8], x: i32, y: i32, matrix:
     }
     let white = Rgba::new(0xF8, 0xF8, 0xF8, 255);
     let (w, h) = (64i32, 64i32);
-    let (cx, cy) = (31.5f32, 31.5f32);
-    let inv = matrix as f32 / 256.0;
     for py in 0..h {
+        let ty = evo_affine_texel(py, h, matrix);
+        if !(0..64).contains(&ty) {
+            continue;
+        }
         for px in 0..w {
-            let tx = ((px as f32 - cx) * inv + cx).round() as i32;
-            let ty = ((py as f32 - cy) * inv + cy).round() as i32;
-            if !(0..64).contains(&tx) || !(0..64).contains(&ty) {
+            let tx = evo_affine_texel(px, w, matrix);
+            if !(0..64).contains(&tx) {
                 continue;
             }
             let i = ((ty * 64 + tx) * 4) as usize;

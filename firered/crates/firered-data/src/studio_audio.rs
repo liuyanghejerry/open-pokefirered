@@ -25,9 +25,13 @@ fn wav_channels(rate: u32, samples: &[i16], channels: u16) -> Vec<u8> {
     out
 }
 pub fn cries() -> &'static [Cry] {
+    let raw = include_str!("../../../assets/editor/audio.json");
+    if raw.trim() == "{\"version\":1,\"audio\":{},\"sounds\":[]}" {
+        return &[];
+    }
     static DATA: OnceLock<Vec<Cry>>=OnceLock::new();
     DATA.get_or_init(||{
-        let doc:Document=serde_json::from_str(include_str!("../../../assets/editor/audio.json")).expect("Studio audio metadata");
+        let doc:Document=serde_json::from_str(raw).expect("Studio audio metadata");
         assert!(doc.audio.len()<=32767,"Studio cry IDs exhausted");
         doc.audio.into_iter().filter(|(_,e)|e.kind=="cry").enumerate().map(|(i,(name,entry))|{
             let bytes=wav(entry.rate,&entry.samples);
@@ -47,9 +51,13 @@ mod tests {
 
 struct Sound { song: crate::sfx::SongName, wav: &'static [u8], rate:u32, music: Option<crate::sfx::MusicLoop> }
 fn sounds() -> &'static [Sound] {
+    let raw = include_str!("../../../assets/editor/audio.json");
+    if raw.trim() == "{\"version\":1,\"audio\":{},\"sounds\":[]}" {
+        return &[];
+    }
     static DATA:OnceLock<Vec<Sound>>=OnceLock::new();
     DATA.get_or_init(||{
-        let doc:Document=serde_json::from_str(include_str!("../../../assets/editor/audio.json")).expect("Studio audio metadata");
+        let doc:Document=serde_json::from_str(raw).expect("Studio audio metadata");
         doc.audio.into_iter().filter(|(_,e)|e.kind=="sfx" || e.kind=="bgm").enumerate().map(|(i,(name,e))|{
             let name:&'static str=Box::leak(name.into_boxed_str());
             let id=0x4000u16.checked_add(u16::try_from(i).expect("Studio sound IDs")).expect("Studio sound IDs");

@@ -78,7 +78,11 @@ impl<'a> MoveAnim<'a> {
             self.drawn_gray = self.gray;
             self.drawn_mon_palette_blend = self.mon_palette_blend;
             self.drawn_attract_alpha = self.live_attract_bg_alpha();
-            self.drawn_scanline_dx = self.scanline_dx;
+            match (&self.scanline_dx, &mut self.drawn_scanline_dx) {
+                (Some(src), Some(dst)) => **dst = **src,
+                (Some(src), None) => self.drawn_scanline_dx = Some(src.clone()),
+                (None, _) => self.drawn_scanline_dx = None,
+            }
             if self.frame >= resume { self.video_work = None; }
         }
         if self.video_busy() { return false; }
@@ -232,9 +236,13 @@ impl<'a> MoveAnim<'a> {
         self.drawn_surf = self.surf;
         self.drawn_gray = self.gray;
         self.drawn_attract_alpha = self.live_attract_bg_alpha();
-        self.drawn_scanline_dx = self.scanline_dx;
+        match (&self.scanline_dx, &mut self.drawn_scanline_dx) {
+            (Some(src), Some(dst)) => **dst = **src,
+            (Some(src), None) => self.drawn_scanline_dx = Some(src.clone()),
+            (None, _) => self.drawn_scanline_dx = None,
+        }
         self.drawn_form_change=self.form_change;
-        self.drawn_bg_palette_blend = self.bg_palette_blend;
+        *self.drawn_bg_palette_blend = *self.bg_palette_blend;
         *self.drawn_raw_bg=*self.raw_bg_faded;
         self.drawn_bg_scroll=self.bg_scroll;self.drawn_bg_small_screen=self.bg_small_screen;
         self.drawn_mon_bg_copies = self.mon_bg_copies.clone();

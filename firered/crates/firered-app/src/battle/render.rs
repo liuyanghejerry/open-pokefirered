@@ -15,6 +15,30 @@ impl Battle {
         let ghost = !player && self.ghost_art_visible();
         let transformed = self.single_transform_art(player);
         let form = self.single_castform_art(icons, player);
+        let pid = if player {
+            self.player_picture_personality.unwrap_or(mon.personality)
+        } else {
+            self.enemy_picture_personality.unwrap_or(mon.personality)
+        };
+        let (x, mut y) = if substitute { Self::substitute_origin(player) } else { self.single_picture_origin(icons, player) };
+        if player { y += self.bounce_off(true) + i32::from(substitute && self.bounce_t.is_none()); }
+        if cfg!(target_os = "none")
+            && !mon.shiny
+            && !ghost
+            && !substitute
+            && transformed.is_none()
+            && form.is_none()
+        {
+            let packed = if player {
+                icons.back_packed(&mon.species, pid)
+            } else {
+                icons.front_packed(&mon.species, pid)
+            };
+            if let Some(packed) = packed {
+                draw_mon_trace_src(fb, anim, trace, (x, y), MonArt::Packed(packed), background);
+                return;
+            }
+        }
         let art = if ghost {
             Some(Cow::Borrowed(include_bytes!("../../../../assets/battle_ghost.rgba").as_slice()))
         } else if substitute {
@@ -22,16 +46,14 @@ impl Battle {
         } else if let Some(picture) = transformed.as_deref().or(form) {
             Some(Cow::Borrowed(picture))
         } else if player {
-            icons.back_for(&mon.species, self.player_picture_personality.unwrap_or(mon.personality)).map(Cow::Borrowed)
+            icons.back_for(&mon.species, pid).map(Cow::Borrowed)
         } else {
-            icons.front_for(&mon.species, self.enemy_picture_personality.unwrap_or(mon.personality))
+            icons.front_for(&mon.species, pid)
         };
         let Some(art) = art else { return; };
         let shiny = if mon.shiny && !ghost && !substitute && transformed.is_none() && form.is_none() {
             firered_data::battle_bg::tint_shiny(&mon.species, &art)
         } else { None };
-        let (x, mut y) = if substitute { Self::substitute_origin(player) } else { self.single_picture_origin(icons, player) };
-        if player { y += self.bounce_off(true) + i32::from(substitute && self.bounce_t.is_none()); }
         draw_mon_trace(fb, anim, trace, (x, y), shiny.as_deref().unwrap_or(&art), background);
     }
 
@@ -39,7 +61,7 @@ impl Battle {
         if is_player {
             if self.player_transformed { self.party.first().unwrap_or(&self.player) } else { &self.player }
         } else {
-            self.enemy_transform_original.as_ref().unwrap_or(&self.enemy)
+            self.enemy_transform_original.as_deref().unwrap_or(&self.enemy)
         }
     }
 
@@ -358,7 +380,7 @@ impl Battle {
         let bg_mix=|c:Rgba|self.pokedude.as_ref().map_or_else(||raw_bg_mix(c),|p|p.mix(raw_bg_mix(c),false,false));
         // POKé DUDE field palettes are mixed after the send-out burst has
         // selected its current unfaded white source, before any OBJ is drawn.
-        let picture_anim=self.single_faint.as_ref().and_then(|f|f.swap.as_deref()).or(self.move_anim.as_ref());
+        let picture_anim=self.single_faint.as_ref().and_then(|f|f.swap.as_deref()).or(self.move_anim.as_deref());
         let mon_mix = |c: Rgba, battler: usize| {
             let c = picture_anim.map_or(c, |anim| anim.mon_palette_pixel(c, battler));
             obj_mix(c)
@@ -425,18 +447,99 @@ impl Battle {
                     if let Some(c)=anim.effect_background_pixel(bgimg,x,y) {fb.set_pixel(x as u32,y as u32,field_mix(c));}
                 }}
             }
-        } else if let Some(img) = terrain.image() {
-            let margin = (img.width as i32 - SCREEN_W) / 2;
-            blit_bg(
-                fb,
-                img.pixels,
-                img.width,
-                img.height,
-                margin,
-                terrain_scroll,
-                terrain_scroll_y,
-                &field_mix,
-            );
+        } else {
+            #[cfg(target_os = "none")]
+            if let Some((_, width, height, packed)) = terrain.packed_image() {
+                let margin = (width as i32 - SCREEN_W) / 2;
+                let last = width as i32 - 1;
+                let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
+                let last_row = height as i32 - 1;
+                let h_lim = height.min(SCREEN_H as usize);
+                if let Some((src4, pal64)) = packed.mode_4bpp_raw() {
+                    let lut: [[u8; 4]; 16] = core::array::from_fn(|idx| {
+                        let p = idx * 4;
+                        if pal64[p + 3] == 0 {
+                            [0, 0, 0, 0]
+                        } else {
+                            let m = field_mix(Rgba::new(pal64[p], pal64[p + 1], pal64[p + 2], 255));
+                            [m.r, m.g, m.b, 255]
+                        }
+                    });
+                    let fb_w = fb.width as usize;
+                    for y in 0..h_lim {
+                        let row = (vmargin + y as i32 + terrain_scroll_y).clamp(0, last_row) as usize;
+                        let src_row_px = row * width;
+                        let dst_row = y * fb_w * 4;
+                        for x in 0..SCREEN_W as usize {
+                            let sx = (margin + x as i32 + terrain_scroll).clamp(0, last) as usize;
+                            let px_idx = src_row_px + sx;
+                            let b = src4[px_idx >> 1];
+                            let ci = if (px_idx & 1) == 0 { b >> 4 } else { b & 0xF } as usize;
+                            let c = lut[ci];
+                            if c[3] != 0 {
+                                let d = dst_row + x * 4;
+                                fb.data[d..d + 4].copy_from_slice(&c);
+                            }
+                        }
+                    }
+                } else if let Some((src8, pal8)) = packed.mode_8bpp_raw() {
+                    let max_idx = src8.iter().copied().max().unwrap_or(0) as usize;
+                    let mut lut8 = [[0u8; 4]; 256];
+                    for idx in 0..=max_idx {
+                        let p = idx * 4;
+                        if p + 3 < pal8.len() && pal8[p + 3] != 0 {
+                            let m = field_mix(Rgba::new(pal8[p], pal8[p + 1], pal8[p + 2], 255));
+                            lut8[idx] = [m.r, m.g, m.b, 255];
+                        }
+                    }
+                    let fb_w = fb.width as usize;
+                    for y in 0..h_lim {
+                        let row = (vmargin + y as i32 + terrain_scroll_y).clamp(0, last_row) as usize;
+                        let src_row_px = row * width;
+                        let dst_row = y * fb_w * 4;
+                        for x in 0..SCREEN_W as usize {
+                            let sx = (margin + x as i32 + terrain_scroll).clamp(0, last) as usize;
+                            let c = lut8[src8[src_row_px + sx] as usize];
+                            if c[3] != 0 {
+                                let d = dst_row + x * 4;
+                                fb.data[d..d + 4].copy_from_slice(&c);
+                            }
+                        }
+                    }
+                } else {
+                    for y in 0..h_lim {
+                        let row = (vmargin + y as i32 + terrain_scroll_y).clamp(0, last_row) as usize;
+                        for x in 0..SCREEN_W as usize {
+                            let sx = (margin + x as i32 + terrain_scroll).clamp(0, last) as usize;
+                            let c_px = packed.rgba_at(row * width + sx);
+                            if c_px[3] == 0 {
+                                continue;
+                            }
+                            fb.set_pixel(
+                                x as u32,
+                                y as u32,
+                                field_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
+                            );
+                        }
+                    }
+                }
+            }
+            #[cfg(not(target_os = "none"))]
+            if let Some(img) = terrain.image() {
+                let margin = (img.width as i32 - SCREEN_W) / 2;
+                blit_bg(
+                    fb,
+                    img.pixels,
+                    img.width,
+                    img.height,
+                    margin,
+                    terrain_scroll,
+                    terrain_scroll_y,
+                    &field_mix,
+                );
+            }
+            #[cfg(target_os = "none")]
+            let _ = &blit_bg;
         }
         // The send-out's burst: ten frames of white wash over the field, the
         // player's from t=81 and the foe's from t=33 of its own throw
@@ -549,7 +652,7 @@ impl Battle {
         // alike — when the window is someone else's (M1014's Oak page wears the
         // field's box while it is up).
         let box_hidden = box_cleared
-            || self.oak_page.as_ref().is_some_and(OakPage::swapped)
+            || self.oak_page.as_deref().is_some_and(OakPage::swapped)
             || pokedude_voice.is_some_and(|v|v.visible());
         // The first battle's Oak page runs the same dark stage (M1014):
         // `PrintOakTextWithMainBgDarkened` fades the main BG with the very
@@ -576,11 +679,15 @@ impl Battle {
                 1,
             ),
         };
+        #[cfg_attr(target_os = "none", allow(unused_mut))]
         let mut backdrop_rows: Option<Vec<u8>> = None;
         if dark_bg_keep < 8 {
             darken_play_area(fb, dark_rows, dark_bg_keep);
-            let end = dark_rows as usize * SCREEN_W as usize * 4;
-            backdrop_rows = Some(fb.data[..end].to_vec());
+            #[cfg(not(target_os = "none"))]
+            {
+                let end = dark_rows as usize * SCREEN_W as usize * 4;
+                backdrop_rows = Some(fb.data[..end].to_vec());
+            }
         }
         // The party tray's own blend reads the layer *below the sprite layer*:
         // the ROM puts its sprites in `ST_OAM_OBJ_BLEND` under a `BLDCNT` whose
@@ -625,6 +732,22 @@ impl Battle {
                 let substitute=self.shown_substitute(copy.id==0);
                 let transformed=self.single_transform_art(copy.id==0);
                 let form_art=self.single_castform_art(icons,copy.id==0);
+                if cfg!(target_os = "none")
+                    && !mon.shiny
+                    && !substitute
+                    && transformed.is_none()
+                    && form_art.is_none()
+                {
+                    let packed = if copy.id == 0 {
+                        icons.back_packed(&mon.species, mon.personality)
+                    } else {
+                        icons.front_packed(&mon.species, mon.personality)
+                    };
+                    if let Some(packed) = packed {
+                        draw_mon_bg_copy_src(fb, anim, &copy, MonArt::Packed(packed));
+                        continue;
+                    }
+                }
                 let art=if substitute {Some(std::borrow::Cow::Borrowed(Self::substitute_art(copy.id==0)))}else if let Some(art)=transformed.as_deref() {Some(std::borrow::Cow::Borrowed(art))}else if let Some(art)=form_art {Some(std::borrow::Cow::Borrowed(art))}else if copy.id==0 {icons.back_for(&mon.species,mon.personality).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&mon.species,mon.personality)};
                 if let Some(art)=art {
                     let shiny=if mon.shiny && !substitute && form_art.is_none() && transformed.is_none() {firered_data::battle_bg::tint_shiny(&mon.species,&art)}else{None};
@@ -640,10 +763,12 @@ impl Battle {
         }
         // BLDALPHA reads the nearest BG beneath the top OBJ, including any
         // battler that monbg transferred there. Other OBJs share one layer.
+        #[cfg(not(target_os = "none"))]
         thread_local! {
             static BATTLE_ANIM_BG: std::cell::RefCell<Option<FrameBuffer>> =
                 const { std::cell::RefCell::new(None) };
         }
+        #[cfg(not(target_os = "none"))]
         let anim_background = if self
             .move_anim
             .as_ref()
@@ -666,13 +791,24 @@ impl Battle {
         } else {
             None
         };
+        #[cfg(target_os = "none")]
+        let anim_background: Option<FrameBuffer> = None;
+        #[cfg(not(target_os = "none"))]
         let minimize_under=self.move_anim.as_ref().filter(|a|a.drawn_minimize().is_some()).map(|_|fb.data.clone());
+        #[cfg(target_os = "none")]
+        let minimize_under: Option<Vec<u8>> = None;
+        #[cfg(not(target_os = "none"))]
         let role_play_under = self.move_anim.as_ref().filter(|a|a.drawn_role_play().is_some()).map(|_|fb.data.clone());
+        #[cfg(target_os = "none")]
+        let role_play_under: Option<Vec<u8>> = None;
+        #[cfg(not(target_os = "none"))]
         let tray_under: Option<Vec<u8>> = self
             .party_tray
             .as_ref()
             .filter(|tray| (0..2).any(|side| (1..16).contains(&tray.weight(side))))
             .map(|_| fb.data.clone());
+        #[cfg(target_os = "none")]
+        let tray_under: Option<Vec<u8>> = None;
         // Battle sprites (M348): the enemy front 64×64 sits top-right and
         // the player's menu icon 32×32 bottom-left (FRLG placement; the
         // player back sheet is unwired). UNOWN picks its letter form by
@@ -708,24 +844,32 @@ impl Battle {
         let foe_sendout = self.foe_sendout_t;
         // The portrait slides off as the throw starts; the mon takes its place
         // the moment the ball pops open (SpriteCB_OpponentMonSendOut).
-        let portrait = if self.win_slide.is_some() || matches!(self.phase, BattlePhase::Intro) {
-            match self.phase {
-                BattlePhase::Intro if !foe_sendout.is_some_and(|t| t >= FOE_BALL_OPEN) => {
-                    self.trainer_pic
-                        .as_deref()
-                        .and_then(firered_data::battle_bg::trainer_pic)
+        let portrait_name: Option<&str> =
+            if self.win_slide.is_some() || matches!(self.phase, BattlePhase::Intro) {
+                match self.phase {
+                    BattlePhase::Intro if !foe_sendout.is_some_and(|t| t >= FOE_BALL_OPEN) => {
+                        self.trainer_pic.as_deref()
+                    }
+                    BattlePhase::Intro => None,
+                    _ => self.trainer_pic.as_deref(),
                 }
-                BattlePhase::Intro => None,
-                // The win's own slide (`OpponentHandleTrainerSlide`): the
-                // portrait is back for the three pages.
-                _ => self
-                    .trainer_pic
-                    .as_deref()
-                    .and_then(firered_data::battle_bg::trainer_pic),
-            }
-        } else {
+            } else {
+                None
+            };
+        #[cfg(target_os = "none")]
+        let portrait_packed = portrait_name.and_then(firered_data::battle_bg::trainer_pic_packed);
+        #[cfg(target_os = "none")]
+        let portrait = if portrait_packed.is_some() {
             None
+        } else {
+            portrait_name.and_then(firered_data::battle_bg::trainer_pic)
         };
+        #[cfg(not(target_os = "none"))]
+        let portrait = portrait_name.and_then(firered_data::battle_bg::trainer_pic);
+        #[cfg(target_os = "none")]
+        let has_portrait = portrait_packed.is_some() || portrait.is_some();
+        #[cfg(not(target_os = "none"))]
+        let has_portrait = portrait.is_some();
         // The enemy picture is placed by the ROM's battler coordinate:
         // centre (176, 40 + MonCoords.y_offset - gEnemyMonElevation).
         let (mut enemy_ox, mut enemy_oy) = self.single_picture_origin(icons,false);
@@ -740,7 +884,7 @@ impl Battle {
         // src/battle_gfx_sfx_util.c:907-927) — a `ShakeMon`/emerge y2 moves the
         // picture while the shadow stays on the ground (M1021).
         let (_, enemy_elevation) = firered_data::battle_bg::mon_coords(icons.graphics_source(&self.single_animation_species(1)));
-        if !self.ghost_art_visible() && !enemy_substitute && portrait.is_none() && mon_scale > 0.0 && enemy_elevation != 0 && !self.faint_picture_hidden(true) && !self.forced_switch_picture_offscreen(false) {
+        if !self.ghost_art_visible() && !enemy_substitute && !has_portrait && mon_scale > 0.0 && enemy_elevation != 0 && !self.faint_picture_hidden(true) && !self.forced_switch_picture_offscreen(false) {
             let shadow = firered_data::battle_bg::enemy_mon_shadow();
             let sx0 = firered_data::battle_bg::OPPONENT_LEFT_CENTER.0
                 - firered_data::battle_bg::ENEMY_SHADOW_W / 2;
@@ -766,158 +910,257 @@ impl Battle {
         if let Some(ma) = self.move_anim.as_ref() {
             draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::BehindBoth,anim_background.as_ref(),obj_mix);
         }
-        foe_hidden |= self.forced_switch_picture_offscreen(false) || (self.faint_picture_hidden(true) && portrait.is_none()) || self.future_hit_hidden(false);
+        foe_hidden |= self.forced_switch_picture_offscreen(false) || (self.faint_picture_hidden(true) && !has_portrait) || self.future_hit_hidden(false);
         if foe_hidden {
             // nothing: the script hid the foe's sprite
-        } else if let Some(pic) = portrait {
-            // The portrait has its own battler coordinate — every trainer pic
-            // is 64x64 (gTrainerFrontPicCoords size 8), so the sprite centre
-            // (176, 40) puts the art at (144, 8) — and it slides in from
-            // x2 = -240 at 2 px per frame (OpponentHandleDrawTrainerPic,
-            // SpriteCB_TrainerSlideIn).
+        } else if has_portrait {
             let x2 = match self.win_slide {
-                // The win slide: `x2 = 96` walking to 0 at -2 px a frame
-                // (48 frames, `data[0] = -2`, src/battle_controller_opponent.c:
-                // 1171-1173).
                 Some(elapsed) => (96 - 2 * elapsed as i32).max(0),
                 None => match foe_sendout {
-                    // SpriteCB_TrainerSlideOut on the foe's side walks it back
-                    // off to the right at the same 2 px a frame.
                     Some(t) => (2 * t.min(SEND_OUT_TRAINER_OUT) as i32).min(240),
                     None => (-240 + 2 * self.frame as i32).min(0),
                 },
             };
-            let px0 = firered_data::battle_bg::TRAINER_PIC_X + x2;
-            let py0 = firered_data::battle_bg::TRAINER_PIC_Y;
-            for y in 0..64i32 {
-                for x in 0..64i32 {
-                    let i = ((y as usize) * 64 + x as usize) * 4;
-                    let px = &pic.pixels[i..i + 4];
+            let px0 = firered_data::battle_bg::TRAINER_PIC_X + x2 + enemy_sprite_x;
+            let py0 = firered_data::battle_bg::TRAINER_PIC_Y + enemy_sprite_y;
+            #[cfg(target_os = "none")]
+            if let Some(packed_pic) = portrait_packed {
+                let fb_w = fb.width as i32;
+                let fb_h = fb.height as i32;
+                packed_pic.for_each_rgba(|idx, px| {
                     if px[3] != 0 {
-                        fb.set_pixel(
-                            (px0 + x + enemy_sprite_x) as u32,
-                            (py0 + y + enemy_sprite_y) as u32,
-                            Rgba::new(px[0], px[1], px[2], 255),
-                        );
+                        let x = px0 + (idx % 64) as i32;
+                        let y = py0 + (idx / 64) as i32;
+                        if x >= 0 && x < fb_w && y >= 0 && y < fb_h {
+                            let d = ((y * fb_w + x) as usize) * 4;
+                            fb.data[d..d + 4].copy_from_slice(&[px[0], px[1], px[2], 255]);
+                        }
+                    }
+                });
+            }
+            if let Some(pic) = portrait {
+                for y in 0..64i32 {
+                    for x in 0..64i32 {
+                        let i = ((y as usize) * 64 + x as usize) * 4;
+                        let px = &pic.pixels[i..i + 4];
+                        if px[3] != 0 {
+                            fb.set_pixel(
+                                (px0 + x) as u32,
+                                (py0 + y) as u32,
+                                Rgba::new(px[0], px[1], px[2], 255),
+                            );
+                        }
                     }
                 }
             }
         } else if mon_scale > 0.0 {
-            // A shiny mon draws through its own palette (M381): the base art is
-            // recoloured once per species and cached for the battle.
-            let stale = self
-                .enemy_shiny
-                .as_ref()
-                .map(|(sp, personality, _)| sp != &self.enemy.species || *personality != enemy_picture_personality)
-                .unwrap_or(true);
             let transformed_front = self.single_transform_art(false);
-            let form_front = self.single_castform_art(icons,false);
-            let normal_front = icons.front_for(&self.enemy.species, enemy_picture_personality);
-            if self.enemy.shiny && stale && form_front.is_none() && transformed_front.is_none() {
-                self.enemy_shiny = None;
-                if let Some(base) = normal_front.as_deref() {
-                    self.enemy_shiny = firered_data::battle_bg::tint_shiny(&self.enemy.species, base)
-                        .map(|px| (self.enemy.species.clone(), enemy_picture_personality, px));
-                }
-            }
-            let shiny_front = self.enemy_shiny.as_ref().map(|(_, _, px)| px.as_slice());
-            let front = if self.ghost_art_visible() { Some(include_bytes!("../../../../assets/battle_ghost.rgba").as_slice()) } else if enemy_substitute {Some(Self::substitute_art(false))}else if transformed_front.is_some() {transformed_front.as_deref()}else if let Some(art)=form_front {Some(art)}else if self.enemy.shiny {
-                shiny_front.or(normal_front.as_deref())
-            } else {
-                normal_front.as_deref()
-            };
-            // The foe materialises out of the same pink silhouette when its
-            // own throw's burst goes off: the silhouette while it rises out of
-            // the ball, the ten-frame blend into its colours after the burst
-            // (docs/regression-m420/449).
-            let foe_blend = match foe_sendout {
-                Some(t) if t >= FOE_MATERIALIZE => Some(
-                    ((t - FOE_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
-                ),
-                Some(_) => Some(0),
-                None => None,
-            };
-            if let Some(front) = front {
-                let erased=self.single_faint.as_ref().filter(|f|f.enemy && f.phase==1 && f.visual.offset>0).map(|f| {
-                    let mut art=front.to_vec();let start=(f.visual.rows.max(0) as usize*8*64*4).min(art.len());art[start..].fill(0);art
+            let form_front = self.single_castform_art(icons, false);
+            let packed_front = (cfg!(target_os = "none")
+                && !self.enemy.shiny
+                && !self.ghost_art_visible()
+                && !enemy_substitute
+                && transformed_front.is_none()
+                && form_front.is_none())
+                .then(|| icons.front_packed(&self.enemy.species, enemy_picture_personality))
+                .flatten();
+            #[cfg(target_os = "none")]
+            let fast_front_steady = packed_front.is_some()
+                && self.single_faint.is_none()
+                && foe_sendout.is_none_or(|t| t >= 60)
+                && self.picture_animation().and_then(|a| a.drawn_picture_matrix(1)).is_none()
+                && !self.move_anim.as_ref().and_then(|a| a.drawn_minimize()).is_some_and(|v| v.actor == 1)
+                && enemy_sprite_rot.is_none()
+                && enemy_picture_alpha == 16
+                && mon_scale == 1.0;
+            #[cfg(not(target_os = "none"))]
+            let fast_front_steady = false;
+
+            #[cfg(target_os = "none")]
+            if fast_front_steady {
+                let pf = packed_front.unwrap();
+                let ex = enemy_ox + enemy_sprite_x;
+                let ey = enemy_oy + enemy_sprite_y;
+                let fb_w = fb.width as i32;
+                let fb_h = fb.height as i32;
+                pf.for_each_rgba(|idx, px| {
+                    if px[3] != 0 {
+                        let x = ex + (idx % 64) as i32;
+                        let y = ey + (idx / 64) as i32;
+                        if x >= 0 && x < fb_w && y >= 0 && y < fb_h {
+                            let c = mon_mix(Rgba::new(px[0], px[1], px[2], 255), 1);
+                            let d = ((y * fb_w + x) as usize) * 4;
+                            fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
+                        }
+                    }
                 });
-                let front=erased.as_deref().unwrap_or(front);
-                let paint = move |r: u8, g: u8, b: u8| {
-                    let c = match foe_blend {
-                        Some(a) => mix_silhouette(&[r, g, b, 255], a),
-                        None => Rgba::new(r, g, b, 255),
-                    };
-                    // The mon pictures are objects (`CreateMonPicSprite`):
-                    // the OBJ half of the fade — the foe is battler 1,
-                    // so its picture is OBJ palette 17 (M875).
-                    mon_mix(c, 1)
+            }
+            if !fast_front_steady {
+                let stale = self
+                    .enemy_shiny
+                    .as_ref()
+                    .map(|(sp, personality, _)| {
+                        sp != &self.enemy.species || *personality != enemy_picture_personality
+                    })
+                    .unwrap_or(true);
+                let normal_front = if packed_front.is_some() {
+                    None
+                } else {
+                    icons.front_for(&self.enemy.species, enemy_picture_personality)
                 };
-                let picture_matrix = self.picture_animation().and_then(|anim| anim.drawn_picture_matrix(1));
-                match (picture_matrix, foe_sendout.filter(|&t| t >= FOE_BALL_OPEN)) {
-                    // The send-out timer can remain at its final value throughout the battle.
-                    // A later move writes a new matrix to the same OAM entry.
-                    (Some(matrix), _) => {
-                        blit_affine_mon_matrix_alpha(fb, enemy_ox + 32 + enemy_sprite_x,
-                            enemy_oy + 32 + enemy_sprite_y, matrix, front, enemy_picture_alpha, paint);
+                if self.enemy.shiny && stale && form_front.is_none() && transformed_front.is_none()
+                {
+                    self.enemy_shiny = None;
+                    if let Some(base) = normal_front.as_deref() {
+                        self.enemy_shiny =
+                            firered_data::battle_bg::tint_shiny(&self.enemy.species, base)
+                                .map(|px| (self.enemy.species.clone(), enemy_picture_personality, px));
                     }
-                    // `BATTLER_AFFINE_EMERGE`: the picture scales about the
-                    // sprite's centre (the OAM matrix's pivot) as it climbs out
-                    // of the ball.  A move script's tilt composes with it (the
-                    // two never run at the same time, but the matrix is the
-                    // hardware's own product either way).
-                    (None, Some(t)) => {
-                        let m = sendout_emerge_scale(t, FOE_BALL_OPEN).unwrap();
-                        let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
-                        blit_affine_mon(
-                            fb,
-                            enemy_ox + 32 + enemy_sprite_x,
-                            enemy_oy + 32 + rise + enemy_sprite_y,
-                            m,
-                            enemy_sprite_rot,
-                            front,
-                            paint,
-                        );
-                    }
-                    // The catch flow's pull-in keeps its own bottom-anchored
-                    // formula, which never runs at the same time.  A tilted
-                    // picture goes through the affine box instead — 1:1
-                    // (`SetSpriteRotScale(sprite, 0x100, 0x100, rot)`), which
-                    // is where the resample and the box agree pixel for pixel.
-                    (None, None) if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==1) => {
-                        let matrix=self.move_anim.as_ref().unwrap().drawn_battler_matrix(1);
-                        blit_affine_mon_matrix(fb,enemy_ox+32+enemy_sprite_x,enemy_oy+32+enemy_sprite_y,(matrix,0,0,matrix),front,paint);
-                    }
-                    (None, None) if enemy_sprite_rot.is_some() => {
-                        blit_affine_mon(
-                            fb,
-                            enemy_ox + 32 + enemy_sprite_x,
-                            enemy_oy + 32 + enemy_sprite_y,
-                            0x100,
-                            enemy_sprite_rot,
-                            front,
-                            paint,
-                        );
-                    }
-                    (None, None) if enemy_picture_alpha<16 => {
-                        blit_affine_mon_alpha(fb,enemy_ox+32+enemy_sprite_x,enemy_oy+32+enemy_sprite_y,256,enemy_sprite_rot,front,enemy_picture_alpha,paint);
-                    }
-                    (None, None) => {
-                        let size = ((64.0 * mon_scale) as i32).max(1);
-                        let ex = enemy_ox + (64 - size) / 2 + enemy_sprite_x;
-                        let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32
-                            + enemy_sprite_y;
-                        for y in 0..size {
-                            let sy = (y as f32 / mon_scale) as usize;
-                            for x in 0..size {
-                                let sx = (x as f32 / mon_scale) as usize;
-                                let i = (sy * 64 + sx) * 4;
-                                let px = &front[i..i + 4];
-                                if px[3] != 0 {
-                                    fb.set_pixel(
-                                        (ex + x) as u32,
-                                        (ey + y) as u32,
-                                        paint(px[0], px[1], px[2]),
-                                    );
+                }
+                let shiny_front = self.enemy_shiny.as_ref().map(|(_, _, px)| px.as_slice());
+                let front_rgba = if packed_front.is_some() {
+                    None
+                } else if self.ghost_art_visible() {
+                    Some(include_bytes!("../../../../assets/battle_ghost.rgba").as_slice())
+                } else if enemy_substitute {
+                    Some(Self::substitute_art(false))
+                } else if transformed_front.is_some() {
+                    transformed_front.as_deref()
+                } else if let Some(art) = form_front {
+                    Some(art)
+                } else if self.enemy.shiny {
+                    shiny_front.or(normal_front.as_deref())
+                } else {
+                    normal_front.as_deref()
+                };
+                let foe_blend = match foe_sendout {
+                    Some(t) if t >= FOE_MATERIALIZE => Some(
+                        ((t - FOE_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
+                    ),
+                    Some(_) => Some(0),
+                    None => None,
+                };
+                let erased = front_rgba.and_then(|front| {
+                    self.single_faint
+                        .as_ref()
+                        .filter(|f| f.enemy && f.phase == 1 && f.visual.offset > 0)
+                        .map(|f| {
+                            let mut art = front.to_vec();
+                            let start = (f.visual.rows.max(0) as usize * 8 * 64 * 4).min(art.len());
+                            art[start..].fill(0);
+                            art
+                        })
+                });
+                let front_src: Option<MonArt<'_>> = if let Some(pf) = packed_front {
+                    Some(
+                        match self
+                            .single_faint
+                            .as_ref()
+                            .filter(|f| f.enemy && f.phase == 1 && f.visual.offset > 0)
+                        {
+                            Some(f) => MonArt::FaintRows(pf, (f.visual.rows.max(0) as usize * 8).min(64)),
+                            None => MonArt::Packed(pf),
+                        },
+                    )
+                } else {
+                    erased
+                        .as_deref()
+                        .or(front_rgba)
+                        .map(MonArt::Rgba)
+                };
+                if let Some(front_src) = front_src {
+                    let paint = move |r: u8, g: u8, b: u8| {
+                        let c = match foe_blend {
+                            Some(a) => mix_silhouette(&[r, g, b, 255], a),
+                            None => Rgba::new(r, g, b, 255),
+                        };
+                        mon_mix(c, 1)
+                    };
+                    let picture_matrix = self
+                        .picture_animation()
+                        .and_then(|anim| anim.drawn_picture_matrix(1));
+                    match (picture_matrix, foe_sendout.filter(|&t| t >= FOE_BALL_OPEN)) {
+                        (Some(matrix), _) => {
+                            blit_affine_mon_matrix_alpha_src(
+                                fb,
+                                enemy_ox + 32 + enemy_sprite_x,
+                                enemy_oy + 32 + enemy_sprite_y,
+                                matrix,
+                                front_src,
+                                enemy_picture_alpha,
+                                paint,
+                            );
+                        }
+                        (None, Some(t)) => {
+                            let m = sendout_emerge_scale(t, FOE_BALL_OPEN).unwrap();
+                            let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
+                            blit_affine_mon_src(
+                                fb,
+                                enemy_ox + 32 + enemy_sprite_x,
+                                enemy_oy + 32 + rise + enemy_sprite_y,
+                                m,
+                                enemy_sprite_rot,
+                                front_src,
+                                paint,
+                            );
+                        }
+                        (None, None)
+                            if self
+                                .move_anim
+                                .as_ref()
+                                .and_then(|a| a.drawn_minimize())
+                                .is_some_and(|v| v.actor == 1) =>
+                        {
+                            let matrix = self.move_anim.as_ref().unwrap().drawn_battler_matrix(1);
+                            blit_affine_mon_matrix_src(
+                                fb,
+                                enemy_ox + 32 + enemy_sprite_x,
+                                enemy_oy + 32 + enemy_sprite_y,
+                                (matrix, 0, 0, matrix),
+                                front_src,
+                                paint,
+                            );
+                        }
+                        (None, None) if enemy_sprite_rot.is_some() => {
+                            blit_affine_mon_src(
+                                fb,
+                                enemy_ox + 32 + enemy_sprite_x,
+                                enemy_oy + 32 + enemy_sprite_y,
+                                0x100,
+                                enemy_sprite_rot,
+                                front_src,
+                                paint,
+                            );
+                        }
+                        (None, None) if enemy_picture_alpha < 16 => {
+                            blit_affine_mon_alpha_src(
+                                fb,
+                                enemy_ox + 32 + enemy_sprite_x,
+                                enemy_oy + 32 + enemy_sprite_y,
+                                256,
+                                enemy_sprite_rot,
+                                front_src,
+                                enemy_picture_alpha,
+                                paint,
+                            );
+                        }
+                        (None, None) => {
+                            let size = ((64.0 * mon_scale) as i32).max(1);
+                            let ex = enemy_ox + (64 - size) / 2 + enemy_sprite_x;
+                            let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32
+                                + enemy_sprite_y;
+                            for y in 0..size {
+                                let sy = (y as f32 / mon_scale) as usize;
+                                for x in 0..size {
+                                    let sx = (x as f32 / mon_scale) as usize;
+                                    let px = front_src.pixel_at(sx, sy);
+                                    if px[3] != 0 {
+                                        fb.set_pixel(
+                                            (ex + x) as u32,
+                                            (ey + y) as u32,
+                                            paint(px[0], px[1], px[2]),
+                                        );
+                                    }
                                 }
                             }
                         }
@@ -1018,21 +1261,59 @@ impl Battle {
                 );
             }
         }
-        let shiny_back = if !mon_out {
+        let player_bob = self.bounce_off(true)+i32::from(player_substitute && self.bounce_t.is_none());
+        let packed_back = (cfg!(target_os = "none")
+            && !player_hidden
+            && mon_out
+            && !player_substitute
+            && transformed_back.is_none()
+            && form_back.is_none()
+            && !self.player.shiny)
+            .then(|| icons.back_packed(&self.player.species, player_picture_personality))
+            .flatten();
+        #[cfg(target_os = "none")]
+        let fast_back_steady = packed_back.is_some()
+            && self.single_faint.is_none()
+            && sendout.is_none_or(|t| t >= 122)
+            && self.picture_animation().and_then(|a| a.drawn_picture_matrix(0)).is_none()
+            && !self.move_anim.as_ref().and_then(|a| a.drawn_minimize()).is_some_and(|v| v.actor == 0)
+            && player_sprite_rot.is_none()
+            && player_picture_alpha == 16;
+        #[cfg(not(target_os = "none"))]
+        let fast_back_steady = false;
+
+        let shiny_back = if player_hidden || !mon_out || packed_back.is_some() {
             None
         } else {
             self.player_shiny.as_ref().map(|(_, _, px)| px.as_slice())
         };
-        let back = if player_substitute && mon_out {Some(Self::substitute_art(true))}else if transformed_back.is_some() && mon_out {transformed_back.as_deref()}else if form_back.is_some() && mon_out {form_back}else if self.player.shiny && mon_out {
+        let back_rgba = if player_hidden || packed_back.is_some() {
+            None
+        } else if player_substitute && mon_out {
+            Some(Self::substitute_art(true))
+        } else if transformed_back.is_some() && mon_out {
+            transformed_back.as_deref()
+        } else if form_back.is_some() && mon_out {
+            form_back
+        } else if self.player.shiny && mon_out {
             shiny_back.or_else(|| icons.back_for(&self.player.species, player_picture_personality))
         } else if !mon_out {
             None
         } else {
             icons.back_for(&self.player.species, player_picture_personality)
         };
-        // While the mon rises out of the ball and then materialises the ROM
-        // draws it in a pink silhouette (docs/regression-m420/449): alpha 0 is
-        // the silhouette, 16 is the art's own colours.
+        let back_src: Option<MonArt<'_>> = packed_back
+            .map(|pb| {
+                match self
+                    .single_faint
+                    .as_ref()
+                    .filter(|f| !f.enemy && f.phase == 1 && f.visual.offset > 0)
+                {
+                    Some(f) => MonArt::FaintRows(pb, (f.visual.rows.max(0) as usize * 8).min(64)),
+                    None => MonArt::Packed(pb),
+                }
+            })
+            .or_else(|| back_rgba.map(MonArt::Rgba));
         let materialize = match sendout {
             Some(t) if t >= SEND_OUT_MATERIALIZE => Some(
                 ((t - SEND_OUT_MATERIALIZE) * 16 / SEND_OUT_MATERIALIZE_LEN).min(16),
@@ -1040,23 +1321,28 @@ impl Battle {
             Some(_) => Some(0),
             None => None,
         };
-        let player_bob = self.bounce_off(true)+i32::from(player_substitute && self.bounce_t.is_none());
-        // The player's own `x2` rides along: `AnimTask_HorizontalShake` writes
-        // *both* battlers' (`SetBattlersXOffsetForShake`,
-        // battle_anim_ground.c:686), and the ROM's own frames show the two
-        // halves in step with each other (M881: Earthquake's player and foe
-        // both at +7, then both at -6) — `enemy_shake_x` above is the foe's.
-        if player_hidden {
-            // nothing: the script hid the player's sprite
-        } else if let Some(back) = back {
-            // The emergence (`BATTLER_AFFINE_EMERGE`) is the hardware's own
-            // affine box, drawn the way the foe's side has drawn it since M449
-            // (`blit_affine_mon`): the sprite is a 64x64 picture and the OAM
-            // matrix scales it about the box's centre. The hand-rolled resample
-            // this replaces drew the right scale but read the art half a texel
-            // off — M971's fit of the ROM's silhouette against the mon's own
-            // art is pixel-exact through the box's sampling and not through the
-            // resample's, at every scale of the emergence.
+        #[cfg(target_os = "none")]
+        if fast_back_steady {
+            let pb = packed_back.unwrap();
+            let bx = player_ox + player_sprite_x;
+            let by = player_oy + player_bob + player_sprite_y;
+            let fb_w = fb.width as i32;
+            let fb_h = fb.height as i32;
+            pb.for_each_rgba(|idx, px| {
+                if px[3] != 0 {
+                    let x = bx + (idx % 64) as i32;
+                    let y = by + (idx / 64) as i32;
+                    if x >= 0 && x < fb_w && y >= 0 && y < fb_h {
+                        let c = mon_mix(Rgba::new(px[0], px[1], px[2], 255), 0);
+                        let d = ((y * fb_w + x) as usize) * 4;
+                        fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
+                    }
+                }
+            });
+        }
+        if player_hidden || fast_back_steady {
+            // nothing: the script hid the player's sprite (or fast ROM path drew it)
+        } else if let Some(back_src) = back_src {
             let (m, rise) = match sendout {
                 Some(t) => (
                     sendout_emerge_scale(t + SEND_OUT_EMERGE_LEAD, SEND_OUT_BALL_OPEN)
@@ -1072,26 +1358,25 @@ impl Battle {
                     Some(a) => mix_silhouette(&[r, g, b, 255], a),
                     None => Rgba::new(r, g, b, 255),
                 };
-                // The mon pictures are objects: the OBJ half (M862) — the
-                // player is battler 0, so its picture is OBJ palette 16 (M875).
                 mon_mix(c, 0)
             };
             if let Some(matrix)=self.picture_animation().and_then(|a|a.drawn_picture_matrix(0)) {
-                blit_affine_mon_matrix_alpha(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,matrix,back,player_picture_alpha,paint);
+                blit_affine_mon_matrix_alpha_src(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,matrix,back_src,player_picture_alpha,paint);
             } else if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==0) {
                 let matrix=self.move_anim.as_ref().unwrap().drawn_battler_matrix(0);
-                blit_affine_mon_matrix(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,(matrix,0,0,matrix),back,paint);
+                blit_affine_mon_matrix_src(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,(matrix,0,0,matrix),back_src,paint);
             } else {
-            blit_affine_mon_alpha(
-                fb,
-                player_ox + 32 + player_sprite_x,
-                player_oy + 32 + rise + player_bob + player_sprite_y,
-                m,
-                player_sprite_rot,
-                back,
-                player_picture_alpha,
-                paint,
-            );            }
+                blit_affine_mon_alpha_src(
+                    fb,
+                    player_ox + 32 + player_sprite_x,
+                    player_oy + 32 + rise + player_bob + player_sprite_y,
+                    m,
+                    player_sprite_rot,
+                    back_src,
+                    player_picture_alpha,
+                    paint,
+                );
+            }
 
         } else if !show_back_pic && !player_hidden {
             if let Some(icon) = icons.icon_for(&self.player.species, player_picture_personality) {
@@ -1268,15 +1553,38 @@ impl Battle {
                 let player = mask.actor() == 0;
                 let mon=if player {&self.player}else{&self.enemy};
                 let transformed=self.single_transform_art(player);
+                let form_art = self.single_castform_art(icons, player);
                 let substitute = if player { player_substitute } else { enemy_substitute };
-                let art = if substitute {
-                    Some(std::borrow::Cow::Borrowed(Self::substitute_art(player)))
+                let (x, y) = if player { (player_ox, player_oy + player_bob) } else { (enemy_ox, enemy_oy) };
+                let (dx, dy) = ma.drawn_battler_offset(mask.actor());
+                if !substitute && transformed.is_none() && form_art.is_none() {
+                    let packed = if cfg!(target_os = "none") {
+                        if player {
+                            icons.back_packed(&mon.species, mon.personality)
+                        } else {
+                            icons.front_packed(&mon.species, mon.personality)
+                        }
+                    } else {
+                        None
+                    };
+                    if let Some(packed) = packed {
+                        draw_picture_window_src(fb, ma, mask, (x + dx, y + dy), MonArt::Packed(packed), None);
+                    } else if let Some(art) = if player {
+                        icons.back_for(&mon.species, mon.personality).map(std::borrow::Cow::Borrowed)
+                    } else {
+                        icons.front_for(&mon.species, mon.personality)
+                    } {
+                        draw_picture_window(fb, ma, mask, (x + dx, y + dy), &art, None);
+                    }
                 } else {
-                    transformed.as_deref().or_else(|| self.single_castform_art(icons,player)).map(std::borrow::Cow::Borrowed).or_else(|| if player {icons.back_for(&mon.species,mon.personality).map(std::borrow::Cow::Borrowed)}else{icons.front_for(&mon.species,mon.personality)})
-                };
-                if let Some(art)=art {
-                    let (x,y) = if player { (player_ox, player_oy + player_bob) } else { (enemy_ox, enemy_oy) };
-                    let (dx,dy)=ma.drawn_battler_offset(mask.actor());draw_picture_window(fb,ma,mask,(x+dx,y+dy),&art,None);
+                    let art = if substitute {
+                        Some(Self::substitute_art(player))
+                    } else {
+                        transformed.as_deref().or(form_art)
+                    };
+                    if let Some(art) = art {
+                        draw_picture_window(fb, ma, mask, (x + dx, y + dy), art, None);
+                    }
                 }
             }
         }
@@ -1434,9 +1742,13 @@ impl Battle {
         // shows while the boxes are still off-screen (they arrive with the
         // send-out), so the layering costs nothing and the fade runs behind
         // the incoming boxes exactly like the ROM's.
-        if let Some(tray) = &self.party_tray {
-            draw_party_tray(fb, tray, false, tray_under.as_deref());
-            draw_party_tray(fb, tray, true, tray_under.as_deref());
+        if let Some(tray) = self.party_tray.as_ref().filter(|t| !t.finished()) {
+            if tray.weight(0) > 0 {
+                draw_party_tray(fb, tray, false, tray_under.as_deref());
+            }
+            if tray.weight(1) > 0 {
+                draw_party_tray(fb, tray, true, tray_under.as_deref());
+            }
         }
 
         // Enemy healthbox: the ROM's 128x32 art (two 64x32 OAM sprites) whose
@@ -1476,6 +1788,7 @@ impl Battle {
             OPPONENT_BOX.1 + enemy_hit_y + enemy_future_y,
             obj_mix,
         );
+        #[cfg(not(target_os = "none"))]
         if let Some(bg) = anim_background {
             BATTLE_ANIM_BG.with(|c| *c.borrow_mut() = Some(bg));
         }
@@ -1805,33 +2118,94 @@ impl Battle {
                 for y in 112..160u32 {for x in 0..240u32 {if let Some(c)=layer.get_pixel(x,y).filter(|c|c.a!=0) {fb.set_pixel(x,y,owner.mix_voice_window(c));}}}
             }
         } else {
-            let frame = firered_data::battle_bg::textbox_frame();
-            // (the box is BG0's graphic: the fade's BG half covers it)
-            if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
-                let stride = fb.width as usize * 4;
-                for py in 112..SCREEN_H as usize {
-                    let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
-                    let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
-                    for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
-                        if src[3] == 0 {
-                            continue;
+            #[cfg(target_os = "none")]
+            {
+                let frame = firered_data::battle_bg::textbox_frame_packed();
+                if fb.width == SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+                    if let Some((src4, pal64)) = frame.mode_4bpp_raw() {
+                        let lut: [[u8; 4]; 16] = core::array::from_fn(|idx| {
+                            let p = idx * 4;
+                            if pal64[p + 3] == 0 {
+                                [0, 0, 0, 0]
+                            } else {
+                                let c = bg_mix(Rgba::new(pal64[p], pal64[p + 1], pal64[p + 2], 255));
+                                [c.r, c.g, c.b, 255]
+                            }
+                        });
+                        for py in 112..SCREEN_H as usize {
+                            let row_px = py * SCREEN_W as usize;
+                            let dst_row = row_px * 4;
+                            for px in 0..SCREEN_W as usize {
+                                let idx = row_px + px;
+                                let b = src4[idx >> 1];
+                                let ci = if (idx & 1) == 0 { b >> 4 } else { b & 0xF } as usize;
+                                let c = lut[ci];
+                                if c[3] != 0 {
+                                    let d = dst_row + px * 4;
+                                    fb.data[d..d + 4].copy_from_slice(&c);
+                                }
+                            }
                         }
-                        let c = bg_mix(Rgba::new(src[0], src[1], src[2], 255));
-                        dst.copy_from_slice(&[c.r, c.g, c.b, c.a]);
+                    } else {
+                        for py in 112..SCREEN_H as usize {
+                            let row_px = py * SCREEN_W as usize;
+                            let dst_row = row_px * 4;
+                            for px in 0..SCREEN_W as usize {
+                                let c_px = frame.rgba_at(row_px + px);
+                                if c_px[3] != 0 {
+                                    let c = bg_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255));
+                                    let d = dst_row + px * 4;
+                                    fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    for py in 112..SCREEN_H as usize {
+                        for px in 0..SCREEN_W as usize {
+                            let c_px = frame.rgba_at(py * SCREEN_W as usize + px);
+                            if c_px[3] == 0 {
+                                continue;
+                            }
+                            fb.set_pixel(
+                                px as u32,
+                                py as u32,
+                                bg_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
+                            );
+                        }
                     }
                 }
-            } else {
-                for py in 0..SCREEN_H as usize {
-                    for px in 0..SCREEN_W as usize {
-                        let i = (py * SCREEN_W as usize + px) * 4;
-                        if frame[i + 3] == 0 {
-                            continue;
+            }
+            #[cfg(not(target_os = "none"))]
+            {
+                let frame = firered_data::battle_bg::textbox_frame();
+                // (the box is BG0's graphic: the fade's BG half covers it)
+                if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+                    let stride = fb.width as usize * 4;
+                    for py in 112..SCREEN_H as usize {
+                        let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
+                        let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
+                        for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
+                            if src[3] == 0 {
+                                continue;
+                            }
+                            let c = bg_mix(Rgba::new(src[0], src[1], src[2], 255));
+                            dst.copy_from_slice(&[c.r, c.g, c.b, c.a]);
                         }
-                        fb.set_pixel(
-                            px as u32,
-                            py as u32,
-                            bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
-                        );
+                    }
+                } else {
+                    for py in 0..SCREEN_H as usize {
+                        for px in 0..SCREEN_W as usize {
+                            let i = (py * SCREEN_W as usize + px) * 4;
+                            if frame[i + 3] == 0 {
+                                continue;
+                            }
+                            fb.set_pixel(
+                                px as u32,
+                                py as u32,
+                                bg_mix(Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)),
+                            );
+                        }
                     }
                 }
             }
@@ -1955,8 +2329,8 @@ impl Battle {
         // and 193, the two rows' ink at y 124..133 and 141..149.
         let voice_action_underlay=pokedude_voice.is_some_and(|v|matches!(v.command,crate::teachy_battle::Command::ChooseMove|crate::teachy_battle::Command::OpenBag|crate::teachy_battle::Command::ChoosePokemon));
         if (((matches!(self.phase, BattlePhase::Menu) || self.single_party_leaving_action_menu() || self.escape_keeps_action_menu()) && pokedude_voice.is_none()) || voice_action_underlay) && self.move_selection_page.is_none() {
-            let faded = self.single_party_out_fade().is_some()
-                || self.pokedude.as_ref().is_some_and(|p|p.voice.is_some()||p.exit_normal.is_some()||p.exit_fast.is_some());
+            let faded = cfg!(not(target_os = "none")) && (self.single_party_out_fade().is_some()
+                || self.pokedude.as_ref().is_some_and(|p|p.voice.is_some()||p.exit_normal.is_some()||p.exit_fast.is_some()));
             let mut menu_layer=faded.then(||FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0)));
             {let fb=menu_layer.as_mut().unwrap_or(&mut *fb);
             // The Safari Zone's menu rides the ROM's *same* window — the
@@ -2028,10 +2402,24 @@ impl Battle {
         // is the top 112 pixels; the textbox below keeps what the box draw put
         // there (the empty box the script is still sitting on).
         if self.caught_backdrop || self.dex_info.as_ref().is_some_and(|i| i.rebuilt()) {
-            // The rebuilt background is the tileset's own first rows, not the
-            // terrain's: the ROM's frames carry the sky with its cloud band at
-            // the top and the sky repeated below it (the mounds are gone until
-            // the battle redraws its own bg).
+            #[cfg(target_os = "none")]
+            if let Some((_, w, h, packed)) = terrain.packed_image() {
+                let margin = w.saturating_sub(SCREEN_W as usize) / 2;
+                let vmargin = h.saturating_sub(SCREEN_H as usize) / 2;
+                let sky_row = 32usize;
+                for y in 0..112usize {
+                    for x in 0..SCREEN_W as usize {
+                        let src_y = if y < sky_row { y } else { sky_row + (y - sky_row) % 8 };
+                        let c_px = packed.rgba_at((vmargin + src_y) * w + margin + x);
+                        fb.set_pixel(
+                            x as u32,
+                            y as u32,
+                            bg_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
+                        );
+                    }
+                }
+            }
+            #[cfg(not(target_os = "none"))]
             if let Some(img) = terrain.image() {
                 let w = img.width as usize;
                 let margin = img.margin();
@@ -2057,7 +2445,22 @@ impl Battle {
             let mon_visible = self.dex_info.as_ref().and_then(|info| info.gate.as_ref())
                 .is_none_or(|gate| gate.mon_visible());
             if let Some(caught) = self.caught.as_ref().filter(|_| mon_visible) {
-                if let Some(front) = icons.front_for(&caught.species, caught.personality) {
+                let packed_caught = if cfg!(target_os = "none") && !caught.shiny {
+                    icons.front_packed(&caught.species, caught.personality)
+                } else {
+                    None
+                };
+                if let Some(pf) = packed_caught {
+                    pf.for_each_rgba(|idx, px| {
+                        if px[3] != 0 {
+                            fb.set_pixel(
+                                (88 + (idx % 64)) as u32,
+                                (32 + (idx / 64)) as u32,
+                                obj_mix(Rgba::new(px[0], px[1], px[2], 255)),
+                            );
+                        }
+                    });
+                } else if let Some(front) = icons.front_for(&caught.species, caught.personality) {
                     let shiny = if caught.shiny {firered_data::battle_bg::tint_shiny(&caught.species,&front)} else {None};
                     let front = shiny.as_deref().unwrap_or(&front);
                     // `CreateMonPicSprite_HandleDeoxys(…, 120, 64, …)`: the
@@ -2094,5 +2497,120 @@ impl Battle {
             let owner=self.pokedude.as_ref().expect("voice owner");
             for y in 112..160u32 {for x in 0..240u32 {if let Some(c)=layer.get_pixel(x,y).filter(|c|c.a!=0){fb.set_pixel(x,y,owner.mix_voice_window(c));}}}
         }
+    }
+
+    pub(crate) fn static_mode3_frame_key(&self) -> Option<u64> {
+        let tray_active = self.party_tray.as_ref().is_some_and(|t| !t.finished());
+        let foe_sendout_active = self.foe_sendout_t.is_some_and(|t| t < 60);
+        let sendout_limit = if matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial()
+        {
+            350
+        } else {
+            SEND_OUT_LEN
+        };
+        let sendout_active = self.sendout_t.is_some_and(|t| t < sendout_limit);
+        let phase_id: u64 = match self.phase {
+            BattlePhase::Menu => 1,
+            BattlePhase::MoveSelect => 2,
+            BattlePhase::Intro
+                if self.frame >= 120
+                    && !foe_sendout_active
+                    && self
+                        .party_tray
+                        .as_ref()
+                        .is_none_or(|t| t.finished() || (t.t >= 96 && t.hide_at == [None, None]))
+                    && self.box_entry.is_none_or(|t| t >= 23)
+                    && self.foe_box_entry.is_none_or(|t| t >= 23) =>
+            {
+                3
+            }
+            BattlePhase::Resolving { .. }
+                if !foe_sendout_active
+                    && !tray_active
+                    && self.exp_bar.is_none()
+                    && self.level_flash.is_none()
+                    && self.win_slide.is_none_or(|t| t >= 48)
+                    && self.box_entry.is_none_or(|t| t >= 23)
+                    && self.foe_box_entry.is_none_or(|t| t >= 23) =>
+            {
+                4
+            }
+            _ => return None,
+        };
+        if sendout_active
+            || self.native_sendout_rendering()
+            || self
+                .native_sendout
+                .as_ref()
+                .is_some_and(|n| n.stage != super::battle_bridge::Stage::Done && n.opening.is_some())
+            || self.single_party.is_some()
+            || self.single_party_out_fade().is_some()
+            || self.caught_naming_enter_fade.is_some()
+            || self.picture_animation().is_some()
+            || self.learn_page.is_some()
+            || self.move_anim.is_some()
+            || (phase_id <= 2 && tray_active)
+            || self.ball_anim.is_some()
+            || self.hp_anim.is_some()
+            || self.hp_native.is_some()
+            || self.pokedude.is_some()
+            || self.dex_info.is_some()
+            || self.move_selection_page.is_some()
+            || self.flute_script.is_some()
+            || self.single_faint.is_some()
+            || self.safari_selection.is_some()
+            || self.single_party_leaving_action_menu()
+            || self.escape_keeps_action_menu()
+            || self.debug_dash_offsets() != (0, 0)
+            || self.debug_hit_offsets() != (0, 0, 0, 0)
+            || self.debug_mon_sprite_offsets() != (0, 0, 0, 0)
+            || self.debug_mon_sprite_rotation() != (None, None)
+        {
+            return None;
+        }
+        let bob_mon = (self.bounce_off(true) + 4) as u8;
+        let bob_box = (self.bounce_off(false) + 4) as u8;
+        let revealed = self.typed_revealed().min(255) as u8;
+        let arrow_bits = if self.message_waits_for_a() {
+            (self.arrow_dy() + 4) as u8
+        } else {
+            0
+        };
+        let oak_hash = self.oak_page.as_ref().map_or(0u64, |p| {
+            ((u64::from(p.swapped()) + 1) << 16)
+                | (u64::from(p.keep() & 0xF) << 8)
+                | (p.revealed(self.per_char()).min(255) as u64)
+                ^ (p.lines[0].len() as u64).wrapping_mul(0x9E37_79B9)
+        });
+        let native_txt_epoch = self.native_text.as_ref().map_or(0, |t| t.visible_epoch());
+        let mut msg_hash = 0xcbf2_9ce4_8422_2325u64;
+        for line in &self.message {
+            for &b in line.as_bytes() {
+                msg_hash = (msg_hash ^ u64::from(b)).wrapping_mul(0x1000_0000_01b3);
+            }
+            msg_hash = (msg_hash ^ 0xFF).wrapping_mul(0x1000_0000_01b3);
+        }
+        let hp_hash = ((u64::from(self.player_hp_shown()) << 32)
+            | (u64::from(self.displayed_enemy().hp) << 16)
+            | (u64::from(self.player.level) << 8)
+            | u64::from(self.displayed_enemy().level))
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        Some(
+            (0xB100_0000_0000_0000
+                | (phase_id << 48)
+                | (((self.cursor as u64) & 0xF) << 40)
+                | (((self.move_cursor as u64) & 0xF) << 36)
+                | (u64::from(self.level_box.is_some()) << 32)
+                | (u64::from(arrow_bits) << 24)
+                | (u64::from(revealed) << 16)
+                | (u64::from(bob_mon) << 8)
+                | u64::from(bob_box))
+                ^ msg_hash.rotate_left(13)
+                ^ hp_hash
+                ^ oak_hash.rotate_left(29)
+                ^ native_txt_epoch.wrapping_mul(0x94d0_49bb_1331_11eb)
+                ^ ((self.script_pos as u64).wrapping_mul(0x517c_c1b7_2722_0a95)),
+        )
     }
 }

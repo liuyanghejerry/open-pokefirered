@@ -521,14 +521,11 @@ pub fn small_pokeball() -> &'static [u8] {
 /// shade; the empty part is palette offset 0x0D on top and 0x02 below. The
 /// returned tuple is (top, lower, empty top, empty lower).
 pub fn hp_bar_colours(hp: u16, max_hp: u16) -> ([u8; 3], [u8; 3], [u8; 3], [u8; 3]) {
-    let frac = if max_hp == 0 {
-        0.0
-    } else {
-        hp as f32 / max_hp as f32
-    };
-    let (lower, top) = if frac > 0.5 {
+    let hp32 = u32::from(hp);
+    let max32 = u32::from(max_hp);
+    let (lower, top) = if max32 > 0 && hp32 * 2 > max32 {
         (colour(57), colour(58)) // green
-    } else if frac > 0.2 {
+    } else if max32 > 0 && hp32 * 5 > max32 {
         (colour(73), colour(74)) // yellow
     } else {
         (colour(89), colour(90)) // red

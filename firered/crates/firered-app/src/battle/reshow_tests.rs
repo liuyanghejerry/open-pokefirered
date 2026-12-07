@@ -120,7 +120,7 @@ fn reshow_transformed_unown_uses_picture_personality_but_original_party_identity
     b.player.personality = 0;
     b.party[0].personality = 0;
     b.enemy.personality = 0;
-    b.enemy_transform_original = Some(b.enemy.clone());
+    b.enemy_transform_original = Some(Box::new(b.enemy.clone()));
     b.player.species = "UNOWN".into();
     b.enemy.species = "UNOWN".into();
     b.player_transformed = true;

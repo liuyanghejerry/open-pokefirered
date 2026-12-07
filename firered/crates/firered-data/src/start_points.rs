@@ -28,7 +28,11 @@ pub struct StartItem { pub item: String, pub quantity: u16 }
 #[derive(Deserialize)]
 struct File { profiles: BTreeMap<String, StartPoint> }
 pub fn get(profile: &str) -> Option<&'static StartPoint> {
+    let raw = include_str!("../../../assets/editor/start-points.json");
+    if !raw.contains("\"enabled\": true") && !raw.contains("\"enabled\":true") {
+        return None;
+    }
     static DATA: OnceLock<File> = OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(include_str!("../../../assets/editor/start-points.json"))
+    DATA.get_or_init(|| serde_json::from_str(raw)
         .expect("validated Studio start points")).profiles.get(profile).filter(|point| point.enabled)
 }

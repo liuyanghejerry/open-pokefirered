@@ -106,7 +106,7 @@ impl Battle {
             self.move_cursor = 0;
         } else {
             if self.enemy_transform_original.is_none() {
-                self.enemy_transform_original = Some(self.enemy.clone());
+                self.enemy_transform_original = Some(Box::new(self.enemy.clone()));
             }
             apply_transform(
                 dex,

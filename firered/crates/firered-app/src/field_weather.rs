@@ -247,28 +247,47 @@ impl GammaClock {
     pub(crate) fn index(self)->u8 {self.index}
 }
 
-fn tables() -> &'static [[[u8;32];19];2] {
-    static TABLE:std::sync::OnceLock<[[[u8;32];19];2]>=std::sync::OnceLock::new();
-    TABLE.get_or_init(|| {
-        let mut result=[[[0;32];19];2];
-        for alternate in 0..2 {for value in 0..32 {
-            let mut current=(value as u16)<<8;
-            let decrement=if alternate==0 {current/16} else {0};
-            for row in 0..3 {
-                current-=decrement;result[alternate][row][value]=(current>>8) as u8;
+const fn build_gamma_tables() -> [[[u8; 32]; 19]; 2] {
+    let mut result = [[[0u8; 32]; 19]; 2];
+    let mut alternate = 0usize;
+    while alternate < 2 {
+        let mut value = 0usize;
+        while value < 32 {
+            let mut current = (value as u16) << 8;
+            let decrement = if alternate == 0 { current / 16 } else { 0 };
+            let mut row = 0usize;
+            while row < 3 {
+                current -= decrement;
+                result[alternate][row][value] = (current >> 8) as u8;
+                row += 1;
             }
-            let base=current;let increment=(0x1f00-current)>>4;
-            for row in 3..19 {
-                current+=increment;
-                if value<12 {
-                    let delta=current-base;
-                    if delta>0 {current-=delta>>1;}
+            let base = current;
+            let increment = (0x1f00 - current) >> 4;
+            row = 3;
+            while row < 19 {
+                current += increment;
+                if value < 12 {
+                    let delta = current - base;
+                    if delta > 0 {
+                        current -= delta >> 1;
+                    }
                 }
-                result[alternate][row][value]=((current>>8) as u8).min(31);
+                let shifted = (current >> 8) as u8;
+                result[alternate][row][value] = if shifted > 31 { 31 } else { shifted };
+                row += 1;
             }
-        }}
-        result
-    })
+            value += 1;
+        }
+        alternate += 1;
+    }
+    result
+}
+
+static GAMMA_TABLES: [[[u8; 32]; 19]; 2] = build_gamma_tables();
+
+#[inline]
+fn tables() -> &'static [[[u8;32];19];2] {
+    &GAMMA_TABLES
 }
 
 pub(crate) fn colour(c:Rgba,ty:GammaType,index:u8) -> Rgba {

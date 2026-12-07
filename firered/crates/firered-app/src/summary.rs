@@ -1447,6 +1447,55 @@ impl GenericPageView {
         fade: Option<&crate::fade::PaletteFade>,
         force_objects: bool,
     ) {
+        #[cfg(target_os = "none")]
+        {
+            let _ = force_objects;
+            let text = &self.graphics.data;
+            let name = self.graphics.name.as_str();
+            fb.clear(Rgba::new(255, 0, 255, 255));
+            let shiny = text.shiny && !text.is_egg;
+            blit_map_palette(fb, sm::moves_backdrop_map(false), shiny);
+            let page = if self.sliding && !self.back { self.to } else { self.from };
+            draw_background_palette(fb, page, shiny);
+            draw_page_name(fb, self.header_page);
+            draw_page_tabs(fb, self.progress_page, text.is_egg);
+            draw_controls(fb, self.controls_page, text.is_egg, text.in_battle);
+            draw_lvl_nick_named(fb, text, name, true);
+            if self.body_visible {
+                match self.to {
+                    Page::Skills => {
+                        draw_skills_values(fb, text);
+                        draw_skills_exp_labels(fb);
+                        draw_ability_line(fb, text);
+                        draw_skills_hp_bar(fb, text);
+                        draw_skills_exp_bar(fb, text);
+                    }
+                    _ => draw_values_with_override(fb, text, name, self.to, memo_override),
+                }
+            }
+            draw_mon_pic_with_icons(icons, fb, species, personality, text.shiny, portrait_pose);
+            draw_ball_mark(fb, text);
+            draw_shiny_star(fb, text, Page::Info);
+            self.indicators.draw(fb, true);
+            if let Some(fade) = fade {
+                let coeff = fade.bg_coeff();
+                if coeff != 0 {
+                    for pixel in fb.data.chunks_exact_mut(4) {
+                        let color = crate::fade::blend_rgb(
+                            Rgba::new(pixel[0], pixel[1], pixel[2], pixel[3]),
+                            fade.color(),
+                            coeff,
+                        );
+                        pixel[0] = color.r;
+                        pixel[1] = color.g;
+                        pixel[2] = color.b;
+                    }
+                }
+            }
+            return;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
         let text = &self.graphics.data;
         let name = self.graphics.name.as_str();
         let need_objects = fade.is_some() || force_objects;
@@ -1595,6 +1644,7 @@ impl GenericPageView {
                 }
             }
         });
+        }
     }
 
     pub(crate) fn draw_live_with_icons(
@@ -1872,7 +1922,7 @@ pub fn draw_palette_faded(fb:&mut FrameBuffer,species:&str,personality:u32,text:
 }
 pub fn draw_palette_faded_with_icons(icons:&firered_data::IconDb,fb:&mut FrameBuffer,species:&str,personality:u32,text:&PageText,page:Page,fade:&crate::fade::PaletteFade) {
     draw_with_icons(icons,fb,species,personality,text,page);
-    if fade.bg_coeff()==fade.obj_coeff() {
+    if cfg!(target_os = "none") || fade.bg_coeff()==fade.obj_coeff() {
         if fade.bg_coeff()!=0 {
             for pixel in fb.data.chunks_exact_mut(4) {
                 let color=crate::fade::blend_rgb(Rgba::new(pixel[0],pixel[1],pixel[2],pixel[3]),fade.color(),fade.bg_coeff());

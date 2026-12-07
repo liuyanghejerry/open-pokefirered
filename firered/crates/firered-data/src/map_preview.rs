@@ -1,28 +1,26 @@
 //! Original map-preview headers and graphics pointers, verified against retail
 //! BPRE. Rendering/preview tasks belong to the app; these are native records.
-use serde::Deserialize;
-use std::sync::OnceLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreviewType { Cave, Forest, Any }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy)]
 pub struct MapPreviewScreen {
-    pub map_section: String,
+    pub map_section: &'static str,
     pub section_id: u8,
-    #[serde(rename="type")]
     pub kind: u8,
-    pub flag: String,
+    pub flag: &'static str,
     pub flag_id: u16,
     pub tiles: u32,
     pub tilemap: u32,
     pub palette: u32,
 }
 
+include!(concat!(env!("OUT_DIR"), "/static_map_previews.rs"));
+
+#[inline]
 pub fn screens() -> &'static [MapPreviewScreen] {
-    static SCREENS: OnceLock<Vec<MapPreviewScreen>> = OnceLock::new();
-    SCREENS.get_or_init(|| serde_json::from_str(include_str!(
-        "../../../assets/map_previews.json")).expect("retail map-preview records"))
+    STATIC_MAP_PREVIEWS
 }
 
 pub fn screen_for_map(map: &str) -> Option<&'static MapPreviewScreen> {
@@ -116,7 +114,7 @@ impl MapPreviewScreen {
                 palette: include_bytes!(concat!("../../../assets/map-previews/", $name, ".gbapal")),
             } };
         }
-        match self.map_section.as_str() {
+        match self.map_section {
             "MAPSEC_VIRIDIAN_FOREST" => bg!("MAPSEC_VIRIDIAN_FOREST"),
             "MAPSEC_MT_MOON" => bg!("MAPSEC_MT_MOON"),
             "MAPSEC_DIGLETTS_CAVE" => bg!("MAPSEC_DIGLETTS_CAVE"),

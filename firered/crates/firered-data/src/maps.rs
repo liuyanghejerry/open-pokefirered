@@ -23,13 +23,22 @@ use std::collections::HashMap;
 use dotzuki_engine::render::Rgba;
 
 use crate::maps_gen::{MapFiles, MAP_ASSETS};
+#[cfg(feature = "johto")]
 use crate::johto_maps_gen::JOHTO_MAP_ASSETS;
 
+include!(concat!(env!("OUT_DIR"), "/static_map_headers.rs"));
+
+#[cfg(feature = "johto")]
 fn all_map_files() -> impl Iterator<Item = &'static MapFiles> {
     MAP_ASSETS.iter().chain(JOHTO_MAP_ASSETS.iter())
 }
 
-#[cfg(test)]
+#[cfg(not(feature = "johto"))]
+fn all_map_files() -> impl Iterator<Item = &'static MapFiles> {
+    MAP_ASSETS.iter()
+}
+
+#[cfg(all(test, feature = "johto"))]
 #[path = "johto_map_tests.rs"]
 mod johto_tests;
 
@@ -125,6 +134,12 @@ enum MapTiles {
         base: &'static [[u8; 64]],
         overrides: std::collections::BTreeMap<u16, [u8; 64]>,
     },
+    StaticSplit {
+        primary: &'static [[u8; 64]],
+        secondary: &'static [[u8; 64]],
+        static_overrides: Vec<(u16, &'static [u8; 64])>,
+        owned_overrides: Option<Box<std::collections::BTreeMap<u16, [u8; 64]>>>,
+    },
     Owned(std::sync::Arc<Vec<[u8; 64]>>),
 }
 
@@ -138,6 +153,22 @@ impl MapTiles {
         }
     }
 
+    fn from_map_files(f: &MapFiles) -> Self {
+        #[cfg(target_os = "none")]
+        if let Some((pri, sec)) = crate::maps_gen::gba_split_tiles_for(f.name) {
+            let (p_chunks, p_rem) = pri.as_chunks::<64>();
+            let (s_chunks, s_rem) = sec.as_chunks::<64>();
+            debug_assert!(p_rem.is_empty() && s_rem.is_empty());
+            return Self::StaticSplit {
+                primary: p_chunks,
+                secondary: s_chunks,
+                static_overrides: Vec::new(),
+                owned_overrides: None,
+            };
+        }
+        Self::from_static(f.tiles)
+    }
+
     fn from_owned(tiles: Vec<[u8; 64]>) -> Self {
         Self::Owned(std::sync::Arc::new(tiles))
     }
@@ -146,6 +177,7 @@ impl MapTiles {
     fn len(&self) -> usize {
         match self {
             Self::Static { base, .. } => base.len(),
+            Self::StaticSplit { primary, secondary, .. } => primary.len() + secondary.len(),
             Self::Owned(v) => v.len(),
         }
     }
@@ -162,6 +194,30 @@ impl MapTiles {
                     }
                 }
                 base.get(idx)
+            }
+            Self::StaticSplit {
+                primary,
+                secondary,
+                static_overrides,
+                owned_overrides,
+            } => {
+                if let Ok(k) = u16::try_from(idx) {
+                    if let Some(owned) = owned_overrides.as_deref() {
+                        if let Some(t) = owned.get(&k) {
+                            return Some(t);
+                        }
+                    }
+                    if !static_overrides.is_empty() {
+                        if let Ok(pos) = static_overrides.binary_search_by_key(&k, |&(tk, _)| tk) {
+                            return Some(static_overrides[pos].1);
+                        }
+                    }
+                }
+                if idx < primary.len() {
+                    primary.get(idx)
+                } else {
+                    secondary.get(idx - primary.len())
+                }
             }
             Self::Owned(v) => v.get(idx),
         }
@@ -180,12 +236,75 @@ impl MapTiles {
                     }
                 }
             }
+            Self::StaticSplit {
+                primary,
+                secondary,
+                static_overrides,
+                owned_overrides,
+            } => {
+                let base_tile = if idx < primary.len() {
+                    primary.get(idx)
+                } else {
+                    secondary.get(idx - primary.len())
+                };
+                if let Some(orig) = base_tile {
+                    if let Ok(k) = u16::try_from(idx) {
+                        if let Ok(pos) = static_overrides.binary_search_by_key(&k, |&(tk, _)| tk) {
+                            static_overrides.remove(pos);
+                        }
+                        if orig == pixels {
+                            if let Some(owned) = owned_overrides.as_mut() {
+                                owned.remove(&k);
+                            }
+                        } else {
+                            owned_overrides
+                                .get_or_insert_with(|| Box::new(std::collections::BTreeMap::new()))
+                                .insert(k, *pixels);
+                        }
+                    }
+                }
+            }
             Self::Owned(v) => {
                 if idx < v.len() {
                     std::sync::Arc::make_mut(v)[idx] = *pixels;
                 }
             }
         }
+    }
+
+    fn set_static(&mut self, idx: usize, pixels: &'static [u8; 64]) {
+        if let Self::StaticSplit {
+            primary,
+            secondary,
+            static_overrides,
+            owned_overrides,
+        } = self
+        {
+            let base_tile = if idx < primary.len() {
+                primary.get(idx)
+            } else {
+                secondary.get(idx - primary.len())
+            };
+            if let Some(orig) = base_tile {
+                if let Ok(k) = u16::try_from(idx) {
+                    if let Some(owned) = owned_overrides.as_mut() {
+                        owned.remove(&k);
+                    }
+                    if orig == pixels {
+                        if let Ok(pos) = static_overrides.binary_search_by_key(&k, |&(tk, _)| tk) {
+                            static_overrides.remove(pos);
+                        }
+                    } else {
+                        match static_overrides.binary_search_by_key(&k, |&(tk, _)| tk) {
+                            Ok(pos) => static_overrides[pos].1 = pixels,
+                            Err(pos) => static_overrides.insert(pos, (k, pixels)),
+                        }
+                    }
+                }
+            }
+            return;
+        }
+        self.set(idx, pixels);
     }
 
     fn make_owned_mut(&mut self) -> &mut Vec<[u8; 64]> {
@@ -197,10 +316,33 @@ impl MapTiles {
                 }
             }
             *self = Self::Owned(std::sync::Arc::new(vec));
+        } else if let Self::StaticSplit {
+            primary,
+            secondary,
+            static_overrides,
+            owned_overrides,
+        } = self
+        {
+            let mut vec = Vec::with_capacity(primary.len() + secondary.len());
+            vec.extend_from_slice(primary);
+            vec.extend_from_slice(secondary);
+            for &(k, val) in static_overrides.iter() {
+                if let Some(slot) = vec.get_mut(usize::from(k)) {
+                    *slot = *val;
+                }
+            }
+            if let Some(owned) = owned_overrides.as_deref() {
+                for (&k, &val) in owned.iter() {
+                    if let Some(slot) = vec.get_mut(usize::from(k)) {
+                        *slot = val;
+                    }
+                }
+            }
+            *self = Self::Owned(std::sync::Arc::new(vec));
         }
         match self {
             Self::Owned(v) => std::sync::Arc::make_mut(v),
-            Self::Static { .. } => unreachable!(),
+            Self::Static { .. } | Self::StaticSplit { .. } => unreachable!(),
         }
     }
 
@@ -246,6 +388,54 @@ fn intern_tileset_key(raw: &'static str) -> &'static str {
     lowered
 }
 
+#[derive(Clone)]
+enum MetatileBank {
+    Static(&'static [Metatile]),
+    Owned(std::sync::Arc<Vec<Metatile>>),
+}
+
+impl MetatileBank {
+    fn from_owned(vec: Vec<Metatile>) -> Self {
+        Self::Owned(std::sync::Arc::new(vec))
+    }
+
+    fn make_mut(&mut self) -> &mut Vec<Metatile> {
+        if let Self::Static(slice) = *self {
+            *self = Self::Owned(std::sync::Arc::new(slice.to_vec()));
+        }
+        match self {
+            Self::Owned(arc) => std::sync::Arc::make_mut(arc),
+            Self::Static(_) => unreachable!(),
+        }
+    }
+}
+
+impl core::ops::Deref for MetatileBank {
+    type Target = [Metatile];
+    #[inline]
+    fn deref(&self) -> &[Metatile] {
+        match self {
+            Self::Static(s) => s,
+            Self::Owned(v) => v.as_slice(),
+        }
+    }
+}
+
+#[inline]
+fn static_metatiles_for(f: &MapFiles) -> (MetatileBank, MetatileBank) {
+    if let Ok(pos) = STATIC_MAP_METATILE_BINDINGS.binary_search_by_key(&f.name, |&(k, _, _)| k) {
+        let (_, pidx, sidx) = STATIC_MAP_METATILE_BINDINGS[pos];
+        return (
+            MetatileBank::Static(STATIC_METATILE_SETS[usize::from(pidx)]),
+            MetatileBank::Static(STATIC_METATILE_SETS[usize::from(sidx)]),
+        );
+    }
+    (
+        MetatileBank::from_owned(parse_metatiles(f.metatiles_primary, f.attributes_primary)),
+        MetatileBank::from_owned(parse_metatiles(f.metatiles_secondary, f.attributes_secondary)),
+    )
+}
+
 /// The full decoded map + tilesets for one location.
 #[derive(Clone)]
 pub struct GameMap {
@@ -262,8 +452,8 @@ pub struct GameMap {
     tiles: MapTiles,
     /// 13 BG palette banks of 16 colors; color 0 is transparent.
     palettes: Box<[[Rgba; 16]; NUM_PALETTES]>,
-    primary_metatiles: std::sync::Arc<Vec<Metatile>>,
-    secondary_metatiles: std::sync::Arc<Vec<Metatile>>,
+    primary_metatiles: MetatileBank,
+    secondary_metatiles: MetatileBank,
     /// `width * height` raw map-grid blocks.
     map: Vec<u16>,
     /// `(x, y, original)` pairs for runtime setmetatile overrides (restored
@@ -330,10 +520,14 @@ pub struct MapCallbackCondition {pub var:String,pub value:MapCallbackValue,pub s
 #[serde(untagged)]
 pub enum MapCallbackValue { Number(u16), Variable(String) }
 fn saved_callbacks(name:&str)->Option<&'static HashMap<String,Option<MapCallback>>> {
+    let raw = include_str!("../../../assets/editor/map-settings.json");
+    if raw.trim() == r#"{"version":1,"maps":{}}"# {
+        return None;
+    }
     #[derive(serde::Deserialize)] struct MapSettings {#[serde(default)] callbacks:HashMap<String,Option<MapCallback>>}
     #[derive(serde::Deserialize)] struct Settings {maps:HashMap<String,MapSettings>}
     static SETTINGS:std::sync::OnceLock<Settings>=std::sync::OnceLock::new();
-    SETTINGS.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio callbacks")).maps.get(name).map(|s|&s.callbacks)
+    SETTINGS.get_or_init(||serde_json::from_str(raw).expect("Studio callbacks")).maps.get(name).map(|s|&s.callbacks)
 }
 
 #[derive(Clone,serde::Deserialize)]
@@ -342,9 +536,13 @@ pub struct EscapeTarget {pub map:String,pub x:i32,pub y:i32}
 #[derive(serde::Deserialize)]
 struct EscapeSettings {#[serde(default)] allow_escaping:Option<bool>,#[serde(default)] escape_target:Option<EscapeTarget>}
 fn escape_settings(name:&str)->Option<&'static EscapeSettings> {
+    let raw = include_str!("../../../assets/editor/map-settings.json");
+    if raw.trim() == r#"{"version":1,"maps":{}}"# {
+        return None;
+    }
     #[derive(serde::Deserialize)] struct Settings {maps:HashMap<String,EscapeSettings>}
     static SETTINGS:std::sync::OnceLock<Settings>=std::sync::OnceLock::new();
-    SETTINGS.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio escape settings")).maps.get(name)
+    SETTINGS.get_or_init(||serde_json::from_str(raw).expect("Studio escape settings")).maps.get(name)
 }
 
 // Saved Studio layouts are authoring source, independent of generated assets.
@@ -415,39 +613,80 @@ struct StudioLayout {
 struct StudioSourceCell{x:usize,y:usize,block:u16}
 #[derive(serde::Deserialize)]
 struct StudioBorder { width: usize, height: usize, blocks: Vec<u16> }
+#[cfg(not(target_os = "none"))]
 fn studio_layouts() -> &'static std::collections::HashMap<String, StudioLayout> {
     static CACHE: std::sync::OnceLock<std::collections::HashMap<String, StudioLayout>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
+        let raw = include_str!("../../../assets/editor/map-layouts.json");
+        if raw.trim() == r#"{"version":1,"maps":{}}"# {
+            return std::collections::HashMap::new();
+        }
         #[derive(serde::Deserialize)]
         struct Document { maps: std::collections::HashMap<String, StudioLayout> }
-        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+        serde_json::from_str::<Document>(raw)
             .expect("Studio map layouts parse").maps
     })
 }
+#[cfg(target_os = "none")]
+fn studio_layouts() -> &'static std::collections::HashMap<String, StudioLayout> {
+    static EMPTY: std::sync::OnceLock<std::collections::HashMap<String, StudioLayout>> = std::sync::OnceLock::new();
+    EMPTY.get_or_init(std::collections::HashMap::new)
+}
 
 /// Flattened map identities retained for old saves and explicit legacy references.
+#[cfg(not(target_os = "none"))]
 pub fn map_aliases() -> &'static HashMap<String, String> {
     static CACHE: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
+        let raw = include_str!("../../../assets/editor/map-layouts.json");
+        if raw.trim() == r#"{"version":1,"maps":{}}"# {
+            return HashMap::new();
+        }
         #[derive(serde::Deserialize)]
         struct Document { #[serde(default)] aliases: HashMap<String, String> }
-        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+        serde_json::from_str::<Document>(raw)
             .expect("Studio map aliases parse").aliases
     })
 }
+#[cfg(target_os = "none")]
+pub fn map_aliases() -> &'static HashMap<String, String> {
+    static EMPTY: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
+    EMPTY.get_or_init(HashMap::new)
+}
 #[derive(Clone, serde::Deserialize)]
 pub struct RetiredMap { pub map: String, pub x: i32, pub y: i32 }
+#[cfg(not(target_os = "none"))]
 pub fn retired_maps() -> &'static HashMap<String, RetiredMap> {
     static CACHE: std::sync::OnceLock<HashMap<String, RetiredMap>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
+        let raw = include_str!("../../../assets/editor/map-layouts.json");
+        if raw.trim() == r#"{"version":1,"maps":{}}"# {
+            return HashMap::new();
+        }
         #[derive(serde::Deserialize)]
         struct Document { #[serde(default)] retired: HashMap<String, RetiredMap> }
-        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-layouts.json"))
+        serde_json::from_str::<Document>(raw)
             .expect("Studio retired maps parse").retired
     })
 }
+#[cfg(target_os = "none")]
+pub fn retired_maps() -> &'static HashMap<String, RetiredMap> {
+    static EMPTY: std::sync::OnceLock<HashMap<String, RetiredMap>> = std::sync::OnceLock::new();
+    EMPTY.get_or_init(HashMap::new)
+}
 pub fn canonical_map_name(name: &str) -> &str {
-    map_aliases().get(name).map(String::as_str).unwrap_or(name)
+    #[cfg(target_os = "none")]
+    {
+        return name;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        let raw = include_str!("../../../assets/editor/map-layouts.json");
+        if raw.trim() == r#"{"version":1,"maps":{}}"# {
+            return name;
+        }
+        map_aliases().get(name).map(String::as_str).unwrap_or(name)
+    }
 }
 #[derive(serde::Deserialize)]
 struct StudioMapSettings {
@@ -457,14 +696,24 @@ struct StudioMapSettings {
     allow_running: bool,
     allow_cycling: bool,
 }
+#[cfg(not(target_os = "none"))]
 fn studio_map_settings() -> &'static std::collections::HashMap<String, StudioMapSettings> {
     static CACHE: std::sync::OnceLock<std::collections::HashMap<String, StudioMapSettings>> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| {
+        let raw = include_str!("../../../assets/editor/map-settings.json");
+        if raw.trim() == r#"{"version":1,"maps":{}}"# {
+            return std::collections::HashMap::new();
+        }
         #[derive(serde::Deserialize)]
         struct Document { maps: std::collections::HashMap<String, StudioMapSettings> }
-        serde_json::from_str::<Document>(include_str!("../../../assets/editor/map-settings.json"))
+        serde_json::from_str::<Document>(raw)
             .expect("Studio map settings parse").maps
     })
+}
+#[cfg(target_os = "none")]
+fn studio_map_settings() -> &'static std::collections::HashMap<String, StudioMapSettings> {
+    static EMPTY: std::sync::OnceLock<std::collections::HashMap<String, StudioMapSettings>> = std::sync::OnceLock::new();
+    EMPTY.get_or_init(std::collections::HashMap::new)
 }
 
 // ── parsing helpers ──────────────────────────────────────────────────────────
@@ -526,6 +775,32 @@ fn parse_metatiles(mt_raw: &[u8], attr_raw: &[u8]) -> Vec<Metatile> {
 // ── public API ────────────────────────────────────────────────────────────────
 
 impl GameMap {
+    /// Drop owned grid/tile override heap allocations before replacing an active map
+    /// so bare-metal EWRAM bump arenas coalesce cleanly without leaving map holes.
+    pub fn release_heap_buffers(&mut self) {
+        self.map = Vec::new();
+        self.block_undo = Vec::new();
+        self.saved_padding = Vec::new();
+        self.border = Vec::new();
+        if let MapTiles::StaticSplit {
+            static_overrides,
+            owned_overrides,
+            ..
+        } = &mut self.tiles
+        {
+            *static_overrides = Vec::new();
+            *owned_overrides = None;
+        }
+    }
+
+    pub fn is_heap_released(&self) -> bool {
+        self.map.is_empty() && self.width > 0
+    }
+
+    pub fn can_suspend_during_battle(&self) -> bool {
+        !self.map.is_empty() && self.block_undo.is_empty() && self.saved_padding.is_empty()
+    }
+
     pub fn with_preview_layout(&self,layout:&PreviewLayout)->Result<Self,String>{
         if !(1..=255).contains(&layout.width)||!(1..=255).contains(&layout.height)||layout.width*layout.height>16384||layout.blocks.len()!=layout.width*layout.height{return Err("地图草稿尺寸或图块数量无效".into());}
         let mut map=self.clone();
@@ -551,8 +826,8 @@ impl GameMap {
                 }
             }
             map.tiles=MapTiles::from_owned(parse_tiles(&assets.tiles));map.palettes=parse_palettes(&assets.palettes);
-            map.primary_metatiles=std::sync::Arc::new(parse_metatiles(&assets.metatiles_primary,&assets.attributes_primary));
-            map.secondary_metatiles=std::sync::Arc::new(parse_metatiles(&assets.metatiles_secondary,&assets.attributes_secondary));
+            map.primary_metatiles=MetatileBank::from_owned(parse_metatiles(&assets.metatiles_primary,&assets.attributes_primary));
+            map.secondary_metatiles=MetatileBank::from_owned(parse_metatiles(&assets.metatiles_secondary,&assets.attributes_secondary));
             if layout.cave {map.primary_tileset="gTileset_General";map.secondary_tileset="gTileset_StudioCave";}
         } else if layout.cave {return Err("洞穴草稿缺少完整素材".into());}
         if layout.blocks.iter().chain(layout.border_fill.iter()).any(|block|map.metatile(Self::block_metatile_id(*block)).is_none()){return Err("地图草稿引用不存在的元瓦片".into());}
@@ -569,10 +844,11 @@ impl GameMap {
         assert_eq!(layout.blocks.len(), layout.width * layout.height);
         if let Some(source) = &layout.tileset_map {
             let f = all_map_files().find(|f| f.name == source).expect("Studio tileset source must exist");
-            self.tiles = MapTiles::from_static(f.tiles);
+            self.tiles = MapTiles::from_map_files(f);
             self.palettes = parse_palettes(f.palettes);
-            self.primary_metatiles = std::sync::Arc::new(parse_metatiles(f.metatiles_primary, f.attributes_primary));
-            self.secondary_metatiles = std::sync::Arc::new(parse_metatiles(f.metatiles_secondary, f.attributes_secondary));
+            let (pm, sm) = static_metatiles_for(f);
+            self.primary_metatiles = pm;
+            self.secondary_metatiles = sm;
             self.native_secondary_count = self.secondary_metatiles.len();
             self.primary_tileset = f.primary_tileset;
             self.secondary_tileset = f.secondary_tileset;
@@ -591,8 +867,8 @@ impl GameMap {
             for (bank, colors) in base.palettes.iter().enumerate() {
                 for (i, c) in colors.iter().enumerate() { self.palettes[bank][i]=Rgba::new(c[0],c[1],c[2],c[3]); }
             }
-            self.primary_metatiles = std::sync::Arc::new(base.primary.iter().map(StudioMetatile::decode).collect());
-            self.secondary_metatiles = std::sync::Arc::new(base.secondary.iter().map(StudioMetatile::decode).collect());
+            self.primary_metatiles = MetatileBank::from_owned(base.primary.iter().map(StudioMetatile::decode).collect());
+            self.secondary_metatiles = MetatileBank::from_owned(base.secondary.iter().map(StudioMetatile::decode).collect());
             self.native_secondary_count = self.secondary_metatiles.len();
             if let Some(name)=&base.native_map {
                 let f=all_map_files().find(|f|f.name==name).expect("Studio native base source must exist");
@@ -609,8 +885,8 @@ impl GameMap {
         if let Some(assets) = &layout.cave_assets {
             self.tiles = MapTiles::from_owned(parse_tiles(&assets["tiles.bin"]));
             self.palettes = parse_palettes(&assets["palettes.bin"]);
-            self.primary_metatiles = std::sync::Arc::new(parse_metatiles(&assets["metatiles_primary.bin"], &assets["attributes_primary.bin"]));
-            self.secondary_metatiles = std::sync::Arc::new(parse_metatiles(&assets["metatiles_secondary.bin"], &assets["attributes_secondary.bin"]));
+            self.primary_metatiles = MetatileBank::from_owned(parse_metatiles(&assets["metatiles_primary.bin"], &assets["attributes_primary.bin"]));
+            self.secondary_metatiles = MetatileBank::from_owned(parse_metatiles(&assets["metatiles_secondary.bin"], &assets["attributes_secondary.bin"]));
             self.primary_tileset = "gTileset_General";
             self.secondary_tileset = "gTileset_StudioCave";
             self.native_secondary_count = self.secondary_metatiles.len();
@@ -658,7 +934,7 @@ impl GameMap {
         }
         }
         if !layout.metatiles.is_empty() {
-            let sec = std::sync::Arc::make_mut(&mut self.secondary_metatiles);
+            let sec = self.secondary_metatiles.make_mut();
             for tile in &layout.metatiles {
                 sec.push(tile.decode());
             }
@@ -728,7 +1004,14 @@ impl GameMap {
         if let Some(d)=authored.iter().find(|d|d.metatile_id==metatile_id) {return Some(d.sheet());}
         if metatile_id>=640 && (metatile_id as usize>=640+self.native_secondary_count || self.secondary_tileset=="gTileset_JohtoRooms"){return None;}
         if self.secondary_tileset == "gTileset_Johto" {
-            crate::johto_doors_gen::JOHTO_DOOR_ANIMS.iter().find(|d|d.metatile_id==metatile_id)
+            #[cfg(feature = "johto")]
+            {
+                crate::johto_doors_gen::JOHTO_DOOR_ANIMS.iter().find(|d|d.metatile_id==metatile_id)
+            }
+            #[cfg(not(feature = "johto"))]
+            {
+                None
+            }
         } else {door_anim(metatile_id)}
     }
 
@@ -792,18 +1075,26 @@ impl GameMap {
 
     /// Player-facing label; map identities, connections and saves keep their IDs.
     pub fn display_name(name: &str) -> Option<&'static str> {
+        let raw = include_str!("../../../assets/editor/map-settings.json");
+        if raw.trim() == "{\"version\":1,\"maps\":{}}" {
+            return None;
+        }
         static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-        let settings = SETTINGS.get_or_init(|| serde_json::from_str(
-            include_str!("../../../assets/editor/map-settings.json")).expect("Studio map labels"));
+        let settings = SETTINGS.get_or_init(|| serde_json::from_str(raw).expect("Studio map labels"));
         settings["maps"][canonical_map_name(name)]["display_name"].as_str().filter(|s| !s.is_empty())
     }
 
     /// Battle weather is explicit; visual weather alone does not change mechanics.
     pub fn battle_weather(name: &str, field_weather: u8) -> u8 {
-        static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-        let settings = SETTINGS.get_or_init(|| serde_json::from_str(
-            include_str!("../../../assets/editor/map-settings.json")).expect("Studio battle weather"));
-        match settings["maps"][name]["battle_weather"].as_str() {
+        let raw = include_str!("../../../assets/editor/map-settings.json");
+        let studio_bw = if raw.trim() == "{\"version\":1,\"maps\":{}}" {
+            None
+        } else {
+            static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+            let settings = SETTINGS.get_or_init(|| serde_json::from_str(raw).expect("Studio battle weather"));
+            settings["maps"][name]["battle_weather"].as_str()
+        };
+        match studio_bw {
             Some("rain") => 1, Some("sun") => 2,
             Some("sandstorm") => 3, Some("hail") => 4,
             Some("field") => match field_weather {
@@ -822,10 +1113,15 @@ impl GameMap {
     /// Studio weather overrides are independent of geometry and original templates.
     /// Native extracted headers currently omit weather; their default remains none.
     pub fn weather(name: &str) -> u8 {
-        static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
-        let settings = SETTINGS.get_or_init(|| serde_json::from_str(
-            include_str!("../../../assets/editor/map-settings.json")).expect("Studio map weather"));
-        match settings["maps"][name]["weather"].as_str().unwrap_or_else(|| Self::native_weather(name)) {
+        let raw = include_str!("../../../assets/editor/map-settings.json");
+        let w = if raw.trim() == "{\"version\":1,\"maps\":{}}" {
+            Self::native_weather(name)
+        } else {
+            static SETTINGS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+            let settings = SETTINGS.get_or_init(|| serde_json::from_str(raw).expect("Studio map weather"));
+            settings["maps"][name]["weather"].as_str().unwrap_or_else(|| Self::native_weather(name))
+        };
+        match w {
             "WEATHER_CLOUDS" => 1, "WEATHER_SUNNY" => 2, "WEATHER_RAIN" => 3,
             "WEATHER_SNOW" => 4, "WEATHER_RAIN_THUNDERSTORM" => 5,
             "WEATHER_FOG_HORIZONTAL" => 6, "WEATHER_VOLCANIC_ASH" => 7,
@@ -855,6 +1151,11 @@ impl GameMap {
     fn map_header(
         name: &str,
     ) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>, Option<bool>, i8, &'static str) {
+        let raw = include_str!("../../../assets/editor/map-settings.json");
+        let base = Self::native_map_header(name);
+        if raw.trim() == "{\"version\":1,\"maps\":{}}" {
+            return base;
+        }
         #[derive(serde::Deserialize)]
         struct Setting {
             music: Option<String>, map_type: Option<String>, battle_scene: Option<String>,
@@ -863,8 +1164,7 @@ impl GameMap {
         #[derive(serde::Deserialize)]
         struct Settings { maps: std::collections::HashMap<String, Setting> }
         static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
-        let settings = SETTINGS.get_or_init(|| serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio map settings"));
-        let base = Self::native_map_header(name);
+        let settings = SETTINGS.get_or_init(|| serde_json::from_str(raw).expect("Studio map settings"));
         match settings.maps.get(name) {
             Some(s) => (s.map_type.as_deref().unwrap_or(base.0), s.battle_scene.as_deref().unwrap_or(base.1),
                 s.music.as_deref().unwrap_or(base.2), s.allow_running.or(base.3), s.allow_cycling.or(base.4), base.5, base.6, base.7),
@@ -876,6 +1176,7 @@ impl GameMap {
         if let Some(template) = studio_layouts().get(name).and_then(|l| l.template_map.as_deref()) {
             return Self::native_map_header(template);
         }
+        #[cfg(feature = "johto")]
         if let Some(f) = JOHTO_MAP_ASSETS.iter().find(|f| f.name == name) {
             return (
                 if f.show_map_name && name.starts_with("Johto_Route") { "MAP_TYPE_ROUTE" }
@@ -883,94 +1184,37 @@ impl GameMap {
                 "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE", Some(f.show_map_name), Some(false), Some(false), 0, "WEATHER_NONE",
             );
         }
-        #[derive(serde::Deserialize)]
-        struct IdxMap {
-            name: String,
-            #[serde(rename = "map_type")]
-            ty: String,
-            battle_scene: Option<String>,
-            music: Option<String>,
-            allow_running: Option<bool>,
-            allow_cycling: Option<bool>,
-            allow_escaping: Option<bool>,
-            floor_number: i8,
-            weather: String,
-        }
-        #[derive(serde::Deserialize)]
-        struct Idx {
-            maps: Vec<IdxMap>,
-        }
-        type Row = (&'static str, &'static str, &'static str, Option<bool>, Option<bool>, Option<bool>, i8, &'static str);
-        static INDEX: std::sync::OnceLock<std::collections::HashMap<&'static str, Row>> =
-            std::sync::OnceLock::new();
-        let index = INDEX.get_or_init(|| {
-            let idx: Idx =
-                serde_json::from_str(include_str!("../../../assets/maps/index.json"))
-                    .expect("maps index parses");
-            idx.maps
-                .into_iter()
-                .map(|m| {
-                    let n: &'static str = Box::leak(m.name.into_boxed_str());
-                    let t: &'static str = Box::leak(m.ty.into_boxed_str());
-                    let s: &'static str = Box::leak(
-                        m.battle_scene
-                            .unwrap_or_else(|| "MAP_BATTLE_SCENE_NORMAL".into())
-                            .into_boxed_str(),
-                    );
-                    let mu: &'static str =
-                        Box::leak(m.music.unwrap_or_else(|| "MUS_NONE".into()).into_boxed_str());
-                    let weather: &'static str = Box::leak(m.weather.into_boxed_str());
-                    (n, (t, s, mu, m.allow_running, m.allow_cycling, m.allow_escaping, m.floor_number, weather))
-                })
-                .collect()
-        });
-        index.get(name).copied().unwrap_or((
-            "MAP_TYPE_NONE",
-            "MAP_BATTLE_SCENE_NORMAL",
-            "MUS_NONE",
-            None,
-            None,
-            None,
-            0,
-            "WEATHER_NONE",
-        ))
+        STATIC_MAP_HEADERS
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_MAP_HEADERS[i].1)
+            .unwrap_or((
+                "MAP_TYPE_NONE",
+                "MAP_BATTLE_SCENE_NORMAL",
+                "MUS_NONE",
+                None,
+                None,
+                None,
+                0,
+                "WEATHER_NONE",
+            ))
     }
 
     /// The map name behind a `MAP_*` header id (`assets/maps/index.json`'s
-    /// `map_id`) — what a script's `warp MAP_X, x, y` names (M578). The
-    /// `formatwarp` macro writes the map group/number pair; the extractor
-    /// keeps the id, so this resolves it back.
+    /// `map_id`) — what a script's `warp MAP_X, x, y` names (M578).
     pub fn name_of_map_id(map_id: &str) -> Option<&'static str> {
-        static LOOKUP: std::sync::OnceLock<std::collections::HashMap<String, &'static str>> =
-            std::sync::OnceLock::new();
-        let lookup = LOOKUP.get_or_init(|| {
-            #[derive(serde::Deserialize)]
-            struct Entry {
-                name: String,
-                map_id: String,
-            }
-            #[derive(serde::Deserialize)]
-            struct Index {
-                maps: Vec<Entry>,
-            }
-            let idx: Index =
-                serde_json::from_str(include_str!("../../../assets/maps/index.json"))
-                    .expect("maps index parses");
-            idx.maps
-                .into_iter()
-                .map(|e| {
-                    let n: &'static str = Box::leak(e.name.into_boxed_str());
-                    (e.map_id, n)
-                })
-                .collect()
-        });
-        lookup.get(map_id).copied().or_else(|| {
-            // Native MAP_* constants retain precedence over authored names.
-            let canonical = canonical_map_name(map_id);
-            studio_layouts().get_key_value(canonical)
-                .filter(|(_,layout)| layout.template_map.is_some())
-                .map(|(name,_)| name.as_str())
-        })
+        STATIC_MAP_ID_LOOKUP
+            .binary_search_by_key(&map_id, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_MAP_ID_LOOKUP[i].1)
+            .or_else(|| {
+                // Native MAP_* constants retain precedence over authored names.
+                let canonical = canonical_map_name(map_id);
+                studio_layouts()
+                    .get_key_value(canonical)
+                    .filter(|(_, layout)| layout.template_map.is_some())
+                    .map(|(name, _)| name.as_str())
+            })
     }
 
     /// Names of every embedded map, in asset-table order.
@@ -986,12 +1230,16 @@ impl GameMap {
     /// FLAG_SYS_FLASH_ACTIVE. Studio overrides take precedence; null uses
     /// the native template rule (Rock Tunnel in FRLG).
     pub fn map_requires_flash(name: &str) -> bool {
+        let raw = include_str!("../../../assets/editor/map-settings.json");
+        if raw.trim() == "{\"version\":1,\"maps\":{}}" {
+            return Self::native_requires_flash(name);
+        }
         #[derive(serde::Deserialize)]
         struct FlashSetting { requires_flash:Option<bool> }
         #[derive(serde::Deserialize)]
         struct FlashSettings { maps:std::collections::HashMap<String,FlashSetting> }
         static SETTINGS:std::sync::OnceLock<FlashSettings>=std::sync::OnceLock::new();
-        let settings=SETTINGS.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/map-settings.json")).expect("Studio Flash settings"));
+        let settings=SETTINGS.get_or_init(||serde_json::from_str(raw).expect("Studio Flash settings"));
         settings.maps.get(name).and_then(|s|s.requires_flash).unwrap_or_else(||Self::native_requires_flash(name))
     }
 
@@ -1021,14 +1269,16 @@ impl GameMap {
             f.name,
         );
         let layout_id = crate::map_layouts::default_id(f.name).unwrap_or(0);
+        let (primary_metatiles, secondary_metatiles) = static_metatiles_for(f);
+        let native_sec_len = secondary_metatiles.len();
         let mut result = Self {
             name:name.into(),
             width: f.width,
             height: f.height,
-            tiles: MapTiles::from_static(f.tiles),
+            tiles: MapTiles::from_map_files(f),
             palettes: parse_palettes(f.palettes),
-            primary_metatiles: std::sync::Arc::new(parse_metatiles(f.metatiles_primary, f.attributes_primary)),
-            secondary_metatiles: std::sync::Arc::new(parse_metatiles(f.metatiles_secondary, f.attributes_secondary)),
+            primary_metatiles,
+            secondary_metatiles,
             map: parse_u16_le(f.map),
             block_undo: Vec::new(),
             preview_settings:None,
@@ -1043,7 +1293,7 @@ impl GameMap {
             events_json: f.events,
             custom_animations: &[],
             custom_doors: &[],
-            native_secondary_count: f.metatiles_secondary.len()/16,
+            native_secondary_count: native_sec_len,
         };
         if let Some(layout) = layout {
             result.apply_studio_layout(layout);
@@ -1076,6 +1326,11 @@ impl GameMap {
     /// Replace tile `index`'s pixels (the tileset-animation writer).
     pub fn set_tile(&mut self, index: usize, pixels: &[u8; 64]) {
         self.tiles.set(index, pixels);
+    }
+
+    /// Replace tile `index`'s pixels with a `'static` slice from ROM `ANIMS_BIN` (`0 B` tile copy).
+    pub fn set_tile_static(&mut self, index: usize, pixels: &'static [u8; 64]) {
+        self.tiles.set_static(index, pixels);
     }
 
     pub fn tile_count(&self) -> usize {
@@ -1165,6 +1420,9 @@ impl GameMap {
         if let Some(raw) = raw {
             if raw != crate::map_view::UNDEFINED { return raw; }
         }
+        if self.border.is_empty() || self.border_w == 0 || self.border_h == 0 {
+            return 0x0400;
+        }
         let bx = x.rem_euclid(self.border_w as i32) as usize;
         let by = y.rem_euclid(self.border_h as i32) as usize;
         let border = self.border[by * self.border_w + bx];
@@ -1205,8 +1463,9 @@ impl GameMap {
         if self.primary_tileset != layout.primary_tileset || self.secondary_tileset != layout.secondary_tileset {
             self.tiles = MapTiles::from_static(source.tiles);
             self.palettes = parse_palettes(source.palettes);
-            self.primary_metatiles = std::sync::Arc::new(parse_metatiles(source.metatiles_primary, source.attributes_primary));
-            self.secondary_metatiles = std::sync::Arc::new(parse_metatiles(source.metatiles_secondary, source.attributes_secondary));
+            let (pm, sm) = static_metatiles_for(source);
+            self.primary_metatiles = pm;
+            self.secondary_metatiles = sm;
             self.primary_tileset = source.primary_tileset;
             self.secondary_tileset = source.secondary_tileset;
         }
@@ -1503,57 +1762,23 @@ pub fn door_sound_effect(metatile_id: u16) -> u16 {
     }
 }
 
-struct MapSlot {
-    name: String,
-    cached: std::sync::OnceLock<Box<GameMap>>,
-    preview_override: Option<Box<GameMap>>,
-}
-
-impl MapSlot {
-    fn get(&self) -> &GameMap {
-        if let Some(map) = &self.preview_override {
-            return map;
-        }
-        self.cached.get_or_init(|| {
-            Box::new(
-                GameMap::load(&self.name)
-                    .unwrap_or_else(|| panic!("registered map must load: {}", self.name)),
-            )
-        })
-    }
-
-    fn get_mut(&mut self) -> &mut GameMap {
-        if let Some(map) = &mut self.preview_override {
-            return map;
-        }
-        if self.cached.get().is_none() {
-            let loaded = Box::new(
-                GameMap::load(&self.name)
-                    .unwrap_or_else(|| panic!("registered map must load: {}", self.name)),
-            );
-            let _ = self.cached.set(loaded);
-        }
-        self.cached.get_mut().expect("initialized above")
-    }
-}
-
 /// Registry of all embedded and Studio-authored maps, decoded lazily on first
-/// access and prunable to the active map + connected neighbours.
+/// access and prunable to the active map + connected neighbours (`0 B` heap at boot).
 pub struct MapRegistry {
-    slots: Vec<MapSlot>,
-    by_name: HashMap<String, usize>,
+    cached: std::sync::Mutex<Vec<(&'static str, Box<GameMap>)>>,
+    preview_overrides: std::collections::BTreeMap<String, Box<GameMap>>,
 }
 
 impl MapRegistry {
-    fn resolvable_canonical_name(name: &str) -> Option<String> {
-        let name = canonical_map_name(name);
-        if all_map_files().any(|f| f.name == name) {
-            return Some(name.to_owned());
+    fn resolve_static_canonical(raw_name: &str) -> Option<&'static str> {
+        let name = canonical_map_name(raw_name);
+        if let Some(f) = all_map_files().find(|f| f.name == name) {
+            return Some(f.name);
         }
-        let (name, layout) = studio_layouts().get_key_value(name)?;
+        let (sname, layout) = studio_layouts().get_key_value(name)?;
         all_map_files()
             .any(|f| Some(f.name) == layout.template_map.as_deref())
-            .then(|| name.clone())
+            .then_some(sname.as_str())
     }
 
     /// Validate the complete batch before replacing any map in this instance.
@@ -1596,89 +1821,191 @@ impl MapRegistry {
                 if target.x<0||target.y<0||target.x>=destination.map_width() as i32||target.y>=destination.map_height() as i32||destination.is_blocked(target.x,target.y){return Err(format!("离洞落点不可通行或超出地图：{name}"));}
             }
         }
+        let cached_vec = self.cached.get_mut().unwrap();
         for (name, map) in pending {
-            if let Some(&index) = self.by_name.get(&name) {
-                self.slots[index].preview_override = Some(Box::new(map));
-            } else {
-                let index = self.slots.len();
-                self.by_name.insert(name.clone(), index);
-                self.slots.push(MapSlot {
-                    name,
-                    cached: std::sync::OnceLock::new(),
-                    preview_override: Some(Box::new(map)),
-                });
-            }
+            cached_vec.retain(|(n, _)| *n != name.as_str());
+            self.preview_overrides.insert(name, Box::new(map));
         }
         Ok(())
     }
 
     pub fn load_all() -> Self {
-        let mut slots = Vec::new();
-        let mut by_name = HashMap::new();
-        for raw_name in GameMap::available() {
-            let Some(canonical) = Self::resolvable_canonical_name(raw_name) else {
-                continue;
-            };
-            let idx = slots.len();
-            by_name.insert(canonical.clone(), idx);
-            slots.push(MapSlot {
-                name: canonical,
-                cached: std::sync::OnceLock::new(),
-                preview_override: None,
-            });
+        Self {
+            cached: std::sync::Mutex::new(Vec::new()),
+            preview_overrides: std::collections::BTreeMap::new(),
         }
-        Self { slots, by_name }
     }
 
     /// Evict decoded native maps outside `keep` so working-set heap stays bounded
     /// to the active map + connected neighbours across full playthroughs.
     /// Instance-level Studio preview overrides are never evicted.
     pub fn prune_except(&mut self, keep: &[&str]) {
-        for slot in &mut self.slots {
-            if slot.preview_override.is_none()
-                && !keep.iter().any(|k| canonical_map_name(k) == slot.name)
-            {
-                slot.cached = std::sync::OnceLock::new();
-            }
-        }
+        let vec = self.cached.get_mut().unwrap();
+        vec.retain(|(name, _)| keep.iter().any(|k| canonical_map_name(k) == *name));
+        #[cfg(not(target_os = "none"))]
+        vec.shrink_to_fit();
     }
 
     /// Number of maps currently materialized in memory.
     pub fn cached_count(&self) -> usize {
-        self.slots
-            .iter()
-            .filter(|s| s.preview_override.is_some() || s.cached.get().is_some())
-            .count()
+        let guard = self.cached.lock().unwrap();
+        let mut count = self.preview_overrides.len();
+        for (name, _) in guard.iter() {
+            if !self.preview_overrides.contains_key(*name) {
+                count += 1;
+            }
+        }
+        count
     }
 
     /// Resolve native MAP_* constants and instance-owned map identities.
     pub fn resolve_name(&self, token: &str) -> Option<&str> {
         let target = GameMap::name_of_map_id(token).unwrap_or(token);
-        let idx = *self.by_name.get(canonical_map_name(target))?;
-        Some(self.slots[idx].name.as_str())
+        let canon = canonical_map_name(target);
+        if let Some((k, _)) = self.preview_overrides.get_key_value(canon) {
+            return Some(k.as_str());
+        }
+        Self::resolve_static_canonical(canon)
     }
 
     pub fn get(&self, name: &str) -> &GameMap {
-        self.slots[self.by_name[canonical_map_name(name)]].get()
+        self.find(name)
+            .unwrap_or_else(|| panic!("unknown map: {name}"))
+    }
+
+    /// Return `(width, height)` of `name` in metatile blocks without decoding or
+    /// caching a `GameMap` on the heap (`0 B` allocation when uncached).
+    pub fn dimensions_of(&self, name: &str) -> Option<(i32, i32)> {
+        let canon = canonical_map_name(name);
+        if let Some(ov) = self.preview_overrides.get(canon) {
+            return Some((ov.map_width() as i32, ov.map_height() as i32));
+        }
+        let static_name = Self::resolve_static_canonical(canon)?;
+        {
+            let guard = self.cached.lock().unwrap();
+            if let Some((_, boxed)) = guard.iter().find(|(n, _)| *n == static_name) {
+                return Some((boxed.map_width() as i32, boxed.map_height() as i32));
+            }
+        }
+        if let Some(layout) = studio_layouts().get(static_name) {
+            let source = layout.source_project.is_some()
+                && layout.source_tileset.is_none()
+                && layout.cave_assets.is_none();
+            if !source {
+                return Some((layout.width as i32, layout.height as i32));
+            }
+            if let Some(tmpl) = layout.template_map.as_deref() {
+                if let Some(f) = all_map_files().find(|f| f.name == tmpl) {
+                    return Some((f.width as i32, f.height as i32));
+                }
+            }
+        }
+        all_map_files()
+            .find(|f| f.name == static_name)
+            .map(|f| (f.width as i32, f.height as i32))
+    }
+
+    /// Return `(resolved_map_name, events_json)` without decoding a `GameMap` (`0 B` allocation).
+    pub fn events_json_of(&self, name: &str) -> Option<(&str, &str)> {
+        let canon = canonical_map_name(name);
+        if let Some((k, ov)) = self.preview_overrides.get_key_value(canon) {
+            return Some((k.as_str(), ov.events_json()));
+        }
+        let static_name = Self::resolve_static_canonical(canon)?;
+        if let Some(layout) = studio_layouts().get(static_name) {
+            if let Some(ev) = layout.events_json.as_deref() {
+                return Some((static_name, ev));
+            }
+            if let Some(tmpl) = layout.template_map.as_deref() {
+                if let Some(f) = all_map_files().find(|f| f.name == tmpl) {
+                    return Some((static_name, f.events));
+                }
+            }
+        }
+        all_map_files()
+            .find(|f| f.name == static_name)
+            .map(|f| (static_name, f.events))
+    }
+
+    /// Take an already-cached `GameMap` out of the registry or load a fresh copy directly
+    /// without retaining an idle duplicate `Box<GameMap>` in `self.cached`.
+    pub fn take_or_load(&mut self, name: &str) -> GameMap {
+        let canon = canonical_map_name(name);
+        if let Some(ov) = self.preview_overrides.get(canon) {
+            return (**ov).clone();
+        }
+        let static_name = Self::resolve_static_canonical(canon)
+            .unwrap_or_else(|| panic!("unknown map: {name}"));
+        let vec = self.cached.get_mut().unwrap();
+        if let Some(pos) = vec.iter().position(|(n, _)| *n == static_name) {
+            return *vec.swap_remove(pos).1;
+        }
+        GameMap::load(static_name)
+            .unwrap_or_else(|| panic!("registered map must load: {static_name}"))
     }
 
     /// `find`, mutably: the tileset-animation writer needs every *visible*
     /// copy of an animated tileset (the neighbour maps drawn across a
     /// connection keep their own decoded tile data).
     pub fn find_mut(&mut self, name: &str) -> Option<&mut GameMap> {
-        let i = *self.by_name.get(canonical_map_name(name))?;
-        self.slots.get_mut(i).map(MapSlot::get_mut)
+        let canon = canonical_map_name(name);
+        if let Some(ov) = self.preview_overrides.get_mut(canon) {
+            return Some(ov.as_mut());
+        }
+        let static_name = Self::resolve_static_canonical(canon)?;
+        let vec = self.cached.get_mut().unwrap();
+        if let Some(pos) = vec.iter().position(|(n, _)| *n == static_name) {
+            return Some(vec[pos].1.as_mut());
+        }
+        let loaded = Box::new(
+            GameMap::load(static_name)
+                .unwrap_or_else(|| panic!("registered map must load: {static_name}")),
+        );
+        vec.push((static_name, loaded));
+        Some(vec.last_mut().unwrap().1.as_mut())
     }
 
     /// `get` without panicking on unknown names.
     pub fn find(&self, name: &str) -> Option<&GameMap> {
-        self.by_name
-            .get(canonical_map_name(name))
-            .map(|&i| self.slots[i].get())
+        let canon = canonical_map_name(name);
+        if let Some(ov) = self.preview_overrides.get(canon) {
+            return Some(ov.as_ref());
+        }
+        let static_name = Self::resolve_static_canonical(canon)?;
+        {
+            let guard = self.cached.lock().unwrap();
+            if let Some((_, boxed)) = guard.iter().find(|(n, _)| *n == static_name) {
+                let ptr: *const GameMap = &**boxed;
+                // Safety: `Box<GameMap>` points to a stable heap allocation that does not
+                // move when `cached` pushes new entries, and is never dropped or mutated
+                // while `&self` is borrowed (`prune_except`, `find_mut`, `apply_preview_maps`,
+                // and `Drop` all require `&mut self`).
+                return Some(unsafe { &*ptr });
+            }
+        }
+        let loaded = Box::new(
+            GameMap::load(static_name)
+                .unwrap_or_else(|| panic!("registered map must load: {static_name}")),
+        );
+        let mut guard = self.cached.lock().unwrap();
+        if let Some((_, boxed)) = guard.iter().find(|(n, _)| *n == static_name) {
+            let ptr: *const GameMap = &**boxed;
+            return Some(unsafe { &*ptr });
+        }
+        guard.push((static_name, loaded));
+        let ptr: *const GameMap = &*guard.last().unwrap().1;
+        Some(unsafe { &*ptr })
     }
 
     pub fn names(&self) -> Vec<&str> {
-        self.slots.iter().map(|s| s.name.as_str()).collect()
+        let mut out: Vec<&str> = GameMap::available()
+            .into_iter()
+            .filter_map(Self::resolve_static_canonical)
+            .collect();
+        out.extend(self.preview_overrides.keys().map(String::as_str));
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 }
 
@@ -2148,9 +2475,7 @@ mod preview_layout_tests {
 /// Original group and number used by script MAP_GROUP / MAP_NUM operands.
 /// Keep these identities separate from the sorted map asset list.
 pub fn script_map_number(constant: &str) -> Option<(u16, u16)> {
-    static NUMBERS: std::sync::OnceLock<HashMap<String, [u16; 2]>> = std::sync::OnceLock::new();
-    NUMBERS.get_or_init(|| serde_json::from_str(include_str!("../../../assets/map_numbers.json"))
-        .expect("converted map numbers")).get(constant).map(|n| (n[0], n[1]))
+    crate::static_catalogs::script_map_number(constant)
 }
 
 #[cfg(test)]

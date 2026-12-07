@@ -151,7 +151,7 @@ impl Battle {
     pub(crate) fn free_caught_naming_windows(&mut self) {
         // Cmd_trygivecaughtmonnick case2 explicitly FreeAllWindowBuffers
         // before selecting CB2_LoadNamingScreen. This is a genuine new owner.
-        self.native_text=None;
+        self.drop_native_text_windows();
     }
 
     pub(crate) fn reset_caught_naming_palette(&mut self) {

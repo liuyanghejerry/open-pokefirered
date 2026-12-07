@@ -14,7 +14,8 @@ use serde::Deserialize;
 
 pub mod rate;
 
-const ENCOUNTERS_JSON: &str = include_str!("../../../assets/encounters.json");
+include!(concat!(env!("OUT_DIR"), "/static_encounters.rs"));
+
 const ALTERING_CAVE: &str = "SixIsland_AlteringCave";
 
 /// The original GetCurrentMapWildMonHeaderId and Pokédex area lookup
@@ -64,18 +65,35 @@ pub struct MapTable {
     pub rock_smash: Option<LandMons>,
 }
 
-#[derive(Deserialize)]
-struct EncountersFile {
-    land_slot_weights: Option<Vec<u8>>,
-    water_slot_weights: Vec<u8>,
-    rock_smash_slot_weights: Vec<u8>,
-    #[serde(default)]
-    fishing_slot_rates: Option<Vec<u8>>,
-    #[serde(default)]
-    fishing_groups: Option<std::collections::BTreeMap<String, Vec<u8>>>,
-    maps: std::collections::BTreeMap<String, MapTable>,
-    #[serde(default)]
-    altering_cave_sets: Vec<MapTable>,
+impl StaticWildMon {
+    fn to_owned(self) -> WildMon {
+        WildMon {
+            species: self.species.to_string(),
+            min_level: self.min_level,
+            max_level: self.max_level,
+        }
+    }
+}
+
+impl StaticLandMons {
+    fn to_owned(self) -> LandMons {
+        LandMons {
+            rate: self.rate,
+            mons: self.mons.iter().copied().map(StaticWildMon::to_owned).collect(),
+        }
+    }
+}
+
+impl StaticMapTable {
+    fn into_owned(self) -> MapTable {
+        MapTable {
+            rate: self.rate,
+            mons: self.mons.iter().copied().map(StaticWildMon::to_owned).collect(),
+            water: self.water.map(StaticLandMons::to_owned),
+            fishing: self.fishing.map(StaticLandMons::to_owned),
+            rock_smash: self.rock_smash.map(StaticLandMons::to_owned),
+        }
+    }
 }
 
 /// Simple deterministic LCG (same shape as the GBA's Random()).
@@ -128,43 +146,75 @@ impl EncounterRng {
     }
 }
 
-/// All imported encounter tables, keyed by asset map name.
 #[derive(Clone)]
-pub struct EncounterTables {
+struct CustomEncounters {
     maps: std::sync::Arc<std::collections::BTreeMap<String, MapTable>>,
-    altering_cave_sets: std::sync::Arc<Vec<MapTable>>,
-    land_slot_weights: std::sync::Arc<Vec<u8>>,
-    water_slot_weights: std::sync::Arc<Vec<u8>>,
-    rock_smash_slot_weights: std::sync::Arc<Vec<u8>>,
-    /// Fishing slot weights (decomp ChooseWildMonIndex_Fishing thresholds):
-    /// the 10 per-slot weights are cumulative within each rod's group.
-    fishing_slot_rates: std::sync::Arc<Vec<u8>>,
-    /// Rod -> slot ids (e.g. old_rod [0,1], good_rod [2,3,4], super_rod [5..9]).
-    fishing_groups: std::sync::Arc<std::collections::BTreeMap<String, Vec<u8>>>,
+    altering_cave_cleared: bool,
+}
+
+/// All imported encounter tables, keyed by asset map name.
+#[derive(Clone, Default)]
+pub struct EncounterTables {
+    custom: Option<CustomEncounters>,
+}
+
+enum MapIter<'a> {
+    Static(usize),
+    Custom(std::collections::btree_map::Iter<'a, String, MapTable>),
+}
+
+impl<'a> Iterator for MapIter<'a> {
+    type Item = (&'a str, &'a MapTable);
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Static(i) => {
+                if *i >= STATIC_ENCOUNTER_MAP_COUNT {
+                    return None;
+                }
+                let idx = *i;
+                *i += 1;
+                Some((
+                    STATIC_ENCOUNTER_MAPS[idx].0,
+                    EncounterTables::lazy_static_map(idx),
+                ))
+            }
+            Self::Custom(it) => it.next().map(|(k, v)| (k.as_str(), v)),
+        }
+    }
 }
 
 impl EncounterTables {
-    pub fn shared() -> &'static Self {
-        static SHARED: std::sync::OnceLock<EncounterTables> = std::sync::OnceLock::new();
-        SHARED.get_or_init(Self::load_fresh)
+    #[inline]
+    fn lazy_static_map(idx: usize) -> &'static MapTable {
+        static CACHE: crate::static_catalogs::LazyIdxCache<MapTable> =
+            crate::static_catalogs::LazyIdxCache::new();
+        CACHE.get_or_init(idx, || STATIC_ENCOUNTER_MAPS[idx].1.into_owned())
     }
 
-    fn load_fresh() -> Self {
-        let f: EncountersFile = serde_json::from_str(ENCOUNTERS_JSON).expect("encounters parse");
-        let land_slot_weights = f.land_slot_weights.unwrap_or_default();
-        Self {
-            maps: std::sync::Arc::new(f.maps),
-            altering_cave_sets: std::sync::Arc::new(f.altering_cave_sets),
-            land_slot_weights: std::sync::Arc::new(land_slot_weights),
-            water_slot_weights: std::sync::Arc::new(f.water_slot_weights),
-            rock_smash_slot_weights: std::sync::Arc::new(f.rock_smash_slot_weights),
-            fishing_slot_rates: std::sync::Arc::new(f.fishing_slot_rates.unwrap_or_default()),
-            fishing_groups: std::sync::Arc::new(f.fishing_groups.unwrap_or_default()),
-        }
+    #[inline]
+    fn lazy_static_cave(idx: usize) -> Option<&'static MapTable> {
+        static CACHE: crate::static_catalogs::LazyIdxCache<MapTable> =
+            crate::static_catalogs::LazyIdxCache::new();
+        let row = STATIC_ALTERING_CAVE.get(idx)?;
+        Some(CACHE.get_or_init(idx, || row.into_owned()))
+    }
+
+    pub fn shared() -> &'static Self {
+        static SHARED: EncounterTables = EncounterTables { custom: None };
+        &SHARED
     }
 
     pub fn load() -> Self {
-        Self::shared().clone()
+        Self { custom: None }
+    }
+
+    #[cfg(test)]
+    fn altering_cave_set_count(&self) -> usize {
+        if self.custom.as_ref().is_some_and(|c| c.altering_cave_cleared) {
+            0
+        } else {
+            STATIC_ALTERING_CAVE_COUNT
+        }
     }
 
     /// Validate the entire preview batch before changing this instance.
@@ -174,11 +224,20 @@ impl EncounterTables {
             let valid=|rate:u16,mons:&[WildMon],count:usize,land:bool|rate<=100 && (mons.len()==count || (land&&rate==0&&mons.is_empty())) && mons.iter().all(|m|m.min_level>=1&&m.max_level<=100&&m.min_level<=m.max_level&&valid_species(&m.species));
             if !valid(t.rate,&t.mons,12,true)||[(&t.water,5),(&t.fishing,10),(&t.rock_smash,5)].into_iter().any(|(group,n)|group.as_ref().is_some_and(|g|!valid(g.rate,&g.mons,n,false))) {return Err(format!("遭遇草稿槽位、等级、概率或物种无效：{name}"));}
         }
-        let maps = std::sync::Arc::make_mut(&mut self.maps);
+        let custom = self.custom.get_or_insert_with(|| {
+            let maps: std::collections::BTreeMap<String, MapTable> = STATIC_ENCOUNTER_MAPS
+                .iter()
+                .map(|&(k, v)| (k.to_string(), v.into_owned()))
+                .collect();
+            CustomEncounters {
+                maps: std::sync::Arc::new(maps),
+                altering_cave_cleared: false,
+            }
+        });
+        let maps = std::sync::Arc::make_mut(&mut custom.maps);
         for (name, table) in tables {
             if name == ALTERING_CAVE {
-                // Studio replaces the entire map's encounter table for this preview.
-                std::sync::Arc::make_mut(&mut self.altering_cave_sets).clear();
+                custom.altering_cave_cleared = true;
             }
             if let Some(table) = table {
                 maps.insert(name.clone(), table.clone());
@@ -192,11 +251,20 @@ impl EncounterTables {
     /// Every map's table, in the file's own (alphabetical) order — the
     /// habitat page's marker walk (docs/regression-m669).
     pub fn maps(&self) -> impl Iterator<Item = (&str, &MapTable)> {
-        self.maps.iter().map(|(name, table)| (name.as_str(), table))
+        match &self.custom {
+            Some(c) => MapIter::Custom(c.maps.iter()),
+            None => MapIter::Static(0),
+        }
     }
 
     pub fn land(&self, map_name: &str) -> Option<&MapTable> {
-        self.maps.get(map_name)
+        if let Some(c) = &self.custom {
+            return c.maps.get(map_name);
+        }
+        let idx = STATIC_ENCOUNTER_MAPS
+            .binary_search_by_key(&map_name, |&(k, _)| k)
+            .ok()?;
+        Some(Self::lazy_static_map(idx))
     }
 
     /// The active map header, including the saved Altering Cave distribution.
@@ -207,8 +275,11 @@ impl EncounterTables {
 
     pub(crate) fn selected_table<'a>(&'a self, map_name: &str, base: &'a MapTable, cave_set: u16) -> &'a MapTable {
         let index = altering_cave_set(cave_set);
-        if map_name == ALTERING_CAVE && index != 0 {
-            return self.altering_cave_sets.get(usize::from(index - 1)).unwrap_or(base);
+        if map_name == ALTERING_CAVE
+            && index != 0
+            && !self.custom.as_ref().is_some_and(|c| c.altering_cave_cleared)
+        {
+            return Self::lazy_static_cave(usize::from(index - 1)).unwrap_or(base);
         }
         base
     }
@@ -241,7 +312,7 @@ impl EncounterTables {
     pub fn generate_rock_smash(&self, map_name: &str, rng: &mut EncounterRng) -> Option<(String, u8)> {
         let table = self.rock_smash(map_name)?;
         if table.mons.is_empty() { return None; }
-        let slot = Self::weighted_slot(&self.rock_smash_slot_weights, rng.next(100));
+        let slot = Self::weighted_slot(STATIC_ROCK_SMASH_WEIGHTS, rng.next(100));
         let mon = table.mons.get(slot)?;
         let level = mon.roll_level(rng);
         Some((mon.species.clone(), level))
@@ -252,17 +323,19 @@ impl EncounterTables {
     /// pick the slot. Falls back to a uniform pick when metadata is missing.
     fn fishing_slot(&self, rod: &str, table_len: usize, roll: u32) -> usize {
         let key = rod.to_lowercase();
-        let Some(slots) = self.fishing_groups.get(&key) else {
+        let Some(slots) = STATIC_FISHING_GROUPS
+            .binary_search_by_key(&key.as_str(), |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_FISHING_GROUPS[i].1)
+        else {
             return (roll as usize) % table_len;
         };
         if slots.is_empty() {
             return 0;
         }
-        // Cumulative weight across the group's slots.
         let mut total: u32 = 0;
         for &s in slots {
-            total += self
-                .fishing_slot_rates
+            total += STATIC_FISHING_RATES
                 .get(s as usize)
                 .copied()
                 .unwrap_or(0) as u32;
@@ -272,8 +345,7 @@ impl EncounterTables {
         }
         let mut r = roll % total;
         for &s in slots {
-            let w = self
-                .fishing_slot_rates
+            let w = STATIC_FISHING_RATES
                 .get(s as usize)
                 .copied()
                 .unwrap_or(0) as u32;
@@ -333,7 +405,7 @@ impl EncounterTables {
     pub fn generate_water_from(&self, header: &MapTable, rng: &mut EncounterRng) -> Option<(String, u8, usize)> {
         let table = header.water.as_ref()?;
         if table.mons.is_empty() { return None; }
-        let slot = Self::weighted_slot(&self.water_slot_weights, rng.next(100));
+        let slot = Self::weighted_slot(STATIC_WATER_WEIGHTS, rng.next(100));
         let mon = table.mons.get(slot)?;
         let level = mon.roll_level(rng);
         Some((mon.species.clone(), level, slot))
@@ -342,7 +414,7 @@ impl EncounterTables {
     /// Weighted slot pick — mirrors `ChooseWildMonIndex_Land` with the weights
     /// from wild_encounters.json's fields metadata (sums to 100).
     pub fn pick_slot(&self, rand100: u32) -> usize {
-        Self::weighted_slot(&self.land_slot_weights, rand100)
+        Self::weighted_slot(STATIC_LAND_WEIGHTS, rand100)
     }
 
     fn weighted_slot(weights: &[u8], rand100: u32) -> usize {
@@ -414,7 +486,7 @@ mod tests {
             ("TEDDIURSA", 22), ("AIPOM", 22), ("SHUCKLE", 22), ("STANTLER", 22),
             ("SMEARGLE", 22),
         ];
-        assert_eq!(tables.altering_cave_sets.len(), expected.len() - 1);
+        assert_eq!(tables.altering_cave_set_count(), expected.len() - 1);
         for (index, (species, first_level)) in expected.into_iter().enumerate() {
             let table = tables.land_for_set(ALTERING_CAVE, index as u16).unwrap();
             assert_eq!((table.rate, table.mons.len()), (5, 12));
@@ -439,19 +511,19 @@ mod tests {
     fn fishing_rod_slot_groups_follow_decomp() {
         let t = EncounterTables::load();
         // Metadata imported from wild_encounters.json fields.
-        assert_eq!(
-            t.fishing_groups.get("old_rod").map(|v| v.as_slice()),
-            Some([0, 1].as_slice())
-        );
-        assert_eq!(t.fishing_groups.get("good_rod").map(|v| v.as_slice()), Some([2, 3, 4].as_slice()));
-        assert_eq!(
-            t.fishing_groups.get("super_rod").map(|v| v.as_slice()),
-            Some([5, 6, 7, 8, 9].as_slice())
-        );
+        let find_group = |rod: &str| {
+            STATIC_FISHING_GROUPS
+                .iter()
+                .find(|&&(k, _)| k == rod)
+                .map(|&(_, v)| v)
+        };
+        assert_eq!(find_group("old_rod"), Some([0, 1].as_slice()));
+        assert_eq!(find_group("good_rod"), Some([2, 3, 4].as_slice()));
+        assert_eq!(find_group("super_rod"), Some([5, 6, 7, 8, 9].as_slice()));
         // Slot weights: 70/30 (old), 60/20/20 (good), 40/40/15/4/1 (super).
-        assert_eq!(&t.fishing_slot_rates[0..2], &[70, 30][..]);
-        assert_eq!(&t.fishing_slot_rates[2..5], &[60, 20, 20][..]);
-        assert_eq!(&t.fishing_slot_rates[5..10], &[40, 40, 15, 4, 1][..]);
+        assert_eq!(&STATIC_FISHING_RATES[0..2], &[70, 30][..]);
+        assert_eq!(&STATIC_FISHING_RATES[2..5], &[60, 20, 20][..]);
+        assert_eq!(&STATIC_FISHING_RATES[5..10], &[40, 40, 15, 4, 1][..]);
         // Group slot picking: within-group weighted (roll in [0, total)).
         assert_eq!(t.fishing_slot("OLD_ROD", 10, 0), 0);
         assert_eq!(t.fishing_slot("OLD_ROD", 10, 69), 0);
@@ -556,8 +628,7 @@ mod tests {
 
     #[test]
     fn native_water_and_rock_weights_cover_all_one_hundred_rolls() {
-        let t = EncounterTables::load();
-        for weights in [&t.water_slot_weights, &t.rock_smash_slot_weights] {
+        for weights in [STATIC_WATER_WEIGHTS, STATIC_ROCK_SMASH_WEIGHTS] {
             let mut counts = [0usize; 5];
             for roll in 0..100 {
                 counts[EncounterTables::weighted_slot(weights, roll)] += 1;
@@ -601,7 +672,7 @@ mod tests {
     #[test]
     fn slot_weights_sum_and_pick() {
         let t = EncounterTables::load();
-        assert_eq!(t.land_slot_weights.iter().map(|&w| w as u32).sum::<u32>(), 100);
+        assert_eq!(STATIC_LAND_WEIGHTS.iter().map(|&w| w as u32).sum::<u32>(), 100);
         assert_eq!(t.pick_slot(0), 0);
         assert_eq!(t.pick_slot(19), 0);
         assert_eq!(t.pick_slot(20), 1);

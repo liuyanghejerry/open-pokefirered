@@ -1,8 +1,10 @@
 //! Original ObjectEvent subsprite layout, tile offsets and per-piece priority.
-use std::{collections::BTreeMap,sync::OnceLock};
 use serde::Deserialize;
 use crate::{SpriteSheet,vars::VarStore,object_graphics::ObjectGraphics};
 use dotzuki_engine::render::Rgba;
+
+include!(concat!(env!("OUT_DIR"), "/static_object_subsprites.rs"));
+
 #[derive(Debug,Clone,Copy,Deserialize,PartialEq,Eq)]
 pub struct Part {pub x:i16,pub y:i16,pub width:u16,pub height:u16,pub tile_offset:u16,pub priority:u8}
 impl Part {
@@ -21,12 +23,17 @@ impl Part {
         sheet.pixel(0,(tile%columns)*8+x%8,(tile/columns)*8+y%8)
     }
 }
-#[derive(Deserialize)]
-pub struct ObjectSubsprites {graphics:Vec<Option<String>>,tables:BTreeMap<String,Vec<Vec<Part>>>}
+pub struct ObjectSubsprites {
+    graphics: &'static [Option<&'static str>],
+    tables: &'static [(&'static str, &'static [&'static [Part]])],
+}
 impl ObjectSubsprites {
     pub fn shared()->&'static Self {
-        static DATA:OnceLock<ObjectSubsprites>=OnceLock::new();
-        DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_subsprites.json")).expect("native subsprite tables"))
+        static DATA: ObjectSubsprites = ObjectSubsprites {
+            graphics: STATIC_SUBSPRITE_GFX,
+            tables: STATIC_SUBSPRITE_TABLES,
+        };
+        &DATA
     }
     pub fn has_tables(&self,graphics:u8,vars:&VarStore)->bool {
         let id=ObjectGraphics::shared().info_id(graphics,vars);
@@ -37,16 +44,15 @@ impl ObjectSubsprites {
     }
     pub fn parts(&self,graphics:u8,vars:&VarStore,number:u8)->Option<&[Part]> {
         let id=ObjectGraphics::shared().info_id(graphics,vars);
-        let name=self.graphics[usize::from(id)].as_ref()?;
-        let parts=self.tables.get(name)?.get(usize::from(number))?;
+        let name=self.graphics[usize::from(id)]?;
+        let idx=self.tables.binary_search_by_key(&name, |&(k, _)| k).ok()?;
+        let parts=*self.tables[idx].1.get(usize::from(number))?;
         if parts.is_empty(){None}else{Some(parts)}
     }
     /// Primary OAM geometry is independent of the pic-table storage rectangle.
     pub fn primary(&self,graphics:u8,vars:&VarStore)->Part {
-        static DIMENSIONS:OnceLock<Vec<[u16;2]>>=OnceLock::new();
-        let dimensions=DIMENSIONS.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_base_oam.json")).expect("native base OAM sizes"));
         let graphics_info=ObjectGraphics::shared();let id=graphics_info.info_id(graphics,vars);
-        let [width,height]=dimensions[usize::from(id)];let (corner_w,corner_h)=graphics_info.dimensions(graphics,vars);
+        let [width,height]=STATIC_BASE_OAM_DIMS[usize::from(id)];let (corner_w,corner_h)=graphics_info.dimensions(graphics,vars);
         Part {x:-(corner_w as i16/2),y:-(corner_h as i16/2),width,height,tile_offset:0,priority:2}
     }
     pub fn elevation_table(elevation:u8)->u8 {[1,1,1,1,2,1,2,1,2,1,2,1,2,0,0,1][usize::from(elevation&15)]}

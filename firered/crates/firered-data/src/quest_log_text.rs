@@ -5,8 +5,7 @@
 //! and returns native text; it never substitutes a generic recap sentence.
 use super::{Command, COMMAND_SIZES, EVENT_MASK};
 use crate::field_text_native::left_aligned_decimal as decimal;
-use serde::Deserialize;
-use std::{collections::BTreeMap, fmt, sync::OnceLock};
+use std::fmt;
 
 pub const EOS: u8 = 0xff;
 pub const NEWLINE: u8 = 0xfe;
@@ -84,97 +83,76 @@ impl fmt::Display for FormatError {
 }
 impl std::error::Error for FormatError {}
 
-#[derive(Deserialize)]
-struct ItemText {
-    name: Vec<u8>,
-    pocket: u16,
-    move_id: Option<u16>,
+include!(concat!(env!("OUT_DIR"), "/static_quest_log_text.rs"));
+
+type ItemText = StaticItemText;
+type TrainerText = StaticTrainerText;
+
+fn ql_str_table(name: &str) -> Option<&'static [&'static str]> {
+    STATIC_QL_STR_TABLES
+        .binary_search_by_key(&name, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_QL_STR_TABLES[i].1)
 }
-#[derive(Deserialize)]
-struct TrainerText {
-    name: Vec<u8>,
-    class: u16,
+
+fn ql_num_table(name: &str) -> Option<&'static [u16]> {
+    STATIC_QL_NUM_TABLES
+        .binary_search_by_key(&name, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_QL_NUM_TABLES[i].1)
 }
-#[derive(Deserialize)]
-struct Tables {
-    templates: BTreeMap<String, Vec<u8>>,
-    species: Vec<Option<Vec<u8>>>,
-    moves: Vec<Option<Vec<u8>>>,
-    items: Vec<Option<ItemText>>,
-    trainers: Vec<Option<TrainerText>>,
-    map_names: Vec<Vec<u8>>,
-    tables: BTreeMap<String, Vec<serde_json::Value>>,
-    constants: BTreeMap<String, u16>,
-    charmap: BTreeMap<String, Vec<u8>>,
-}
-fn tables() -> &'static Tables {
-    static DATA: OnceLock<Tables> = OnceLock::new();
-    DATA.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/quest_log_text_native.json"))
-            .expect("native Quest Log text tables")
-    })
-}
+
 fn c(name: &str) -> u16 {
-    tables().constants[name]
+    STATIC_QL_CONSTANTS
+        .binary_search_by_key(&name, |&(k, _)| k)
+        .map(|i| STATIC_QL_CONSTANTS[i].1)
+        .expect("Quest Log constant")
 }
 fn template(name: &str) -> Result<Vec<u8>, FormatError> {
-    tables()
-        .templates
-        .get(name)
-        .cloned()
+    STATIC_QL_TEMPLATES
+        .binary_search_by_key(&name, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_QL_TEMPLATES[i].1.to_vec())
         .ok_or_else(|| FormatError::MissingTemplate(name.into()))
 }
 fn table_text(name: &str, index: u16) -> Result<Vec<u8>, FormatError> {
-    let key = tables()
-        .tables
-        .get(name)
+    let key = ql_str_table(name)
         .and_then(|v| v.get(usize::from(index)))
-        .and_then(|v| v.as_str())
+        .copied()
         .ok_or(FormatError::MissingLookup("text table", index))?;
     template(key)
 }
 fn table_number(name: &str, index: u16) -> Result<u16, FormatError> {
-    tables()
-        .tables
-        .get(name)
+    ql_num_table(name)
         .and_then(|v| v.get(usize::from(index)))
-        .and_then(|v| v.as_u64())
-        .map(|v| v as u16)
+        .copied()
         .ok_or(FormatError::MissingLookup("number table", index))
 }
 fn trimmed(bytes: &[u8]) -> &[u8] {
     &bytes[..bytes.iter().position(|&b| b == EOS).unwrap_or(bytes.len())]
 }
 pub fn encode_name(s: &str) -> Vec<u8> {
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(s.len() + 1);
     for ch in s.chars() {
-        out.extend(
-            tables()
-                .charmap
-                .get(&ch.to_string())
-                .map(Vec::as_slice)
-                .unwrap_or(&[0xac]),
-        );
+        let seq = STATIC_QL_CHARMAP
+            .binary_search_by_key(&ch, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_QL_CHARMAP[i].1)
+            .unwrap_or(&[0xac]);
+        out.extend_from_slice(seq);
     }
     out.push(EOS);
     out
 }
 
 pub fn trainer_class_of(id: u16) -> Option<u16> {
-    tables().trainers.get(usize::from(id)).and_then(Option::as_ref).map(|t| t.class)
+    STATIC_QL_TRAINERS
+        .get(usize::from(id))
+        .and_then(Option::as_ref)
+        .map(|t| t.class)
 }
 
 pub fn decode_bytes(bytes: &[u8]) -> String {
-    static REV: OnceLock<BTreeMap<u8, String>> = OnceLock::new();
-    let rev = REV.get_or_init(|| {
-        let mut m = BTreeMap::new();
-        for (ch, seq) in &tables().charmap {
-            if seq.len() == 1 {
-                m.insert(seq[0], ch.clone());
-            }
-        }
-        m
-    });
     let mut out = String::new();
     let mut i = 0;
     while let Some(&b) = bytes.get(i) {
@@ -192,7 +170,7 @@ pub fn decode_bytes(bytes: &[u8]) -> String {
             0x1b => out.push_str("PK"),
             0x1c => out.push_str("MN"),
             _ => {
-                if let Some(s) = rev.get(&b) {
+                if let Some(s) = STATIC_QL_REV[b as usize] {
                     out.push_str(s);
                 }
             }
@@ -204,20 +182,18 @@ fn species(id: u16) -> Result<Vec<u8>, FormatError> {
     if id == c("SPECIES_EGG") {
         return template("gText_EggNickname");
     }
-    tables()
-        .species
+    STATIC_QL_SPECIES
         .get(usize::from(id))
-        .and_then(Option::as_ref)
-        .cloned()
+        .and_then(|o| *o)
+        .map(|s| s.to_vec())
         .ok_or(FormatError::MissingLookup("species", id))
 }
 fn item(id: u16) -> Result<&'static ItemText, FormatError> {
     // ItemId_GetName/GetPocket sanitize invalid IDs to ITEM_NONE.
-    Ok(tables()
-        .items
+    Ok(STATIC_QL_ITEMS
         .get(usize::from(id))
         .and_then(Option::as_ref)
-        .unwrap_or_else(|| tables().items[0].as_ref().expect("ITEM_NONE")))
+        .unwrap_or_else(|| STATIC_QL_ITEMS[0].as_ref().expect("ITEM_NONE")))
 }
 fn item_name(id: u16, copy: bool, ctx: &TextContext) -> Result<Vec<u8>, FormatError> {
     if copy && id == c("ITEM_ENIGMA_BERRY") {
@@ -225,20 +201,18 @@ fn item_name(id: u16, copy: bool, ctx: &TextContext) -> Result<Vec<u8>, FormatEr
         out.extend(template("gText_Berry")?);
         Ok(out)
     } else {
-        Ok(item(id)?.name.clone())
+        Ok(item(id)?.name.to_vec())
     }
 }
 fn mv(id: u16) -> Result<Vec<u8>, FormatError> {
-    tables()
-        .moves
+    STATIC_QL_MOVES
         .get(usize::from(id))
-        .and_then(Option::as_ref)
-        .cloned()
+        .and_then(|o| *o)
+        .map(|s| s.to_vec())
         .ok_or(FormatError::MissingLookup("move", id))
 }
 fn trainer(id: u16) -> Result<&'static TrainerText, FormatError> {
-    tables()
-        .trainers
+    STATIC_QL_TRAINERS
         .get(usize::from(id))
         .and_then(Option::as_ref)
         .ok_or(FormatError::MissingLookup("trainer", id))
@@ -250,11 +224,11 @@ fn map_name(id: u16, ctx: &TextContext) -> Vec<u8> {
         return s;
     }
     let idx = if id == c("MAPSEC_CELADON_CITY") && ctx.celadon_department_store {
-        tables().map_names.len() - 1
+        STATIC_QL_MAP_NAMES.len() - 1
     } else {
         usize::from(id)
     };
-    tables().map_names[idx].clone()
+    STATIC_QL_MAP_NAMES[idx].to_vec()
 }
 fn box_name(id: u8, ctx: &TextContext) -> Result<Vec<u8>, FormatError> {
     ctx.box_names
@@ -453,7 +427,7 @@ pub fn format_event(
                     ]
                     .contains(&pocket) =>
                 {
-                    s[0] = it.name.clone();
+                    s[0] = it.name.to_vec();
                     if w(0) == c("ITEM_ESCAPE_ROPE") {
                         s[1] = map_name(u16::from(w(4) as u8), ctx);
                         "gText_QuestLog_UsedEscapeRope"
@@ -465,7 +439,7 @@ pub fn format_event(
                     }
                 }
                 pocket if pocket == c("POCKET_KEY_ITEMS") => {
-                    s[0] = it.name.clone();
+                    s[0] = it.name.to_vec();
                     "gText_QuestLog_UsedTheKeyItem"
                 }
                 pocket if pocket == c("POCKET_TM_CASE") => {
@@ -621,7 +595,7 @@ pub fn format_event(
             let tr = trainer(w(4))?;
             let flav = table_text("sDefeatedOpponentFlavorTexts", u16::from(p[7]))?;
             if id == 32 {
-                d[0] = tr.name.clone();
+                d[0] = tr.name.to_vec();
                 d[1] = species(w(0))?;
                 d[2] = species(w(2))?;
                 d[3] = flav;
@@ -638,7 +612,7 @@ pub fn format_event(
                 {
                     ctx.rival_name.clone()
                 } else {
-                    tr.name.clone()
+                    tr.name.to_vec()
                 };
                 d[2] = species(w(0))?;
                 d[3] = species(w(2))?;
@@ -695,15 +669,14 @@ pub fn format_event(
             s[0] = map_name(u16::from(p[0]), ctx);
             s[1] = table_text("sLocationNameTexts", u16::from(p[1]))?;
             let departed = table_number("sLocationToDepartedTextId", u16::from(p[1]))?;
-            let normal_name = tables().tables["sDepartedLocationTexts"]
-                .get(usize::from(departed))
-                .and_then(|v| v.as_str())
+            let normal_name = ql_str_table("sDepartedLocationTexts")
+                .and_then(|v| v.get(usize::from(departed)))
+                .copied()
                 .ok_or(FormatError::MissingLookup("departed", departed))?;
             let gym_name = "gText_QuestLog_GymWasFullOfToughTrainers";
             if normal_name == gym_name {
-                let index = tables().tables["sGymCityMapSecs"]
-                    .iter()
-                    .position(|v| v.as_u64() == Some(u64::from(p[0])));
+                let index = ql_num_table("sGymCityMapSecs")
+                    .and_then(|v| v.iter().position(|&x| x == u16::from(p[0])));
                 if index.is_some_and(|i| ctx.badges[i]) {
                     "gText_QuestLog_DepartedGym"
                 } else {
@@ -725,9 +698,9 @@ pub fn format_event(
                     template("gText_PokemonCenter")?
                 };
             }
-            tables().tables["sUsedFieldMoveTexts"]
-                .get(usize::from(p[2]))
-                .and_then(|v| v.as_str())
+            ql_str_table("sUsedFieldMoveTexts")
+                .and_then(|v| v.get(usize::from(p[2])))
+                .copied()
                 .ok_or(FormatError::MissingLookup("field move", u16::from(p[2])))?
         }
         37 => {

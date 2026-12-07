@@ -9,7 +9,7 @@
 
 use serde::Deserialize;
 
-const SILPH_DOORS_JSON: &str = include_str!("../../../assets/silph_doors.json");
+include!(concat!(env!("OUT_DIR"), "/static_silph_doors.rs"));
 
 /// Collision-bits mask for a locked tile (MAPGRID_COLLISION_MASK).
 pub const DOOR_COLLISION_MASK: u16 = 0xC00;
@@ -52,19 +52,60 @@ impl SilphDoor {
     }
 }
 
+impl StaticSilphDoor {
+    fn to_owned(&self) -> SilphDoor {
+        let conv = |ts: &[StaticDoorTile]| -> Vec<DoorTile> {
+            ts.iter()
+                .map(|t| DoorTile {
+                    x: t.x,
+                    y: t.y,
+                    meta: t.meta.to_string(),
+                    id: t.id,
+                    imp: t.imp,
+                })
+                .collect()
+        };
+        SilphDoor {
+            map: self.map.to_string(),
+            flag: self.flag.to_string(),
+            lock_script: self.lock_script.to_string(),
+            close: conv(self.close),
+            open: conv(self.open),
+        }
+    }
+}
+
 /// All Silph Co doors, from the asset table.
 pub fn doors() -> Vec<SilphDoor> {
-    serde_json::from_str(SILPH_DOORS_JSON).expect("silph doors parse")
+    STATIC_SILPH_DOORS.iter().map(StaticSilphDoor::to_owned).collect()
+}
+
+/// All Silph Co doors belonging to `map` (`0` heap allocations when none match, e.g. outside Silph Co!).
+pub fn doors_for_map(map: &str) -> Vec<SilphDoor> {
+    if !map.starts_with("SilphCo_") {
+        return Vec::new();
+    }
+    STATIC_SILPH_DOORS
+        .iter()
+        .filter(|d| d.map == map)
+        .map(StaticSilphDoor::to_owned)
+        .collect()
 }
 
 /// Door by its bg-event script name (one script per door).
 pub fn door_by_script(script: &str) -> Option<SilphDoor> {
-    doors().into_iter().find(|d| d.lock_script == script)
+    STATIC_SILPH_DOORS
+        .iter()
+        .find(|d| d.lock_script == script)
+        .map(StaticSilphDoor::to_owned)
 }
 
 /// Door for `(map, flag)` pair.
 pub fn door_by_flag(map: &str, flag: &str) -> Option<SilphDoor> {
-    doors().into_iter().find(|d| d.map == map && d.flag == flag)
+    STATIC_SILPH_DOORS
+        .iter()
+        .find(|d| d.map == map && d.flag == flag)
+        .map(StaticSilphDoor::to_owned)
 }
 
 #[cfg(test)]

@@ -96,21 +96,55 @@ pub fn fly_sections() -> impl Iterator<Item = &'static MapSection> {
 /// The section covering a map name (best-effort reverse lookup used to
 /// place the player marker on the TOWN MAP).
 pub fn section_of_map(map_name: &str) -> Option<&'static MapSection> {
-    if let Some(location) = worlds().iter().flat_map(|w| &w.locations)
-        .filter(|l| l.maps.iter().any(|m| map_name == m || map_name.starts_with(&format!("{m}_"))))
-        .max_by_key(|l| l.maps.iter().filter(|m| map_name.starts_with(m.as_str())).map(String::len).max().unwrap_or(0)) {
-        return sections().iter().find(|s| s.id == location.id);
+    #[cfg(target_os = "none")]
+    {
+        if let Some(sec) = crate::dex_area::map_section(map_name) {
+            let short = sec.strip_prefix("MAPSEC_").unwrap_or(sec);
+            if let Some(hit) = MAP_SECTIONS.iter().find(|s| s.id == short) {
+                return Some(hit);
+            }
+        }
+        let upper = map_name.to_ascii_uppercase();
+        let compact: String = upper.chars().filter(|c| *c != '_').collect();
+        return MAP_SECTIONS
+            .iter()
+            .filter(|s| {
+                upper.starts_with(s.id) || compact.starts_with(&s.id.replace('_', ""))
+            })
+            .max_by_key(|s| s.id.len());
     }
-    // Match against both the raw upper-case name and one with underscores
-    // stripped ("VIRIDIAN_CITY" -> "VIRIDIANCITY" matches "ViridianCity").
-    let upper = map_name.to_ascii_uppercase();
-    let compact: String = upper.chars().filter(|c| *c != '_').collect();
-    sections()
-        .iter()
-        .filter(|s| {
-            upper.starts_with(s.id) || compact.starts_with(&s.id.replace('_', ""))
-        })
-        .max_by_key(|s| s.id.len())
+    #[cfg(not(target_os = "none"))]
+    {
+        if let Some(location) = worlds()
+            .iter()
+            .flat_map(|w| &w.locations)
+            .filter(|l| {
+                l.maps
+                    .iter()
+                    .any(|m| map_name == m || map_name.starts_with(&format!("{m}_")))
+            })
+            .max_by_key(|l| {
+                l.maps
+                    .iter()
+                    .filter(|m| map_name.starts_with(m.as_str()))
+                    .map(String::len)
+                    .max()
+                    .unwrap_or(0)
+            })
+        {
+            return sections().iter().find(|s| s.id == location.id);
+        }
+        // Match against both the raw upper-case name and one with underscores
+        // stripped ("VIRIDIAN_CITY" -> "VIRIDIANCITY" matches "ViridianCity").
+        let upper = map_name.to_ascii_uppercase();
+        let compact: String = upper.chars().filter(|c| *c != '_').collect();
+        sections()
+            .iter()
+            .filter(|s| {
+                upper.starts_with(s.id) || compact.starts_with(&s.id.replace('_', ""))
+            })
+            .max_by_key(|s| s.id.len())
+    }
 }
 
 /// Studio's regional artwork uses the same grid in preview and in game.
@@ -125,8 +159,16 @@ fn default_fly_enabled() -> bool { true }
 #[derive(serde::Deserialize)]
 pub struct StudioFly { #[serde(default="default_fly_enabled")] pub enabled: bool, pub map: String, pub x: i32, pub y: i32, pub flag: Option<String> }
 pub fn authored_fly(id: &str) -> Option<&'static StudioFly> {
+    #[cfg(target_os = "none")]
+    {
+        let _ = id;
+        return None;
+    }
+    #[cfg(not(target_os = "none"))]
     worlds().iter().flat_map(|w| &w.locations).find(|l| l.id==id).and_then(|l| l.fly.as_ref())
 }
+include!(concat!(env!("OUT_DIR"), "/static_region_map.rs"));
+
 #[derive(serde::Deserialize)]
 pub struct NativeFlyDestination {
     pub section: String,
@@ -136,15 +178,18 @@ pub struct NativeFlyDestination {
 pub fn native_fly_destinations() -> &'static [NativeFlyDestination] {
     static ROWS: std::sync::OnceLock<Vec<NativeFlyDestination>> = std::sync::OnceLock::new();
     ROWS.get_or_init(|| {
-        #[derive(serde::Deserialize)]
-        struct Document { destinations: Vec<NativeFlyDestination> }
-        serde_json::from_str::<Document>(include_str!("../../../assets/region_map_fly.json"))
-            .expect("original fly destination table").destinations
+        STATIC_NATIVE_FLY_DESTINATIONS
+            .iter()
+            .map(|&(s, f)| NativeFlyDestination {
+                section: s.to_string(),
+                visit_flag: f.to_string(),
+            })
+            .collect()
     })
 }
 pub fn fly_unlocked(id: &str, has_flag: impl Fn(&str)->bool) -> bool {
-    if let Some(destination) = native_fly_destinations().iter().find(|row| row.section == id) {
-        if !has_flag(&destination.visit_flag) {
+    if let Some(&(_, visit_flag)) = STATIC_NATIVE_FLY_DESTINATIONS.iter().find(|&&(sec, _)| sec == id) {
+        if !has_flag(visit_flag) {
             return false;
         }
     }
@@ -170,6 +215,12 @@ pub fn worlds() -> &'static [WorldMap] {
 }
 pub fn world(id: &str) -> Option<&'static WorldMap> { worlds().iter().find(|w| w.id == id) }
 pub fn region_of_section(id: &str) -> &'static str {
+    #[cfg(target_os = "none")]
+    {
+        let _ = id;
+        return "kanto";
+    }
+    #[cfg(not(target_os = "none"))]
     worlds().iter().find(|w| w.locations.iter().any(|l| l.id == id)).map(|w| w.id.as_str()).unwrap_or("kanto")
 }
 pub fn region_of_map(name: &str) -> &'static str {
@@ -178,12 +229,19 @@ pub fn region_of_map(name: &str) -> &'static str {
 /// Stable section IDs preserve the existing fly destination and visitation rules.
 /// Newly drawn locations stay visual-only unless an explicit flight configuration is enabled.
 pub fn sections() -> &'static [MapSection] {
-    static VALUE: std::sync::OnceLock<Vec<MapSection>> = std::sync::OnceLock::new();
-    VALUE.get_or_init(|| worlds().iter().flat_map(|w| &w.locations).map(|l| MapSection {
-        id: Box::leak(l.id.clone().into_boxed_str()), name: Box::leak(l.name.clone().into_boxed_str()),
-        x: l.x, y: l.y, width: l.width, height: l.height,
-        fly: match l.fly.as_ref() { Some(f) if f.enabled => Some((f.map.as_str(),f.x,f.y)), Some(_) => None, None => MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly) },
-    }).collect())
+    #[cfg(target_os = "none")]
+    {
+        return MAP_SECTIONS;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static VALUE: std::sync::OnceLock<Vec<MapSection>> = std::sync::OnceLock::new();
+        VALUE.get_or_init(|| worlds().iter().flat_map(|w| &w.locations).map(|l| MapSection {
+            id: Box::leak(l.id.clone().into_boxed_str()), name: Box::leak(l.name.clone().into_boxed_str()),
+            x: l.x, y: l.y, width: l.width, height: l.height,
+            fly: match l.fly.as_ref() { Some(f) if f.enabled => Some((f.map.as_str(),f.x,f.y)), Some(_) => None, None => MAP_SECTIONS.iter().find(|s| s.id == l.id).and_then(|s| s.fly) },
+        }).collect())
+    }
 }
 pub fn fly_sections_in(region: &str) -> impl Iterator<Item = &'static MapSection> + '_ {
     fly_sections().filter(move |s| region_of_section(s.id) == region)
@@ -197,11 +255,10 @@ pub fn native_section_name(map_name: &str) -> Option<&'static str> {
 
 /// `GetMapName` also accepts a section directly, as the preview window does.
 pub fn native_section_name_for_section(section: &str) -> Option<&'static str> {
-    static NAMES: std::sync::OnceLock<std::collections::BTreeMap<String, String>> =
-        std::sync::OnceLock::new();
-    let names = NAMES.get_or_init(|| serde_json::from_str(include_str!(
-        "../../../assets/region_map_names.json")).expect("original region section names"));
-    names.get(section).map(String::as_str)
+    STATIC_REGION_SECTION_NAMES
+        .binary_search_by_key(&section, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_REGION_SECTION_NAMES[i].1)
 }
 
 #[cfg(test)]

@@ -290,6 +290,7 @@ impl action_finished::Services for Battle {
         attacker: usize,
         terminal: action_finished::Terminal,
     ) -> serde_json::Value {
+        #[cfg(not(target_os = "none"))]
         let before = self.single_history_projection();
         if terminal != action_finished::Terminal::NothingIsFainted {
             self.native_single_clear_incoming(attacker);
@@ -301,6 +302,13 @@ impl action_finished::Services for Battle {
         }
         self.clear_single_action_markers();
         self.current_move_obeyed = false;
-        serde_json::json!({"before":before,"after":self.single_history_projection()})
+        #[cfg(target_os = "none")]
+        {
+            serde_json::Value::Null
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            serde_json::json!({"before":before,"after":self.single_history_projection()})
+        }
     }
 }

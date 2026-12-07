@@ -278,7 +278,6 @@ impl FireRedGame {
         self.tick_diploma_owner();
         self.finish_diploma_callback_frame();
         self.refresh_help_context();
-        self.last_frame = super::Instant::now();
         true
     }
     pub(super) fn diploma_vblank(&mut self) {

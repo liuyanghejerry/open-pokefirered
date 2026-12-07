@@ -46,6 +46,6 @@ fn wish_remembers_original_caster_across_switch_and_uses_recipient_max_hp() {
     assert!(matches!(steps.last(),Some(Step::ShowText(t)) if t=="ODDISH regained\nhealth!"));
     let mut b=board(&d);b.party[0].nickname="DITTO OWNER".into();b.player.species="JIRACHI".into();assert_eq!(b.original_wish_caster_name(true),"DITTO OWNER");b.player_transformed=true;
     assert_eq!(b.wish_result_caption(true,false),vec!["DITTO OWNER regained".to_string(),"health!".into()]);
-    b.enemy_transform_original=Some(b.enemy.clone());b.enemy_transform_original.as_mut().unwrap().nickname="FOE OWNER".into();b.enemy.species="JIRACHI".into();b.enemy_transformed=true;
+    b.enemy_transform_original=Some(Box::new(b.enemy.clone()));b.enemy_transform_original.as_mut().unwrap().nickname="FOE OWNER".into();b.enemy.species="JIRACHI".into();b.enemy_transformed=true;
     assert_eq!(b.wish_result_caption(false,true),vec!["Wild FOE OWNER's".to_string(),"HP is full!".into()]);
 }

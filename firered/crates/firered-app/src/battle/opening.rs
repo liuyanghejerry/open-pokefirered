@@ -58,15 +58,23 @@ impl Battle {
         entry: u8,
         flags: sendout::NativeFlags,
     ) -> bool {
-        if !self.is_trainer
-            || self.has_first_battle_tutorial()
-            || self.old_man
-            || self.pokedude.is_some()
+        #[cfg(target_os = "none")]
         {
+            let _ = (animation, entry, flags);
             return false;
         }
-        self.connect_native_opening(animation, entry, flags);
-        true
+        #[cfg(not(target_os = "none"))]
+        {
+            if !self.is_trainer
+                || self.has_first_battle_tutorial()
+                || self.old_man
+                || self.pokedude.is_some()
+            {
+                return false;
+            }
+            self.connect_native_opening(animation, entry, flags);
+            true
+        }
     }
 
     pub(crate) fn connect_native_wild_opening(
@@ -75,17 +83,25 @@ impl Battle {
         entry: u8,
         flags: sendout::NativeFlags,
     ) -> bool {
-        // The two teaching controllers have distinct battle openings.
-        if self.is_trainer
-            || self.old_man
-            || self.pokedude.is_some()
-            || flags.0 & (1 | 2 | 0x40 | 0x200 | 0x800 | 0x10000) != 0
+        #[cfg(target_os = "none")]
         {
+            let _ = (animation, entry, flags);
             return false;
         }
-        self.native_sendout_enabled = true;
-        self.connect_native_opening(animation, entry, flags);
-        true
+        #[cfg(not(target_os = "none"))]
+        {
+            // The two teaching controllers have distinct battle openings.
+            if self.is_trainer
+                || self.old_man
+                || self.pokedude.is_some()
+                || flags.0 & (1 | 2 | 0x40 | 0x200 | 0x800 | 0x10000) != 0
+            {
+                return false;
+            }
+            self.native_sendout_enabled = true;
+            self.connect_native_opening(animation, entry, flags);
+            true
+        }
     }
 
     fn connect_native_opening(&mut self, animation: u8, entry: u8, flags: sendout::NativeFlags) {
@@ -114,7 +130,7 @@ impl Battle {
         self.message.clear();
         self.typing = false;
         self.native_sendout_flags = flags.0;
-        self.native_sendout = Some(NativeSendout {
+        self.native_sendout = Some(Box::new(NativeSendout {
             owner,
             stage: SendoutStage::Opening,
             opening: Some(Runtime {
@@ -135,7 +151,7 @@ impl Battle {
             stat_change_request: None,
             stat_change_active: false,
             host_connected: true,
-        });
+        }));
     }
 
     /// Loading callbacks own these frames. Do not also execute ordinary
@@ -219,11 +235,7 @@ impl Battle {
 
     fn opening_print_text(&mut self, text: battle_text::double_intro::Text) -> u8 {
         self.message = text.display.split('\n').map(str::to_owned).collect();
-        let mut next = battle_text::Message::from_raw(text.id, text.raw, self.native_text_policy());
-        if let Some(previous) = &self.native_text {
-            next.reuse_window(previous);
-        }
-        self.native_text = Some(next);
+        self.install_native_raw(text.id, text.raw);
         self.typing = true;
         let state = &mut self.native_sendout.as_mut().unwrap().owner.state;
         state.exec_mask |= 1 << text.battler;
@@ -429,7 +441,7 @@ impl Battle {
                     self.low_hp_song = native.owner.state.low_hp_song[0];
                     native.opening = None;
                     native.stage = SendoutStage::Done;
-                    self.native_text = None;
+                    self.clear_native_text();
                     self.bounce_t = Some(0);
                     // Keep the existing first-turn weather/ability owner.
                     self.open_action_menu_or_abilities();

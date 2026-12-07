@@ -2,6 +2,7 @@
 //! Configuration owns both original return addresses; speech, held movements
 //! and waits use the same live field services as the map's calling script.
 use super::*;
+#[cfg(not(target_os = "none"))]
 use std::{collections::HashMap,sync::OnceLock};
 
 pub(super) struct Context {
@@ -11,7 +12,13 @@ pub(super) struct Context {
     rival_flags:u16, active:bool,
 }
 
-pub(super) fn statements(label:&str)->Option<&'static Vec<firered_data::object_scripts::Stmt>> {
+pub(super) fn statements(label:&str)->Option<&'static [firered_data::object_scripts::Stmt]> {
+    #[cfg(target_os = "none")]
+    {
+        return firered_data::object_scripts::trainer_common_statements(label);
+    }
+    #[cfg(not(target_os = "none"))]
+    {
     static BLOCKS:OnceLock<HashMap<&'static str,Vec<firered_data::object_scripts::Stmt>>>=OnceLock::new();
     BLOCKS.get_or_init(|| {
         let source=include_str!("../../../assets/trainer_common_native/trainer_battle.inc");
@@ -27,7 +34,7 @@ pub(super) fn statements(label:&str)->Option<&'static Vec<firered_data::object_s
                     let rows=out.get_mut(previous).unwrap();
                     if !previous.starts_with("Movement_") && rows.last().is_some_and(|s|
                         !matches!(s.cmd,"goto"|"end"|"return"|"gotopostbattlescript"|"gotobeatenscript")) {
-                        rows.push(firered_data::object_scripts::Stmt {cmd:"goto",args:vec![label]});
+                        rows.push(firered_data::object_scripts::Stmt::from_vec("goto", vec![label]));
                     }
                 }
                 out.insert(label,Vec::new());current=Some(label);continue;
@@ -35,9 +42,10 @@ pub(super) fn statements(label:&str)->Option<&'static Vec<firered_data::object_s
             let Some(label)=current else {continue;};
             let (cmd,rest)=line.split_once(char::is_whitespace).unwrap_or((line,""));
             let args=rest.split(',').map(str::trim).filter(|s|!s.is_empty()).collect();
-            out.get_mut(label).unwrap().push(firered_data::object_scripts::Stmt {cmd,args});
+            out.get_mut(label).unwrap().push(firered_data::object_scripts::Stmt::from_vec(cmd,args));
         }out
-    }).get(label)
+    }).get(label).map(Vec::as_slice)
+    }
 }
 
 impl FireRedGame {
@@ -108,9 +116,9 @@ impl FireRedGame {
     fn trainer_common_music(&mut self) {
         let c=self.trainer_common.as_ref().unwrap();
         if self.quest_log_state()==2||matches!(c.mode,1|8){return;}
-        static MUSIC:OnceLock<HashMap<String,String>>=OnceLock::new();
-        let table=MUSIC.get_or_init(||serde_json::from_str(include_str!("../../../assets/trainer_common_native/encounter-music.json")).unwrap());
-        let song=table.get(&c.opponent).or_else(||table.get(&c.base)).cloned()
+        let song = firered_data::static_catalogs::trainer_encounter_music(&c.opponent)
+            .or_else(|| firered_data::static_catalogs::trainer_encounter_music(&c.base))
+            .map(str::to_string)
             .or_else(||self.studio_scene_draft.as_ref().and_then(|d|d.trainers.iter().find(|t|t.id==c.opponent))
                 .map(|t|firered_data::trainer_tower::encounter_music(&t.class).to_string()));
         if let Some(id)=song.as_deref().and_then(firered_data::sfx::id_of){self.sfx.bgm(id);}

@@ -304,8 +304,22 @@ pub(crate) fn dialogue(signpost:bool)->Option<&'static DialogueStyle>{
 #[derive(serde::Deserialize)]
 struct Document {scenes:BTreeMap<String,Scene>}
 fn scenes()-> &'static BTreeMap<String,Scene> {
-    static DOC:OnceLock<Document>=OnceLock::new();
-    &DOC.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/ui-scenes.json")).expect("validated interface scenes")).scenes
+    #[cfg(target_os = "none")]
+    {
+        static EMPTY: BTreeMap<String, Scene> = BTreeMap::new();
+        return &EMPTY;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static DOC:OnceLock<Document>=OnceLock::new();
+        &DOC.get_or_init(||{
+            let raw = include_str!("../../../assets/editor/ui-scenes.json");
+            if !raw.contains("\"enabled\": true") && !raw.contains("\"enabled\":true") {
+                return Document { scenes: BTreeMap::new() };
+            }
+            serde_json::from_str(raw).expect("validated interface scenes")
+        }).scenes
+    }
 }
 fn color(hex:&str,fade:([u8;3],u32))->Rgba {
     let n=u32::from_str_radix(hex.trim_start_matches('#'),16).unwrap_or(0);

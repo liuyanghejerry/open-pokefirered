@@ -199,17 +199,25 @@ pub fn run_script(game: &mut FireRedGame, script: &str) -> Result<Vec<Value>, St
             }
             Cmd::State => emit(&mut recs, frame, ev, game, &fb, true),
             Cmd::Shot(path) => {
+                #[cfg(all(feature = "std", feature = "desktop"))]
                 if let Err(e) = fb.save_png(std::path::Path::new(&path)) {
                     return Err(format!("shot {path}: {e}"));
                 }
+                #[cfg(not(all(feature = "std", feature = "desktop")))]
+                return Err(format!("shot {path}: unavailable without desktop feature"));
             }
             Cmd::Teleport(x, y) => game.teleport(x, y),
             Cmd::Seed(n) => game.rng = EncounterRng::new(n),
             Cmd::NewGame => game.start_intro(),
             Cmd::Load(path) => {
-                *game = FireRedGame::load_from_file(std::path::Path::new(&path))
-                    .map_err(|e| format!("load {path}: {e}"))?;
-                game.draw(&mut fb);
+                #[cfg(feature = "std")]
+                {
+                    *game = FireRedGame::load_from_file(std::path::Path::new(&path))
+                        .map_err(|e| format!("load {path}: {e}"))?;
+                    game.draw(&mut fb);
+                }
+                #[cfg(not(feature = "std"))]
+                return Err(format!("load {path}: unavailable without std"));
             }
             Cmd::Note(text) => {
                 if !text.is_empty() {

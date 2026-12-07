@@ -1672,7 +1672,7 @@
             if let Some(intro) = &g.encounter_intro {
                 assert_eq!(intro.transition.id(), 0x0F, "the cave row's wipe");
                 if intro.frame > INTRO_BLINK_FRAMES + INTRO_HANDOVER_FRAMES {
-                    phases.push(intro.wipe.phase());
+                    phases.push(intro.wipe.as_ref().expect("wipe state").phase());
                 }
             }
             if g.battle.is_some() {

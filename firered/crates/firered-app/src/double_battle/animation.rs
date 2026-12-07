@@ -173,7 +173,7 @@ impl DoubleBattle {
             .filter(|id| *id != 0)
             .and_then(firered_data::battle_bg::move_anim_bg);
         let script = player.script_fade();
-        let terrain = firered_data::BattleTerrain::from_id(self.terrain).image();
+        let terrain = firered_data::BattleTerrain::from_id(self.terrain).packed_image();
         for y in 0..112usize {
             for x in 0..240usize {
                 let mut color = Rgba::rgb(0x28, 0x50, 0x88);
@@ -190,21 +190,18 @@ impl DoubleBattle {
                     }
                     palette = script.map(|f| f.plates_coeff()).unwrap_or(0);
                 } else {
-                    if let Some(image) = terrain {
-                        let sx = (image.margin() as i32 + x as i32 + player.terrain_x())
-                            .clamp(0, image.width as i32 - 1)
+                    if let Some((_, width, height, packed)) = terrain {
+                        let margin = width.saturating_sub(240) / 2;
+                        let vmargin = height.saturating_sub(160) / 2;
+                        let sx = (margin as i32 + x as i32 + player.terrain_x())
+                            .clamp(0, width as i32 - 1)
                             as usize;
-                        let sy = (image.vmargin() as i32 + y as i32 + player.terrain_y())
-                            .clamp(0, image.height as i32 - 1)
+                        let sy = (vmargin as i32 + y as i32 + player.terrain_y())
+                            .clamp(0, height as i32 - 1)
                             as usize;
-                        let i = (sy * image.width + sx) * 4;
-                        if image.pixels[i + 3] != 0 {
-                            color = Rgba::new(
-                                image.pixels[i],
-                                image.pixels[i + 1],
-                                image.pixels[i + 2],
-                                255,
-                            );
+                        let c_px = packed.rgba_at(sy * width + sx);
+                        if c_px[3] != 0 {
+                            color = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
                         }
                     }
                     palette = script.map(|f| f.field_coeff()).unwrap_or(0);

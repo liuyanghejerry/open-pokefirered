@@ -29,8 +29,8 @@ static ZERO_VRAM: [u8; BUFFER_SIZE] = [0; BUFFER_SIZE];
 
 #[derive(Clone, Debug)]
 struct HelpVram {
-    buffer: [u8; BUFFER_SIZE],
-    committed: [u8; BUFFER_SIZE],
+    buffer: Box<[u8; BUFFER_SIZE]>,
+    committed: Box<[u8; BUFFER_SIZE]>,
 }
 
 #[derive(Clone, Debug)]
@@ -60,7 +60,7 @@ impl HelpRender {
         }
     }
 
-    #[inline]
+    #[inline(never)]
     fn vram_mut(&mut self) -> &mut HelpVram {
         self.vram.get_or_insert_with(|| {
             let buffer: Box<[u8; BUFFER_SIZE]> = vec![0u8; BUFFER_SIZE]
@@ -71,10 +71,7 @@ impl HelpRender {
                 .into_boxed_slice()
                 .try_into()
                 .unwrap_or_else(|_| unreachable!());
-            Box::new(HelpVram {
-                buffer: *buffer,
-                committed: *committed,
-            })
+            Box::new(HelpVram { buffer, committed })
         })
     }
 
@@ -115,7 +112,7 @@ impl HelpRender {
     }
     pub(crate) fn commit(&mut self) {
         let v = self.vram_mut();
-        v.committed.copy_from_slice(&v.buffer);
+        v.committed.copy_from_slice(&v.buffer[..]);
         self.commits = self.commits.wrapping_add(1);
     }
 

@@ -313,7 +313,7 @@ impl SelectServices for Host<'_> {
         self.battle.native_single_action_actor(id);
     }
     fn open_menu(&mut self) {
-        self.battle.native_text = None;
+        self.battle.clear_native_text();
         self.battle.prompt();
         self.battle.phase = BattlePhase::Menu;
     }
@@ -363,7 +363,7 @@ impl SelectServices for Host<'_> {
             .is_some_and(|t| t.complete())
     }
     fn end_selection_script(&mut self) {
-        self.battle.native_text = None;
+        self.battle.clear_native_text();
     }
 }
 
@@ -387,7 +387,7 @@ impl Battle {
         if let Some(reply) = reply {
             owner.selection.reply = reply;
         }
-        self.safari_selection = Some(owner);
+        self.safari_selection = Some(Box::new(owner));
         self.prompt();
         self.phase = BattlePhase::Menu;
     }
@@ -505,7 +505,7 @@ impl Battle {
             }
             _ => unreachable!("Safari controller only returns Safari actions"),
         }
-        self.native_text = None;
+        self.clear_native_text();
         self.phase = BattlePhase::Resolving { t: 0 };
         p.mode = Mode::Script(s);
     }
@@ -679,7 +679,7 @@ impl Battle {
                 anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = [self.player.species.clone(), self.enemy.species.clone()];
                 anim.bind_safari(s.reaction);
-                self.move_anim = Some(anim);
+                self.move_anim = Some(Box::new(anim));
                 s.movie = true;
                 s.controller = Controller::General;
             }

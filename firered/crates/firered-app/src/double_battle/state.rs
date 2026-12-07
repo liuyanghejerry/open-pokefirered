@@ -224,13 +224,74 @@ impl LiveDoubleStrike {
             .or_else(||self.matched.as_ref().map(|h|(&h.action,h.foe_side,h.target_slot)))
             .or_else(||self.committed.as_ref().map(|c|{let h=&c.prepared;(&h.action,h.foe_side,h.target_slot)}))
     }
-    pub(super) fn new_page(position:usize,printer:crate::game::BattleLearnPage,anim:Option<crate::move_anim::MoveAnim<'static>>)->Box<Self> {
-        Box::new(Self {mirror:None,pursuit:None,hit_faint:None,transform:None,weather_effect:None,held_item:None,entry_effect:None,roar:None,baton_pass:None,native_present:None,stat_boost:None,utility_move:None,immunity:None,utility_failed_wait:0,position,phase:DoubleStrikePhase::Text,matched:None,prepared:None,
-            printer,anim,se_left:0,hp_bar:None,committed:None,result_cursor:0,message_active:false,post_messages:Vec::new(),post_cursor:0,post_resume:DoubleStrikePhase::AfterHit,
-            synchronize_target:Vec::new(),synchronize_attacker:Vec::new(),bell_record:0,
-            post_visuals:Vec::new(),status_visual:None,status_anim:None,icon_holds:[None;4],
-            hp_effect:None,post_hp_bar:None,hp_resume:DoubleStrikePhase::AfterHit,hp_anim:None,
-            post_faints:Vec::new(),faint_visual:None,faint_pause:0,faint_anim:None,sub_fade_caption:None,move_substitute:false,swap_anim:None})
+    #[inline(never)]
+    pub(super) fn new_page(
+        position: usize,
+        printer: crate::game::BattleLearnPage,
+        anim: Option<crate::move_anim::MoveAnim<'static>>,
+    ) -> Box<Self> {
+        #[cfg(not(feature = "std"))]
+        use alloc::alloc::{alloc, handle_alloc_error};
+        #[cfg(feature = "std")]
+        use std::alloc::{alloc, handle_alloc_error};
+
+        let layout = core::alloc::Layout::new::<Self>();
+        // Safety: `layout` is non-zero; every field of `LiveDoubleStrike` is written directly into
+        // heap memory via `addr_of_mut!` before `Box::from_raw`, avoiding a 10.7 KiB stack temporary
+        // (and 30 KiB merged stack frames in `resume_residual` / `continue_turn`).
+        unsafe {
+            let ptr = alloc(layout) as *mut Self;
+            if ptr.is_null() {
+                handle_alloc_error(layout);
+            }
+            std::ptr::addr_of_mut!((*ptr).mirror).write(None);
+            std::ptr::addr_of_mut!((*ptr).pursuit).write(None);
+            std::ptr::addr_of_mut!((*ptr).hit_faint).write(None);
+            std::ptr::addr_of_mut!((*ptr).transform).write(None);
+            std::ptr::addr_of_mut!((*ptr).weather_effect).write(None);
+            std::ptr::addr_of_mut!((*ptr).held_item).write(None);
+            std::ptr::addr_of_mut!((*ptr).entry_effect).write(None);
+            std::ptr::addr_of_mut!((*ptr).roar).write(None);
+            std::ptr::addr_of_mut!((*ptr).baton_pass).write(None);
+            std::ptr::addr_of_mut!((*ptr).native_present).write(None);
+            std::ptr::addr_of_mut!((*ptr).stat_boost).write(None);
+            std::ptr::addr_of_mut!((*ptr).utility_move).write(None);
+            std::ptr::addr_of_mut!((*ptr).immunity).write(None);
+            std::ptr::addr_of_mut!((*ptr).utility_failed_wait).write(0);
+            std::ptr::addr_of_mut!((*ptr).position).write(position);
+            std::ptr::addr_of_mut!((*ptr).phase).write(DoubleStrikePhase::Text);
+            std::ptr::addr_of_mut!((*ptr).matched).write(None);
+            std::ptr::addr_of_mut!((*ptr).prepared).write(None);
+            std::ptr::addr_of_mut!((*ptr).printer).write(printer);
+            std::ptr::addr_of_mut!((*ptr).anim).write(anim);
+            std::ptr::addr_of_mut!((*ptr).se_left).write(0);
+            std::ptr::addr_of_mut!((*ptr).hp_bar).write(None);
+            std::ptr::addr_of_mut!((*ptr).committed).write(None);
+            std::ptr::addr_of_mut!((*ptr).result_cursor).write(0);
+            std::ptr::addr_of_mut!((*ptr).message_active).write(false);
+            std::ptr::addr_of_mut!((*ptr).post_messages).write(Vec::new());
+            std::ptr::addr_of_mut!((*ptr).post_cursor).write(0);
+            std::ptr::addr_of_mut!((*ptr).post_resume).write(DoubleStrikePhase::AfterHit);
+            std::ptr::addr_of_mut!((*ptr).synchronize_target).write(Vec::new());
+            std::ptr::addr_of_mut!((*ptr).synchronize_attacker).write(Vec::new());
+            std::ptr::addr_of_mut!((*ptr).bell_record).write(0);
+            std::ptr::addr_of_mut!((*ptr).post_visuals).write(Vec::new());
+            std::ptr::addr_of_mut!((*ptr).status_visual).write(None);
+            std::ptr::addr_of_mut!((*ptr).status_anim).write(None);
+            std::ptr::addr_of_mut!((*ptr).icon_holds).write([None; 4]);
+            std::ptr::addr_of_mut!((*ptr).hp_effect).write(None);
+            std::ptr::addr_of_mut!((*ptr).post_hp_bar).write(None);
+            std::ptr::addr_of_mut!((*ptr).hp_resume).write(DoubleStrikePhase::AfterHit);
+            std::ptr::addr_of_mut!((*ptr).hp_anim).write(None);
+            std::ptr::addr_of_mut!((*ptr).post_faints).write(Vec::new());
+            std::ptr::addr_of_mut!((*ptr).faint_visual).write(None);
+            std::ptr::addr_of_mut!((*ptr).faint_pause).write(0);
+            std::ptr::addr_of_mut!((*ptr).faint_anim).write(None);
+            std::ptr::addr_of_mut!((*ptr).sub_fade_caption).write(None);
+            std::ptr::addr_of_mut!((*ptr).move_substitute).write(false);
+            std::ptr::addr_of_mut!((*ptr).swap_anim).write(None);
+            Box::from_raw(ptr)
+        }
     }
 }
 

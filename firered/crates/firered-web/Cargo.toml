@@ -14,7 +14,7 @@ default = ["optimize"]
 click-navigation = ["firered-app/click-navigation"]
 
 [dependencies]
-firered-app = { path = "../firered-app", features = ["web-audio", "audio-mixer"] }
+firered-app = { path = "../firered-app", default-features = false, features = ["std", "studio", "johto", "debug-state", "web-audio", "audio-mixer"] }
 firered-data = { path = "../firered-data" }
 dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }
@@ -24,7 +24,7 @@ dotzuki-renderer = { workspace = true }
 # held and pending input on focus loss.
 dotzuki-web = { workspace = true, features = ["game-shell"] }
 log = "0.4"
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["std"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"

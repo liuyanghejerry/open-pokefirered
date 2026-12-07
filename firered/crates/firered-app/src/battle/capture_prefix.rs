@@ -46,8 +46,8 @@ impl Battle {
         // A different controller can still own B_WIN_MSG. Keep its printer
         // until the global barrier permits our printstring command.
         self.phase = BattlePhase::Resolving { t: 0 };
-        self.capture_prefix = Some(Prefix { policy, pc: Pc::CheckOldMan,
-            controller: Controller::Idle, local_exec: 0 });
+        self.capture_prefix = Some(Box::new(Prefix { policy, pc: Pc::CheckOldMan,
+            controller: Controller::Idle, local_exec: 0 }));
     }
     fn capture_prefix_exec(&self, prefix: &Prefix) -> u32 {
         self.native_sendout.as_ref().map_or(prefix.local_exec, |n| n.owner.state.exec_mask)
