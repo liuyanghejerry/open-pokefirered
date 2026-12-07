@@ -89,7 +89,7 @@ impl FireRedGame {
     pub(super) fn record_rematch_win(&mut self, trainer: &str, rematch_base: Option<&str>) {
         let base = rematch_base.filter(|base|self.has_studio_rematch_override(base)).map(str::to_owned)
             .or_else(||firered_data::rematches::NativeRematches::shared().row_containing(trainer)
-                .and_then(|row|row.slots[0].clone()))
+                .and_then(|row|row.slots[0].map(str::to_owned)))
             .or_else(||self.has_studio_rematch_override(trainer).then(||trainer.to_owned()));
         if let Some(base) = base {
             let advance = trainer != base || rematch_base.is_some();

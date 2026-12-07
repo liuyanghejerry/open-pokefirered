@@ -135,6 +135,7 @@ pub fn append_record(
     }
 }
 
+#[cfg(not(target_os = "none"))]
 pub(crate) fn gen3_decode_luts() -> &'static ([char; 256], [char; 256]) {
     static LUTS: std::sync::OnceLock<([char; 256], [char; 256])> = std::sync::OnceLock::new();
     LUTS.get_or_init(|| {
@@ -160,6 +161,41 @@ pub(crate) fn gen3_decode_luts() -> &'static ([char; 256], [char; 256]) {
         }
         (eng, jpn)
     })
+}
+
+#[cfg(target_os = "none")]
+fn decode_gen3_byte_rom(b: u8, japanese: bool) -> char {
+    if japanese {
+        crate::font_gen::CHAR_TO_CODE
+            .iter()
+            .find(|(ch, code)| *code == u16::from(b) && ('\u{3040}'..='\u{30ff}').contains(ch))
+            .map(|(ch, _)| *ch)
+            .unwrap_or('?')
+    } else {
+        let matching = |ch: char| crate::font::LatinFont::code_char(ch) == Some(u16::from(b));
+        (' '..='~')
+            .find(|&ch| matching(ch))
+            .or_else(|| {
+                crate::font_gen::CHAR_TO_CODE
+                    .iter()
+                    .find(|(ch, code)| *code == u16::from(b) && !('\u{3040}'..='\u{30ff}').contains(ch))
+                    .map(|(ch, _)| *ch)
+            })
+            .unwrap_or('?')
+    }
+}
+
+#[inline]
+pub(crate) fn decode_gen3_byte(b: u8, japanese: bool) -> char {
+    #[cfg(not(target_os = "none"))]
+    {
+        let (eng, jpn) = gen3_decode_luts();
+        if japanese { jpn[b as usize] } else { eng[b as usize] }
+    }
+    #[cfg(target_os = "none")]
+    {
+        decode_gen3_byte_rom(b, japanese)
+    }
 }
 
 /// Get(Box)MonData(NICKNAME): bad/normal egg text precedes language handling;
@@ -196,6 +232,7 @@ pub fn encode_nickname(mon: &Mon) -> [u8; 10] {
 }
 
 fn decode_nickname_chars(bytes: &[u8; 10]) -> ([char; 10], usize) {
+    #[cfg(not(target_os = "none"))]
     let (eng, jpn) = gen3_decode_luts();
     let mut out = ['\0'; 10];
     let mut len = 0usize;
@@ -215,11 +252,18 @@ fn decode_nickname_chars(bytes: &[u8; 10]) -> ([char; 10], usize) {
             i += 2;
             continue;
         }
-        out[len] = if japanese {
-            jpn[byte as usize]
-        } else {
-            eng[byte as usize]
-        };
+        #[cfg(not(target_os = "none"))]
+        {
+            out[len] = if japanese {
+                jpn[byte as usize]
+            } else {
+                eng[byte as usize]
+            };
+        }
+        #[cfg(target_os = "none")]
+        {
+            out[len] = decode_gen3_byte_rom(byte, japanese);
+        }
         len += 1;
         i += 1;
     }

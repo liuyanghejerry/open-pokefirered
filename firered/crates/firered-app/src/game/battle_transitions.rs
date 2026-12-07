@@ -28,20 +28,20 @@ pub(crate) struct BattleIntro {
     /// `Task_Intro`, the rest the body.
     pub(super) frame: u32,
     pub(super) slice: firered_data::battle_transition::SliceState,
-    pub(super) wipe: firered_data::battle_transition::ClockwiseWipeState,
+    pub(super) wipe: Option<Box<firered_data::battle_transition::ClockwiseWipeState>>,
     /// `B_TRANSITION_WHITE_BARS_FADE`'s own clock — the wild NORMAL row's
     /// second body, which a wild mon at or above the lead's level gets (M731).
-    pub(super) bars: Option<firered_data::battle_transition::WhiteBarsFadeState>,
+    pub(super) bars: Option<Box<firered_data::battle_transition::WhiteBarsFadeState>>,
     /// `B_TRANSITION_GRID_SQUARES`' own clock (M732) — the CAVE and FLASH
     /// rows' second body, the one a cave's low-level lead gets.
-    pub(super) grid: Option<firered_data::battle_transition::GridSquaresState>,
+    pub(super) grid: Option<Box<firered_data::battle_transition::GridSquaresState>>,
     /// `B_TRANSITION_WAVE`'s own clock (M733) — the WATER row's first body.
-    pub(super) wave: Option<firered_data::battle_transition::WaveState>,
+    pub(super) wave: Option<Box<firered_data::battle_transition::WaveState>>,
     /// `B_TRANSITION_RIPPLE`'s own clock (M733) — the WATER row's second.
-    pub(super) ripple: Option<firered_data::battle_transition::RippleState>,
+    pub(super) ripple: Option<Box<firered_data::battle_transition::RippleState>>,
     /// `B_TRANSITION_BLUR`'s own clock (M735) — the FLASH row's first body on
     /// both sides, the one a darkened cave takes.
-    pub(super) blur: Option<firered_data::battle_transition::BlurState>,
+    pub(super) blur: Option<Box<firered_data::battle_transition::BlurState>>,
 }
 
 /// `Task_Intro`'s own length: `CreateIntroTask(0, 0, 2, 2, 2)` steps `tBlend`
@@ -78,22 +78,22 @@ pub(crate) struct TrainerIntro {
     pub(super) frame: u32,
     /// `B_TRANSITION_POKEBALLS_TRAIL`'s own clock, when that is the body the
     /// row picked (M729).
-    pub(super) trail: Option<firered_data::battle_transition::PokeballsTrailState>,
+    pub(super) trail: Option<Box<firered_data::battle_transition::PokeballsTrailState>>,
     /// `B_TRANSITION_ANGLED_WIPES`' own clock (M730) — the NORMAL row's second
     /// body, which is what a trainer stronger than the player's lead gets.
-    pub(super) angled: Option<firered_data::battle_transition::AngledWipesState>,
+    pub(super) angled: Option<Box<firered_data::battle_transition::AngledWipesState>>,
     /// The trainer rows' *other* bodies (M734), the ones the wild side already
     /// plays: `CAVE`'s SHUFFLE, `WATER`'s SWIRL / RIPPLE and `FLASH`'s
     /// GRID_SQUARES.
-    pub(super) shuffle: Option<firered_data::battle_transition::ShuffleState>,
-    pub(super) swirl: Option<firered_data::battle_transition::SwirlState>,
-    pub(super) ripple: Option<firered_data::battle_transition::RippleState>,
-    pub(super) grid: Option<firered_data::battle_transition::GridSquaresState>,
+    pub(super) shuffle: Option<Box<firered_data::battle_transition::ShuffleState>>,
+    pub(super) swirl: Option<Box<firered_data::battle_transition::SwirlState>>,
+    pub(super) ripple: Option<Box<firered_data::battle_transition::RippleState>>,
+    pub(super) grid: Option<Box<firered_data::battle_transition::GridSquaresState>>,
     /// `B_TRANSITION_BLUR`'s own clock (M735) — the FLASH row's first body.
-    pub(super) blur: Option<firered_data::battle_transition::BlurState>,
+    pub(super) blur: Option<Box<firered_data::battle_transition::BlurState>>,
     /// `B_TRANSITION_BIG_POKEBALL`'s own clock (M736) — the CAVE row's second
     /// body, the last of the trainer table.
-    pub(super) big: Option<firered_data::battle_transition::BigPokeballState>,
+    pub(super) big: Option<Box<firered_data::battle_transition::BigPokeballState>>,
     /// The body is over and `FadeScreenBlack` has run: this frame is the black
     /// one, the next clears it and hands the frame to the battle.
     pub(super) faded: bool,
@@ -103,12 +103,12 @@ impl FireRedGame {
     pub(super) fn begin_trainer_transition(&mut self, transition: firered_data::battle_transition::Transition) {
         // Main chooses the side after Init, through the shared field RNG.
         let trail = if transition == firered_data::battle_transition::Transition::PokeballsTrail {
-            Some(firered_data::battle_transition::PokeballsTrailState::new(0))
+            Some(Box::new(firered_data::battle_transition::PokeballsTrailState::new(0)))
         } else {
             None
         };
         let angled = if transition == firered_data::battle_transition::Transition::AngledWipes {
-            Some(firered_data::battle_transition::AngledWipesState::new())
+            Some(Box::new(firered_data::battle_transition::AngledWipesState::new()))
         } else {
             None
         };
@@ -117,15 +117,17 @@ impl FireRedGame {
         // WATER = SWIRL/RIPPLE, FLASH = BLUR/GRID_SQUARES).
         use firered_data::battle_transition::Transition as T;
         let shuffle = (transition == T::Shuffle)
-            .then(firered_data::battle_transition::ShuffleState::new);
-        let swirl = (transition == T::Swirl).then(firered_data::battle_transition::SwirlState::new);
-        let ripple =
-            (transition == T::Ripple).then(firered_data::battle_transition::RippleState::new);
+            .then(|| Box::new(firered_data::battle_transition::ShuffleState::new()));
+        let swirl = (transition == T::Swirl)
+            .then(|| Box::new(firered_data::battle_transition::SwirlState::new()));
+        let ripple = (transition == T::Ripple)
+            .then(|| Box::new(firered_data::battle_transition::RippleState::new()));
         let grid = (transition == T::GridSquares)
-            .then(firered_data::battle_transition::GridSquaresState::new);
-        let blur = (transition == T::Blur).then(firered_data::battle_transition::BlurState::new);
-        let big =
-            (transition == T::BigPokeball).then(firered_data::battle_transition::BigPokeballState::new);
+            .then(|| Box::new(firered_data::battle_transition::GridSquaresState::new()));
+        let blur = (transition == T::Blur)
+            .then(|| Box::new(firered_data::battle_transition::BlurState::new()));
+        let big = (transition == T::BigPokeball)
+            .then(|| Box::new(firered_data::battle_transition::BigPokeballState::new()));
         if !self.native_field_tasks.poison_active() { self.help.disable(); }
         self.trainer_intro = Some(Box::new(TrainerIntro {
             transition,
@@ -163,7 +165,15 @@ pub(super) fn slice_shift_rows(fb: &mut FrameBuffer, x: i32, rows: std::ops::Ran
     let w = fb.width() as i32;
     let black = [0u8, 0, 0, 0xFF];
     let x = x.min(w);
-    let mut row = vec![0u8; w as usize * 4];
+    let need = w as usize * 4;
+    let mut stack_row = [0u8; 240 * 4];
+    let mut heap_row;
+    let row: &mut [u8] = if need <= stack_row.len() {
+        &mut stack_row[..need]
+    } else {
+        heap_row = vec![0u8; need];
+        &mut heap_row
+    };
     for y in rows {
         let Some(src) = fb.row_slice(y as u32) else { continue };
         row.copy_from_slice(src);
@@ -284,10 +294,13 @@ pub(super) fn pokeballs_trail(fb: &mut FrameBuffer, trail: &firered_data::battle
 /// OBJ affine rotation (`rot` counts 1/65536 turns, `src/sprite.c:1298`).
 /// Palette index 0 is the sprite's transparency, so alpha-0 pixels are skipped.
 pub(super) fn blit_rotated(fb: &mut FrameBuffer, art: &[u8], size: i32, cx: i32, cy: i32, rot: u32) {
-    let turns = rot as f64 / 65536.0;
-    let (sin, cos) = (turns * std::f64::consts::TAU).sin_cos();
-    let half = size as f64 / 2.0;
-    let reach = (half * std::f64::consts::SQRT_2).ceil() as i32;
+    let table = firered_data::trig::sine_table();
+    let idx = ((rot >> 8) & 0xFF) as usize;
+    let sin_q8 = i32::from(table[idx]);
+    let cos_q8 = i32::from(table[(idx + 64) & 0xFF]);
+    let half_q8 = size << 7;
+    // ceil(size * sqrt(2) / 2): 363 / 512 >= sqrt(2) / 2 (0.70898 > 0.70711).
+    let reach = (size * 363 + 511) >> 9;
     let w = fb.width() as i32;
     let h = fb.height() as i32;
     for dy in -reach..=reach {
@@ -301,9 +314,8 @@ pub(super) fn blit_rotated(fb: &mut FrameBuffer, art: &[u8], size: i32, cx: i32,
                 continue;
             }
             // The destination pixel, rotated back into the art's own space.
-            let (fx, fy) = (dx as f64, dy as f64);
-            let sx = (cos * fx + sin * fy + half).floor() as i32;
-            let sy = (-sin * fx + cos * fy + half).floor() as i32;
+            let sx = (cos_q8 * dx + sin_q8 * dy + half_q8) >> 8;
+            let sy = (-sin_q8 * dx + cos_q8 * dy + half_q8) >> 8;
             if !(0..size).contains(&sx) || !(0..size).contains(&sy) {
                 continue;
             }
@@ -463,7 +475,15 @@ pub(super) fn swirl_transition(fb: &mut FrameBuffer, swirl: &firered_data::battl
     let w = fb.width() as i32;
     let h = fb.height() as i32;
     let black = [0u8, 0, 0, 0xFF];
-    let mut row = vec![0u8; w as usize * 4];
+    let need = w as usize * 4;
+    let mut stack_row = [0u8; 240 * 4];
+    let mut heap_row;
+    let row: &mut [u8] = if need <= stack_row.len() {
+        &mut stack_row[..need]
+    } else {
+        heap_row = vec![0u8; need];
+        &mut heap_row
+    };
     for y in 0..h {
         let Some(src) = fb.row_slice(y as u32) else { continue };
         row.copy_from_slice(src);
@@ -485,7 +505,15 @@ pub(super) fn swirl_transition(fb: &mut FrameBuffer, swirl: &firered_data::battl
 pub(super) fn row_offsets(fb: &mut FrameBuffer, rows: &impl VerticalRows) {
     let h = fb.height() as i32;
     let w = fb.width() as usize;
-    let mut row = vec![0u8; w * 4];
+    let need = w * 4;
+    let mut stack_row = [0u8; 240 * 4];
+    let mut heap_row;
+    let row: &mut [u8] = if need <= stack_row.len() {
+        &mut stack_row[..need]
+    } else {
+        heap_row = vec![0u8; need];
+        &mut heap_row
+    };
     for y in 0..h {
         let from = (y + rows.offset(y as usize)).clamp(0, h - 1);
         if from == y {
@@ -494,7 +522,7 @@ pub(super) fn row_offsets(fb: &mut FrameBuffer, rows: &impl VerticalRows) {
         let Some(src) = fb.row_slice(from as u32) else { continue };
         row.copy_from_slice(src);
         let Some(dst) = fb.row_slice_mut(y as u32) else { continue };
-        dst.copy_from_slice(&row);
+        dst.copy_from_slice(row);
     }
 }
 
@@ -510,7 +538,15 @@ pub(super) fn blur_transition(fb: &mut FrameBuffer, blur: &firered_data::battle_
         return;
     }
     let (w, h) = (fb.width() as i32, fb.height() as i32);
-    let mut row = vec![0u8; w as usize * 4];
+    let need = w as usize * 4;
+    let mut stack_row = [0u8; 240 * 4];
+    let mut heap_row;
+    let row: &mut [u8] = if need <= stack_row.len() {
+        &mut stack_row[..need]
+    } else {
+        heap_row = vec![0u8; need];
+        &mut heap_row
+    };
     for y in 0..h {
         let from = (y / size) * size;
         let Some(src) = fb.row_slice(from as u32) else { continue };
@@ -545,7 +581,15 @@ pub(super) fn big_pokeball(fb: &mut FrameBuffer, ball: &firered_data::battle_tra
     let (eva, evb) = ball.alpha();
     let (w, h) = (fb.width() as i32, fb.height() as i32);
     let masking = ball.masking();
-    let mut row = vec![0u8; w as usize * 4];
+    let need = w as usize * 4;
+    let mut stack_row = [0u8; 240 * 4];
+    let mut heap_row;
+    let row: &mut [u8] = if need <= stack_row.len() {
+        &mut stack_row[..need]
+    } else {
+        heap_row = vec![0u8; need];
+        &mut heap_row
+    };
     for y in 0..h {
         // The shimmer is a per-row horizontal offset for the ball's own layer.
         let shift = ball.weave_shift(y as usize);

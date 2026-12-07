@@ -436,6 +436,7 @@ impl DoubleBattle {
 
     /// Read live DisableStruct/moves only when this stored action actually
     /// executes. The frozen action, priority and turn order are never edited.
+    #[inline(never)]
     pub(super) fn prepare_use_move(
         &mut self,
         dex: &Pokedex,

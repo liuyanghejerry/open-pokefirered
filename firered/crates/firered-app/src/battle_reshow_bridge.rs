@@ -28,7 +28,7 @@ impl Battle {
         use crate::battle_sendout::{PictureRequest,PictureKind};
         let i=usize::from(b);
         let party=if b==0{self.party.first().ok_or("Reshow active player party empty")?}
-            else if b==1{self.enemy_transform_original.as_ref().unwrap_or(&self.enemy)}else{return Err("ordinary single Reshow has no absent flank party owner".into());};
+            else if b==1{self.enemy_transform_original.as_deref().unwrap_or(&self.enemy)}else{return Err("ordinary single Reshow has no absent flank party owner".into());};
         let current=if b==0{&self.player}else{&self.enemy};let transformed=if b==0{self.player_transformed}else{self.enemy_transformed};
         let image_pid=if b==0{self.player_picture_personality}else{self.enemy_picture_personality}.unwrap_or(party.personality);
         let species_name=if transformed{current.species_data()}else{party.species_data()};
@@ -58,7 +58,7 @@ impl ReshowServices for ReshowResources<'_>{
         let scene=self.reshow_native()?;scene.reshow_reset_sprite_data();scene.state.mon_sprites.fill(64);Ok(())
     }
     fn init_bgs_windows_and_reset_fade(&mut self)->Result<(),String>{
-        self.video.vblank=crate::battle_reshow::VBlank::None;self.b.native_text=None;
+        self.video.vblank=crate::battle_reshow::VBlank::None;self.b.drop_native_text_windows();
         let scene=self.reshow_native()?;scene.state.backgrounds.reshow_init_bgs_windows();scene.palettes.reset_control();Ok(())
     }
     fn clear_vram(&mut self)->Result<(),String>{self.reshow_native()?.reshow_clear_vram();Ok(())}
@@ -144,9 +144,16 @@ impl Battle{
     }
 
     pub(crate) fn native_reshow_supported(&self)->bool{
-        !self.safari&&!self.old_man&&self.pokedude.is_none()
-            &&self.native_sendout_flags&(1|2|0x40|0x80|0x200|0x10000)==0
-            &&self.native_sendout.as_ref().is_none_or(|n|n.stage==super::battle_bridge::Stage::Done)
+        #[cfg(target_os = "none")]
+        {
+            return false;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            !self.safari&&!self.old_man&&self.pokedude.is_none()
+                &&self.native_sendout_flags&(1|2|0x40|0x80|0x200|0x10000)==0
+                &&self.native_sendout.as_ref().is_none_or(|n|n.stage==super::battle_bridge::Stage::Done)
+        }
     }
     pub(crate) fn native_reshow_begin(&mut self,owner:&mut Reshow,video:&mut Video,tasks:&mut FieldTasks,sfx:&mut SfxBus)->Result<(),String>{
         self.prepare_single_reshow_scene();
@@ -171,8 +178,8 @@ impl Battle{
                 |if self.ghost_battle{0x8000|if self.ghost_art_visible(){0}else{0x2000}}else{0};
             let mut scene=Opening::new(NativeFlags(flags),[0,1,2,3],[0;4],u8::from(self.player_female));
             scene.state.terrain=self.terrain;scene.state.icons=self.studio_icons.clone();
-            self.native_sendout=Some(NativeSendout{owner:scene,stage:Stage::Done,opening:None,task_tail_pending:false,
-                task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None,stat_change_request:None,stat_change_active:false,host_connected:false});
+            self.native_sendout=Some(Box::new(NativeSendout{owner:scene,stage:Stage::Done,opening:None,task_tail_pending:false,
+                task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None,stat_change_request:None,stat_change_active:false,host_connected:false}));
         }
         let invisible=[semi_target_move(self,false).is_some(),semi_target_move(self,true).is_some(),false,false];
         self.native_sendout.as_mut().unwrap().owner.state.battler_invisible=invisible;

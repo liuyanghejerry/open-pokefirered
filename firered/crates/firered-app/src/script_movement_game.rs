@@ -7,22 +7,62 @@ use firered_data::movement_native::{Action, Terminal};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Cursor { program: usize, offset: usize }
-#[derive(Default)]
 pub(super) struct Programs {
-    programs: Vec<Vec<Action>>,
+    actions_buf: Vec<Action>,
+    spans: Vec<(u16, u16)>,
     pub pointers: [Option<Cursor>; 16],
     // Explicit legacy Cutscene queue wait reference, never native VM state.
     pub cutscene_wait: Option<(String,u16)>,
     #[cfg(test)] pub named:std::collections::HashMap<(String,String),Vec<Action>>,
 }
+impl Default for Programs {
+    fn default() -> Self {
+        Self {
+            #[cfg(target_os = "none")]
+            actions_buf: Vec::new(),
+            #[cfg(not(target_os = "none"))]
+            actions_buf: Vec::with_capacity(256),
+            #[cfg(target_os = "none")]
+            spans: Vec::new(),
+            #[cfg(not(target_os = "none"))]
+            spans: Vec::with_capacity(48),
+            pointers: [None; 16],
+            cutscene_wait: None,
+            #[cfg(test)]
+            named: Default::default(),
+        }
+    }
+}
 impl Programs {
     fn intern(&mut self, actions: Vec<Action>) -> Cursor {
-        let program = self.programs.iter().position(|old| *old == actions)
-            .unwrap_or_else(|| { self.programs.push(actions); self.programs.len() - 1 });
+        let program = self
+            .spans
+            .iter()
+            .position(|&(start, len)| {
+                let s = usize::from(start);
+                let e = s + usize::from(len);
+                &self.actions_buf[s..e] == actions.as_slice()
+            })
+            .unwrap_or_else(|| {
+                let start = self.actions_buf.len() as u16;
+                let len = actions.len() as u16;
+                self.actions_buf.extend_from_slice(&actions);
+                self.spans.push((start, len));
+                self.spans.len() - 1
+            });
         Cursor { program, offset: 0 }
     }
     fn action(&self, cursor: Cursor) -> Result<Action, String> {
-        self.programs.get(cursor.program).and_then(|p|p.get(cursor.offset)).copied()
+        let &(start, len) = self
+            .spans
+            .get(cursor.program)
+            .ok_or_else(|| format!("invalid native movement pointer {cursor:?}"))?;
+        if cursor.offset >= usize::from(len) {
+            return Err(format!("invalid native movement pointer {cursor:?}"));
+        }
+        self.actions_buf
+            .get(usize::from(start) + cursor.offset)
+            .copied()
             .ok_or_else(|| format!("invalid native movement pointer {cursor:?}"))
     }
 }
@@ -32,7 +72,7 @@ impl Programs {
 /// completion does not dequeue the held action or fetch a movement-script byte.
 pub(super) struct HeldAction {
     action: Action,
-    executor: Option<MovementTask>,
+    executor: Option<Box<MovementTask>>,
     object_epoch: u64,
     object_generation: u64,
 }
@@ -80,7 +120,7 @@ impl FireRedGame {
                 && self.object_slot_active(self.object_slots[slot])
                 && held.object_epoch==self.object_pool_epoch
                 && held.object_generation==self.object_slot_generation[slot])
-                .then_some(held.executor.as_ref()).flatten()
+                .then_some(held.executor.as_deref()).flatten()
         })
     }
     /// A connection retains the live ObjectEvents and their Sprite callbacks.
@@ -283,7 +323,7 @@ impl FireRedGame {
             };
             task.scripted=true;
             task.object_slot=Some((slot,self.object_slot_generation[slot],self.object_pool_epoch));
-            task
+            Box::new(task)
         });
         self.object_held[slot]=Some(HeldMovement::Running);
         self.native_held_actions[slot]=Some(HeldAction {action,executor,

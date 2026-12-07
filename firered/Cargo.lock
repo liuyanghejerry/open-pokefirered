@@ -961,7 +961,6 @@ dependencies = [
  "serde_json",
  "wasm-bindgen",
  "web-sys",
- "web-time",
  "winit",
 ]
 
@@ -972,6 +971,7 @@ dependencies = [
  "dotzuki-engine",
  "dotzuki-renderer",
  "flate2",
+ "hashbrown 0.15.5",
  "serde",
  "serde_json",
 ]

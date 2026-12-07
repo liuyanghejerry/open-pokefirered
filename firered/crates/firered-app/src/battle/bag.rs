@@ -67,36 +67,79 @@ pub(crate) fn draw_bag_page_at(
     if let Some(style)=crate::studio_ui::bag_menu(){draw_authored_bag(fb,bag,items,pocket,cursor,style);return;}
     // The ROM's own BG1 frame (pocket tabs, list window, bottom bar) — see
     // extract_bag_screen.
-    let bg = if female {firered_data::battle_bg::bag_bg_female()} else {firered_data::battle_bg::bag_bg()};
-    for py in 0..SCREEN_H as usize {
-        for px in 0..SCREEN_W as usize {
-            let i = (py * SCREEN_W as usize + px) * 4;
-            if bg[i + 3] == 0 {
-                continue;
+    #[cfg(target_os = "none")]
+    {
+        let bg = firered_data::battle_bg::bag_bg_packed(female);
+        for py in 0..SCREEN_H as usize {
+            for px in 0..SCREEN_W as usize {
+                let c_px = bg.rgba_at(py * SCREEN_W as usize + px);
+                if c_px[3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(c_px[0], c_px[1], c_px[2], 255),
+                );
             }
-            fb.set_pixel(
-                px as u32,
-                py as u32,
-                Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
-            );
+        }
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        let bg = if female {firered_data::battle_bg::bag_bg_female()} else {firered_data::battle_bg::bag_bg()};
+        for py in 0..SCREEN_H as usize {
+            for px in 0..SCREEN_W as usize {
+                let i = (py * SCREEN_W as usize + px) * 4;
+                if bg[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    px as u32,
+                    py as u32,
+                    Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
+                );
+            }
         }
     }
     // The backpack sprite: the ROM draws frame 2 of bag_male at (8, 36)
     // (matched against its frame at a 1.000 ratio).
-    let sprite = if female {firered_data::battle_bg::bag_female()} else {firered_data::battle_bg::bag_male()};
-    for y in 0..64usize {
-        for x in 0..64usize {
-            let i = (y * 64 + x) * 4;
-            if sprite[i + 3] == 0 {
-                continue;
+    #[cfg(target_os = "none")]
+    {
+        let sprite = firered_data::battle_bg::bag_sprite_packed(female);
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let c_px = sprite.rgba_at(y * 64 + x);
+                if c_px[3] == 0 {
+                    continue;
+                }
+                let (px, py) = (8 + x as i32, 36 + y as i32);
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(
+                        px as u32,
+                        py as u32,
+                        Rgba::new(c_px[0], c_px[1], c_px[2], 255),
+                    );
+                }
             }
-            let (px, py) = (8 + x as i32, 36 + y as i32);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(
-                    px as u32,
-                    py as u32,
-                    Rgba::new(sprite[i], sprite[i + 1], sprite[i + 2], 255),
-                );
+        }
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        let sprite = if female {firered_data::battle_bg::bag_female()} else {firered_data::battle_bg::bag_male()};
+        for y in 0..64usize {
+            for x in 0..64usize {
+                let i = (y * 64 + x) * 4;
+                if sprite[i + 3] == 0 {
+                    continue;
+                }
+                let (px, py) = (8 + x as i32, 36 + y as i32);
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    fb.set_pixel(
+                        px as u32,
+                        py as u32,
+                        Rgba::new(sprite[i], sprite[i + 1], sprite[i + 2], 255),
+                    );
+                }
             }
         }
     }

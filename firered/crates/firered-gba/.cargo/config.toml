@@ -1,0 +1,17 @@
+# GBA (thumbv4t-none-eabi) build configuration for firered-gba.
+# Only active when cargo runs inside crates/firered-gba, leaving host/web/mobile builds untouched.
+
+[unstable]
+build-std = ["core", "alloc"]
+build-std-features = ["compiler-builtins-mem"]
+
+[build]
+target = "thumbv4t-none-eabi"
+
+[target.thumbv4t-none-eabi]
+rustflags = [
+    "-Clink-arg=-T./gba.ld",
+    "-Ctarget-cpu=arm7tdmi",
+]
+
+runner = ["/home/jerry/.local/bin/mgba", "-C", "audioSync=0", "-C", "logToStdout=1", "-C", "logLevel.gba.debug=127"]

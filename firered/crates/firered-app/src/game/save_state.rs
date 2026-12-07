@@ -625,7 +625,11 @@ impl FireRedGame {
             n.is_cut_tree = n.sprite_name == "cut_tree";
             n.is_captain = n.sprite_name == "captain";
             n.is_clerk = n.sprite_name == "clerk" || n.mart_label.is_some();
-            if !self.sprites.iter().any(|s| s.0 == n.sprite_name) {
+            #[cfg(target_os = "none")]
+            let push_legacy_sheet = n.graphics_id.is_none() || self.studio_npc_assets.is_some();
+            #[cfg(not(target_os = "none"))]
+            let push_legacy_sheet = true;
+            if push_legacy_sheet && !self.sprites.iter().any(|s| s.0 == n.sprite_name) {
                 self.sprites.push((n.sprite_name.clone(), self.studio_npc_assets.as_ref().map_or_else(
                     || SpriteSheet::npc(&n.sprite_name), |assets| assets.npc(&n.sprite_name))
                     .unwrap_or_else(SpriteSheet::blank)));
@@ -802,6 +806,7 @@ impl FireRedGame {
         self.camera_locked = false;
     }
 
+    #[inline(never)]
     pub fn to_save(&self) -> SaveState {
         let (x, y) = self.saved_player_position();
         SaveState {
@@ -866,6 +871,10 @@ impl FireRedGame {
             } else {
                 Some((*self.union_room_registered_texts).clone())
             },
+            #[cfg(target_os = "none")]
+            native_flags_snapshot: Some(Box::new(self.flags.native_snapshot())),
+            #[cfg(not(target_os = "none"))]
+            native_flags_snapshot: None,
             last_heal: self.last_heal.clone(),
             last_heal_id: self.last_heal_id.clone(),
             last_heal_warp: Some(self.last_heal_warp),
@@ -881,6 +890,9 @@ impl FireRedGame {
             dex_personalities: self.dex_personalities,
             national_dex_magic: Some(self.national_dex_magic),
             story_flags: self.story_flags.clone(),
+            #[cfg(target_os = "none")]
+            flags: Vec::new(),
+            #[cfg(not(target_os = "none"))]
             flags: self.flags.saved_names(),
             game_stats: self.game_stats.saved_pairs(),
             vars: self.vars.saved_pairs(),
@@ -904,7 +916,7 @@ impl FireRedGame {
             object_templates: Some((*self.object_templates).clone()),
             saved_bgm: self.saved_bgm.filter(|&song| song != 0),
             saved_weather: self.saved_weather,
-            map_view: Some(self.snapshot_map_view_at((x, y))),
+            map_view: (!self.map.is_heap_released()).then(|| self.snapshot_map_view_at((x, y))),
             map_layout_id: Some(self.map.layout_id()),
             field_objects: Some(self.snapshot_field_objects()),
             auxiliary_objects: Some(self.snapshot_auxiliary_objects()),
@@ -1033,6 +1045,12 @@ impl FireRedGame {
             firered_data::fame_checker_bank::Bank::from_legacy_flags(&self.story_flags));
         self.sync_fame_pick_state();
         self.flags = firered_data::flags::FlagSet::from_names(&firered_data::studio_states::flags(&s.flags));
+        if let Some(snap) = &s.native_flags_snapshot {
+            self.flags.restore_native_snapshot(snap);
+            for extra in firered_data::studio_states::flags(&s.flags) {
+                self.flags.set(&extra);
+            }
+        }
         // Some legacy checkpoints carry both current-stop aliases before
         // ever visiting Seafoam. They would suppress Route20's initial rock
         // reset and select calm water without solving either puzzle. Remove
@@ -1396,6 +1414,7 @@ impl FireRedGame {
     }
 
     /// Save to a JSON or native 128 KiB GBA `.sav`/`.srm` file.
+    #[cfg(feature = "std")]
     pub fn save_to_file(&mut self, path: &std::path::Path) -> Result<(), String> {
         self.save_player_party_to_bank();
         let state = self.to_save();
@@ -1408,6 +1427,7 @@ impl FireRedGame {
         }
     }
 
+    #[cfg(feature = "std")]
     pub fn load_from_file(path: &std::path::Path) -> Result<Self, String> {
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         let state = if crate::storage::is_binary_gba_sav_path(path)
@@ -1427,22 +1447,37 @@ impl FireRedGame {
 
     /// New Game and the ending both replace game RAM while keeping the
     /// host's save destination and pointer setting.
-    pub(crate) fn fresh_pallet_town(&mut self, run_entry_hooks: bool) -> Self {
+    #[inline(never)]
+    pub(crate) fn fresh_pallet_town_boxed(&mut self, run_entry_hooks: bool) -> Box<Self> {
         let slot = std::mem::take(&mut self.save_slot);
-        let mut fresh = Self::new_with_slot("PalletTown", run_entry_hooks, slot).expect("embedded Pallet Town map");
+        let mut fresh = Self::new_with_slot_boxed("PalletTown", run_entry_hooks, slot)
+            .expect("embedded Pallet Town map");
         fresh.enable_touch_ui(self.touch_ui.enabled);
         #[cfg(feature = "debug-server")]
-        { fresh.debug_save_path = self.debug_save_path.take(); }
+        {
+            fresh.debug_save_path = self.debug_save_path.take();
+        }
         fresh
+    }
+
+    pub(crate) fn fresh_pallet_town(&mut self, run_entry_hooks: bool) -> Self {
+        *self.fresh_pallet_town_boxed(run_entry_hooks)
     }
 
     /// The ending's SoftReset(RESET_ALL) resets RAM before the copyright /
     /// title chain reloads the fixed save slot.
-    pub fn take_soft_reset(&mut self) -> Option<Self> {
-        if !std::mem::take(&mut self.soft_reset_requested) { return None; }
-        let mut fresh = self.fresh_pallet_town(true);
+    #[inline(never)]
+    pub fn take_soft_reset_boxed(&mut self) -> Option<Box<Self>> {
+        if !std::mem::take(&mut self.soft_reset_requested) {
+            return None;
+        }
+        let mut fresh = self.fresh_pallet_town_boxed(true);
         fresh.sfx = self.sfx.take_after_soft_reset();
         Some(fresh)
+    }
+
+    pub fn take_soft_reset(&mut self) -> Option<Self> {
+        self.take_soft_reset_boxed().map(|b| *b)
     }
 
     pub(crate) fn request_soft_reset(&mut self) {

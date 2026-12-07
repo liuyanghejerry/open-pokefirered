@@ -96,29 +96,26 @@ pub fn move_cursor_frame(left: bool, blue: bool) -> &'static [u8] {
 /// A move's own description (`gMoveDescriptionPointers`, keyed by the MOVE_*
 /// name the move tables use). The text keeps the game's `\n` line breaks.
 pub fn move_text(name: &str) -> Option<&'static str> {
-    if let Some(text)=crate::Pokedex::shared().move_(name).and_then(|m|m.description.as_deref()){return Some(text);}
-    static TABLE: std::sync::OnceLock<std::collections::HashMap<String, String>> =
-        std::sync::OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/summary/move_text.json"))
-            .unwrap_or_default()
-    });
-    table.get(name).map(String::as_str)
+    if let Some(text) = crate::Pokedex::shared()
+        .move_(name)
+        .and_then(|m| m.description.as_deref())
+    {
+        return Some(text);
+    }
+    crate::static_catalogs::summary_move_text(name)
 }
 
 /// The ability line's text (`gAbilityNames` / `gAbilityDescriptionPointers`):
 /// the description sentence for an ability's run-together upper-case name
 /// ("BLAZE" -> "Ups FIRE moves in a pinch.").
 pub fn ability_text(name: &str) -> Option<&'static str> {
-    if let Some(a) = crate::studio_abilities::get(name) { return Some(&a.description); }
-    if let Some(custom)=crate::authored_abilities::get(name) { return Some(&custom.description); }
-    static TABLE: std::sync::OnceLock<std::collections::HashMap<String, String>> =
-        std::sync::OnceLock::new();
-    let table = TABLE.get_or_init(|| {
-        let raw = include_str!("../../../assets/summary/ability_text.json");
-        serde_json::from_str(raw).unwrap_or_default()
-    });
-    table.get(name).map(String::as_str)
+    if let Some(a) = crate::studio_abilities::get(name) {
+        return Some(&a.description);
+    }
+    if let Some(custom) = crate::authored_abilities::get(name) {
+        return Some(&custom.description);
+    }
+    crate::static_catalogs::summary_ability_text(name)
 }
 
 /// The HP bar's 96x8 fill strip (`gSummaryScreen_HpBar_Gfx`).

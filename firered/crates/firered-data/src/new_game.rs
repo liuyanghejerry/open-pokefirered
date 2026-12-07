@@ -20,5 +20,23 @@ pub struct Settings { pub enabled:bool, pub intro:String, pub identity:Identity,
 pub fn settings()->&'static Settings {
     #[derive(serde::Deserialize)]struct File { settings:Settings }
     static VALUE:std::sync::OnceLock<Settings>=std::sync::OnceLock::new();
-    VALUE.get_or_init(||serde_json::from_str::<File>(include_str!("../../../assets/editor/new-game.json")).expect("validated new-game settings").settings)
+    VALUE.get_or_init(||{
+        let raw = include_str!("../../../assets/editor/new-game.json");
+        if raw.contains("\"enabled\": false") || raw.contains("\"enabled\":false") {
+            return Settings {
+                enabled: false,
+                intro: String::new(),
+                identity: Identity { name: String::new(), rival: String::new(), female: false },
+                spawn: Spawn { map: String::new(), x: 0, y: 0, facing: String::new() },
+                money: 3000,
+                coins: 0,
+                party: Vec::new(),
+                bag: Vec::new(),
+                pc_items: Vec::new(),
+                story: Story::default(),
+                storage_boxes: Vec::new(),
+            };
+        }
+        serde_json::from_str::<File>(raw).expect("validated new-game settings").settings
+    })
 }

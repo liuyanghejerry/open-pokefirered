@@ -143,16 +143,29 @@ pub(super) fn draw_trade_shadow_bg(fb: &mut FrameBuffer, scroll: usize) {
 }
 
 pub(super) fn draw_trade_window(fb: &mut FrameBuffer) {
-    let frame = firered_data::battle_bg::textbox_frame();
-    for y in 112..160usize {
-        for x in 0..240usize {
-            let i = (y * 240 + x) * 4;
-            hatch_put(
-                fb,
-                x as i32,
-                y as i32,
-                [frame[i], frame[i + 1], frame[i + 2]],
-            );
+    #[cfg(target_os = "none")]
+    {
+        let frame = firered_data::battle_bg::textbox_frame_packed();
+        for y in 112..160usize {
+            for x in 0..240usize {
+                let c_px = frame.rgba_at(y * 240 + x);
+                hatch_put(fb, x as i32, y as i32, [c_px[0], c_px[1], c_px[2]]);
+            }
+        }
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        let frame = firered_data::battle_bg::textbox_frame();
+        for y in 112..160usize {
+            for x in 0..240usize {
+                let i = (y * 240 + x) * 4;
+                hatch_put(
+                    fb,
+                    x as i32,
+                    y as i32,
+                    [frame[i], frame[i + 1], frame[i + 2]],
+                );
+            }
         }
     }
 }

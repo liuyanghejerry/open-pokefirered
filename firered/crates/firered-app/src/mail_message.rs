@@ -57,7 +57,9 @@ pub(crate) struct MailMessage {
     painted: Vec<u8>,
     buffer: TextWindow,
     pending_copy: bool,
+    has_vblanked: bool,
     visible: Option<TextWindow>,
+    spare_visible: Option<TextWindow>,
     speed: u8,
     delay: u8,
     sped_up: bool,
@@ -168,7 +170,11 @@ impl MailMessage {
                 return Err(Error::WindowGeometry);
             }
             p.buffer = previous.buffer.clone();
-            p.visible = previous.visible.clone();
+            p.has_vblanked = previous.has_vblanked;
+            #[cfg(not(target_os = "none"))]
+            {
+                p.visible = previous.visible.clone();
+            }
             p.pending_copy = previous.pending_copy;
         }
         Ok(p)
@@ -177,16 +183,69 @@ impl MailMessage {
     /// FONT_NORMAL at (2,2), lineSpacing2 and colors15/1/6.
     pub(crate) fn battle(raw: Vec<u8>, option: u8, link: bool, pokedude: bool,
         quest_log_playback: bool) -> Result<Self, Error> {
-        let mut printer=Self::with_width(raw,2,option,224,false)?;
-        printer.buffer.fill(15);
-        printer.origin=(2,2); printer.pen=printer.origin;
-        printer.line_height=16; printer.letter_spacing=0; printer.colors=[15,1,6];
-        printer.alternate_arrow=true;
-        printer.auto_scroll=(link || pokedude).then_some(if quest_log_playback {50} else {120});
-        printer.quest_log_playback=quest_log_playback;
-        if link {printer.speed=0;} // AddTextPrinter(speed1) subtracts one.
+        Self::battle_with_pool(raw, option, link, pokedude, quest_log_playback, None, false)
+    }
+
+    pub(crate) fn battle_with_pool(
+        raw: Vec<u8>,
+        option: u8,
+        link: bool,
+        pokedude: bool,
+        quest_log_playback: bool,
+        pool: Option<(TextWindow, Option<TextWindow>, bool)>,
+        live_replace: bool,
+    ) -> Result<Self, Error> {
+        let (mut printer, prev_vis, prev_pending) = match pool {
+            Some((mut buf, vis, prev_pending))
+                if (buf.width(), buf.height()) == (224, 32) =>
+            {
+                buf.fill(15);
+                let p = Self::with_window_buffer(raw, 2, option, buf, false)?;
+                (p, vis, prev_pending)
+            }
+            _ => {
+                let mut p = Self::with_width(raw, 2, option, 224, false)?;
+                p.buffer.fill(15);
+                (p, None, false)
+            }
+        };
+        printer.origin = (2, 2);
+        printer.pen = printer.origin;
+        printer.line_height = 16;
+        printer.letter_spacing = 0;
+        printer.colors = [15, 1, 6];
+        printer.alternate_arrow = true;
+        printer.auto_scroll =
+            (link || pokedude).then_some(if quest_log_playback { 50 } else { 120 });
+        printer.quest_log_playback = quest_log_playback;
+        if link {
+            printer.speed = 0;
+        }
+        if live_replace {
+            printer.pending_copy = prev_pending;
+            printer.has_vblanked = true;
+            #[cfg(not(target_os = "none"))]
+            {
+                printer.visible = prev_vis;
+            }
+        } else {
+            #[cfg(not(target_os = "none"))]
+            {
+                printer.spare_visible = prev_vis;
+            }
+            #[cfg(target_os = "none")]
+            let _ = prev_vis;
+        }
         printer.copy();
         Ok(printer)
+    }
+
+    pub(crate) fn into_window_pool(self) -> Option<(TextWindow, Option<TextWindow>, bool)> {
+        if (self.buffer.width(), self.buffer.height()) != (224, 32) {
+            return None;
+        }
+        let vis = self.visible.or(self.spare_visible);
+        Some((self.buffer, vis, self.pending_copy))
     }
 
     /// B_WIN_OAK_OLD_MAN: FONT_MALE, (0,1), lineSpacing1, normal down arrow.
@@ -209,9 +268,40 @@ impl MailMessage {
         p.glyph_font=font;p.colors=[1,fg,3];
         if let Some(previous)=previous {
             if (previous.buffer.width(),previous.buffer.height())!=(208,32) {return Err(Error::WindowGeometry);}
-            p.buffer=previous.buffer.clone();p.pending_copy=previous.pending_copy;
-            p.visible=previous.visible.clone();
+            p.buffer.copy_from(&previous.buffer);p.pending_copy=previous.pending_copy;
+            p.has_vblanked = previous.has_vblanked;
+            #[cfg(not(target_os = "none"))]
+            {
+                p.visible=previous.visible.clone();
+            }
         } else {p.buffer.fill(0);}
+        Ok(p)
+    }
+
+    /// Like `field_register`, but consumes `previous` in-place so replacing window0
+    /// transfers ownership of `buffer` and `visible` with `0 B` new `TextWindow` allocation!
+    pub(crate) fn field_register_reuse(
+        raw: Vec<u8>,
+        font: u8,
+        option: u8,
+        fg: u8,
+        previous: Option<Self>,
+    ) -> Result<Self, Error> {
+        if !matches!(font, 2 | 4 | 5) {
+            return Err(Error::Unsupported(font));
+        }
+        let Some(prev) = previous else {
+            return Self::field_register(raw, font, option, fg, None);
+        };
+        if (prev.buffer.width(), prev.buffer.height()) != (208, 32) {
+            return Err(Error::WindowGeometry);
+        }
+        let mut p = Self::with_window_buffer(raw, 2, option, prev.buffer, false)?;
+        p.glyph_font = font;
+        p.colors = [1, fg, 3];
+        p.pending_copy = prev.pending_copy;
+        p.has_vblanked = prev.has_vblanked;
+        p.visible = prev.visible;
         Ok(p)
     }
     pub(crate) fn field_auto_scroll(&mut self,enabled:bool,quest_log:bool) {
@@ -241,7 +331,11 @@ impl MailMessage {
             return Err(Error::WindowGeometry);
         }
         self.pending_copy |= previous.pending_copy;
-        self.visible = previous.visible.clone();
+        self.has_vblanked = previous.has_vblanked;
+        #[cfg(not(target_os = "none"))]
+        {
+            self.visible = previous.visible.clone();
+        }
         Ok(())
     }
     fn with_width(
@@ -258,13 +352,31 @@ impl MailMessage {
             return Err(Error::MissingTerminator);
         }
         let buffer = TextWindow::new(width, 32, 1);
+        Self::with_window_buffer(raw, font, option, buffer, initial_copy)
+    }
+
+    fn with_window_buffer(
+        raw: Vec<u8>,
+        font: u8,
+        option: u8,
+        buffer: TextWindow,
+        initial_copy: bool,
+    ) -> Result<Self, Error> {
+        if font != 2 {
+            return Err(Error::Unsupported(font));
+        }
+        if !raw.contains(&255) {
+            return Err(Error::MissingTerminator);
+        }
         Ok(Self {
             raw,
             at: 0,
             painted: Vec::new(),
             pending_copy: initial_copy,
+            has_vblanked: false,
             buffer,
             visible: None,
+            spare_visible: None,
             speed: match option {
                 0 => 7,
                 2 => 0,
@@ -302,6 +414,22 @@ impl MailMessage {
     fn copy(&mut self) {
         self.pending_copy = true;
         self.copies += 1;
+    }
+
+    pub(crate) fn gba_static_render_key(&self) -> Option<u64> {
+        if self.pending_copy {
+            return None;
+        }
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for &b in self.raw.iter().take(64) {
+            h = (h ^ u64::from(b)).wrapping_mul(0x1000_0000_01b3);
+        }
+        Some(
+            h ^ (self.copies.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+                ^ ((self.at as u64) << 32)
+                ^ ((self.raw.len() as u64) << 16)
+                ^ ((u64::from(self.arrow_phase)) << 48),
+        )
     }
     fn clear_arrow(&mut self) {
         for y in 0..12 {
@@ -412,8 +540,19 @@ impl MailMessage {
     /// owner retains its unmodified original WAIT/delay/EOS execution.
     pub(crate) fn admit_field_raw(raw:&[u8],font:u8,fg:u8)->Result<(),Error> {
         firered_data::field_text_native::validate_expanded_source(raw).map_err(Error::Source)?;
-        let mut probe=Self::field_register(raw.to_vec(),font,2,fg,None)?;
-        probe.auto_scroll=Some(0);
+        if !matches!(font, 2 | 4 | 5) {
+            return Err(Error::Unsupported(font));
+        }
+        let mut probe = Self::with_window_buffer(
+            raw.to_vec(),
+            2,
+            2,
+            TextWindow::new(0, 0, 0),
+            false,
+        )?;
+        probe.glyph_font = font;
+        probe.colors = [1, fg, 3];
+        probe.auto_scroll = Some(0);
         let budget=raw.len().checked_mul(512).and_then(|v|v.checked_add(1024))
             .ok_or(Error::AdmissionBudget)?;
         let idle=InputState::new();
@@ -457,12 +596,13 @@ impl MailMessage {
                 State::Scroll => {
                     if self.scroll_distance != 0 {
                         let amount = self.scroll_distance.min(self.scroll_speed);
-                        let old = self.buffer.clone();
-                        for y in 0..self.buffer.height() {
-                            for x in 0..self.buffer.width() {
-                                let from = y + usize::from(amount);
-                                let value = if from < old.height() {
-                                    old.at(x, from)
+                        let h = self.buffer.height();
+                        let w = self.buffer.width();
+                        for y in 0..h {
+                            let from = y + usize::from(amount);
+                            for x in 0..w {
+                                let value = if from < h {
+                                    self.buffer.at(x, from)
                                 } else {
                                     self.colors[0]
                                 };
@@ -517,6 +657,7 @@ impl MailMessage {
                     return Ok(true);
                 }
                 254 => {
+                    #[cfg(not(target_os = "none"))]
                     self.painted.push(code);
                     self.pen = (self.origin.0, self.pen.1.wrapping_add(self.line_height));
                 }
@@ -525,6 +666,7 @@ impl MailMessage {
                 } // unexpanded placeholder is skipped by RenderText
                 0xf9 => {
                     let glyph = self.byte()?;
+                    #[cfg(not(target_os = "none"))]
                     self.painted.extend([code, glyph]);
                     self.glyph(u16::from(glyph) | 0x100)?;
                     return Ok(false);
@@ -559,6 +701,7 @@ impl MailMessage {
                             // It reads the following byte without consuming it.
                             // Render exactly this glyph now; the next call reads
                             // that same byte again from the original raw stream.
+                            #[cfg(not(target_os = "none"))]
                             self.painted.extend([0xfc, control, skipped]);
                             self.glyph(u16::from(glyph))?;
                             return Ok(false);
@@ -623,11 +766,13 @@ impl MailMessage {
                 }
                 0xf8 => {
                     let id = self.byte()?;
+                    #[cfg(not(target_os = "none"))]
                     self.painted.extend([code, id]);
                     self.keypad_icon(id)?;
                     return Ok(false);
                 }
                 _ => {
+                    #[cfg(not(target_os = "none"))]
                     self.painted.push(code);
                     self.glyph(u16::from(code))?;
                     return Ok(false);
@@ -642,9 +787,29 @@ impl MailMessage {
         std::mem::take(&mut self.sounds)
     }
     pub(crate) fn vblank(&mut self) {
+        let _ = self.vblank_changed();
+    }
+    pub(crate) fn vblank_changed(&mut self) -> bool {
         // All native CopyWindowToVram requests retain a live CPU source.
         // FALSE draw/reuse carries the request without adding a new copy.
-        if std::mem::take(&mut self.pending_copy) {self.visible=Some(self.buffer.clone());}
+        if std::mem::take(&mut self.pending_copy) {
+            self.has_vblanked = true;
+            #[cfg(not(target_os = "none"))]
+            {
+                if let Some(vis) = &mut self.visible {
+                    vis.copy_from(&self.buffer);
+                } else if let Some(mut spare) = self.spare_visible.take().filter(|s| {
+                    (s.width(), s.height()) == (self.buffer.width(), self.buffer.height())
+                }) {
+                    spare.copy_from(&self.buffer);
+                    self.visible = Some(spare);
+                } else {
+                    self.visible = Some(self.buffer.clone());
+                }
+            }
+            return true;
+        }
+        false
     }
     /// CPU pixels may change without a new transfer (e.g. clearing a page).
     /// Owners with their own DMA queue must synchronize this source in main,
@@ -681,7 +846,14 @@ impl MailMessage {
             "arrow_delay":self.arrow_delay,"arrow_y":self.arrow_phase})
     }
     pub(crate) fn visible(&self) -> Option<&TextWindow> {
-        self.visible.as_ref()
+        #[cfg(target_os = "none")]
+        {
+            return (self.has_vblanked && self.buffer.width() != 0).then_some(&self.buffer);
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.visible.as_ref()
+        }
     }
     pub(crate) fn debug_snapshot(&self) -> serde_json::Value {
         serde_json::json!({"active":self.active,"offset":self.at,"speed":self.speed,

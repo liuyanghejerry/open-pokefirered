@@ -715,9 +715,9 @@ impl FireRedGame {
         let statement = run.frames.last().and_then(|(label, pc)| {
             firered_data::object_scripts::get(&run.label)
                 .or_else(|| firered_data::object_scripts::get_trigger(&run.label))
-                .and_then(|s| s.stmts.get(label.as_str()))
-                .or_else(||field_message_game::standard_statements(label))
-                .or_else(||trainer_common_game::statements(label))
+                .and_then(|s| s.stmts.get(label.as_str()).map(|v| &v[..]))
+                .or_else(|| field_message_game::standard_statements(label))
+                .or_else(|| trainer_common_game::statements(label))
                 .and_then(|s| s.get(*pc)).cloned()
         });
         #[cfg(test)]
@@ -796,9 +796,9 @@ impl FireRedGame {
         };
         let root_label=run.label.clone();
         let authored=firered_data::object_scripts::is_authored(&root_label);
-        let Some(stmts) = script.stmts.get(label.as_str()).map(Vec::as_slice)
-            .or_else(||field_message_game::standard_statements(&label).map(Vec::as_slice))
-            .or_else(||trainer_common_game::statements(&label).map(Vec::as_slice))
+        let Some(stmts) = script.stmts.get(label.as_str()).map(|v| &v[..])
+            .or_else(||field_message_game::standard_statements(&label))
+            .or_else(||trainer_common_game::statements(&label))
             .or_else(||(authored || run.ram.active).then(||firered_data::object_scripts::statements(&run.label,&label)).flatten()) else {
             return ScriptFlow::Done;
         };

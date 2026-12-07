@@ -62,8 +62,16 @@ fn decode(library:&Value)->HashMap<String,BattleTerrainImage>{
 }
 
 pub(crate) fn image(name:&str)->Option<&'static BattleTerrainImage>{
+    #[cfg(target_os = "none")]
+    {
+        let _ = name;
+        return None;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
     static IMAGES:OnceLock<HashMap<String,BattleTerrainImage>>=OnceLock::new();
     IMAGES.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(name)
+    }
 }
 
 #[cfg(test)] mod tests{

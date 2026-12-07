@@ -300,6 +300,8 @@ pub fn window() -> &'static [u8] {
     WINDOW
 }
 
+include!(concat!(env!("OUT_DIR"), "/static_move_display_names.rs"));
+
 /// The move's own printed name (`gMoveNames`, src/data/text/move_names.h) for
 /// a `MOVE_*`-style identifier — the string the battle log, the move list and
 /// the summary print.  It is *not* the identifier with its underscores turned
@@ -312,33 +314,28 @@ pub fn window() -> &'static [u8] {
 /// spelling; an unknown identifier comes back unchanged. A nonempty authored
 /// display override is checked first, without renaming identifiers or the word bank.
 pub fn move_display_name(identifier: &str) -> &str {
-    if let Some(label)=crate::Pokedex::shared().move_(identifier).and_then(|m|m.display_name.as_deref()).filter(|s|!s.is_empty()) {return label;}
-    if let Some(display)=crate::Pokedex::shared().move_(identifier).and_then(|m|m.display.as_deref()).filter(|s|!s.is_empty()){return display;}
-    static MAP: std::sync::OnceLock<std::collections::HashMap<String, String>> =
-        std::sync::OnceLock::new();
-    let map = MAP.get_or_init(|| {
-        // Printed phrase edits must not change native move identifier lookup.
-        let native_groups:Vec<Group>=serde_json::from_str(WORDS).expect("native move names");
-        let mut map = std::collections::HashMap::new();
-        for group in ["MOVE_1", "MOVE_2"] {
-            for word in native_groups.iter().find(|g|g.id==group).map(|g|g.words.as_slice()).unwrap_or(&[]) {
-                map.insert(move_key(word), word.clone());
-            }
-        }
-        map
-    });
-    map.get(&move_key(identifier))
-        .map(String::as_str)
+    if let Some(label) = crate::Pokedex::shared()
+        .move_(identifier)
+        .and_then(|m| m.display_name.as_deref())
+        .filter(|s| !s.is_empty())
+    {
+        return label;
+    }
+    if let Some(display) = crate::Pokedex::shared()
+        .move_(identifier)
+        .and_then(|m| m.display.as_deref())
+        .filter(|s| !s.is_empty())
+    {
+        return display;
+    }
+    STATIC_MOVE_DISPLAY_NAMES
+        .binary_search_by(|&(k, _)| {
+            k.bytes()
+                .cmp(identifier.bytes().filter(|&b| !matches!(b, b'_' | b' ' | b'-')))
+        })
+        .ok()
+        .map(|i| STATIC_MOVE_DISPLAY_NAMES[i].1)
         .unwrap_or(identifier)
-}
-
-/// Both spellings minus their separators (`POISON_STING`/`POISON STING` ->
-/// `POISONSTING`) — the only difference between the identifier and the printed
-/// name is where the separators sit (`WILL-O-WISP` vs `WILL_O_WISP`).
-fn move_key(name: &str) -> String {
-    name.chars()
-        .filter(|c| !matches!(c, '_' | ' ' | '-'))
-        .collect()
 }
 
 /// The phrase frame art (`sTextInputFrame_Gfx` in the orange palette), 32x24
@@ -380,6 +377,10 @@ pub fn button_window() -> &'static [u8] {
 mod tests {
     include!("easy_chat/alpha_data.rs");
     use super::*;
+
+    fn move_key(s: &str) -> String {
+        s.chars().filter(|&c| !matches!(c, '_' | ' ' | '-')).collect()
+    }
 
     #[test]
     fn the_screens_own_art_is_extracted() {

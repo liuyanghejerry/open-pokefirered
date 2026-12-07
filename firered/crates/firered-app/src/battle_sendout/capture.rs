@@ -183,7 +183,7 @@ impl Host<'_> {
     }
     pub(super) fn capture_health_priorities(&mut self,priority:u8) {
         for id in self.state.healthbox_sprites {if id<64{self.sprites.slot_mut(id).priority=priority;}}
-        for s in &mut self.sprites.slots {if matches!(s.callback,SpriteFunction::HealthbarFollow|SpriteFunction::HealthboxOtherFollow){
+        for s in &mut self.sprites.slots[..] {if matches!(s.callback,SpriteFunction::HealthbarFollow|SpriteFunction::HealthboxOtherFollow){
             s.priority=priority;
         }}
     }

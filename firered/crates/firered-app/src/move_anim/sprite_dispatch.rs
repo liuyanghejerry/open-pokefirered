@@ -43,7 +43,7 @@ impl<'a> MoveAnim<'a> {
                     (self.battlers[1].coord_y() + arg(3)) as i16];
                 let init = (start[0].wrapping_sub(actor.coord_x() as i16),
                     start[1].wrapping_sub(self.pic_offset_y_side(ANIM_ATTACKER) as i16));
-                let state = self.safari.get_or_insert_with(|| safari::State::new(0));
+                let state = self.safari.get_or_insert_with(|| Box::new(safari::State::new(0)));
                 SpriteMachine::SafariProjectile(safari::Projectile::new(start, target, init, state))
             }
             "gWeakFrustrationAngerMarkSpriteTemplate" => {

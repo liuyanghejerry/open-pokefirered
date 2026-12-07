@@ -6,8 +6,22 @@ struct Entry { #[serde(default)] display_name: Option<String>, graphics_source: 
 #[derive(serde::Deserialize)]
 struct Document { species: BTreeMap<String,Entry> }
 fn entries() -> &'static BTreeMap<String,Entry> {
-    static DATA: OnceLock<Document> = OnceLock::new();
-    &DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/editor/species.json")).expect("Studio species metadata")).species
+    #[cfg(target_os = "none")]
+    {
+        static EMPTY: BTreeMap<String, Entry> = BTreeMap::new();
+        return &EMPTY;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static DATA: OnceLock<Document> = OnceLock::new();
+        &DATA.get_or_init(||{
+            let raw = include_str!("../../../assets/editor/species.json");
+            if raw.trim() == "{\"version\":1,\"species\":{}}" {
+                return Document { species: BTreeMap::new() };
+            }
+            serde_json::from_str(raw).expect("Studio species metadata")
+        }).species
+    }
 }
 pub fn graphics_source(name: &str) -> &str {entries().get(name).map(|e|e.graphics_source.as_str()).unwrap_or(name)}
 pub fn cry_source(name: &str) -> &str {entries().get(name).map(|e|e.cry_source.as_str()).unwrap_or(name)}

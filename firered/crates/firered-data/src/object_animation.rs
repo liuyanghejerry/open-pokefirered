@@ -1,33 +1,42 @@
 //! Native field-object sprite animation state, separate from coordinates.
 //! ObjectEvent.inanimate gates SetStepAnim, not AnimateSprite. Rendering and
 //! physical sprite scheduling are separate runtime integration responsibilities.
-use serde::Deserialize;
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
+include!(concat!(env!("OUT_DIR"), "/static_object_animations.rs"));
 
-#[derive(Debug, Deserialize)]
-pub struct ObjectAnimations {
-    animations: BTreeMap<String, Vec<[i16; 2]>>,
-    tables: BTreeMap<String, Vec<Option<String>>>,
-    graphics: Vec<String>,
-    step_positions: BTreeMap<String, [u8; 4]>,
-}
+#[derive(Debug)]
+pub struct ObjectAnimations;
+
+static SHARED_OBJECT_ANIMATIONS: ObjectAnimations = ObjectAnimations;
+
 impl ObjectAnimations {
     pub fn shared() -> &'static Self {
-        static TABLES: OnceLock<ObjectAnimations> = OnceLock::new();
-        TABLES.get_or_init(|| serde_json::from_str(include_str!("../../../assets/object_animations.json"))
-            .expect("native object animation tables"))
+        &SHARED_OBJECT_ANIMATIONS
     }
     pub fn table_for_graphics(&self, id: u8, vars: &crate::vars::VarStore) -> &str {
         let id = crate::object_graphics::ObjectGraphics::shared().info_id(id, vars);
-        &self.graphics[usize::from(id)]
+        STATIC_OBJ_ANIM_GRAPHICS[usize::from(id)]
     }
     pub fn program(&self, table: &str, number: u8) -> Result<&[[i16; 2]], AnimationError> {
-        let name = self.tables.get(table).and_then(|v| v.get(usize::from(number)))
-            .and_then(Option::as_ref).ok_or(AnimationError::MissingAnimation(number))?;
-        self.animations.get(name).map(Vec::as_slice).ok_or(AnimationError::MissingAnimation(number))
+        let ti = STATIC_OBJ_ANIM_TABLES
+            .binary_search_by_key(&table, |&(k, _)| k)
+            .map_err(|_| AnimationError::MissingAnimation(number))?;
+        let name = STATIC_OBJ_ANIM_TABLES[ti]
+            .1
+            .get(usize::from(number))
+            .copied()
+            .flatten()
+            .ok_or(AnimationError::MissingAnimation(number))?;
+        let ai = STATIC_OBJ_ANIMS
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .map_err(|_| AnimationError::MissingAnimation(number))?;
+        Ok(STATIC_OBJ_ANIMS[ai].1)
     }
-    pub fn step_positions(&self, table: &str) -> Option<[u8; 4]> { self.step_positions.get(table).copied() }
+    pub fn step_positions(&self, table: &str) -> Option<[u8; 4]> {
+        STATIC_OBJ_STEP_POSITIONS
+            .binary_search_by_key(&table, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_OBJ_STEP_POSITIONS[i].1)
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnimationError { MissingAnimation(u8), MissingCommand(u8), InvalidCommand(i16), ControlCycle }
@@ -195,7 +204,7 @@ mod tests {
     }
     #[test]
     fn all_clock_fields_match_original_rom_cpu_calls() {
-        #[derive(Deserialize)]
+        #[derive(serde::Deserialize)]
         struct Case { name: String, program: Vec<[i16; 2]>, initial: serde_json::Value,
             operations: Vec<[u8; 2]> }
         let cases: Vec<Case> = serde_json::from_str(include_str!(
@@ -283,8 +292,8 @@ mod tests {
     #[test]
     fn all_extracted_programs_have_valid_control_paths_and_bindings() {
         let tables = ObjectAnimations::shared();
-        assert_eq!((tables.animations.len(), tables.tables.len(), tables.graphics.len()), (124, 16, 152));
-        for (name, program) in &tables.animations {
+        assert_eq!((STATIC_OBJ_ANIMS.len(), STATIC_OBJ_ANIM_TABLES.len(), STATIC_OBJ_ANIM_GRAPHICS.len()), (124, 16, 152));
+        for &(name, program) in STATIC_OBJ_ANIMS {
             let mut a = ObjectAnimation::default();
             for _ in 0..2048 { a.advance(program, false).unwrap_or_else(|e| panic!("{name}: {e:?}")); }
         }

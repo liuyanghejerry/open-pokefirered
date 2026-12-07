@@ -3,24 +3,6 @@
 //! sprite callback still observes the original intro-slide gate.
 use super::{assets, ball, ball_host, sprites::Slot, Controller, Host, SpriteFunction};
 use firered_data::sprite_anims::AnimCmd;
-use serde::Deserialize;
-use std::{collections::BTreeMap, sync::OnceLock};
-
-#[derive(Deserialize)]
-struct Trainer {
-    id: u16,
-    key: String,
-    size: u8,
-}
-fn trainers() -> &'static BTreeMap<String, Trainer> {
-    static TABLE: OnceLock<BTreeMap<String, Trainer>> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        serde_json::from_str(include_str!(
-            "../../../../assets/battle_sendout_native/trainers.json"
-        ))
-        .expect("native trainer identity table")
-    })
-}
 
 #[cfg(test)]
 #[path = "trainer_intro_tests.rs"]
@@ -73,12 +55,14 @@ impl Host<'_> {
             None
         } else {
             let name = front.unwrap_or("TRAINER_PIC_YOUNGSTER");
-            let (tag, size, tiles, palette) = if let Some(trainer) = trainers().get(name) {
+            let (tag, size, tiles, palette) = if let Some((id, key, size)) =
+                firered_data::static_catalogs::sendout_trainer(name)
+            {
                 (
-                    trainer.id,
-                    trainer.size,
-                    assets::art(&trainer.key).to_vec(),
-                    assets::palette(&trainer.key),
+                    id,
+                    size,
+                    assets::art(key).to_vec(),
+                    assets::palette(key),
                 )
             } else {
                 // Authored indexed portraits use the existing content owner.

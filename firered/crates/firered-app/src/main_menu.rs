@@ -92,9 +92,9 @@ const TEXT_COLOR2: [u8; 3] = [10, 1, 12];
 /// `PIXEL_FILL(10)`：窗口内部铺的底色下标。
 const WINDOW_FILL: u8 = 10;
 
-/// 菜单 BG0 的 char 区要多大：最高的 tile 是 user frame 的 0x1B9
-/// （`LoadUserFrameToBg`，:678-683 把它装到 0x1B1），所以 0x1BA 个 8x8 tile 够。
-const NUM_CHARS: usize = 0x1BA;
+/// 菜单窗口字符区上限：`WINDOW_MYSTERYGIFT` 最高用到 `0x121 + 48 = 0x151`；
+/// 9 个 user frame tile（`0x1B1..=0x1B9`）独立内联在 `Visible::frame_chars`，省去中间空洞。
+const NUM_CHARS: usize = 0x151;
 /// ROM 的 BG0 地图是 32x32；屏幕上只看得到前 20 行。
 const MAP_W: usize = 32;
 const MAP_H: usize = 32;
@@ -173,15 +173,16 @@ struct Visible {
     bg_pal: [u16; 16],
     frame_pal: [u16; 16],
     text_pal: [u16; 16],
-    /// BG0 的 tilemap 与 char 数据（VRAM 的内容）。
-    tilemap: [u16; MAP_W * MAP_H],
-    chars: Vec<[u8; 32]>,
+    /// `0x1B1..=0x1B9` 的 9 个 user frame tile（288 B 内联）。
+    frame_chars: [[u8; 32]; 9],
+    /// BG0 的 tilemap 与窗口 char 数据（按需惰性分配，仅在 `bg0_on` 后共享给 `shown`）。
+    tilemap: Option<std::rc::Rc<Vec<u16>>>,
+    chars: Option<std::rc::Rc<Vec<[u8; 32]>>>,
 }
 
-/// 一份可见状态：三层调色板 + tilemap + char 数据。`Visible` 的构造器（初始
-/// 屏幕与"活"状态都要一份）。
-fn visible_new(frame_type: usize) -> Visible {
-    Visible {
+/// 一份可见状态：三层调色板 + 惰性 tilemap/char 数据（空存档 `NEW GAME` 路径 0 B `chars` 堆分配）。
+fn visible_new_pair(frame_type: usize) -> (Visible, Visible) {
+    let v = Visible {
         bg0_on: false,
         win0_on: true,
         win0_h: (0, 0),
@@ -196,9 +197,11 @@ fn visible_new(frame_type: usize) -> Visible {
         bg_pal: BG_PAL,
         frame_pal: frame_palette(frame_type),
         text_pal: TEXTBOX_PAL,
-        tilemap: [0; MAP_W * MAP_H],
-        chars: vec![[0u8; 32]; NUM_CHARS],
-    }
+        frame_chars: [[0u8; 32]; 9],
+        tilemap: None,
+        chars: None,
+    };
+    (v.clone(), v)
 }
 
 /// `gSaveFileStatus`（include/save.h）在 port 里的三分法。
@@ -214,8 +217,8 @@ pub enum SaveFileStatus {
 
 /// 主菜单本体。
 pub struct MainMenu {
-    /// `LoadGameSave(SAVE_NORMAL)` 的结果（CRY 场景 case 2 读过）。
-    save: Option<SaveState>,
+    /// `LoadGameSave(SAVE_NORMAL)` 的结果（CRY 场景 case 2 读过，直接持有 `Box` 避免 6 KiB 栈拷贝）。
+    save: Option<Box<SaveState>>,
     /// 存档在但读不出来；先显示提示，等待用户选择新游戏或返回标题。
     save_broken: bool,
     /// `tMenuType`。
@@ -231,16 +234,22 @@ pub struct MainMenu {
     shown: Visible,
     /// 活状态里 VRAM 那几块改过：下一 tick 开头发布。
     dirty: bool,
-    /// `gWindows[].tileData`：五个窗口各自的像素缓冲（`FillWindowPixelBuffer`
-    /// 与打印机往这儿写，`CopyWindowToVram` 再搬进 char 数据）。
-    windows: [TextWindow; 5],
+    /// `gWindows[].tileData`：按需惰性分配，拷入 `chars` 后立即释放（省去常驻 30 KiB 堆缓冲）。
+    windows: [Option<TextWindow>; 5],
 }
 
 impl MainMenu {
+    fn window_mut(&mut self, win: usize) -> &mut TextWindow {
+        let t = WINDOW_TEMPLATES[win];
+        self.windows[win].get_or_insert_with(|| {
+            TextWindow::new(t.width as usize * 8, t.height as usize * 8, WINDOW_FILL)
+        })
+    }
+
     /// `CB2_InitMainMenu` → `MainMenuGpuInit(1)`（:156-214）。
     pub fn new(status: SaveFileStatus) -> Self {
         let (save, broken) = match status {
-            SaveFileStatus::Ok(s) => (Some(*s), false),
+            SaveFileStatus::Ok(s) => (Some(s), false),
             SaveFileStatus::Invalid => (None, true),
             SaveFileStatus::Empty => (None, false),
         };
@@ -249,7 +258,8 @@ impl MainMenu {
         // `playerGender`（:342）。空存档那一支原作先 `Sav2_ClearSetDefault()`
         // 还原默认值（TYPE 1 / 男）。
         let frame_type = save.as_ref().map(|s| s.frame_type as usize).unwrap_or(0) % 10;
-        let mut menu = Self {
+        let (live, shown) = visible_new_pair(frame_type);
+        Self {
             save,
             save_broken: broken,
             // `MainMenuGpuInit` 里 `tCursorPos = 0`（:211），`tMenuType` 等
@@ -258,26 +268,16 @@ impl MainMenu {
             cursor: 0,
             stage: Stage::CheckSaveFile,
             fade: PaletteFade::new(),
-            live: visible_new(frame_type),
-            shown: visible_new(frame_type),
+            live,
+            shown,
             dirty: true,
-            windows: [
-                TextWindow::new(24 * 8, 2 * 8, WINDOW_FILL),
-                TextWindow::new(24 * 8, 10 * 8, WINDOW_FILL),
-                TextWindow::new(24 * 8, 2 * 8, WINDOW_FILL),
-                TextWindow::new(24 * 8, 2 * 8, WINDOW_FILL),
-                TextWindow::new(24 * 8, 4 * 8, WINDOW_FILL),
-            ],
-        };
-        // `DmaFill16(3, 0, VRAM/OAM/PLTT)` 加 `InitWindows` 的清场：port 这边
-        // 就是"char 数据全 0、窗口缓冲铺满底色"。
-        for c in menu.live.chars.iter_mut() {
-            *c = [0u8; 32];
+            windows: [None, None, None, None, None],
         }
-        for w in menu.windows.iter_mut() {
-            w.fill(WINDOW_FILL);
-        }
-        menu
+    }
+
+    #[inline(never)]
+    pub fn new_boxed(status: SaveFileStatus) -> Box<Self> {
+        Box::new(Self::new(status))
     }
 
     /// `MoveWindowByMenuTypeAndCursorPos`（:534-566）：`WIN0H` 固定 18..222，
@@ -310,6 +310,22 @@ impl MainMenu {
         self.dirty = true;
     }
 
+    fn live_tilemap_mut(&mut self) -> &mut [u16] {
+        let rc = self
+            .live
+            .tilemap
+            .get_or_insert_with(|| std::rc::Rc::new(vec![0u16; MAP_W * MAP_H]));
+        std::rc::Rc::make_mut(rc).as_mut_slice()
+    }
+
+    fn live_chars_mut(&mut self) -> &mut [[u8; 32]] {
+        let rc = self
+            .live
+            .chars
+            .get_or_insert_with(|| std::rc::Rc::new(vec![[0u8; 32]; NUM_CHARS]));
+        std::rc::Rc::make_mut(rc).as_mut_slice()
+    }
+
     /// `LoadUserFrameToBg(0)`（:678-683）：把玩家挑的 user frame 的九个 tile
     /// 装到 0x1B1、调色板装进 BG 槽 2，再 `MainMenu_EraseWindow(ERROR)`。
     fn load_user_frame_to_bg(&mut self) {
@@ -328,7 +344,7 @@ impl MainMenu {
                     tile[dy * 4 + dx / 2] |= if dx % 2 == 0 { v } else { v << 4 };
                 }
             }
-            self.live.chars[0x1B1 + t] = tile;
+            self.live.frame_chars[t] = tile;
         }
         self.live.frame_pal = frame_palette(ty);
         // `MainMenu_EraseWindow(&sWindowTemplate[MAIN_MENU_WINDOW_ERROR])`
@@ -342,7 +358,7 @@ impl MainMenu {
 
     fn show_save_error(&mut self) {
         self.load_user_frame_to_bg();
-        self.windows[WINDOW_ERROR].fill(WINDOW_FILL);
+        self.window_mut(WINDOW_ERROR).fill(WINDOW_FILL);
         self.add_text(WINDOW_ERROR, 2, 2, TEXT_COLOR1, "Save file cannot be read.");
         self.add_text(WINDOW_ERROR, 2, 18, TEXT_COLOR1, "A: NEW GAME  B: TITLE");
         self.draw_window(WINDOW_ERROR);
@@ -362,11 +378,12 @@ impl MainMenu {
     /// 32x32 的图**绕回**（`MainMenu_EraseWindow` 那个 28x20 正靠它绕到第 0、1
     /// 行）。
     fn fill_tilemap_rect(&mut self, x: i32, y: i32, w: i32, h: i32, entry: u16) {
+        let tilemap = self.live_tilemap_mut();
         for dy in 0..h {
             for dx in 0..w {
                 let tx = (x + dx).rem_euclid(MAP_W as i32) as usize;
                 let ty = (y + dy).rem_euclid(MAP_H as i32) as usize;
-                self.live.tilemap[ty * MAP_W + tx] = entry;
+                tilemap[ty * MAP_W + tx] = entry;
             }
         }
     }
@@ -396,13 +413,14 @@ impl MainMenu {
     /// `baseBlock + i`，paletteNum 15。
     fn put_window_tilemap(&mut self, win: usize) {
         let t = WINDOW_TEMPLATES[win];
+        let tilemap = self.live_tilemap_mut();
         for dy in 0..t.height as i32 {
             for dx in 0..t.width as i32 {
                 let i = dy * t.width as i32 + dx;
                 let entry = (t.base_block + i as u16) | ((t.palette_num as u16) << 12);
                 let tx = t.tilemap_left as i32 + dx;
                 let ty = t.tilemap_top as i32 + dy;
-                self.live.tilemap[ty as usize * MAP_W + tx as usize] = entry;
+                tilemap[ty as usize * MAP_W + tx as usize] = entry;
             }
         }
         self.dirty = true;
@@ -415,7 +433,12 @@ impl MainMenu {
     fn copy_window_to_vram(&mut self, win: usize, mode: u8) {
         if mode != COPYWIN_MAP {
             let t = WINDOW_TEMPLATES[win];
-            let buf = &self.windows[win];
+            let was_some = self.windows[win].is_some();
+            let buf = self.windows[win].take().unwrap_or_else(|| {
+                TextWindow::new(t.width as usize * 8, t.height as usize * 8, WINDOW_FILL)
+            });
+            let chars = self.live_chars_mut();
+            let mut idx = t.base_block as usize;
             for ty in 0..t.height as usize {
                 for tx in 0..t.width as usize {
                     let mut tile = [0u8; 32];
@@ -426,10 +449,16 @@ impl MainMenu {
                             tile[dy * 4 + dx / 2] |= if dx % 2 == 0 { v } else { v << 4 };
                         }
                     }
-                    let i = ty * t.width as usize + tx;
-                    self.live.chars[t.base_block as usize + i] = tile;
+                    chars[idx] = tile;
+                    idx += 1;
                 }
             }
+            #[cfg(not(target_os = "none"))]
+            if was_some {
+                self.windows[win] = Some(buf);
+            }
+            #[cfg(target_os = "none")]
+            let _ = was_some;
         }
         self.dirty = true;
     }
@@ -443,7 +472,7 @@ impl MainMenu {
         let (bg, fg, shadow) = (color[0], color[1], color[2]);
         let mut pen = x;
         for code in LatinFont::expand_codes(s) {
-            let buf = &mut self.windows[win];
+            let buf = self.window_mut(win);
             buf.put_glyph(pen, y, 16, 16, fg, bg, shadow, |gx, gy| LatinFont::shade(code, gx, gy));
             pen += LatinFont::width(code) as i32 + NORMAL_LETTER_SPACING;
         }
@@ -480,7 +509,7 @@ impl MainMenu {
     /// 后面没有后缀。
     fn print_dex_count(&mut self) {
         let Some(save) = &self.save else { return };
-        if !save.flags.iter().any(|f| f == "FLAG_SYS_POKEDEX_GET") {
+        if !save.has_flag("FLAG_SYS_POKEDEX_GET") {
             return;
         }
         let national = save.national_dex_enabled();
@@ -497,7 +526,7 @@ impl MainMenu {
         let mut n = 0;
         for i in 1..=8 {
             let name = format!("FLAG_BADGE{:02}_GET", i);
-            if save.flags.iter().any(|f| *f == name) {
+            if save.has_flag(&name) {
                 n += 1;
             }
         }
@@ -519,7 +548,7 @@ impl MainMenu {
             4 | (16 << 5) | (31 << 10)
         };
         for w in self.windows.iter_mut() {
-            w.fill(WINDOW_FILL);
+            *w = None;
         }
         match self.menu_type {
             MAIN_MENU_NEWGAME => {
@@ -531,28 +560,28 @@ impl MainMenu {
             }
             MAIN_MENU_CONTINUE => {
                 self.add_text(WINDOW_CONTINUE, 2, 2, TEXT_COLOR1, "CONTINUE");
-                self.add_text(WINDOW_NEWGAME, 2, 2, TEXT_COLOR1, "NEW GAME");
                 self.print_continue_stats();
+                self.copy_window_to_vram(WINDOW_CONTINUE, COPYWIN_GFX);
+                self.add_text(WINDOW_NEWGAME, 2, 2, TEXT_COLOR1, "NEW GAME");
                 self.draw_window(WINDOW_CONTINUE);
                 self.draw_window(WINDOW_NEWGAME);
                 self.put_window_tilemap(WINDOW_CONTINUE);
                 self.put_window_tilemap(WINDOW_NEWGAME);
-                self.copy_window_to_vram(WINDOW_CONTINUE, COPYWIN_GFX);
                 self.copy_window_to_vram(WINDOW_NEWGAME, COPYWIN_FULL);
             }
             _ => {
                 self.add_text(WINDOW_CONTINUE, 2, 2, TEXT_COLOR1, "CONTINUE");
-                self.add_text(WINDOW_NEWGAME, 2, 2, TEXT_COLOR1, "NEW GAME");
-                self.add_text(WINDOW_MYSTERYGIFT, 2, 2, TEXT_COLOR1, "MYSTERY GIFT");
                 self.print_continue_stats();
+                self.copy_window_to_vram(WINDOW_CONTINUE, COPYWIN_GFX);
+                self.add_text(WINDOW_NEWGAME, 2, 2, TEXT_COLOR1, "NEW GAME");
+                self.copy_window_to_vram(WINDOW_NEWGAME, COPYWIN_GFX);
+                self.add_text(WINDOW_MYSTERYGIFT, 2, 2, TEXT_COLOR1, "MYSTERY GIFT");
                 self.draw_window(WINDOW_CONTINUE);
                 self.draw_window(WINDOW_NEWGAME);
                 self.draw_window(WINDOW_MYSTERYGIFT);
                 self.put_window_tilemap(WINDOW_CONTINUE);
                 self.put_window_tilemap(WINDOW_NEWGAME);
                 self.put_window_tilemap(WINDOW_MYSTERYGIFT);
-                self.copy_window_to_vram(WINDOW_CONTINUE, COPYWIN_GFX);
-                self.copy_window_to_vram(WINDOW_NEWGAME, COPYWIN_GFX);
                 self.copy_window_to_vram(WINDOW_MYSTERYGIFT, COPYWIN_FULL);
             }
         }
@@ -630,9 +659,18 @@ impl MainMenu {
     }
 
     /// `Task_ExecuteMainMenuSelection` 的动作判定（:418-491）。
-    fn selection(&self) -> MenuExit {
-        if self.menu_type==MAIN_MENU_MYSTERYGIFT&&self.cursor==2 {
-            if let Some(save)=&self.save {return MenuExit::MysteryGift(Box::new(save.clone()));}
+    fn selection(&mut self) -> MenuExit {
+        #[cfg(target_os = "none")]
+        {
+            self.live.tilemap = None;
+            self.live.chars = None;
+            self.shown.tilemap = None;
+            self.shown.chars = None;
+        }
+        if self.menu_type == MAIN_MENU_MYSTERYGIFT && self.cursor == 2 {
+            if let Some(save) = self.save.take() {
+                return MenuExit::MysteryGift(save);
+            }
         }
         let newgame = match self.menu_type {
             MAIN_MENU_CONTINUE => self.cursor == 1,
@@ -643,10 +681,11 @@ impl MainMenu {
             _ => true,
         };
         if newgame {
+            self.save = None;
             return MenuExit::NewGame;
         }
-        match &self.save {
-            Some(s) => MenuExit::Continue(Box::new(s.clone())),
+        match self.save.take() {
+            Some(s) => MenuExit::Continue(s),
             None => MenuExit::NewGame,
         }
     }
@@ -654,12 +693,21 @@ impl MainMenu {
     /// 一帧（`CB2_MainMenu`：`RunTasks` + `AnimateSprites` + `BuildOamBuffer` +
     /// `UpdatePaletteFade`，:141-147）。返回 `Some` = 这一屏该交棒了。
     pub fn tick(&mut self, input: &InputState) -> Option<MenuExit> {
-        // 发布上一帧的写：VRAM 那几块只在脏的时候整块搬，寄存器/调色板这种
-        // 便宜的每帧都拍。
+        // 发布上一帧的写：当 BG0 尚未开启时，`draw` 完全不读 `tilemap` / `chars`，
+        // 保持 `shown` 的引用为 `None` 可确保 `print_main_menu_text` 原地写单份缓冲（省 13 KiB 堆拷贝）。
         if self.dirty {
+            let hide_vram = !self.live.bg0_on;
             self.shown = self.live.clone();
+            if hide_vram {
+                self.shown.tilemap = None;
+                self.shown.chars = None;
+            }
             self.dirty = false;
         } else {
+            if self.live.bg0_on && !self.shown.bg0_on {
+                self.shown.tilemap = self.live.tilemap.clone();
+                self.shown.chars = self.live.chars.clone();
+            }
             self.shown.win0_h = self.live.win0_h;
             self.shown.win0_v = self.live.win0_v;
             self.shown.winin = self.live.winin;
@@ -683,7 +731,7 @@ impl MainMenu {
                         // `IsMysteryGiftEnabled()`（:236）：旗标在存档里。
                         let mg = self
                             .save
-                            .as_ref()
+                            .as_deref()
                             .map(crate::mystery_gift_menu::is_enabled_in_save)
                             .unwrap_or(false);
                         self.menu_type =
@@ -782,55 +830,130 @@ impl MainMenu {
         })
     }
 
+    /// Returns a deterministic visual state key when `shown` cannot change until
+    /// another `dirty` write or register transition occurs, allowing GBA Mode 3
+    /// to skip redundant software framebuffer fills on idle frames.
+    pub fn static_mode3_frame_key(&self) -> Option<u64> {
+        if self.dirty {
+            return None;
+        }
+        let v = &self.shown;
+        let mut h = 0x4D4D_0000_0000_0001u64;
+        let mix = |acc: u64, x: u64| acc.rotate_left(9).wrapping_add(x).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        h = mix(h, u64::from(v.bg0_on) | (u64::from(v.win0_on) << 1) | (u64::from(v.pal_live) << 2));
+        h = mix(h, (v.win0_h.0 as u16 as u64) | ((v.win0_h.1 as u16 as u64) << 16));
+        h = mix(h, (v.win0_v.0 as u16 as u64) | ((v.win0_v.1 as u16 as u64) << 16));
+        h = mix(h, u64::from(v.winin) | (u64::from(v.winout) << 16) | (u64::from(v.bldcnt) << 32) | ((v.bldy as u64) << 48));
+        h = mix(h, (v.fade_y as u32 as u64) | (u64::from(v.fade_color) << 32));
+        h = mix(h, u64::from(self.menu_type) | (u64::from(self.cursor) << 8));
+        h = mix(h, v.tilemap.as_ref().map_or(0, |rc| std::rc::Rc::as_ptr(rc) as usize as u64));
+        h = mix(h, v.chars.as_ref().map_or(0, |rc| std::rc::Rc::as_ptr(rc) as usize as u64));
+        Some(h)
+    }
+
     /// 画出这一帧：唯一一条 BG0 + `WIN0` 的横带 + 带外的 `BLDY 7` 压暗。
     pub fn draw(&self, fb: &mut FrameBuffer) {
         let v = &self.shown;
-        // `BLDCNT_EFFECT_DARKEN`：`BLDCNT >> 6 == 3`。
-        let darken_on = v.bldcnt >> 6 == 3;
-        for y in 0..GBA_SCREEN_HEIGHT as usize {
-            let ty = y / 8;
-            // 窗口的横竖范围都是**左闭右开**（`WIN_RANGE(18, 222)` 只盖到
-            // x = 221，`(top + 2, bot - 2)` 只盖到 y = bot - 3）—— ROM 那一列
-            // x = 222 与那一行 y = 94 是暗的，量出来的。
+        let darken_on = (v.bldcnt >> 6) == 3 && (v.bldcnt & (1 << 5)) != 0;
+        let eval_pal = |pal: &[u16; 16], do_darken: bool| -> [u32; 16] {
+            std::array::from_fn(|i| {
+                let c = if !v.pal_live {
+                    Rgba::WHITE
+                } else {
+                    expand_5bit(blend_entry(pal[i], v.fade_color, v.fade_y))
+                };
+                let c = if do_darken { darken(c, v.bldy) } else { c };
+                u32::from_le_bytes([c.r, c.g, c.b, 255])
+            })
+        };
+        let bg_lit = eval_pal(&v.bg_pal, false);
+        let bg_dim = eval_pal(&v.bg_pal, darken_on);
+        let frame_lit = eval_pal(&v.frame_pal, false);
+        let frame_dim = eval_pal(&v.frame_pal, darken_on);
+        let text_lit = eval_pal(&v.text_pal, false);
+        let text_dim = eval_pal(&v.text_pal, darken_on);
+        let zero_lit_rgba = if !v.pal_live {
+            Rgba::WHITE
+        } else {
+            expand_5bit(blend_entry(0, v.fade_color, v.fade_y))
+        };
+        let zero_lit = u32::from_le_bytes([zero_lit_rgba.r, zero_lit_rgba.g, zero_lit_rgba.b, 255]);
+        let zero_dim_rgba = if darken_on {
+            darken(zero_lit_rgba, v.bldy)
+        } else {
+            zero_lit_rgba
+        };
+        let zero_dim = u32::from_le_bytes([zero_dim_rgba.r, zero_dim_rgba.g, zero_dim_rgba.b, 255]);
+
+        let fb_w = fb.width as usize;
+        let fb_h = fb.height as usize;
+        let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
+        let y_end = (GBA_SCREEN_HEIGHT as usize).min(fb_h);
+        let tilemap_slice = v.tilemap.as_deref().map(Vec::as_slice).unwrap_or(&[]);
+        let chars_slice = v.chars.as_deref().map(Vec::as_slice).unwrap_or(&[]);
+
+        if !v.bg0_on || tilemap_slice.is_empty() {
+            for y in 0..y_end {
+                let in_band_y = (y as i32) >= v.win0_v.0 && (y as i32) < v.win0_v.1;
+                let row_bytes = &mut fb.data[y * fb_w * 4..(y * fb_w + x_end) * 4];
+                for (x, dst) in row_bytes.chunks_exact_mut(4).enumerate() {
+                    let inside = v.win0_on
+                        && in_band_y
+                        && (x as i32) >= v.win0_h.0
+                        && (x as i32) < v.win0_h.1;
+                    let mask = if inside { v.winin } else { v.winout };
+                    let px = if (mask & 0x0020) != 0 { bg_dim[0] } else { bg_lit[0] };
+                    dst.copy_from_slice(&px.to_le_bytes());
+                }
+            }
+            return;
+        }
+
+        for y in 0..y_end {
+            let ty = y >> 3;
+            let row_in_tile = (y & 7) << 2;
             let in_band_y = (y as i32) >= v.win0_v.0 && (y as i32) < v.win0_v.1;
-            for x in 0..GBA_SCREEN_WIDTH as usize {
-                // 带内/带外：`WININ` 的 BG0 位管带内、效果使能位是 bit 5；
-                // `WINOUT` 的同一对位管带外。
+            let out_row = &mut fb.data[y * fb_w * 4..(y * fb_w + x_end) * 4];
+            let out_ptr = out_row.as_mut_ptr();
+            let aligned = (out_ptr as usize & 3) == 0;
+            for x in 0..x_end {
                 let inside = v.win0_on
                     && in_band_y
                     && (x as i32) >= v.win0_h.0
                     && (x as i32) < v.win0_h.1;
-                let (mask, effect_bit) = if inside { (v.winin, 0x0020) } else { (v.winout, 0x0020) };
-                let mut c5 = v.bg_pal[0];
-                if v.bg0_on && mask & 0x0001 != 0 {
-                    let entry = v.tilemap[ty * MAP_W + x / 8];
+                let mask = if inside { v.winin } else { v.winout };
+                let dim = (mask & 0x0020) != 0;
+                let mut px = if dim { bg_dim[0] } else { bg_lit[0] };
+                if (mask & 0x0001) != 0 {
+                    let entry = tilemap_slice[ty * MAP_W + (x >> 3)];
                     let tile = (entry & 0x03FF) as usize;
                     let pal = ((entry >> 12) & 0xF) as usize;
-                    let b = v.chars.get(tile).map(|t| t[(y % 8) * 4 + (x % 8) / 2]).unwrap_or(0);
-                    // GBA 的 4bpp：低位是左像素。
-                    let idx = if x % 2 == 0 { b & 0xF } else { b >> 4 };
-                    // 下标 0 = 透明，透出底色。
+                    let b = if (0x1B1..=0x1B9).contains(&tile) {
+                        v.frame_chars[tile - 0x1B1][row_in_tile + ((x & 7) >> 1)]
+                    } else if let Some(t) = chars_slice.get(tile) {
+                        t[row_in_tile + ((x & 7) >> 1)]
+                    } else {
+                        0
+                    };
+                    let idx = if (x & 1) == 0 { b & 0xF } else { b >> 4 } as usize;
                     if idx != 0 {
-                        c5 = match pal {
-                            0 => v.bg_pal[idx as usize],
-                            2 => v.frame_pal[idx as usize],
-                            15 => v.text_pal[idx as usize],
-                            _ => 0,
+                        px = match (pal, dim) {
+                            (0, false) => bg_lit[idx],
+                            (0, true) => bg_dim[idx],
+                            (2, false) => frame_lit[idx],
+                            (2, true) => frame_dim[idx],
+                            (15, false) => text_lit[idx],
+                            (15, true) => text_dim[idx],
+                            (_, false) => zero_lit,
+                            (_, true) => zero_dim,
                         };
                     }
                 }
-                let color = if !v.pal_live {
-                    // 陈旧白：CRY 那一拍的白淡出留在 PAL RAM 里的 0x7FFF。
-                    Rgba::WHITE
+                if aligned {
+                    unsafe { *(out_ptr as *mut u32).add(x) = px; }
                 } else {
-                    expand_5bit(blend_entry(c5, v.fade_color, v.fade_y))
-                };
-                let color = if darken_on && mask & effect_bit != 0 && v.bldcnt & (1 << 5) != 0 {
-                    darken(color, v.bldy)
-                } else {
-                    color
-                };
-                fb.set_pixel(x as u32, y as u32, color);
+                    out_row[x * 4..x * 4 + 4].copy_from_slice(&px.to_le_bytes());
+                }
             }
         }
     }
@@ -882,7 +1005,10 @@ mod tests {
 
     /// 某个窗口缓冲里一块矩形内的"墨点"数：正文色是 11（`sTextColor1`）或 1
     /// （`sTextColor2` 的性别色），底色是 10。
-    fn ink(win: &TextWindow, x0: i32, y0: i32, x1: i32, y1: i32) -> usize {
+    fn ink(win: &Option<TextWindow>, x0: i32, y0: i32, x1: i32, y1: i32) -> usize {
+        let Some(win) = win.as_ref() else {
+            return 0;
+        };
         let mut n = 0;
         for y in y0..y1 {
             for x in x0..x1 {

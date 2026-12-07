@@ -12,11 +12,11 @@ pub(super) struct PlaybackField {
     pending: Option<Load>,
     pub(crate) graphics: QuestLogGraphics,
     fade: Option<PaletteFade>,
-    visible_fade: u8,
-    visible_obj_fade: u8,
-    weather_darken: bool,
-    tint: u8,
-    tone: u8,
+    pub(super) visible_fade: u8,
+    pub(super) visible_obj_fade: u8,
+    pub(super) weather_darken: bool,
+    pub(super) tint: u8,
+    pub(super) tone: u8,
     pub music_disabled: bool,
     pub(super) disable_stairs: bool,
     pub(super) wild_disabled: bool,
@@ -48,8 +48,7 @@ impl FireRedGame {
     pub(crate) fn start_continue_playback_or_warp(&mut self, save: &SaveState) -> bool {
         // TryStartQuestLogPlayback runs before CB2_ContinueSavedGame. Do not
         // execute the saved map's scripts/roamer/one-use warp before a replay.
-        let bank = save.quest_log.as_ref().map(|s| s.bank()).unwrap_or_default();
-        let start_types = std::array::from_fn(|i| bank.scenes()[i].start_type());
+        let start_types = save.quest_log.as_ref().map_or([0; 4], |s| s.start_types());
         let Some(owner) = QuestLogPlayback::new(start_types) else {
             if save.continue_game_warp_status && save.continue_game_warp.and_then(|w| w.map()).is_some() {
                 self.load_save(save);
@@ -58,11 +57,32 @@ impl FireRedGame {
             return false;
         };
         self.restore_save_components(save);
-        *self.quest_log = bank;
         self.quest_log_field = Default::default();
         self.quest_log_playback = Some(Box::new(owner));
         self.apply_quest_log_effects();
         true
+    }
+
+    pub(crate) fn start_continue_playback_or_warp_owned(
+        &mut self,
+        save: Box<SaveState>,
+    ) -> Result<(), Box<SaveState>> {
+        let start_types = save.quest_log.as_ref().map_or([0; 4], |s| s.start_types());
+        let Some(owner) = QuestLogPlayback::new(start_types) else {
+            if save.continue_game_warp_status
+                && save.continue_game_warp.and_then(|w| w.map()).is_some()
+            {
+                self.load_save(&save);
+                return Ok(());
+            }
+            return Err(save);
+        };
+        self.restore_save_components(&save);
+        drop(save);
+        self.quest_log_field = Default::default();
+        self.quest_log_playback = Some(Box::new(owner));
+        self.apply_quest_log_effects();
+        Ok(())
     }
 
     /// CB2_ContinueSavedGame, followed by ReturnToFieldLocal states 0–3.
@@ -108,6 +128,7 @@ impl FireRedGame {
         self.screen_fade.is_some() || self.warp_anim.is_some()
     }
 
+    #[inline(never)]
     pub(super) fn quest_log_loader_callback(&mut self) -> bool {
         if self.quest_log_playback.is_none() { return false; }
         if self.quest_log_field.error.is_some() { return true; }
@@ -115,29 +136,53 @@ impl FireRedGame {
         self.quest_log_field.loads += 1;
         let result = match load {
             Load::Scene(index, start_type) => self.load_quest_log_scene(index, start_type),
-            Load::Saved => {
-                // Read the platform's fixed slot again. No scene-mutated RAM
-                // copy may substitute for a lost or unreadable persistent slot.
-                self.quest_log_field.reads += 1;
-                let state = self.save_slot.read()
-                    .ok_or_else(|| "Quest Log: saved slot is unavailable".to_string())
-                    .and_then(|s| s).and_then(|s| SaveState::from_json(&s));
-                state.map(|state| self.restore_quest_log_saved_field(&state))
-            }
+            Load::Saved => self.load_saved_quest_log_field(),
         };
         if let Err(error) = result { self.quest_log_field.error = Some(error); }
         self.apply_quest_log_effects();
         true
     }
 
+    #[inline(never)]
+    fn load_saved_quest_log_field(&mut self) -> Result<(), String> {
+        // Read the platform's fixed slot again. No scene-mutated RAM
+        // copy may substitute for a lost or unreadable persistent slot.
+        self.quest_log_field.reads += 1;
+        #[cfg(target_os = "none")]
+        {
+            self.quest_log_field.graphics.release_heap();
+            self.quest_log.clear_heap();
+            self.registry.prune_except(&[]);
+            if self.map.can_suspend_during_battle() {
+                self.map.release_heap_buffers();
+            }
+            self.events.objects = Vec::new();
+            self.events.warps = Vec::new();
+            self.events.coord_events = Vec::new();
+            self.events.bg_events = Vec::new();
+            self.events.connections = Vec::new();
+            self.events.mart = Vec::new();
+            self.events.marts = Default::default();
+            self.npcs = Vec::new();
+            self.native_free_field_message_windows();
+        }
+        let state = self
+            .save_slot
+            .read_state_boxed()
+            .ok_or_else(|| "Quest Log: saved slot is unavailable".to_string())??;
+        self.restore_quest_log_saved_field(&state);
+        Ok(())
+    }
+
+    #[inline(never)]
     fn restore_quest_log_saved_field(&mut self, state: &SaveState) {
         let owner = self.quest_log_playback.take();
-        let field = std::mem::take(&mut self.quest_log_field);
-        let policy=std::mem::take(&mut self.quest_log_event_policy);
+        let field = Box::new(std::mem::take(&mut self.quest_log_field));
+        let policy = Box::new(std::mem::take(&mut self.quest_log_event_policy));
         self.load_save(state);
-        self.quest_log_event_policy=policy;
+        self.quest_log_event_policy = *policy;
         self.quest_log_playback = owner;
-        self.quest_log_field = field;
+        self.quest_log_field = *field;
         self.quest_log_field.avatar=Default::default();self.quest_log_field.player_graphics=None;
         self.quest_log_field.vs_effect=None;self.quest_log_field.sprite_offset=(0,0);
         self.quest_log_field.tint = 2;
@@ -157,13 +202,19 @@ impl FireRedGame {
         }
     }
 
+    #[inline(never)]
     fn load_quest_log_scene(&mut self, index: u8, start_type: u8) -> Result<(),String> {
         use firered_data::quest_log_objects::{ObjectFlag as F, RestoreTemplate};
         use firered_data::field_objects::{FieldObjectSnapshot, FieldElevationSnapshot,
             FieldBehaviorSnapshot, AuxiliaryObjectSnapshot, CameraObjectSnapshot};
-        let scene = self.quest_log.scenes().get(usize::from(index))
-            .ok_or("Quest Log scene index out of bounds")?.clone();
-        let snapshot = scene.snapshot();
+        let scene = Box::new(
+            self.quest_log
+                .scenes()
+                .get(usize::from(index))
+                .ok_or("Quest Log scene index out of bounds")?
+                .clone(),
+        );
+        let snapshot = Box::new(scene.snapshot());
         let numeric = (u16::from(snapshot.map_group)<<8) | u16::from(snapshot.map_num);
         let name = firered_data::rom_maps::ROM_MAPS.iter().find(|r|r.2==numeric)
             .map(|r|r.0).ok_or_else(||format!("Quest Log unknown map {numeric:04x}"))?;
@@ -185,9 +236,30 @@ impl FireRedGame {
         self.player_script_dir = None; self.player_in_place = None;
         self.reset_camera_events(); self.clear_grass_rustles();
         self.bag = Default::default(); self.pc_items = Default::default();
+        #[cfg(target_os = "none")]
+        let next_map = {
+            if self.map.can_suspend_during_battle() {
+                self.map.release_heap_buffers();
+            }
+            self.events.objects = Vec::new();
+            self.events.warps = Vec::new();
+            self.events.coord_events = Vec::new();
+            self.events.bg_events = Vec::new();
+            self.events.connections = Vec::new();
+            self.events.mart = Vec::new();
+            self.events.marts = Default::default();
+            self.npcs = Vec::new();
+            self.registry.prune_except(&[name]);
+            let m = self.registry.take_or_load(name);
+            self.registry.prune_except(&[]);
+            m
+        };
+        #[cfg(not(target_os = "none"))]
+        let next_map = self.registry.get(name).clone();
+        let default_layout_id = next_map.layout_id();
         let mut rematches = *self.trainer_rematches.bytes();
         let layout = scene.restore_state(&mut self.flags, &mut self.vars,
-            &mut rematches, self.registry.get(name).layout_id());
+            &mut rematches, default_layout_id);
         self.trainer_rematches = firered_data::rematches::TrainerRematches::from_bytes(rematches);
         // Derive readable mirrors from the restored native flags, rather than
         // letting future story flags make old scenes appear already completed.
@@ -198,7 +270,7 @@ impl FireRedGame {
         self.got_bike = self.flags.get("FLAG_GOT_BICYCLE")==Some(true);
         self.reset_quest_log_pokemon_counts();
         self.vars.reset_specials();
-        self.map = self.registry.get(name).clone();
+        self.map = next_map;
         // LoadMap_QLPlayback state0: only NORMAL restores VAR_QLBAK_MAP_LAYOUT.
         // WARP runs LoadMapFromWarp with the header default, then OnTransition.
         let warp_load=start_type==2; // original QL_START_WARP
@@ -206,6 +278,8 @@ impl FireRedGame {
             return Err(format!("Quest Log unknown layout {layout}"));
         }
         self.events = MapEvents::parse(self.map.events_json()).map_err(|e|e.to_string())?;
+        #[cfg(target_os = "none")]
+        self.prune_map_registry_working_set();
         self.object_templates.load_header(name);
         self.location_warp_id=snapshot.warp_id;
         self.field_weather=crate::field_weather::weather_code(GameMap::native_weather(name));
@@ -383,6 +457,7 @@ impl FireRedGame {
         context
     }
 
+    #[inline(never)]
     pub(super) fn quest_log_cb1(&mut self, keys:&InputState) -> Option<InputState> {
         let Some(q)=self.quest_log_playback.as_ref() else {return None;};
         if matches!(q.phase(),Phase::LoadingScene|Phase::LoadingSavedField) {return Some(InputState::new());}
@@ -595,11 +670,14 @@ impl FireRedGame {
         }
     }
 
+    #[inline(never)]
     pub(super) fn finish_quest_log_frame(&mut self) {
         self.quest_log_run_tasks();
         self.quest_log_sprite_pass();
         if self.quest_log_playback.as_deref().is_some_and(QuestLogPlayback::is_done) {
-            self.quest_log_playback=None;
+            self.quest_log_playback = None;
+            #[cfg(target_os = "none")]
+            self.quest_log_field.graphics.release_heap();
         }
     }
 

@@ -412,7 +412,7 @@ pub enum LinkScreen {
 }
 
 pub struct LinkSubsystem {
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub hub_dir: Option<std::path::PathBuf>,
     pub wireless_adapter: bool,
     pub player_slot: u8,
@@ -421,39 +421,48 @@ pub struct LinkSubsystem {
     pub active_wireless_group: Option<u16>,
     pub chosen_minigame_slot: Option<usize>,
     pub pending_trade_return_slot: Option<usize>,
-    pub pending_trade_resume: Option<LinkTradeRoom>,
+    pub pending_trade_resume: Option<Box<LinkTradeRoom>>,
     pub pending_union_board_trade: bool,
     pub union_room_active: bool,
     pub union_battle_active: bool,
-    pub union_board_offer: Option<UnionBoardOffer>,
+    pub union_board_offer: Option<Box<UnionBoardOffer>>,
     pub last_left_union_chat_room: Option<u32>,
     pub union_peers: Vec<PeerRecord>,
-    pub union_dialog_peer: Option<PeerRecord>,
+    pub union_dialog_peer: Option<Box<PeerRecord>>,
     pub handshake: Option<HandshakeState>,
     pub screen: Option<LinkScreen>,
 }
 
 impl Default for LinkSubsystem {
     fn default() -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
         let env_hub = std::env::var("FIRERED_LINK_DIR")
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(std::path::PathBuf::from);
+        #[cfg(feature = "std")]
         let env_wireless = std::env::var("FIRERED_WIRELESS_ADAPTER")
             .ok()
             .is_some_and(|v| matches!(v.as_str(), "1" | "true" | "TRUE"));
+        #[cfg(not(feature = "std"))]
+        let env_wireless = false;
+        #[cfg(feature = "std")]
         let env_slot = std::env::var("FIRERED_LINK_SLOT")
             .ok()
             .and_then(|v| v.parse::<u8>().ok())
             .unwrap_or(0);
+        #[cfg(not(feature = "std"))]
+        let env_slot = 0;
+        #[cfg(feature = "std")]
         let env_version = std::env::var("FIRERED_GAME_VERSION")
             .ok()
             .and_then(|v| v.parse::<u8>().ok())
             .filter(|&v| (1..=5).contains(&v))
             .unwrap_or(4);
+        #[cfg(not(feature = "std"))]
+        let env_version = 4;
         Self {
-            #[cfg(not(target_arch = "wasm32"))]
+            #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
             hub_dir: env_hub,
             wireless_adapter: env_wireless,
             player_slot: env_slot,
@@ -478,7 +487,7 @@ impl Default for LinkSubsystem {
 
 impl LinkSubsystem {
     pub fn configure(&mut self, hub_dir: Option<String>, wireless_adapter: bool, player_slot: Option<u8>) {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
         {
             self.hub_dir = hub_dir.filter(|s| !s.is_empty()).map(|s| {
                 let p = std::path::PathBuf::from(s);
@@ -486,7 +495,7 @@ impl LinkSubsystem {
                 p
             });
         }
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
         let _ = hub_dir;
         self.wireless_adapter = wireless_adapter;
         if let Some(slot) = player_slot {
@@ -495,11 +504,11 @@ impl LinkSubsystem {
     }
 
     pub fn has_hub(&self) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
         {
             self.hub_dir.is_some()
         }
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
         {
             false
         }
@@ -524,7 +533,7 @@ impl LinkSubsystem {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn write_peer(&mut self, mut rec: PeerRecord) {
         let Some(dir) = &self.hub_dir else { return };
         let _ = std::fs::create_dir_all(dir);
@@ -545,10 +554,10 @@ impl LinkSubsystem {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn write_peer(&mut self, _rec: PeerRecord) {}
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn read_peers(&self) -> Vec<PeerRecord> {
         let Some(dir) = &self.hub_dir else { return Vec::new() };
         let mut out = Vec::new();
@@ -564,12 +573,12 @@ impl LinkSubsystem {
         out
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn read_peers(&self) -> Vec<PeerRecord> {
         Vec::new()
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn write_chat_hub(&mut self, hub: &crate::union_room_chat::ChatHubState) {
         let Some(dir) = &self.hub_dir else { return };
         let _ = std::fs::create_dir_all(dir);
@@ -583,22 +592,22 @@ impl LinkSubsystem {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn write_chat_hub(&mut self, _hub: &crate::union_room_chat::ChatHubState) {}
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn read_chat_hub(&self) -> Option<crate::union_room_chat::ChatHubState> {
         let dir = self.hub_dir.as_ref()?;
         let raw = std::fs::read_to_string(dir.join("chat.json")).ok()?;
         serde_json::from_str::<crate::union_room_chat::ChatHubState>(&raw).ok()
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn read_chat_hub(&self) -> Option<crate::union_room_chat::ChatHubState> {
         None
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn write_room(&mut self, room: &RoomRecord) {
         let Some(dir) = &self.hub_dir else { return };
         let _ = std::fs::create_dir_all(dir);
@@ -612,29 +621,29 @@ impl LinkSubsystem {
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn write_room(&mut self, _room: &RoomRecord) {}
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn read_room(&self) -> Option<RoomRecord> {
         let dir = self.hub_dir.as_ref()?;
         let raw = std::fs::read_to_string(dir.join("room.json")).ok()?;
         serde_json::from_str::<RoomRecord>(&raw).ok()
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn read_room(&self) -> Option<RoomRecord> {
         None
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     pub fn clear_local_peer(&self) {
         if let Some(dir) = &self.hub_dir {
             let _ = std::fs::remove_file(dir.join(format!("peer_{}.json", self.player_slot)));
         }
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(not(feature = "std"), target_arch = "wasm32"))]
     pub fn clear_local_peer(&self) {}
 
     pub fn group_bounds(group: u16) -> (usize, usize) {

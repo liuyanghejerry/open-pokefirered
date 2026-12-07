@@ -194,7 +194,7 @@ pub struct DexInfo {
     pub close: Option<u32>,
     /// The original one-task non-Kanto branch; Kanto keeps its existing
     /// source-qualified registration page and timing unchanged.
-    pub(super) gate: Option<crate::pokedex_registration_gate::RegistrationGate>,
+    pub(super) gate: Option<Box<crate::pokedex_registration_gate::RegistrationGate>>,
     /// Cmd_displaydexinfo case0->1 is owned by the visible white fade above.
     /// Later resource/page/zoom stages retain the existing renderer.
     pub(super) registration_pending: bool,

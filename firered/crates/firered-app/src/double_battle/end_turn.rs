@@ -23,6 +23,7 @@ impl DoubleBattle {
         self.resume_residual(dex)
     }
 
+    #[inline(never)]
     pub(super) fn ent_future_attacks(&mut self) {
         for index in 0..4 {
             let Some(mut shot)=self.future_shots[index].take() else{continue;};
@@ -215,6 +216,7 @@ impl DoubleBattle {
     /// The side-condition timers: the ROM's field-pass REFLECT / LIGHT_SCREEN
     /// / MIST / SAFEGUARD (`gSideTimers`, battle_util.c:505-590), each of
     /// which covers the whole side in a double battle.
+    #[inline(never)]
     pub(super) fn ent_side_timers(&mut self) {
         for side in 0..2 {
             // STRINGID_PKMNSXWOREOFF = "{B_ATK_PREFIX1}'s {B_BUFF1} wore off!"
@@ -254,6 +256,7 @@ impl DoubleBattle {
     }
 
     /// ENDTURN_WISH (battle_util.c:603-621).
+    #[inline(never)]
     pub(super) fn ent_wish(&mut self) {
         for side in 0..2 {
             let Some((turns, slot)) = self.wish[side] else {
@@ -280,6 +283,7 @@ impl DoubleBattle {
     /// ENDTURN_RAIN / SANDSTORM / SUN / HAIL (battle_util.c:626-700): the
     /// timer, then the 1/16 payload that BattleScript_DamagingWeatherContinues
     /// (data/battle_scripts_1.s:3158-3180) walks through gBattlerByTurnOrder.
+    #[inline(never)]
     pub(super) fn ent_weather(&mut self, dex: &Pokedex, order: &[(Side, usize)]) {
         if self.weather_permanent {
             // Permanent weather never ticks down, but the field pass still
@@ -346,6 +350,7 @@ impl DoubleBattle {
         }
     }
 
+    #[inline(never)]
     fn ent_battler_step(&mut self, side: Side, slot: usize, step: usize) {
         // DoBattlerEndTurnEffects assigns ATTACKER even on a skipped bank.
         self.native_action_item_actor(battler_index(side, slot));

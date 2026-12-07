@@ -11,16 +11,8 @@ use crate::pokedex::{Mon, Pokedex};
 use serde::Deserialize;
 
 pub static GROWTH_JSON: &str = include_str!("../../../assets/growth.json");
-const TMHM_JSON: &str = include_str!("../../../assets/tmhm_learnsets.json");
 
-#[derive(Deserialize)]
-struct GrowthFile {
-    learnsets: std::collections::BTreeMap<String, Vec<(u8, String)>>,
-    /// Species -> its evolution entries (a species may have several, e.g.
-    /// EEVEE: 3 stones + friendship; decomp evolution.h lists them all).
-    evolutions: std::collections::BTreeMap<String, Vec<EvolutionEntry>>,
-    growth_rate: std::collections::BTreeMap<String, String>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_growth.rs"));
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct EvolutionEntry {
@@ -38,12 +30,11 @@ impl EvolutionEntry {
     pub fn is_item(&self, item_id: &str) -> bool {
         self.kind == "EVO_ITEM" && self.param == item_id
     }
+}
 
-    /// Level-gated entry (param <= level): the ATK/DEF branch trio,
-    /// Silcoon/Cascoon, and NINJASK all share the level condition.
-    fn level_ok(&self, level: u8) -> bool {
-        self.param.parse::<u8>().map(|p| p <= level).unwrap_or(false)
-    }
+#[inline]
+fn level_ok_str(param: &str, level: u8) -> bool {
+    param.parse::<u8>().map(|p| p <= level).unwrap_or(false)
 }
 
 /// What one recipient's exp did (`Cmd_getexp` cases 3-4, src/battle_script_commands.c:
@@ -83,6 +74,18 @@ impl GrowthCurve {
             "GROWTH_SLOW" => Self::Slow,
             "GROWTH_ERRATIC" => Self::Erratic,
             "GROWTH_FLUCTUATING" => Self::Fluctuating,
+            _ => Self::MediumFast,
+        }
+    }
+
+    #[inline]
+    fn from_u8(id: u8) -> Self {
+        match id {
+            0 => Self::Fast,
+            1 => Self::MediumSlow,
+            2 => Self::Slow,
+            3 => Self::Erratic,
+            4 => Self::Fluctuating,
             _ => Self::MediumFast,
         }
     }
@@ -159,16 +162,17 @@ static EXP_TABLES: [[u32; 101]; 6] = [
     build_curve_lut(GrowthCurve::MediumFast),
 ];
 
-#[derive(Clone)]
-pub struct Growth {
+#[derive(Clone, Default)]
+struct GrowthOverrides {
     learnsets: std::collections::BTreeMap<String, Vec<(u8, String)>>,
     evolutions: std::collections::BTreeMap<String, Vec<EvolutionEntry>>,
     growth_rate: std::collections::HashMap<String, GrowthCurve>,
-    /// TM/HM compatibility bitmaps (decomp
-    /// src/data/pokemon/tmhm_learnsets.h via scripts/gen_tmhm_learnsets.py):
-    /// machine numbers 1..58 per species (TM01..TM50 = 1..50,
-    /// HM01..HM08 = 51..58).
     tmhm: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
+#[derive(Clone, Default)]
+pub struct Growth {
+    overrides: Option<Box<GrowthOverrides>>,
 }
 
 /// Owned growth data for one species, shared by authoring previews and runtime catalogs.
@@ -180,43 +184,83 @@ pub struct SpeciesGrowth {
     pub machines: Vec<u8>,
 }
 
+#[inline]
+fn static_species_growth(species: &str) -> Option<&'static StaticSpeciesGrowth> {
+    STATIC_GROWTH
+        .binary_search_by_key(&species, |row| row.species)
+        .ok()
+        .map(|i| &STATIC_GROWTH[i])
+}
+
 impl Growth {
     /// Immutable default catalog; callers clone the Arc, never a process-global mutable table.
     pub fn shared() -> std::sync::Arc<Self> {
         static SHARED: std::sync::OnceLock<std::sync::Arc<Growth>> = std::sync::OnceLock::new();
-        SHARED.get_or_init(||std::sync::Arc::new(Self::load())).clone()
+        SHARED.get_or_init(|| std::sync::Arc::new(Self::load())).clone()
     }
 
     pub(crate) fn apply_species(&mut self, name: String, data: SpeciesGrowth) {
-        self.learnsets.insert(name.clone(),data.learnset);
-        self.evolutions.insert(name.clone(),data.evolutions);
-        self.growth_rate.insert(name.clone(),GrowthCurve::from_name(&data.growth_rate));
-        self.tmhm.insert(name,data.machines);
+        let ov = self
+            .overrides
+            .get_or_insert_with(|| Box::new(GrowthOverrides::default()));
+        ov.learnsets.insert(name.clone(), data.learnset);
+        ov.evolutions.insert(name.clone(), data.evolutions);
+        ov.growth_rate
+            .insert(name.clone(), GrowthCurve::from_name(&data.growth_rate));
+        ov.tmhm.insert(name, data.machines);
     }
 
     pub fn load() -> Self {
-        let f: GrowthFile = serde_json::from_str(GROWTH_JSON).expect("growth parse");
-        let tmhm: std::collections::BTreeMap<String, Vec<u8>> =
-            serde_json::from_str(TMHM_JSON).expect("tmhm learnsets parse");
-        let growth_rate = f
-            .growth_rate
-            .into_iter()
-            .map(|(sp, r)| (sp, GrowthCurve::from_name(&r)))
-            .collect();
-        Self {
-            learnsets: f.learnsets,
-            evolutions: f.evolutions,
-            growth_rate,
-            tmhm,
+        Self { overrides: None }
+    }
+
+    #[inline]
+    fn curve_for(&self, species: &str) -> GrowthCurve {
+        if let Some(ov) = &self.overrides {
+            if let Some(&c) = ov.growth_rate.get(species) {
+                return c;
+            }
         }
+        static_species_growth(species)
+            .map(|r| GrowthCurve::from_u8(r.curve))
+            .unwrap_or(GrowthCurve::MediumFast)
+    }
+
+    /// Iterate evolution `(kind, param, to)` triples for `species` without heap allocation.
+    fn with_evolutions<R>(
+        &self,
+        species: &str,
+        f: impl FnOnce(&mut dyn Iterator<Item = (&str, &str, &str)>) -> R,
+    ) -> Option<R> {
+        if let Some(ov) = &self.overrides {
+            if let Some(entries) = ov.evolutions.get(species) {
+                let mut iter = entries
+                    .iter()
+                    .map(|e| (e.kind.as_str(), e.param.as_str(), e.to.as_str()));
+                return Some(f(&mut iter));
+            }
+        }
+        let row = static_species_growth(species)?;
+        if row.evolutions.is_empty() {
+            return None;
+        }
+        let mut iter = row.evolutions.iter().copied();
+        Some(f(&mut iter))
     }
 
     /// TM/HM compatibility (decomp sTMHMLearnsets): machine 1..58 — TM01..50
     /// then HM51..58. Unknown species learn nothing.
     pub fn can_learn_machine(&self, species: &str, machine: u8) -> bool {
-        self.tmhm
-            .get(species)
-            .map(|list| list.contains(&machine))
+        if let Some(ov) = &self.overrides {
+            if let Some(list) = ov.tmhm.get(species) {
+                return list.contains(&machine);
+            }
+        }
+        if machine >= 64 {
+            return false;
+        }
+        static_species_growth(species)
+            .map(|r| (r.tmhm_mask & (1u64 << machine)) != 0)
             .unwrap_or(false)
     }
 
@@ -224,11 +268,7 @@ impl Growth {
     /// from experience_tables.h).
     #[inline]
     pub fn exp_for_level(&self, species: &str, level: u8) -> u32 {
-        let curve = self
-            .growth_rate
-            .get(species)
-            .copied()
-            .unwrap_or(GrowthCurve::MediumFast);
+        let curve = self.curve_for(species);
         if level <= 100 {
             EXP_TABLES[curve as usize][level as usize]
         } else {
@@ -240,11 +280,7 @@ impl Growth {
     /// on the precomputed growth curve table.
     #[inline]
     pub fn level_from_exp(&self, species: &str, exp: u32) -> u8 {
-        let curve = self
-            .growth_rate
-            .get(species)
-            .copied()
-            .unwrap_or(GrowthCurve::MediumFast);
+        let curve = self.curve_for(species);
         let lut = &EXP_TABLES[curve as usize];
         lut[1..=100].partition_point(|&req| req <= exp).max(1) as u8
     }
@@ -269,10 +305,27 @@ impl Growth {
         let mut cur = species.to_string();
         for _ in 0..5 {
             let mut found: Option<String> = None;
-            for (j, entries) in &self.evolutions {
-                if entries.iter().any(|e| e.to == cur) {
-                    found = Some(j.clone());
-                    break;
+            if let Some(ov) = &self.overrides {
+                for (j, entries) in &ov.evolutions {
+                    if entries.iter().any(|e| e.to == cur) {
+                        found = Some(j.clone());
+                        break;
+                    }
+                }
+            }
+            if found.is_none() {
+                for row in STATIC_GROWTH {
+                    if self
+                        .overrides
+                        .as_ref()
+                        .is_some_and(|ov| ov.evolutions.contains_key(row.species))
+                    {
+                        continue;
+                    }
+                    if row.evolutions.iter().any(|&(_, _, to)| to == cur) {
+                        found = Some(row.species.to_string());
+                        break;
+                    }
                 }
             }
             match found {
@@ -334,12 +387,21 @@ impl Growth {
 
     /// Moves learned at `level` (level <= lv), in learnset order.
     pub fn moves_at_level(&self, species: &str, level: u8) -> Vec<&str> {
-        self.learnsets
-            .get(species)
-            .map(|v| {
-                v.iter()
+        if let Some(ov) = &self.overrides {
+            if let Some(v) = ov.learnsets.get(species) {
+                return v
+                    .iter()
                     .take_while(|(lv, _)| *lv <= level)
                     .map(|(_, m)| m.as_str())
+                    .collect();
+            }
+        }
+        static_species_growth(species)
+            .map(|r| {
+                r.learnset
+                    .iter()
+                    .take_while(|(lv, _)| *lv <= level)
+                    .map(|&(_, m)| m)
                     .collect()
             })
             .unwrap_or_default()
@@ -379,12 +441,21 @@ impl Growth {
     /// and evolution, `MonTryLearningNewMove`'s `(lv << 9) == level << 9`
     /// scan, src/pokemon.c:2298-2307).
     pub fn moves_at_exact_level(&self, species: &str, level: u8) -> Vec<String> {
-        self.learnsets
-            .get(species)
-            .map(|v| {
-                v.iter()
+        if let Some(ov) = &self.overrides {
+            if let Some(v) = ov.learnsets.get(species) {
+                return v
+                    .iter()
                     .filter(|(lv, _)| *lv == level)
                     .map(|(_, m)| m.clone())
+                    .collect();
+            }
+        }
+        static_species_growth(species)
+            .map(|r| {
+                r.learnset
+                    .iter()
+                    .filter(|(lv, _)| *lv == level)
+                    .map(|&(_, m)| m.to_string())
                     .collect()
             })
             .unwrap_or_default()
@@ -406,22 +477,47 @@ impl Growth {
         out
     }
 
+    #[cfg(test)]
+    pub(crate) fn learnset_rows(&self, species: &str) -> Option<Vec<(u8, String)>> {
+        if let Some(ov) = &self.overrides {
+            if let Some(v) = ov.learnsets.get(species) {
+                return Some(v.clone());
+            }
+        }
+        static_species_growth(species).map(|r| {
+            r.learnset
+                .iter()
+                .map(|&(lv, m)| (lv, m.to_string()))
+                .collect()
+        })
+    }
+
     /// Evolution at `level` (EVO_LEVEL with `param <= level`, decomp
     /// GetEvolutionTargetSpecies), if any.
     pub fn evolve_at_level(&self, species: &str, level: u8) -> Option<String> {
-        self.evolutions
-            .get(species)
-            .and_then(|entries| entries.iter().find(|e| e.is_level(level)))
-            .map(|e| e.to.clone())
+        self.with_evolutions(species, |entries| {
+            for (kind, param, to) in entries {
+                if kind == "EVO_LEVEL" && level_ok_str(param, level) {
+                    return Some(to.to_string());
+                }
+            }
+            None
+        })
+        .flatten()
     }
 
     /// Item-triggered evolution (EVO_ITEM): `item_id` is the decomp constant
     /// ("ITEM_THUNDER_STONE"). None when the species doesn't evolve that way.
     pub fn evolve_at_item(&self, species: &str, item_id: &str) -> Option<String> {
-        self.evolutions
-            .get(species)
-            .and_then(|entries| entries.iter().find(|e| e.is_item(item_id)))
-            .map(|e| e.to.clone())
+        self.with_evolutions(species, |entries| {
+            for (kind, param, to) in entries {
+                if kind == "EVO_ITEM" && param == item_id {
+                    return Some(to.to_string());
+                }
+            }
+            None
+        })
+        .flatten()
     }
 
     /// One recipient's share of a battle's exp, applied to the party record
@@ -595,107 +691,103 @@ impl Growth {
         if mon.held_behavior() == Some("EVERSTONE") {
             return None;
         }
-        let entries = self.evolutions.get(&mon.species)?;
-        let mut target = None;
-        for e in entries {
-            let hit = match e.kind.as_str() {
-                "EVO_FRIENDSHIP" => mon.friendship >= 220,
-                // FR/LG removed the time of day evolutions due to no RTC.
-                "EVO_FRIENDSHIP_DAY" | "EVO_FRIENDSHIP_NIGHT" => false,
-                "EVO_LEVEL" => e.level_ok(mon.level),
-                "EVO_LEVEL_ATK_GT_DEF" => e.level_ok(mon.level) && mon.attack > mon.defense,
-                "EVO_LEVEL_ATK_EQ_DEF" => e.level_ok(mon.level) && mon.attack == mon.defense,
-                "EVO_LEVEL_ATK_LT_DEF" => e.level_ok(mon.level) && mon.attack < mon.defense,
-                // Wurmple's split: upper personality % 10 (<= 4 = Silcoon).
-                "EVO_LEVEL_SILCOON" => e.level_ok(mon.level) && (mon.personality >> 16) % 10 <= 4,
-                "EVO_LEVEL_CASCOON" => e.level_ok(mon.level) && (mon.personality >> 16) % 10 > 4,
-                "EVO_LEVEL_NINJASK" => e.level_ok(mon.level),
-                "EVO_BEAUTY" => e.param.parse::<u8>().map(|p| p <= mon.beauty).unwrap_or(false),
-                // EVO_ITEM / EVO_TRADE / EVO_TRADE_ITEM / EVO_LEVEL_SHEDINJA
-                // belong to the other modes (or no mode at all).
-                _ => false,
-            };
-            if hit {
-                target = Some(e.to.clone());
+        self.with_evolutions(&mon.species, |entries| {
+            let mut target = None;
+            for (kind, param, to) in entries {
+                let hit = match kind {
+                    "EVO_FRIENDSHIP" => mon.friendship >= 220,
+                    // FR/LG removed the time of day evolutions due to no RTC.
+                    "EVO_FRIENDSHIP_DAY" | "EVO_FRIENDSHIP_NIGHT" => false,
+                    "EVO_LEVEL" => level_ok_str(param, mon.level),
+                    "EVO_LEVEL_ATK_GT_DEF" => {
+                        level_ok_str(param, mon.level) && mon.attack > mon.defense
+                    }
+                    "EVO_LEVEL_ATK_EQ_DEF" => {
+                        level_ok_str(param, mon.level) && mon.attack == mon.defense
+                    }
+                    "EVO_LEVEL_ATK_LT_DEF" => {
+                        level_ok_str(param, mon.level) && mon.attack < mon.defense
+                    }
+                    // Wurmple's split: upper personality % 10 (<= 4 = Silcoon).
+                    "EVO_LEVEL_SILCOON" => {
+                        level_ok_str(param, mon.level) && (mon.personality >> 16) % 10 <= 4
+                    }
+                    "EVO_LEVEL_CASCOON" => {
+                        level_ok_str(param, mon.level) && (mon.personality >> 16) % 10 > 4
+                    }
+                    "EVO_LEVEL_NINJASK" => level_ok_str(param, mon.level),
+                    "EVO_BEAUTY" => param.parse::<u8>().map(|p| p <= mon.beauty).unwrap_or(false),
+                    _ => false,
+                };
+                if hit {
+                    target = Some(to.to_string());
+                }
             }
-        }
-        target
+            target
+        })
+        .flatten()
     }
 
-    /// EVO_MODE_TRADE (link-trade evolution). EVO_TRADE always fires; an
-    /// EVO_TRADE_ITEM entry consumes the matching held item. Cross-generation
-    /// targets (Scizor/Steelix/Kingdra/Porygon2/Slowking — every
-    /// EVO_TRADE_ITEM target in the FRLG table is past KANTO_SPECIES_END)
-    /// stay locked until the National Pokédex is enabled; the plain-trade
-    /// targets (Alakazam/Machamp/Golem/Gengar) are all Kanto. No gameplay
-    /// site exists yet (FRLG needs a link partner): exposed for the cable
-    /// club system and exercised by unit tests.
     pub fn evolve_trade(&self, mon: &mut Mon, national_dex: bool) -> Option<String> {
         if mon.held_behavior() == Some("EVERSTONE") {
             return None;
         }
-        let entries = self.evolutions.get(&mon.species)?;
-        let mut target = None;
-        let mut consume_item = false;
-        for e in entries {
-            match e.kind.as_str() {
-                "EVO_TRADE" => target = Some(e.to.clone()),
-                "EVO_TRADE_ITEM" => {
-                    // Kanto-only without the National Dex — every
-                    // EVO_TRADE_ITEM target in the FRLG table is
-                    // cross-generation, so the item path needs it enabled;
-                    // the catalyst item is consumed only when it fires.
-                    let held = mon.held_item.as_deref().unwrap_or("");
-                    let held = held.strip_prefix("ITEM_").unwrap_or(held);
-                    let required = e.param.strip_prefix("ITEM_").unwrap_or(&e.param);
-                    let behavior=mon.held_behavior().unwrap_or(held);
-                    let behavior=behavior.strip_prefix("ITEM_").unwrap_or(behavior);
-                    if national_dex && (required == held || required == behavior) {
-                        target = Some(e.to.clone());
-                        consume_item = true;
+        let (target, consume_item) = self.with_evolutions(&mon.species, |entries| {
+            let mut target = None;
+            let mut consume_item = false;
+            for (kind, param, to) in entries {
+                match kind {
+                    "EVO_TRADE" => target = Some(to.to_string()),
+                    "EVO_TRADE_ITEM" => {
+                        let held = mon.held_item.as_deref().unwrap_or("");
+                        let held = held.strip_prefix("ITEM_").unwrap_or(held);
+                        let required = param.strip_prefix("ITEM_").unwrap_or(param);
+                        let behavior = mon.held_behavior().unwrap_or(held);
+                        let behavior = behavior.strip_prefix("ITEM_").unwrap_or(behavior);
+                        if national_dex && (required == held || required == behavior) {
+                            target = Some(to.to_string());
+                            consume_item = true;
+                        }
                     }
+                    _ => {}
                 }
-                _ => {}
             }
-        }
+            (target, consume_item)
+        })?;
         if let (Some(_), true) = (&target, consume_item) {
             mon.held_item = None;
         }
         target
     }
 
-    /// Exact `GetEvolutionTargetSpecies(..., EVO_MODE_TRADE, 0)` behavior from
-    /// `src/pokemon.c:5114-5138` for `TradeEvolutionScene`: returns the target
-    /// species even when a cross-generation `EVO_TRADE_ITEM` evolution is
-    /// blocked by the missing National Pokédex (so `EvolutionScene` plays and
-    /// stops at `EVO_WAIT_CYCLE_MON` without consuming the held item), while
-    /// consuming the catalyst held item when National Pokédex is enabled.
     pub fn evolve_trade_scene(&self, mon: &mut Mon, national_dex: bool) -> Option<String> {
         if mon.held_behavior() == Some("EVERSTONE") {
             return None;
         }
-        let entries = self.evolutions.get(&mon.species)?;
-        let mut target = None;
-        let mut consume_item = false;
-        for e in entries {
-            match e.kind.as_str() {
-                "EVO_TRADE" => target = Some(e.to.clone()),
-                "EVO_TRADE_ITEM" => {
-                    let held = mon.held_item.as_deref().unwrap_or("");
-                    let held = held.strip_prefix("ITEM_").unwrap_or(held);
-                    let required = e.param.strip_prefix("ITEM_").unwrap_or(&e.param);
-                    let behavior = mon.held_behavior().unwrap_or(held);
-                    let behavior = behavior.strip_prefix("ITEM_").unwrap_or(behavior);
-                    if required == held || required == behavior {
-                        target = Some(e.to.clone());
-                        if national_dex {
-                            consume_item = true;
+        let (target, consume_item) = self.with_evolutions(&mon.species, |entries| {
+            let mut target = None;
+            let mut consume_item = false;
+            for (kind, param, to) in entries {
+                match kind {
+                    "EVO_TRADE" => target = Some(to.to_string()),
+                    "EVO_TRADE_ITEM" => {
+                        let held = mon.held_item.as_deref().unwrap_or("");
+                        let held = held.strip_prefix("ITEM_").unwrap_or(held);
+                        let required = param.strip_prefix("ITEM_").unwrap_or(param);
+                        let behavior = mon.held_behavior().unwrap_or(held);
+                        let behavior = behavior.strip_prefix("ITEM_").unwrap_or(behavior);
+                        if required == held || required == behavior {
+                            target = Some(to.to_string());
+                            if national_dex {
+                                consume_item = true;
+                            }
                         }
                     }
+                    _ => {}
                 }
-                _ => {}
             }
-        }
+            (target, consume_item)
+        })?;
         if let (Some(_), true) = (&target, consume_item) {
             mon.held_item = None;
         }
@@ -915,9 +1007,8 @@ mod tests {
 
     #[test]
     fn growth_data_loads() {
-        let g = Growth::load();
-        assert!(g.learnsets.len() > 380);
-        assert!(g.evolutions.len() > 150);
+        assert!(STATIC_GROWTH.iter().filter(|r| !r.learnset.is_empty()).count() > 380);
+        assert!(STATIC_GROWTH.iter().filter(|r| !r.evolutions.is_empty()).count() > 150);
     }
 
     /// The starter's own row: `[SPECIES_BULBASAUR]` puts its brace on the
@@ -927,12 +1018,16 @@ mod tests {
     #[test]
     fn bulbasaur_growth_is_medium_slow() {
         let g = Growth::load();
-        assert_eq!(
-            g.growth_rate.get("BULBASAUR").copied().map(GrowthCurve::as_str),
-            Some("GROWTH_MEDIUM_SLOW")
+        assert_eq!(g.curve_for("BULBASAUR").as_str(), "GROWTH_MEDIUM_SLOW");
+        assert!(
+            !STATIC_GROWTH.iter().any(|r| r.species == "NONE" && r.has_rate),
+            "no placeholder row"
         );
-        assert!(!g.growth_rate.contains_key("NONE"), "no placeholder row");
-        assert_eq!(g.growth_rate.len(), 386, "every species carries a rate");
+        assert_eq!(
+            STATIC_GROWTH.iter().filter(|r| r.has_rate).count(),
+            386,
+            "every species carries a rate"
+        );
         // The curve difference is visible: medium-slow sits below medium-fast
         // at the same level (slower early growth).
         assert!(g.exp_for_level("BULBASAUR", 20) < g.exp_for_level("CHARMANDER", 20) + 1);
@@ -1045,8 +1140,9 @@ mod tests {
         );
         // The rule's own shape, over the whole table: no duplicates, never
         // more than four, and always a subsequence of the learnset rows.
-        for (species, table) in g.learnsets.iter() {
-            let level = table.last().map(|(lv, _)| *lv).unwrap_or(1).min(100);
+        for row in STATIC_GROWTH.iter().filter(|r| !r.learnset.is_empty()) {
+            let species = row.species;
+            let level = row.learnset.last().map(|(lv, _)| *lv).unwrap_or(1).min(100);
             let set = g.initial_moveset_at_level(species, level);
             assert!(set.len() <= 4, "{species} L{level}: {set:?}");
             let mut seen: Vec<&str> = Vec::new();
@@ -1145,10 +1241,11 @@ mod tests {
         // and the erratic/fluctuating species exist in growth.json.
         let g = Growth::load();
         assert_eq!(g.exp_for_level("CHANSEY", 100), 800_000);
-        assert!(g
-            .growth_rate
-            .values()
-            .any(|&r| r == GrowthCurve::Erratic || r == GrowthCurve::Fluctuating));
+        assert!(STATIC_GROWTH
+            .iter()
+            .filter(|r| r.has_rate)
+            .map(|r| GrowthCurve::from_u8(r.curve))
+            .any(|r| r == GrowthCurve::Erratic || r == GrowthCurve::Fluctuating));
     }
 
     #[test]

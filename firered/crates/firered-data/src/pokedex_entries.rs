@@ -4,7 +4,7 @@
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-const ENTRIES_JSON: &str = include_str!("../../../assets/pokedex_entries.json");
+include!(concat!(env!("OUT_DIR"), "/static_dex_entries.rs"));
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct DexEntryText {
@@ -97,17 +97,32 @@ impl DexEntryText {
     }
 
     pub fn meters(&self) -> String {
-        format!("{:.1} m", self.height as f32 / 10.0)
+        format!("{}.{} m", self.height / 10, self.height % 10)
     }
 
     pub fn kg(&self) -> String {
-        format!("{:.1} kg", self.weight as f32 / 10.0)
+        format!("{}.{} kg", self.weight / 10, self.weight % 10)
     }
 }
 
-#[derive(Clone)]
+impl StaticDexEntry {
+    fn to_owned(&self) -> DexEntryText {
+        DexEntryText {
+            category: self.category.to_string(),
+            desc: self.desc.to_string(),
+            height: self.height,
+            weight: self.weight,
+            pokemon_scale: self.pokemon_scale,
+            pokemon_offset: self.pokemon_offset,
+            trainer_scale: self.trainer_scale,
+            trainer_offset: self.trainer_offset,
+        }
+    }
+}
+
+#[derive(Clone, Default)]
 pub struct DexEntries {
-    map: std::sync::Arc<BTreeMap<String, DexEntryText>>,
+    overrides: Option<std::sync::Arc<BTreeMap<String, DexEntryText>>>,
 }
 
 impl DexEntries {
@@ -117,23 +132,32 @@ impl DexEntries {
     }
 
     fn load_fresh() -> Self {
-        let map: BTreeMap<String, DexEntryText> =
-            serde_json::from_str(ENTRIES_JSON).expect("pokedex entries parse");
-        Self {
-            map: std::sync::Arc::new(map),
-        }
+        Self { overrides: None }
     }
 
     pub fn load() -> Self {
-        (**Self::shared()).clone()
+        Self { overrides: None }
     }
 
-    pub fn apply_overrides(&mut self,entries:impl IntoIterator<Item=(String,DexEntryText)>){
-        std::sync::Arc::make_mut(&mut self.map).extend(entries);
+    pub fn apply_overrides(&mut self, entries: impl IntoIterator<Item = (String, DexEntryText)>) {
+        let map = self
+            .overrides
+            .get_or_insert_with(|| std::sync::Arc::new(BTreeMap::new()));
+        std::sync::Arc::make_mut(map).extend(entries);
     }
 
     pub fn get(&self, species: &str) -> Option<&DexEntryText> {
-        self.map.get(species)
+        if let Some(ov) = &self.overrides {
+            if let Some(hit) = ov.get(species) {
+                return Some(hit);
+            }
+        }
+        static CACHE: crate::static_catalogs::LazyIdxCache<DexEntryText> =
+            crate::static_catalogs::LazyIdxCache::new();
+        let idx = STATIC_DEX_ENTRIES
+            .binary_search_by_key(&species, |e| e.species)
+            .ok()?;
+        Some(CACHE.get_or_init(idx, || STATIC_DEX_ENTRIES[idx].to_owned()))
     }
 }
 

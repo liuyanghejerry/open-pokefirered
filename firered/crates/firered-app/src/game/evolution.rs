@@ -744,17 +744,33 @@ impl FireRedGame {
     /// by the BG coefficient of the terrain's three palettes (BG palettes 2, 3
     /// and 4 — the ones every fade in the scene names together).
     pub(super) fn draw_evolution_terrain(&self, fb: &mut FrameBuffer, ev: &EvolutionScene) {
-        use firered_data::battle_bg::evolution_terrain;
         let bg = ev.bg_coeff(2);
-        let terrain = evolution_terrain();
-        for y in 0..SCREEN_H as usize {
-            for x in 0..SCREEN_W as usize {
-                let i = (y * SCREEN_W as usize + x) * 4;
-                if terrain[i + 3] == 0 {
-                    continue;
+        #[cfg(target_os = "none")]
+        {
+            let terrain = firered_data::battle_bg::evolution_terrain_packed();
+            for y in 0..SCREEN_H as usize {
+                for x in 0..SCREEN_W as usize {
+                    let c_px = terrain.rgba_at(y * SCREEN_W as usize + x);
+                    if c_px[3] == 0 {
+                        continue;
+                    }
+                    let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
+                    fb.set_pixel(x as u32, y as u32, crate::fade::blend_rgb(c, self.fade_color(ev), bg));
                 }
-                let c = Rgba::new(terrain[i], terrain[i + 1], terrain[i + 2], 255);
-                fb.set_pixel(x as u32, y as u32, crate::fade::blend_rgb(c, self.fade_color(ev), bg));
+            }
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let terrain = firered_data::battle_bg::evolution_terrain();
+            for y in 0..SCREEN_H as usize {
+                for x in 0..SCREEN_W as usize {
+                    let i = (y * SCREEN_W as usize + x) * 4;
+                    if terrain[i + 3] == 0 {
+                        continue;
+                    }
+                    let c = Rgba::new(terrain[i], terrain[i + 1], terrain[i + 2], 255);
+                    fb.set_pixel(x as u32, y as u32, crate::fade::blend_rgb(c, self.fade_color(ev), bg));
+                }
             }
         }
     }
@@ -771,19 +787,36 @@ impl FireRedGame {
     /// both through `BattlePutTextOnWindow(…, B_WIN_MSG)`).
     pub(super) fn draw_evolution_box(&self, fb: &mut FrameBuffer, ev: &EvolutionScene) {
         use firered_data::battle_bg::{
-            textbox_color, textbox_frame, TEXTBOX_INK, TEXTBOX_INK_SHADOW,
+            textbox_color, TEXTBOX_INK, TEXTBOX_INK_SHADOW,
         };
         let bg = ev.bg_coeff(0);
         let color = self.fade_color(ev);
-        let frame = textbox_frame();
-        for py in 0..SCREEN_H as usize {
-            for px in 0..SCREEN_W as usize {
-                let i = (py * SCREEN_W as usize + px) * 4;
-                if frame[i + 3] == 0 {
-                    continue;
+        #[cfg(target_os = "none")]
+        {
+            let frame = firered_data::battle_bg::textbox_frame_packed();
+            for py in 0..SCREEN_H as usize {
+                for px in 0..SCREEN_W as usize {
+                    let c_px = frame.rgba_at(py * SCREEN_W as usize + px);
+                    if c_px[3] == 0 {
+                        continue;
+                    }
+                    let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
+                    fb.set_pixel(px as u32, py as u32, crate::fade::blend_rgb(c, color, bg));
                 }
-                let c = Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255);
-                fb.set_pixel(px as u32, py as u32, crate::fade::blend_rgb(c, color, bg));
+            }
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let frame = firered_data::battle_bg::textbox_frame();
+            for py in 0..SCREEN_H as usize {
+                for px in 0..SCREEN_W as usize {
+                    let i = (py * SCREEN_W as usize + px) * 4;
+                    if frame[i + 3] == 0 {
+                        continue;
+                    }
+                    let c = Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255);
+                    fb.set_pixel(px as u32, py as u32, crate::fade::blend_rgb(c, color, bg));
+                }
             }
         }
         let ink_c = textbox_color(TEXTBOX_INK);

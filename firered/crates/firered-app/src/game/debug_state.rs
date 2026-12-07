@@ -178,7 +178,7 @@ impl FireRedGame {
             }
         };
         let (tx, ty) = self.actor.tile();
-        let r1 = |v: f32| ((v * 10.0).round() / 10.0) as f64;
+        let r1 = |v: f32| (firered_data::platform::round_f32_i32(v * 10.0) as f64) / 10.0;
         let mut flags = self.story_flags.clone();
         flags.sort();
         // Read the same effective flags as map scripts, including legacy
@@ -552,10 +552,10 @@ impl FireRedGame {
         if let Some(intro) = &self.encounter_intro {
             let mut enc = json!({ "frame": intro.frame, "x": intro.slice.effect_x,
                 "id": intro.transition.id() });
-            if intro.transition == firered_data::battle_transition::Transition::ClockwiseWipe {
+            if let Some(wipe) = &intro.wipe {
                 // The wipe's own cursor (`sClockwiseWipe_Funcs`' index), so a
                 // driver can tell the turning wedge from the old blink.
-                enc["phase"] = json!(intro.wipe.phase());
+                enc["phase"] = json!(wipe.phase());
             }
             v["enc"] = enc;
         }

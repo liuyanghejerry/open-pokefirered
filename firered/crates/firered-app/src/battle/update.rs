@@ -575,124 +575,7 @@ impl Battle {
                 }
             }
             BattlePhase::MoveSelect => {
-                let slots = self.player.moves.len();
-                // The ROM's move cursor is two bits, not a linear index
-                // (`PlayerHandleChooseMove`, battle_controller_player.c:511-564):
-                // bit 0 is the column, bit 1 the row, and DOWN/RIGHT are taken
-                // only when the toggle stays inside `gNumberOfMovesToChoose`.
-                // Nothing wraps: LEFT/UP at the first column/row do nothing.
-                // RIGHT and DOWN are what reach a *new* slot, and both are
-                // count-checked, so the empty slots past the last move are
-                // unreachable — LEFT/UP only ever walk back toward slot 0. The
-                // grid's mapping (col = i % 2, row = i / 2, draw_move_list)
-                // makes the index the same value the ROM's cursor holds.
-                let cursor = self.move_cursor;
-                let next = if input.is_just_pressed(GbButton::Left) {
-                    (cursor & 1 != 0).then(|| cursor ^ 1)
-                } else if input.is_just_pressed(GbButton::Right) {
-                    (cursor & 1 == 0 && (cursor ^ 1) < slots).then(|| cursor ^ 1)
-                } else if input.is_just_pressed(GbButton::Up) {
-                    (cursor & 2 != 0).then(|| cursor ^ 2)
-                } else if input.is_just_pressed(GbButton::Down) {
-                    (cursor & 2 == 0 && (cursor ^ 2) < slots).then(|| cursor ^ 2)
-                } else {
-                    None
-                };
-                if let Some(next) = next {
-                    self.move_cursor = next;
-                    // Every accepted step plays the cursor cue — the ROM's
-                    // `PlaySE(SE_SELECT)` sits inside each direction's if body.
-                    self.pending_sfx
-                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
-                }
-                if input.is_just_pressed(GbButton::B) {
-                    // B is a cue as well (`PlaySE(SE_SELECT)`, line 505).
-                    self.pending_sfx
-                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
-                    if self.pp_choice.take().is_some() {
-                        // Cancelled PP pick: back to the bag, item kept.
-                        self.phase = BattlePhase::BagMenu;
-                        return;
-                    }
-                    self.phase = BattlePhase::Menu;
-                    return;
-                }
-                // Defence in depth: the ROM's own reset points (switch-in,
-                // faint, transform) keep the cursor inside the list, but a
-                // moveset that shrank under a cursor the port failed to reset
-                // would otherwise index out of range here.
-                if slots == 0 && self.pp_choice.is_none() && input.is_just_pressed(GbButton::A) {
-                    self.pending_sfx.push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
-                    self.player_last_move=Some("STRUGGLE".into());
-                    self.script=self.plan_turn(pokedex,chart,"STRUGGLE");
-                    self.script_pos=0;self.phase=BattlePhase::Resolving{t:0};self.apply_step_text();return;
-                }
-                if self.move_cursor >= slots {
-                    return;
-                }
-                if input.is_just_pressed(GbButton::A) {
-                    // A's cue comes first and is unconditional (line 447) —
-                    // a 0-PP pick still clicks, then the refusal prints.
-                    self.pending_sfx
-                        .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
-                }
-                if input.is_just_pressed(GbButton::A) && self.pp_choice.is_some() {
-                    // Ether/PP-Up target pick: apply to the chosen slot via
-                    // the shared effect layer, then the turn passes.
-                    let item = self.pp_choice.take().unwrap();
-                    let slot = self.move_cursor;
-                    let outcome = crate::bag_use::finish_move_choice(
-                        &item,
-                        &mut self.player,
-                        slot,
-                        pokedex,
-                    );
-                    match outcome {
-                        crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
-                            if consume && !self.bag.take(&item) {
-                                return;
-                            }
-                            self.message = vec![
-                                format!("{} used\n{}!", self.player.display_name(), item),
-                                message,
-                            ];
-                            self.item_turn_to_enemy(pokedex);
-                        }
-                        crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
-                            let lines: Vec<String> =
-                                message.split('\n').map(|l| l.to_string()).collect();
-                            self.message = lines;
-                            self.phase = BattlePhase::BagMenu;
-                        }
-                        _ => {
-                            self.phase = BattlePhase::BagMenu;
-                        }
-                    }
-                    return;
-                }
-                if input.is_just_pressed(GbButton::A) {
-                    if self.all_moves_unusable(pokedex,true) {
-                        self.show_move_selection_page(vec![format!("{} has no",self.player.display_name()),"moves left!".into()],true);
-                        return;
-                    }
-                    if let Some(text)=self.move_selection_refusal(pokedex,self.move_cursor) {
-                        if self.player_tormented && self.player_last_move.as_ref()==Some(&self.player.moves[self.move_cursor].0) {
-                            self.cancel_multi_turn(true);
-                        }
-                        self.show_move_selection_page(text,false);return;
-                    }
-                    let mv_name = if invuln_active_for(self) {
-                        self.invuln_lock.clone().unwrap_or_default()
-                    } else if let Some(f) = &self.forced_move {
-                        f.clone()
-                    } else {
-                        self.player.moves[self.move_cursor].0.clone()
-                    };
-                    self.script = self.begin_live_turn(pokedex, chart, &mv_name,true);
-                    self.script_pos = 0;
-                    self.phase = BattlePhase::Resolving { t: 0 };
-                    self.apply_step_text();
-                }
+                self.update_move_select_phase(input, pokedex, chart);
             }
             BattlePhase::SwitchMenu => {
                 self.switch_t = self.switch_t.saturating_add(1);
@@ -821,414 +704,7 @@ impl Battle {
             }
             BattlePhase::Resolving { t } => {
                 let t = *t;
-                if self.single_substitute_cost.as_ref().is_some_and(|p|p.phase==1) {return;}
-                if hp_controller_busy_at_start && matches!(self.script.get(self.script_pos), Some(Step::ApplyKickCrash { .. })) { return; }
-                if self.execute_deferred_single_step(pokedex,chart) {return;}
-                // The first battle's Oak page owns the frame while it is up
-                // (M1014): the script sits where it is (`gBattlerControllerFuncs`
-                // is `PrintOakText_InflictingDamageIsKey` for the whole page)
-                // and the step's own beat only resumes once the fade back has
-                // landed.
-                if self.oak_page.is_some() {
-                    self.tick_oak_page(input);
-                    let finished = self
-                        .oak_page
-                        .as_ref()
-                        .is_some_and(|p| p.done());
-                    if finished {
-                        self.oak_page = None;
-                        // The step that was interrupted picks its chain up
-                        // where it was: `StrikeBeat::Bar` has landed, so the
-                        // next frame prints `resultmessage` the way it would
-                        // have without the page.
-                    }
-                    self.phase = BattlePhase::Resolving { t: t + 1 };
-                    return;
-                }
-                // The level-up box's own pages: `Cmd_drawlvlupbox` states 6
-                // and 8 wait for `gMain.newKeys` — a press flips to page 2
-                // (`SE_SELECT`), the next closes the box — and the script
-                // only carries on afterwards. The port's 60-frame clock does
-                // not apply while the box is up.
-                if self.dex_info.is_some() {
-                    // The page owns the frame (`Cmd_displaydexinfo` cases 0..5):
-                    // the script sits on the step until the close's fade back
-                    // in has landed, so "Gotcha!" and the nickname ask are one
-                    // battle either side of it (M861).
-                    let mut cry: Option<String> = None;
-                    let mut registration: Option<String> = None;
-                    let done = {
-                        let info = self.dex_info.as_mut().expect("just checked");
-                        if let Some(gate) = info.gate.as_mut() {
-                            // This host's battle background writes complete
-                            // synchronously; the gate still models the source
-                            // DMA predicate and tests its busy branch.
-                            let done = gate.tick(false);
-                            if gate.take_registration() {
-                                registration = Some(info.screen.species.clone());
-                            }
-                            done
-                        } else {
-                        // Cmd_displaydexinfo case1 checks the preceding
-                        // palette active state before RegisterMonToPokedex.
-                        // The same palette owner drives the visible white-out;
-                        // do not let the legacy resource clock start fade-in
-                        // before this source state1 has registered the mon.
-                        if info.registration_pending {
-                            if !info.fade.active() {
-                                info.registration_pending = false;
-                                registration = Some(info.screen.species.clone());
-                                info.screen.t = DexRegistration::WHITE_OUT;
-                            }
-                            info.fade.tick();
-                            false
-                        } else {
-                        // One `UpdatePaletteFade` call a frame, whatever the
-                        // beat (`gPaletteFade.active` is checked by the frame
-                        // that runs it, src/palette.c:373-389).
-                        info.fade.tick();
-                        match info.close {
-                            None => {
-                                let before = info.screen.t;
-                                info.screen.t = info.screen.t.saturating_add(1);
-                                // The walk is a y-unit a frame (a two-unit
-                                // step every other call), so the fade back
-                                // from white has to open two frames before the
-                                // page's own colours arrive on `FADE_IN_END`.
-                                if info.screen.t == DexRegistration::PAGE_AT - 2 {
-                                    // `case 4`: `BeginNormalPaletteFade(
-                                    // PALETTES_ALL, 0, 16, 0, 0xffff)` — the
-                                    // page comes back out of the white.
-                                    info.fade = crate::fade::PaletteFade::begin(
-                                        0,
-                                        16,
-                                        0,
-                                        crate::fade::FadeColor::White,
-                                        false,
-                                    );
-                                }
-                                let _ = before;
-                                if info.screen.t == DexRegistration::CRY_AT {
-                                    // `case 10`'s tail: `PlayCry_NormalNoDucking`.
-                                    cry = Some(info.screen.species.clone());
-                                }
-                                if info.screen.ready()
-                                    && (input.is_just_pressed(GbButton::A)
-                                        || input.is_just_pressed(GbButton::B))
-                                {
-                                    info.close = Some(0);
-                                    // `DoClosePokedex` case 0's own fade to
-                                    // black. The capture's frames open this one
-                                    // on the OBJ half (the page itself is BG,
-                                    // and it dims a frame later).
-                                    info.fade = crate::fade::PaletteFade::begin(
-                                        0,
-                                        0,
-                                        16,
-                                        crate::fade::FadeColor::Black,
-                                        true,
-                                    );
-                                }
-                                false
-                            }
-                            Some(c) => {
-                                let c = c + 1;
-                                info.close = Some(c);
-                                // The fade's own two invisible frames: its
-                                // begin (the BG pass at 16) and the OBJ pass
-                                // that steps it to 14 both land under the
-                                // black, so the rebuilt screen's first visible
-                                // frame is `DIM + BLACK + 1` — which is where
-                                // the capture's own means lift.
-                                if c == DexInfo::DIM + DexInfo::BLACK - 1 {
-                                    // `case 4`: `BeginNormalPaletteFade(0x1FFFF,
-                                    // 0, 16, 0, RGB_BLACK)` — the rebuilt battle
-                                    // comes back out of the black.
-                                    info.fade = crate::fade::PaletteFade::begin(
-                                        0,
-                                        16,
-                                        0,
-                                        crate::fade::FadeColor::Black,
-                                        false,
-                                    );
-                                }
-                                c > DexInfo::CLOSE_END
-                            }
-                        }
-                        }
-                        }
-                    };
-                    if let Some(species) = registration {
-                        // Cmd_displaydexinfo case1: FreeAllWindowBuffers is
-                        // here, after fade-inactive, not at fade registration.
-                        self.native_text=None;
-                        self.dex_registration_request = Some(DexFlagRequest::RegisterScreen { species });
-                    }
-                    if let Some(species) = cry {
-                        self.queue_cry(&species, firered_data::cries::CryMode::Normal, 0);
-                    }
-                    if done {
-                        self.caught_backdrop = true;
-                        self.dex_info = None;
-                        self.script_pos += 1;
-                        if self.script_pos >= self.script.len() {
-                            self.prompt();
-                            self.phase = BattlePhase::Menu;
-                        } else {
-                            self.phase = BattlePhase::Resolving { t: 0 };
-                            self.apply_step_text();
-                        }
-                    } else {
-                        self.phase = BattlePhase::Resolving { t: t + 1 };
-                    }
-                } else if let Some(up_box) = &mut self.level_box {
-                    if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
-                        self.pending_sfx
-                            .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
-                        if up_box.page == 1 {
-                            up_box.page = 2;
-                        } else {
-                            self.level_box = None;
-                        }
-                    }
-                    self.phase = BattlePhase::Resolving { t: t + 1 };
-                } else {
-                    // The exp bar's crawl is not skippable: `PlayerHandleExpUpdate`
-                    // leaves the exp task owning the battler, so the script sits
-                    // where it is until `Task_GiveExpWithExpBar` sees −1
-                    // (src/battle_controller_player.c:1092-1131), and the
-                    // level-up's flash owns it until the redraw
-                    // (`Task_UpdateLvlInHealthbox`). Presses still count the
-                    // beat's own clock — the ROM's line waits for one — they
-                    // just cannot cut either animation short.
-                    //
-                    // A *pass's* own beat is nothing but those animations
-                    // (`Cmd_getexp` case 3 hands the battler over and takes it
-                    // back when they end), so it advances as soon as they are
-                    // done instead of sitting out the port's 60-frame
-                    // press-wait; the ROM's print of the next line lands on
-                    // that same frame.
-                    let pass_beat = matches!(
-                        self.script.get(self.script_pos),
-                        Some(Step::ExpBar { pass: Some(p), .. }) if p.gained > 0
-                    );
-                    // M867: a strike's own chain runs before the beat clock —
-                    // `waitanimation` (the move's anim script), then the damage
-                    // beats (the victim's shake and its bar), and then
-                    // `resultmessage`.  It owns the step until the result line
-                    // is up; from there the ordinary beat (a press or the
-                    // 60-frame clock) carries the script on.
-                    let mut strike_printed = false;
-                    let strike_holding = match self.strike {
-                        None | Some(StrikeBeat::Printed) => false,
-                        Some(StrikeBeat::SelfHitText { mut frames, is_player }) => {
-                            if !self.message_typed() {
-                                if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
-                                    self.typed_frames = self.typed_cost();
-                                }
-                            } else {
-                                frames += 1;
-                            }
-                            if frames >= B_WAIT_TIME_LONG {
-                                let enemy = !is_player;
-                                self.hit_anim = Some((10, enemy));
-                                self.pending_sfx.push(crate::sfx::SfxRequest::panned(
-                                    firered_data::sfx::SE_EFFECTIVE,
-                                    if is_player { crate::sfx::SOUND_PAN_ATTACKER } else { crate::sfx::SOUND_PAN_TARGET },
-                                    crate::sfx::SfxSource::Battle));
-                                if let Some(old) = self.hp_show[usize::from(enemy)].take() {
-                                    let hp = if is_player { self.player.hp } else { self.enemy.hp };
-                                    if old != hp { self.hp_anim = Some((enemy, old as i32, hp)); }
-                                }
-                                self.strike = Some(StrikeBeat::Bar);
-                            } else {
-                                self.strike = Some(StrikeBeat::SelfHitText { frames, is_player });
-                            }
-                            true
-                        }
-                        Some(StrikeBeat::PreText { frames }) => {
-                            // MAGNITUDE's beats (M892).  `pause
-                            // B_WAIT_TIME_SHORT` only starts counting once the
-                            // attack string has finished printing (the ROM's
-                            // `gBattleControllerExecFlags == 0` gate), then
-                            // `printstring` puts the strength line up and
-                            // `waitmessage B_WAIT_TIME_LONG` holds it — 64
-                            // frames, or until a press (`Cmd_waitmessage`'s
-                            // early-out).  The move's animation is created when
-                            // both are through.
-                            let mut frames = frames;
-                            if frames < MAGNITUDE_PAUSE_FRAMES {
-                                if self.message_typed() {
-                                    frames += 1;
-                                }
-                                if frames >= MAGNITUDE_PAUSE_FRAMES {
-                                    if let Some(p) = self.pending_magnitude.as_ref() {
-                                        self.message = vec![p.line.clone()];
-                                        self.typed_frames = self.per_char();
-                                    }
-                                }
-                            } else {
-                                frames += 1;
-                            }
-                            let done = frames >= MAGNITUDE_PAUSE_FRAMES + MAGNITUDE_WAIT_FRAMES
-                                || (frames > MAGNITUDE_PAUSE_FRAMES
-                                    && (input.is_just_pressed(GbButton::A)
-                                        || input.is_just_pressed(GbButton::B)));
-                            if done {
-                                let magnitude = self.pending_magnitude.take().expect("pending MAGNITUDE command");
-                                self.start_strike_animation(magnitude.animation);
-                            } else {
-                                self.strike = Some(StrikeBeat::PreText { frames });
-                            }
-                            true
-                        }
-                        Some(StrikeBeat::AnimationPause { remaining, hit_sound }) => {
-                            // Cmd_pause counts once per idle callback. The separate return
-                            // callback leaves waitanimation to release the hit on the next frame.
-                            self.strike = Some(if remaining == 0 {
-                                if let Some((eff, target_enemy)) = hit_sound {
-                                    self.queue_effectiveness_sound(eff, target_enemy);
-                                }
-                                StrikeBeat::Anim
-                            } else {
-                                StrikeBeat::AnimationPause { remaining: remaining - 1, hit_sound }
-                            });
-                            true
-                        }
-                        Some(StrikeBeat::Anim) => {
-                            // `attackanimation` is created once the attack
-                            // string's printer is through (M1014; see the
-                            // `Step::Attack` arm's `pending_anim`) — until then
-                            // the beats hold, or the chain would walk past the
-                            // animation it has not started yet. A press while
-                            // the line is still printing is the ROM's
-                            // `canABSpeedUpPrint`: the line finishes on the
-                            // spot and the animation starts with it.
-                            if self.pending_anim.is_some() {
-                                if !self.message_typed()
-                                    && (input.is_just_pressed(GbButton::A)
-                                        || input.is_just_pressed(GbButton::B))
-                                {
-                                    self.typed_frames = self.typed_cost();
-                                    self.step_beat = t + B_WAIT_TIME_LONG;
-                                }
-                                if self.message_typed() {
-                                    let animation = self.pending_anim.take().unwrap();
-                                    self.start_strike_animation(animation);
-                                }
-                            }
-                            if self.pending_anim.is_some() || matches!(self.strike, Some(StrikeBeat::AnimationPause { .. })) {
-                                true
-                            } else if self.move_anim.is_some()
-                                || self.single_move_controller.is_some()
-                                || self.native_stat_change_active()
-                            {
-                                true
-                            } else {
-                                // A move without an animation script has no
-                                // interpreter completion callback. It reaches
-                                // the same healthbarupdate beat here.
-                                if let Some(hit) = self.pending_hit.take() { self.hit_anim = Some(hit); }
-                                if self.pending_single_damage.is_some() {
-                                    let victim_enemy=self.strike_show_side.unwrap_or(self.pending_single_damage.as_ref().unwrap().attacker_is_player);
-                                    self.strike=Some(StrikeBeat::Hit {victim_enemy});
-                                } else {
-                                    if let Some(enemy)=self.strike_show_side {self.release_strike_hp(enemy);}
-                                    self.strike=Some(StrikeBeat::Bar);
-                                }
-                                true
-                            }
-                        }
-                        Some(StrikeBeat::Hit {victim_enemy}) => {
-                            if self.hit_anim.is_some() || hp_controller_busy_at_start {true}
-                            else {
-                                self.release_strike_hp(victim_enemy);
-                                self.strike=Some(StrikeBeat::Bar);
-                                true
-                            }
-                        }
-                        Some(StrikeBeat::Bar) => {
-                            // `hitanimation`/`waitstate` (the victim's jitter)
-                            // then `healthbarupdate`/`datahpupdate` (the bar —
-                            // `Cmd_datahpupdate` blocks on the controller's own
-                            // exec flag, so the next line waits for it).
-                            if let Some((enemy, _, _)) = self.hp_anim {
-                                // Which box's bar this is: the first battle's
-                                // Oak hook hangs off the *foe's* own healthbar
-                                // beat (M1014).
-                                self.strike_bar_enemy.get_or_insert(enemy);
-                            }
-                            if self.hp_anim.is_some() || self.hit_anim.is_some() {
-                                true
-                            } else if self.pending_single_damage.is_some() && hp_controller_busy_at_start {
-                                true
-                            } else if self.commit_single_damage(pokedex) {
-                                true
-                            } else if self.foe_bar_landed()
-                                && self.start_oak_page(OakPageKind::InflictingDamage)
-                            {
-                                // The bar has landed and this battle is the
-                                // tutorial one: the ROM inserts the page
-                                // *here* (`CompleteOnHealthbarDone`,
-                                // src/battle_controller_opponent.c:298-311),
-                                // before the `resultmessage` the script has
-                                // next. The step's chain waits it out.
-                                self.strike_bar_enemy = None;
-                                true
-                            } else {
-                                self.strike_bar_enemy = None;
-                                // `resultmessage`: its own line goes up here (a
-                                // plain hit prints nothing, `Cmd_resultmessage`
-                                // src/battle_script_commands.c:1930-2017) and
-                                // the `waitmessage B_WAIT_TIME_LONG` that
-                                // follows counts from *this* beat — the
-                                // strike's chain is over, so the step's own
-                                // clock restarts behind it (M1014).
-                                match self.strike_result.take() {
-                                    Some(text) => {
-                                        self.show_box(text);
-                                        self.step_beat =
-                                            self.typed_cost() + B_WAIT_TIME_LONG;
-                                    }
-                                    // Multi-hit's critmessage is the next
-                                    // step when present; an empty message
-                                    // does not incur waitmessage64.
-                                    None => self.step_beat = if self.single_multi_hit.is_some() {0}else{B_WAIT_TIME_LONG},
-                                }
-                                self.strike = Some(StrikeBeat::Printed);
-                                strike_printed = true;
-                                false
-                            }
-                        }
-                    };
-                    let animated = matches!(&self.exp_bar, Some(bar) if !bar.done)
-                        || self.level_flash.is_some()
-                        || (self.hp_timeline_active && self.hp_anim.is_some());
-                    if strike_holding {
-                        // The chain's own beats do not take presses: the ROM's
-                        // `waitanimation` and the bar's `waitstate` are blocked
-                        // on the battler's controller, not on `gMain.newKeys`.
-                        self.phase = BattlePhase::Resolving { t: t + 1 };
-                    } else if strike_printed {
-                        // `resultmessage` has just landed: its line starts its
-                        // own printer beat and its own wait (`waitmessage
-                        // B_WAIT_TIME_LONG`).
-                        self.phase = BattlePhase::Resolving { t: 0 };
-                    } else if !animated
-                        && self.resolving_beat_done(t, pass_beat, input)
-                    {
-                        self.script_pos += 1;
-                        if self.script_pos >= self.script.len() {
-                            self.prompt();
-                            self.phase = BattlePhase::Menu;
-                        } else {
-                            self.phase = BattlePhase::Resolving { t: 0 };
-                            self.apply_step_text();
-                        }
-                    } else {
-                        self.phase = BattlePhase::Resolving { t: t + 1 };
-                    }
-                }
+                self.update_resolving_phase(t, hp_controller_busy_at_start, input, pokedex, chart);
             }
             BattlePhase::CaughtNaming => {
                 // Naming's exit only selects BattleMainCB2. This next CB1
@@ -1310,6 +786,442 @@ impl Battle {
                     }
                     None => self.phase = BattlePhase::NicknameAsk { cursor },
                 }
+            }
+        }
+    }
+
+    #[inline(never)]
+    fn update_move_select_phase(
+        &mut self,
+        input: &InputState,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+    ) {
+        let slots = self.player.moves.len();
+        let cursor = self.move_cursor;
+        let next = if input.is_just_pressed(GbButton::Left) {
+            (cursor & 1 != 0).then(|| cursor ^ 1)
+        } else if input.is_just_pressed(GbButton::Right) {
+            (cursor & 1 == 0 && (cursor ^ 1) < slots).then(|| cursor ^ 1)
+        } else if input.is_just_pressed(GbButton::Up) {
+            (cursor & 2 != 0).then(|| cursor ^ 2)
+        } else if input.is_just_pressed(GbButton::Down) {
+            (cursor & 2 == 0 && (cursor ^ 2) < slots).then(|| cursor ^ 2)
+        } else {
+            None
+        };
+        if let Some(next) = next {
+            self.move_cursor = next;
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+        }
+        if input.is_just_pressed(GbButton::B) {
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+            if self.pp_choice.take().is_some() {
+                self.phase = BattlePhase::BagMenu;
+                return;
+            }
+            self.phase = BattlePhase::Menu;
+            return;
+        }
+        if slots == 0 && self.pp_choice.is_none() && input.is_just_pressed(GbButton::A) {
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+            self.player_last_move = Some("STRUGGLE".into());
+            self.script = self.plan_turn(pokedex, chart, "STRUGGLE");
+            self.script_pos = 0;
+            self.phase = BattlePhase::Resolving { t: 0 };
+            self.apply_step_text();
+            return;
+        }
+        if self.move_cursor >= slots {
+            return;
+        }
+        if input.is_just_pressed(GbButton::A) {
+            self.pending_sfx
+                .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+        }
+        if input.is_just_pressed(GbButton::A) && self.pp_choice.is_some() {
+            let item = self.pp_choice.take().unwrap();
+            let slot = self.move_cursor;
+            let outcome =
+                crate::bag_use::finish_move_choice(&item, &mut self.player, slot, pokedex);
+            match outcome {
+                crate::bag_use::ItemApplyOutcome::Used { message, consume, .. } => {
+                    if consume && !self.bag.take(&item) {
+                        return;
+                    }
+                    self.message = vec![
+                        format!("{} used\n{}!", self.player.display_name(), item),
+                        message,
+                    ];
+                    self.item_turn_to_enemy(pokedex);
+                }
+                crate::bag_use::ItemApplyOutcome::NoEffect { message } => {
+                    let lines: Vec<String> = message.split('\n').map(|l| l.to_string()).collect();
+                    self.message = lines;
+                    self.phase = BattlePhase::BagMenu;
+                }
+                _ => {
+                    self.phase = BattlePhase::BagMenu;
+                }
+            }
+            return;
+        }
+        if input.is_just_pressed(GbButton::A) {
+            if self.all_moves_unusable(pokedex, true) {
+                self.show_move_selection_page(
+                    vec![
+                        format!("{} has no", self.player.display_name()),
+                        "moves left!".into(),
+                    ],
+                    true,
+                );
+                return;
+            }
+            if let Some(text) = self.move_selection_refusal(pokedex, self.move_cursor) {
+                if self.player_tormented
+                    && self.player_last_move.as_ref() == Some(&self.player.moves[self.move_cursor].0)
+                {
+                    self.cancel_multi_turn(true);
+                }
+                self.show_move_selection_page(text, false);
+                return;
+            }
+            let mv_name = if invuln_active_for(self) {
+                self.invuln_lock.clone().unwrap_or_default()
+            } else if let Some(f) = &self.forced_move {
+                f.clone()
+            } else {
+                self.player.moves[self.move_cursor].0.clone()
+            };
+            self.script = self.begin_live_turn(pokedex, chart, &mv_name, true);
+            self.script_pos = 0;
+            self.phase = BattlePhase::Resolving { t: 0 };
+            self.apply_step_text();
+        }
+    }
+
+    #[inline(never)]
+    fn update_resolving_phase(
+        &mut self,
+        t: u32,
+        hp_controller_busy_at_start: bool,
+        input: &InputState,
+        pokedex: &Pokedex,
+        chart: &TypeChart,
+    ) {
+        if self.single_substitute_cost.as_ref().is_some_and(|p| p.phase == 1) {
+            return;
+        }
+        if hp_controller_busy_at_start
+            && matches!(self.script.get(self.script_pos), Some(Step::ApplyKickCrash { .. }))
+        {
+            return;
+        }
+        if self.execute_deferred_single_step(pokedex, chart) {
+            return;
+        }
+        if self.oak_page.is_some() {
+            self.tick_oak_page(input);
+            let finished = self.oak_page.as_ref().is_some_and(|p| p.done());
+            if finished {
+                self.oak_page = None;
+            }
+            self.phase = BattlePhase::Resolving { t: t + 1 };
+            return;
+        }
+        if self.dex_info.is_some() {
+            let mut cry: Option<String> = None;
+            let mut registration: Option<String> = None;
+            let done = {
+                let info = self.dex_info.as_mut().expect("just checked");
+                if let Some(gate) = info.gate.as_mut() {
+                    let done = gate.tick(false);
+                    if gate.take_registration() {
+                        registration = Some(info.screen.species.clone());
+                    }
+                    done
+                } else if info.registration_pending {
+                    if !info.fade.active() {
+                        info.registration_pending = false;
+                        registration = Some(info.screen.species.clone());
+                        info.screen.t = DexRegistration::WHITE_OUT;
+                    }
+                    info.fade.tick();
+                    false
+                } else {
+                    info.fade.tick();
+                    match info.close {
+                        None => {
+                            let before = info.screen.t;
+                            info.screen.t = info.screen.t.saturating_add(1);
+                            if info.screen.t == DexRegistration::PAGE_AT - 2 {
+                                info.fade = crate::fade::PaletteFade::begin(
+                                    0,
+                                    16,
+                                    0,
+                                    crate::fade::FadeColor::White,
+                                    false,
+                                );
+                            }
+                            let _ = before;
+                            if info.screen.t == DexRegistration::CRY_AT {
+                                cry = Some(info.screen.species.clone());
+                            }
+                            if info.screen.ready()
+                                && (input.is_just_pressed(GbButton::A)
+                                    || input.is_just_pressed(GbButton::B))
+                            {
+                                info.close = Some(0);
+                                info.fade = crate::fade::PaletteFade::begin(
+                                    0,
+                                    0,
+                                    16,
+                                    crate::fade::FadeColor::Black,
+                                    true,
+                                );
+                            }
+                            false
+                        }
+                        Some(c) => {
+                            let c = c + 1;
+                            info.close = Some(c);
+                            if c == DexInfo::DIM + DexInfo::BLACK - 1 {
+                                info.fade = crate::fade::PaletteFade::begin(
+                                    0,
+                                    16,
+                                    0,
+                                    crate::fade::FadeColor::Black,
+                                    false,
+                                );
+                            }
+                            c > DexInfo::CLOSE_END
+                        }
+                    }
+                }
+            };
+            if let Some(species) = registration {
+                self.drop_native_text_windows();
+                self.dex_registration_request = Some(DexFlagRequest::RegisterScreen { species });
+            }
+            if let Some(species) = cry {
+                self.queue_cry(&species, firered_data::cries::CryMode::Normal, 0);
+            }
+            if done {
+                self.caught_backdrop = true;
+                self.dex_info = None;
+                self.script_pos += 1;
+                if self.script_pos >= self.script.len() {
+                    self.prompt();
+                    self.phase = BattlePhase::Menu;
+                } else {
+                    self.phase = BattlePhase::Resolving { t: 0 };
+                    self.apply_step_text();
+                }
+            } else {
+                self.phase = BattlePhase::Resolving { t: t + 1 };
+            }
+        } else if let Some(up_box) = &mut self.level_box {
+            if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                self.pending_sfx
+                    .push(crate::sfx::SfxRequest::se(firered_data::sfx::SE_SELECT));
+                if up_box.page == 1 {
+                    up_box.page = 2;
+                } else {
+                    self.level_box = None;
+                }
+            }
+            self.phase = BattlePhase::Resolving { t: t + 1 };
+        } else {
+            let pass_beat = matches!(
+                self.script.get(self.script_pos),
+                Some(Step::ExpBar { pass: Some(p), .. }) if p.gained > 0
+            );
+            let mut strike_printed = false;
+            let strike_holding = match self.strike {
+                None | Some(StrikeBeat::Printed) => false,
+                Some(StrikeBeat::SelfHitText { mut frames, is_player }) => {
+                    if !self.message_typed() {
+                        if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B) {
+                            self.typed_frames = self.typed_cost();
+                        }
+                    } else {
+                        frames += 1;
+                    }
+                    if frames >= B_WAIT_TIME_LONG {
+                        let enemy = !is_player;
+                        self.hit_anim = Some((10, enemy));
+                        self.pending_sfx.push(crate::sfx::SfxRequest::panned(
+                            firered_data::sfx::SE_EFFECTIVE,
+                            if is_player {
+                                crate::sfx::SOUND_PAN_ATTACKER
+                            } else {
+                                crate::sfx::SOUND_PAN_TARGET
+                            },
+                            crate::sfx::SfxSource::Battle,
+                        ));
+                        if let Some(old) = self.hp_show[usize::from(enemy)].take() {
+                            let hp = if is_player { self.player.hp } else { self.enemy.hp };
+                            if old != hp {
+                                self.hp_anim = Some((enemy, old as i32, hp));
+                            }
+                        }
+                        self.strike = Some(StrikeBeat::Bar);
+                    } else {
+                        self.strike = Some(StrikeBeat::SelfHitText { frames, is_player });
+                    }
+                    true
+                }
+                Some(StrikeBeat::PreText { frames }) => {
+                    let mut frames = frames;
+                    if frames < MAGNITUDE_PAUSE_FRAMES {
+                        if self.message_typed() {
+                            frames += 1;
+                        }
+                        if frames >= MAGNITUDE_PAUSE_FRAMES {
+                            if let Some(p) = self.pending_magnitude.as_ref() {
+                                self.message = vec![p.line.clone()];
+                                self.typed_frames = self.per_char();
+                            }
+                        }
+                    } else {
+                        frames += 1;
+                    }
+                    let done = frames >= MAGNITUDE_PAUSE_FRAMES + MAGNITUDE_WAIT_FRAMES
+                        || (frames > MAGNITUDE_PAUSE_FRAMES
+                            && (input.is_just_pressed(GbButton::A)
+                                || input.is_just_pressed(GbButton::B)));
+                    if done {
+                        let magnitude = self
+                            .pending_magnitude
+                            .take()
+                            .expect("pending MAGNITUDE command");
+                        self.start_strike_animation(magnitude.animation);
+                    } else {
+                        self.strike = Some(StrikeBeat::PreText { frames });
+                    }
+                    true
+                }
+                Some(StrikeBeat::AnimationPause { remaining, hit_sound }) => {
+                    self.strike = Some(if remaining == 0 {
+                        if let Some((eff, target_enemy)) = hit_sound {
+                            self.queue_effectiveness_sound(eff, target_enemy);
+                        }
+                        StrikeBeat::Anim
+                    } else {
+                        StrikeBeat::AnimationPause {
+                            remaining: remaining - 1,
+                            hit_sound,
+                        }
+                    });
+                    true
+                }
+                Some(StrikeBeat::Anim) => {
+                    if self.pending_anim.is_some() {
+                        if !self.message_typed()
+                            && (input.is_just_pressed(GbButton::A)
+                                || input.is_just_pressed(GbButton::B))
+                        {
+                            self.typed_frames = self.typed_cost();
+                            self.step_beat = t + B_WAIT_TIME_LONG;
+                        }
+                        if self.message_typed() {
+                            let animation = self.pending_anim.take().unwrap();
+                            self.start_strike_animation(animation);
+                        }
+                    }
+                    if self.pending_anim.is_some()
+                        || matches!(self.strike, Some(StrikeBeat::AnimationPause { .. }))
+                    {
+                        true
+                    } else if self.move_anim.is_some()
+                        || self.single_move_controller.is_some()
+                        || self.native_stat_change_active()
+                    {
+                        true
+                    } else {
+                        if let Some(hit) = self.pending_hit.take() {
+                            self.hit_anim = Some(hit);
+                        }
+                        if self.pending_single_damage.is_some() {
+                            let victim_enemy = self.strike_show_side.unwrap_or(
+                                self.pending_single_damage.as_ref().unwrap().attacker_is_player,
+                            );
+                            self.strike = Some(StrikeBeat::Hit { victim_enemy });
+                        } else {
+                            if let Some(enemy) = self.strike_show_side {
+                                self.release_strike_hp(enemy);
+                            }
+                            self.strike = Some(StrikeBeat::Bar);
+                        }
+                        true
+                    }
+                }
+                Some(StrikeBeat::Hit { victim_enemy }) => {
+                    if self.hit_anim.is_some() || hp_controller_busy_at_start {
+                        true
+                    } else {
+                        self.release_strike_hp(victim_enemy);
+                        self.strike = Some(StrikeBeat::Bar);
+                        true
+                    }
+                }
+                Some(StrikeBeat::Bar) => {
+                    if let Some((enemy, _, _)) = self.hp_anim {
+                        self.strike_bar_enemy.get_or_insert(enemy);
+                    }
+                    if self.hp_anim.is_some() || self.hit_anim.is_some() {
+                        true
+                    } else if self.pending_single_damage.is_some() && hp_controller_busy_at_start {
+                        true
+                    } else if self.commit_single_damage(pokedex) {
+                        true
+                    } else if self.foe_bar_landed()
+                        && self.start_oak_page(OakPageKind::InflictingDamage)
+                    {
+                        self.strike_bar_enemy = None;
+                        true
+                    } else {
+                        self.strike_bar_enemy = None;
+                        match self.strike_result.take() {
+                            Some(text) => {
+                                self.show_box(text);
+                                self.step_beat = self.typed_cost() + B_WAIT_TIME_LONG;
+                            }
+                            None => {
+                                self.step_beat = if self.single_multi_hit.is_some() {
+                                    0
+                                } else {
+                                    B_WAIT_TIME_LONG
+                                }
+                            }
+                        }
+                        self.strike = Some(StrikeBeat::Printed);
+                        strike_printed = true;
+                        false
+                    }
+                }
+            };
+            let animated = matches!(&self.exp_bar, Some(bar) if !bar.done)
+                || self.level_flash.is_some()
+                || (self.hp_timeline_active && self.hp_anim.is_some());
+            if strike_holding {
+                self.phase = BattlePhase::Resolving { t: t + 1 };
+            } else if strike_printed {
+                self.phase = BattlePhase::Resolving { t: 0 };
+            } else if !animated && self.resolving_beat_done(t, pass_beat, input) {
+                self.script_pos += 1;
+                if self.script_pos >= self.script.len() {
+                    self.prompt();
+                    self.phase = BattlePhase::Menu;
+                } else {
+                    self.phase = BattlePhase::Resolving { t: 0 };
+                    self.apply_step_text();
+                }
+            } else {
+                self.phase = BattlePhase::Resolving { t: t + 1 };
             }
         }
     }

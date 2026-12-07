@@ -101,8 +101,8 @@ impl FireRedGame {
         self.authored_credits=None;
         let map = crate::credits_roll_map::CreditsMapScene::new(
             self.map.clone(),
-            self.camera.position.x.round() as i32,
-            self.camera.position.y.round() as i32,
+            firered_data::platform::round_f32_i32(self.camera.position.x),
+            firered_data::platform::round_f32_i32(self.camera.position.y),
         );
         self.credits = Some(Box::new(CreditsScreen::new(self.player_female, map)));
     }
@@ -259,6 +259,55 @@ impl FireRedGame {
     pub(super) fn update_game_callback_inner(&mut self, input: &InputState) {
         self.native_capture_field_message_input(input);
         if self.soft_reset_requested { return; }
+        let mut modal_handled = false;
+        self.try_update_modal_cb2_pre_quest_log(input, &mut modal_handled);
+        if modal_handled { return; }
+        if self.quest_log_loader_callback() {
+            self.tick_play_time();
+            self.finish_outer_sound_frame_if_unconsumed();
+            return;
+        }
+        let quest_input = self.quest_log_cb1(input);
+        let input = quest_input.as_ref().unwrap_or(input);
+        self.try_update_modal_cb2_post_quest_log(input, &mut modal_handled);
+        if modal_handled { return; }
+        // CB1 flushes recording ahead of OverworldBasic's sprite pass. The
+        // latter's arrival event is appended after that pass below.
+        if self.battle.is_none() && self.double_battle.is_none() && self.intro.is_none() && self.new_game.is_none() {
+            let locked = self.field_controls_locked() || self.menu.is_some() || self.pc_menu.is_some() || self.fishing.is_some();
+            if let Some(recording) = self.quest_log_recording.as_mut() {
+                recording.callback(&mut self.quest_log, locked);
+            }
+        }
+        self.prepare_field_sprite_callbacks();
+        let field = self.battle.is_none() && self.double_battle.is_none();
+        self.update_frame(input);
+        if self.finish_field_easy_chat_entry() { return; }
+        self.finish_quest_log_frame();
+        self.sfx.finish_frame();
+        if field && self.battle.is_none() && self.double_battle.is_none() && self.credits.is_none() {
+            self.finish_field_sprite_callbacks();
+            self.record_field_arrival();
+        }
+        if let Some(pc) = self.hall_of_fame_pc.as_mut() { pc.field_callback(); }
+        if let Some((5, fade)) = self.hall_of_fame_pc_return.as_mut() {
+            if let Some(fade) = fade { fade.tick(); }
+            if fade.as_ref().is_none_or(|fade| !fade.active()) { self.hall_of_fame_pc_return = None; }
+        }
+        self.tick_pokedex_field_fade();
+        self.tick_trainer_card_field_fade();
+        self.tick_photo_flash_field();
+        self.tick_egg_hatch_field_fade();
+        self.tick_trade_entry_field_fade();
+        self.tick_party_choose_field_fade();
+        self.tick_move_relearner_field_fade();
+        self.tick_slot_machine_field_fade();
+        self.quest_log_tick_palette();
+    }
+
+    #[inline(never)]
+    fn try_update_modal_cb2_pre_quest_log(&mut self, input: &InputState, handled: &mut bool) {
+        *handled = true;
         if self.caught_naming.is_some() {
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started = false;
@@ -416,13 +465,12 @@ impl FireRedGame {
             self.sfx.finish_frame();
             return;
         }
-        if self.quest_log_loader_callback() {
-            self.tick_play_time();
-            self.finish_outer_sound_frame_if_unconsumed();
-            return;
-        }
-        let quest_input = self.quest_log_cb1(input);
-        let input = quest_input.as_ref().unwrap_or(input);
+        *handled = false;
+    }
+
+    #[inline(never)]
+    fn try_update_modal_cb2_post_quest_log(&mut self, input: &InputState, handled: &mut bool) {
+        *handled = true;
         if self.teachy_tv.is_some() {
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started=false;
@@ -459,8 +507,6 @@ impl FireRedGame {
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started = true;
             if self.field_pc.owns(pc_field::Service::HallOfFame) {
-                // The return selector wrote VAR_RESULT on its task pass.
-                // RestoreHelpContext and the next branch belong to pc.inc.
                 self.pc_menu = None;
                 self.finish_script_pc_service(pc_field::Service::HallOfFame);
             } else if let Some(mut pc) = self.pc_menu.take() {
@@ -508,13 +554,9 @@ impl FireRedGame {
             return;
         }
         if self.hall_of_fame_screen.is_some() {
-            // CB2_HofIdle owns RunTasks/AnimateSprites. Field objects and
-            // recording callbacks must not keep advancing underneath it.
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started = false;
             self.tick_hall_of_fame_screen(input);
-            // main.c updates the running play clock after CallCallbacks,
-            // including the backup-check overlay and the induction screen.
             self.tick_play_time();
             self.sfx.finish_frame();
             return;
@@ -531,9 +573,6 @@ impl FireRedGame {
             self.tick_play_time();self.sfx.finish_frame();return;
         }
         if let Some(credits) = self.credits.as_mut() {
-            // CB2_Credits replaces the field callback. Only the credits map
-            // receives half-rate camera/tileset ticks; old objects, scripts
-            // and quest-log recording remain suspended.
             if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
             self.help_outer_sound_frame_started = false;
             let active = credits.tick(input);
@@ -553,38 +592,7 @@ impl FireRedGame {
             self.sfx.finish_frame();
             return;
         }
-        // CB1 flushes recording ahead of OverworldBasic's sprite pass. The
-        // latter's arrival event is appended after that pass below.
-        if self.battle.is_none() && self.double_battle.is_none() && self.intro.is_none() && self.new_game.is_none() {
-            let locked = self.field_controls_locked() || self.menu.is_some() || self.pc_menu.is_some() || self.fishing.is_some();
-            if let Some(recording) = self.quest_log_recording.as_mut() {
-                recording.callback(&mut self.quest_log, locked);
-            }
-        }
-        self.prepare_field_sprite_callbacks();
-        let field = self.battle.is_none() && self.double_battle.is_none();
-        self.update_frame(input);
-        if self.finish_field_easy_chat_entry() { return; }
-        self.finish_quest_log_frame();
-        self.sfx.finish_frame();
-        if field && self.battle.is_none() && self.double_battle.is_none() && self.credits.is_none() {
-            self.finish_field_sprite_callbacks();
-            self.record_field_arrival();
-        }
-        if let Some(pc) = self.hall_of_fame_pc.as_mut() { pc.field_callback(); }
-        if let Some((5, fade)) = self.hall_of_fame_pc_return.as_mut() {
-            if let Some(fade) = fade { fade.tick(); }
-            if fade.as_ref().is_none_or(|fade| !fade.active()) { self.hall_of_fame_pc_return = None; }
-        }
-        self.tick_pokedex_field_fade();
-        self.tick_trainer_card_field_fade();
-        self.tick_photo_flash_field();
-        self.tick_egg_hatch_field_fade();
-        self.tick_trade_entry_field_fade();
-        self.tick_party_choose_field_fade();
-        self.tick_move_relearner_field_fade();
-        self.tick_slot_machine_field_fade();
-        self.quest_log_tick_palette();
+        *handled = false;
     }
 
 }

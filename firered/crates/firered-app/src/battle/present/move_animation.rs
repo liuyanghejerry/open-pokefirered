@@ -142,14 +142,14 @@ impl Battle {
             Controller::DoMove(0) => {
                 if self.shown_substitute(p.context.player) && !self.substitute_move_body[id] {
                     self.substitute_move_body[id] = true;
-                    self.move_anim = Some(self.substitute_swap_animation(p.context.player, true));
+                    self.move_anim = Some(Box::new(self.substitute_swap_animation(p.context.player, true)));
                     c.movie = Some(Movie::Special);
                 }
                 p.controllers[id] = Controller::DoMove(1);
             }
             Controller::DoMove(1) => {
                 if c.movie.is_none() {
-                    self.move_anim = Some(self.present_main_movie(p));
+                    self.move_anim = Some(Box::new(self.present_main_movie(p)));
                     c.movie = Some(Movie::Main);
                     p.controllers[id] = Controller::DoMove(2);
                 }
@@ -160,7 +160,7 @@ impl Battle {
                     if p.roar.is_some() {
                         self.single_replacement.forced_offscreen = Some(p.context.target);
                     }
-                    self.present_main_tail = Some(Box::new(anim));
+                    self.present_main_tail = Some(anim);
                     c.movie = None;
                     if if p.context.player {
                         self.player_sub > 0
@@ -168,7 +168,7 @@ impl Battle {
                         self.enemy_sub > 0
                     } {
                         self.move_anim =
-                            Some(self.substitute_swap_animation(p.context.player, false));
+                            Some(Box::new(self.substitute_swap_animation(p.context.player, false)));
                         c.movie = Some(Movie::Special);
                         self.substitute_move_body[id] = false;
                     }

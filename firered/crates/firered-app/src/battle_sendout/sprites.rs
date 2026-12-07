@@ -247,7 +247,7 @@ impl Pool {
         if let Some((id,value))=matrix {self.matrices[usize::from(id)]=value;}
     }
     pub fn build_oam_buffer(&mut self) {
-        for slot in &mut self.slots {
+        for slot in &mut self.slots[..] {
             if slot.in_use&&!slot.invisible {
                 let ox=if slot.coord_offset {self.coord_offset[0]}else{0};
                 let oy=if slot.coord_offset {self.coord_offset[1]}else{0};

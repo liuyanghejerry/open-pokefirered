@@ -6,7 +6,6 @@ impl FireRedGame {
         &mut self,
         input: &InputState,
         physical_input: &InputState,
-        dt: std::time::Duration,
         boulder_owned_input: bool,
     ) {
         // Retained field-side registration pages clear their modal flag on
@@ -535,7 +534,7 @@ impl FireRedGame {
 
 
         self.center_camera();
-        self.camera.update(dt.as_secs_f32().max(0.0));
+        self.camera.update(0.0);
     }
 
 }

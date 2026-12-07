@@ -488,15 +488,13 @@ mod tests {
     }
 }
 
-fn graphics_numbers() -> &'static std::collections::HashMap<String,u16> {
-    static DATA:std::sync::OnceLock<std::collections::HashMap<String,u16>>=std::sync::OnceLock::new();
-    DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_graphics_numbers.json")).expect("object graphics numbers"))
+pub fn graphics_number(name: &str) -> Option<u16> {
+    crate::static_catalogs::obj_graphics_number(name)
 }
-pub fn graphics_number(name:&str)->Option<u16>{graphics_numbers().get(name).copied()}
-pub fn graphics_name(number:u16)->Option<String>{graphics_numbers().iter().find(|(_,v)|**v==number).map(|(k,_)|k.trim_start_matches("OBJ_EVENT_GFX_").to_lowercase())}
+pub fn graphics_name(number: u16) -> Option<String> {
+    crate::static_catalogs::obj_graphics_name_by_num(number).map(str::to_owned)
+}
 
-pub fn graphics_size(name:&str)->Option<(usize,usize)>{
-    static DATA:std::sync::OnceLock<std::collections::HashMap<String,[usize;2]>>=std::sync::OnceLock::new();
-    DATA.get_or_init(||serde_json::from_str(include_str!("../../../assets/object_graphics_sizes.json")).expect("object graphics sizes"))
-        .get(name).map(|v|(v[0],v[1]))
+pub fn graphics_size(name: &str) -> Option<(usize, usize)> {
+    crate::static_catalogs::obj_graphics_size(name)
 }

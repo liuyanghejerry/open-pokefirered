@@ -33,6 +33,7 @@ impl Runtime {
 }
 
 impl DoubleBattle {
+    #[inline(never)]
     pub(in super::super) fn resume_residual(&mut self, dex: &Pokedex) -> bool {
         let Some(mut run) = self.end_turn.take() else {
             return true;

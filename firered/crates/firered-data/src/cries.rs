@@ -28,12 +28,19 @@ pub struct CryView<'a> {
 }
 impl CryView<'_> {
     pub fn seconds(&self)->f32{self.frames as f32/self.rate as f32}
+    pub fn duration_gba_frames(&self) -> u32 {
+        let rate = u64::from(self.rate.max(1));
+        ((u64::from(self.frames) * 60 + rate / 2) / rate) as u32
+    }
 }
 
 impl Cry {
     pub fn view(&self)->CryView<'_>{CryView{species:self.species,cry_id:self.cry_id,rate:self.rate,frames:self.frames,wav:self.wav,cache_key:None}}
     pub fn seconds(&self) -> f32 {
         self.frames as f32 / self.rate as f32
+    }
+    pub fn duration_gba_frames(&self) -> u32 {
+        self.view().duration_gba_frames()
     }
 }
 

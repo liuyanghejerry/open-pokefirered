@@ -152,7 +152,7 @@ impl Battle {
                     self.install_enemy_from_queue(slot,false);
                     self.switch_in_clear(false,false);
                     self.single_pending_faints[1]=false;
-                    steps.push(Step::EnemyDisplay {mon:self.enemy.clone(),status:self.enemy_status,reset_hp:true});
+                    steps.push(Step::EnemyDisplay {mon:Box::new(self.enemy.clone()),status:self.enemy_status,reset_hp:true});
                     steps.push(Step::ShowText(self.single_incoming_caption(false)));
                 }
             },
@@ -348,7 +348,7 @@ impl Battle {
                 } else {
                     self.install_enemy_from_queue(slot, true);
                     self.switch_in_clear(false, false);
-                    steps.push(Step::EnemyDisplay {mon:self.enemy.clone(),status:self.enemy_status,reset_hp:true});
+                    steps.push(Step::EnemyDisplay {mon:Box::new(self.enemy.clone()),status:self.enemy_status,reset_hp:true});
                     steps.push(Step::ShowText(format!("{}, switch out! Come back!\nGo, {}!", self.trainer_name, self.enemy.display_name())));
                     steps.push(Step::SingleReplacementEntry {player:false});
                     steps.push(Step::SingleSwitchTail);

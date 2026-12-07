@@ -30,18 +30,60 @@ impl Battle {
             value["command_stage"]=format!("{:?}",self.native_nickname_command).into();value
         })
     }
+    pub(crate) fn clear_native_text(&mut self) {
+        if let Some(prev) = self.native_text.take() {
+            let (pool, epoch) = prev.into_pool();
+            self.native_text_epoch_seed = epoch;
+            if pool.is_some() {
+                self.native_text_pool = pool;
+            }
+        }
+    }
+
+    pub(crate) fn drop_native_text_windows(&mut self) {
+        self.native_text = None;
+        self.native_text_pool = None;
+    }
+
+    pub(crate) fn release_finish_buffers(&mut self) {
+        self.script = Vec::new();
+        self.move_anim = None;
+        self.drop_native_text_windows();
+    }
+
+    pub(super) fn install_native_raw(&mut self, id: u16, raw: Vec<u8>) {
+        let policy = self.native_text_policy();
+        let (pool, live_replace, seed) = if let Some(prev) = self.native_text.take() {
+            let (pool, epoch) = prev.into_pool();
+            (pool.or_else(|| self.native_text_pool.take()), true, epoch)
+        } else {
+            (self.native_text_pool.take(), false, self.native_text_epoch_seed)
+        };
+        let next = crate::battle_text::Message::from_raw_with_pool(
+            id,
+            raw,
+            policy,
+            pool,
+            live_replace,
+            seed,
+        );
+        self.native_text_epoch_seed = next.visible_epoch();
+        self.native_text = Some(next);
+    }
+
     pub(super) fn put_native_message(&mut self,id:u16,text:String,suffix:&[u8]) {
         self.message=text.split('\n').map(str::to_owned).collect();
-        let mut next=crate::battle_text::Message::new(id,&text,suffix,self.native_text_policy());
-        if let Some(previous)=&self.native_text {next.reuse_window(previous);}
-        self.native_text=Some(next);self.typing=true;
+        let mut raw = crate::battle_text::expanded(&text);
+        raw.extend_from_slice(suffix);
+        raw.push(0xff);
+        self.install_native_raw(id, raw);
+        self.typing=true;
     }
 
     pub(super) fn put_native_raw_message(&mut self,id:u16,text:String,raw:Vec<u8>) {
         self.message=text.split('\n').map(str::to_owned).collect();
-        let mut next=crate::battle_text::Message::from_raw(id,raw,self.native_text_policy());
-        if let Some(previous)=&self.native_text {next.reuse_window(previous);}
-        self.native_text=Some(next);self.typing=true;
+        self.install_native_raw(id, raw);
+        self.typing=true;
     }
 
     /// Native paragraph breaks wait for a fresh A/B before clearing the
@@ -54,9 +96,7 @@ impl Battle {
         }
         raw.push(0xff);
         self.message = pages.iter().flat_map(|p| p.split('\n').map(str::to_owned)).collect();
-        let mut next = crate::battle_text::Message::from_raw(id, raw, self.native_text_policy());
-        if let Some(previous) = &self.native_text { next.reuse_window(previous); }
-        self.native_text = Some(next);
+        self.install_native_raw(id, raw);
         self.typing = true;
     }
 
@@ -83,7 +123,7 @@ impl Battle {
     }
 
     pub(super) fn prompt(&mut self) {
-        self.native_text = None;
+        self.clear_native_text();
         self.enemy_display = None; self.hp_timeline_active = false; self.legacy_strike_hp_target = None;
         // Planning may leave intermediate series HP visible until replay
         // finishes. The next command menu must show the completed turn.
