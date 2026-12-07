@@ -103,24 +103,28 @@ impl FireRedGame {
     /// One HandleSavingData(SAVE_HALL_OF_FAME) attempt. The native counter
     /// advances on every attempt (including a failed write and its retries),
     /// capped at 999. This does not count an ordinary menu SAVE.
-    pub(super) fn hall_of_fame_save_payload(&mut self) -> String {
+    fn hall_of_fame_save_state(&mut self) -> SaveState {
         let entered = self.game_stats.get("GAME_STAT_ENTERED_HOF");
         if entered < 999 { self.game_stats.increment("GAME_STAT_ENTERED_HOF"); }
-        self.to_save().to_json()
+        self.to_save()
+    }
+
+    pub(super) fn hall_of_fame_save_payload(&mut self) -> String {
+        self.hall_of_fame_save_state().to_json()
     }
 
     pub(super) fn write_hall_of_fame_save(&mut self) -> Result<(), String> {
-        let payload = self.hall_of_fame_save_payload();
+        let state = self.hall_of_fame_save_state();
         #[cfg(test)]
         if matches!(self.save_slot, crate::storage::SaveSlot::Platform) {
-            self.hof_test_saves.push(payload);
+            self.hof_test_saves.push(state.to_json());
             return self.hof_test_save_outcomes.pop_front().unwrap_or(Ok(()));
         }
         #[cfg(all(feature = "debug-server", not(target_arch = "wasm32")))]
         if let (crate::storage::SaveSlot::Platform, Some(path)) = (&self.save_slot, self.debug_save_path.as_deref()) {
-            return crate::storage::write_save_at(path, &payload);
+            return crate::storage::write_save_at(path, &state.to_json());
         }
-        self.save_slot.write(&payload)
+        self.save_slot.write_state(&state)
     }
 
     pub(super) fn tick_hall_of_fame_screen(&mut self, input: &InputState) {

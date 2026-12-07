@@ -2,42 +2,29 @@
 //! GetObjectEventGraphicsInfo's one-pass resolution and little-boy fallback.
 
 use crate::vars::VarStore;
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
-pub struct ObjectGraphics {
-    by_name: BTreeMap<String, u8>,
-    sprites: Vec<String>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_object_graphics.rs"));
+
+pub struct ObjectGraphics;
+
+static SHARED_OBJECT_GRAPHICS: ObjectGraphics = ObjectGraphics;
+
 impl ObjectGraphics {
     pub fn shared() -> &'static Self {
-        static TABLE: OnceLock<ObjectGraphics> = OnceLock::new();
-        TABLE.get_or_init(|| {
-            let by_name: BTreeMap<String, u8> =
-                serde_json::from_str(include_str!("../../../assets/object_graphics.json"))
-                    .expect("object graphics table parses");
-            let sprites = (0..152)
-                .map(|id| {
-                    by_name
-                        .iter()
-                        .find(|(_, value)| **value == id)
-                        .unwrap()
-                        .0
-                        .trim_start_matches("OBJ_EVENT_GFX_")
-                        .to_lowercase()
-                })
-                .collect();
-            Self { by_name, sprites }
-        })
+        &SHARED_OBJECT_GRAPHICS
     }
     pub fn num(&self, token: &str) -> Option<u8> {
-        self.by_name.get(token).copied().or_else(|| {
-            if token.starts_with("0x") || token.starts_with("0X") {
-                u8::from_str_radix(&token[2..], 16).ok()
-            } else {
-                token.parse().ok()
-            }
-        })
+        STATIC_OBJECT_GFX_BY_NAME
+            .binary_search_by_key(&token, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_OBJECT_GFX_BY_NAME[i].1)
+            .or_else(|| {
+                if token.starts_with("0x") || token.starts_with("0X") {
+                    u8::from_str_radix(&token[2..], 16).ok()
+                } else {
+                    token.parse().ok()
+                }
+            })
     }
     /// SetObjectEventDynamicGraphicsId: resolve once and truncate VarGet's
     /// u16 result to u8, even if the resulting graphics ID is invalid.
@@ -59,22 +46,16 @@ impl ObjectGraphics {
         }
     }
     pub fn sprite_name(&self, id: u8, vars: &VarStore) -> &str {
-        &self.sprites[usize::from(self.info_id(id, vars))]
+        STATIC_OBJECT_GFX_SPRITES[usize::from(self.info_id(id, vars))]
     }
     /// RestoreAnimation and sprite creation use the actual graphics-info bit.
     pub fn inanimate(&self, id: u8, vars: &VarStore) -> bool {
-        static VALUES: OnceLock<Vec<bool>> = OnceLock::new();
-        let values = VALUES.get_or_init(|| serde_json::from_str(include_str!(
-            "../../../assets/object_inanimate.json")).expect("native inanimate defaults"));
-        values[usize::from(self.info_id(id, vars))]
+        STATIC_OBJECT_INANIMATE[usize::from(self.info_id(id, vars))]
     }
     /// Width/height come from graphics info, which can exceed image/OAM size
     /// for a subsprite object (SS ANNE is 128×64). Resolve dynamic IDs once.
     pub fn dimensions(&self, id: u8, vars: &VarStore) -> (u16,u16) {
-        static VALUES: OnceLock<Vec<[u16;2]>> = OnceLock::new();
-        let values=VALUES.get_or_init(||serde_json::from_str(include_str!(
-            "../../../assets/object_dimensions.json")).expect("native graphics dimensions"));
-        let [w,h]=values[usize::from(self.info_id(id,vars))];(w,h)
+        let [w,h]=STATIC_OBJECT_DIMENSIONS[usize::from(self.info_id(id,vars))];(w,h)
     }
 
     /// Original graphics-info tag. Fixed object slots and dynamic tagged
@@ -85,10 +66,7 @@ impl ObjectGraphics {
 
     /// Actual OAM palette slot from ObjectEventGraphicsInfo, not its tag.
     pub fn palette_slot(&self, id: u8, vars: &VarStore) -> u8 {
-        static SLOTS: OnceLock<Vec<u8>> = OnceLock::new();
-        let slots=SLOTS.get_or_init(||serde_json::from_str(include_str!(
-            "../../../assets/object_palette_slots.json")).expect("native object palette slots"));
-        slots[usize::from(self.info_id(id,vars))]
+        STATIC_OBJECT_PALETTE_SLOTS[usize::from(self.info_id(id,vars))]
     }
 }
 

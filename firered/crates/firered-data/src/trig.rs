@@ -54,3 +54,70 @@ pub fn cos_scaled(index: u8, amplitude: i32) -> i32 {
     sin_scaled(index.wrapping_add(64), amplitude)
 }
 
+#[inline]
+fn bios_arctan_q14(x: i32) -> i32 {
+    let a = -((x * x) >> 14);
+    let mut r = ((0xA9 * a) >> 14) + 0x390;
+    r = ((r * a) >> 14) + 0x91C;
+    r = ((r * a) >> 14) + 0xFB6;
+    r = ((r * a) >> 14) + 0x16AA;
+    r = ((r * a) >> 14) + 0x2081;
+    r = ((r * a) >> 14) + 0x3651;
+    r = ((r * a) >> 14) + 0xA2F9;
+    (x * r) >> 16
+}
+
+/// GBA BIOS `SWI 0x0A` `ArcTan2(x, y)` in `1/65536` full-circle turns (`0..=0xFFFF`).
+/// Pure 32-bit integer polynomial (zero `f32`/`f64`), matching hardware `ArcTan2`.
+pub fn gba_bios_arctan2(x: i32, y: i32) -> u16 {
+    if y == 0 {
+        return if x >= 0 { 0 } else { 0x8000 };
+    }
+    if x == 0 {
+        return if y >= 0 { 0x4000 } else { 0xC000 };
+    }
+    if y >= 0 {
+        if x >= 0 {
+            if x >= y {
+                bios_arctan_q14((y << 14) / x) as u16
+            } else {
+                0x4000u16.wrapping_sub(bios_arctan_q14((x << 14) / y) as u16)
+            }
+        } else if -x >= y {
+            0x8000u16.wrapping_sub(bios_arctan_q14((y << 14) / (-x)) as u16)
+        } else {
+            0x4000u16.wrapping_add(bios_arctan_q14(((-x) << 14) / y) as u16)
+        }
+    } else if x < 0 {
+        if -x > -y {
+            0x8000u16.wrapping_add(bios_arctan_q14(((-y) << 14) / (-x)) as u16)
+        } else {
+            0xC000u16.wrapping_sub(bios_arctan_q14(((-x) << 14) / (-y)) as u16)
+        }
+    } else if x >= -y {
+        0u16.wrapping_sub(bios_arctan_q14(((-y) << 14) / x) as u16)
+    } else {
+        0xC000u16.wrapping_add(bios_arctan_q14((x << 14) / (-y)) as u16)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gba_bios_arctan2_matches_quadrants_and_needle_buckets() {
+        assert_eq!(gba_bios_arctan2(0, 0), 0);
+        assert_eq!(gba_bios_arctan2(100, 0), 0);
+        assert_eq!(gba_bios_arctan2(0, 100), 0x4000);
+        assert_eq!(gba_bios_arctan2(-100, 0), 0x8000);
+        assert_eq!(gba_bios_arctan2(0, -100), 0xC000);
+        for (dx, dy) in [(144, -48), (-144, 48), (64, 64), (-64, -64), (30, -90)] {
+            let hw = gba_bios_arctan2(dx, dy);
+            let flt = (((dy as f64).atan2(dx as f64) / core::f64::consts::TAU * 65536.0).round() as i32) as u16;
+            let diff = hw.wrapping_sub(flt) as i16;
+            assert!(diff.abs() <= 32, "dx={dx} dy={dy} hw={hw:#06x} flt={flt:#06x} diff={diff}");
+        }
+    }
+}
+

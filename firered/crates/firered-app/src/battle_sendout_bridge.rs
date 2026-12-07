@@ -21,12 +21,21 @@ impl Battle {
     /// Compatibility post-greeting admission for standalone Battle callers.
     /// Game's full single opening installs its owner in battle/opening instead.
     pub(crate) fn enable_native_single_sendout(&mut self,raw_flags:u32) {
-        let icons=self.studio_icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared());
-        let graphics_supported=|mon:&Mon|!matches!(icons.graphics_source(mon.species_data()),"DEOXYS"|"CASTFORM"|"UNOWN");
-        self.native_sendout_enabled=!self.is_trainer&&!self.old_man&&self.pokedude.is_none()
-            &&self.loss_multistring==0&&raw_flags&(1|2|0x200|0x400|0x800|0x8000|0x10000)==0
-            &&graphics_supported(&self.player)&&graphics_supported(&self.enemy);
-        self.native_sendout_flags=raw_flags;
+        #[cfg(target_os = "none")]
+        {
+            self.native_sendout_enabled = false;
+            self.native_sendout_flags = raw_flags;
+            return;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let icons=self.studio_icons.as_deref().unwrap_or_else(||firered_data::IconDb::shared());
+            let graphics_supported=|mon:&Mon|!matches!(icons.graphics_source(mon.species_data()),"DEOXYS"|"CASTFORM"|"UNOWN");
+            self.native_sendout_enabled=!self.is_trainer&&!self.old_man&&self.pokedude.is_none()
+                &&self.loss_multistring==0&&raw_flags&(1|2|0x200|0x400|0x800|0x8000|0x10000)==0
+                &&graphics_supported(&self.player)&&graphics_supported(&self.enemy);
+            self.native_sendout_flags=raw_flags;
+        }
     }
     pub(super) fn request_native_single_sendout(&mut self) {
         assert!(self.native_sendout_enabled&&self.native_sendout.is_none());
@@ -36,7 +45,7 @@ impl Battle {
         owner.state.icons=self.studio_icons.clone();
         owner.state.safari_balls=self.bag.count("SAFARI_BALL")as u8;
         if self.safari {self.party_tray=None;}
-        self.native_sendout=Some(NativeSendout{owner,stage:Stage::SeedPending,opening:None,task_tail_pending:false,task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None,stat_change_request:None,stat_change_active:false,host_connected:false});
+        self.native_sendout=Some(Box::new(NativeSendout{owner,stage:Stage::SeedPending,opening:None,task_tail_pending:false,task_passes:0,capture_request:None,capture_result_pending:false,safari_count_pending:false,general_request:None,stat_change_request:None,stat_change_active:false,host_connected:false}));
     }
     pub(super) fn queue_native_general_animation(&mut self,animation:sendout::GeneralAnimation,actor_is_player:bool,behind_substitute:bool)->bool {
         if behind_substitute && !animation.ignores_substitute() {return false;}
@@ -154,9 +163,8 @@ impl Battle {
                 let flags=self.native_sendout.as_ref().unwrap().owner.state.flags.0;
                 let original=crate::battle_text::intro_player_single(flags,self.player.display_name());
                 self.message=original.display.split('\n').map(str::to_owned).collect();
-                let mut next=crate::battle_text::Message::from_raw(1,original.raw,self.native_text_policy());
-                if let Some(previous)=&self.native_text{next.reuse_window(previous);}
-                self.native_text=Some(next);self.typing=true;
+                self.install_native_raw(1, original.raw);
+                self.typing=true;
                 let native=self.native_sendout.as_mut().unwrap();
                 // PrepareStringBattle marks this same battler exec bit. The
                 // actual printer controller, not a duration, will clear it.
@@ -185,7 +193,7 @@ impl Battle {
             Stage::WaitSendout=>{
                 if self.native_sendout.as_ref().unwrap().owner.state.exec_mask==0 {
                     self.native_sendout.as_mut().unwrap().stage=Stage::Done;
-                    self.native_text=None;self.bounce_t=Some(0);
+                    self.clear_native_text();self.bounce_t=Some(0);
                     // Existing abilities/weather/event path is preserved. Its
                     // full pre-first-turn original owner is a separate gap.
                     self.open_action_menu_or_abilities();

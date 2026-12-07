@@ -1,7 +1,26 @@
 use super::*;
 
 impl FireRedGame {
+    #[cfg(target_os = "none")]
+    #[inline(never)]
+    pub(super) fn restore_suspended_battle_map(&mut self) {
+        if self.map.is_heap_released() {
+            let back_map = self.map.name().to_string();
+            let mut reloaded = self.registry.take_or_load(&back_map);
+            self.registry.prune_except(&[]);
+            apply_map_onload(
+                &mut reloaded,
+                self.national_dex_magic,
+                &self.story_flags,
+                &self.flags,
+                &self.vars,
+            );
+            self.map = reloaded;
+        }
+    }
+
     /// Run the active battle callback; true means it consumed this field frame.
+    #[inline(never)]
     pub(super) fn update_battle_frame(&mut self, input: &InputState) -> bool {
         // Battle takes over input until it ends.
         let national_dex = self.national_dex_enabled();
@@ -15,6 +34,10 @@ impl FireRedGame {
         let resume_after_battle = self.battle_exit_fade.as_ref()
             .is_some_and(|exit| exit.ready_to_return);
         if let Some(b) = self.battle.as_mut() {
+            #[cfg(target_os = "none")]
+            if self.registry.cached_count() > 0 {
+                self.registry.prune_except(&[]);
+            }
             b.speed_badge = speed_badge;
             b.set_capture_storage_full(capture_storage_full);
             // 对战消息框的打印机跟着 OPTION 的 TEXT SPEED 走（M898）：原作
@@ -219,6 +242,11 @@ impl FireRedGame {
                     // Native gPlayerParty already contains battle-earned
                     // levels/PP/stats when TryEvolvePokemon starts. Sync once.
                     let mut battle=self.battle.take().unwrap();
+                    #[cfg(target_os = "none")]
+                    {
+                        battle.release_finish_buffers();
+                        self.restore_suspended_battle_map();
+                    }
                     battle.finish(&mut self.party,&mut self.bag);
                     self.pending_evolutions.extend(std::mem::take(&mut battle.exp_evolutions));
                     self.pending_evolutions.sort_by_key(|(idx,_,_)|*idx);
@@ -238,6 +266,8 @@ impl FireRedGame {
                 self.battle_exit_fade=None;
                 // Battle over: apply results, grant exp, return to overworld.
                 let mut b = self.battle.take().unwrap();
+                #[cfg(target_os = "none")]
+                b.release_finish_buffers();
                 self.battle_actions = std::mem::take(&mut b.turn_actions);
                 let rematch_callback = std::mem::take(&mut self.rematch_battle_callback);
                 // `gBattleTypeFlags` goes with the battle it described — the
@@ -341,110 +371,102 @@ impl FireRedGame {
                         self.blocked_gates.clear();
                     }
                     if lost {
+                        drop(b);
+                        #[cfg(target_os = "none")]
+                        self.restore_suspended_battle_map();
                         if flags & 1 != 0 {
-                            // RIVAL_BATTLE_HEAL_AFTER (include/constants/
-                            // battle.h:72). The script goes on (`CB2_ReturnToField
-                            // ContinueScriptPlayMapMusic`), so the battle wait
-                            // must not tear it down.
                             self.battle_loss_keeps_script = true;
                             self.heal_party();
                         } else {
                             self.whiteout();
                             return true;
                         }
-                    } else if let Some(sp) = &caught_species {
+                        self.native_init_field_message_box();
+                        self.native_field_tasks.reset();
+                        self.rebuild_field_sprites();
+                        self.seed_return_ground_effects();
+                        self.camera_locked = false;
+                        self.center_camera();
+                        return true;
+                    }
+                    let enemy_species = b.enemy.species.clone();
+                    let player_species = b.player.species.clone();
+                    if let Some(sp) = &caught_species {
                         self.dex_catch_with_personality(sp, b.enemy.personality);
-                        // Registration and nickname callbacks both completed
-                        // over this battle before the field return.
                     } else {
                         self.take_battle_exp(&mut b, self.battle_outcome == 1);
                     }
-                    // The early-rival field callback also enters
-                    // ReturnToFieldLocal/InitOverworldBgs before resuming its
-                    // waiting caller. The no-HEAL_AFTER whiteout returned above.
+                    drop(b);
+                    #[cfg(target_os = "none")]
+                    self.restore_suspended_battle_map();
                     self.native_init_field_message_box();
                     self.native_field_tasks.reset();
                     self.rebuild_field_sprites();
                     self.seed_return_ground_effects();
                     self.camera_locked = false;
                     self.center_camera();
-                    if !lost {
-                        self.record_quest_log_trainer_victory(&tid, &b.enemy.species, &b.player.species);
-                    }
+                    self.record_quest_log_trainer_victory(&tid, &enemy_species, &player_species);
                     return true;
                 }
-                // Back to the field: `RunOnResumeMapScript` +
-                // `RunOnReturnToFieldMapScript` (src/overworld.c:2122/:2154 —
-                // the field callback's own resume, which is what the static
-                // legendaries' `call_if_set FLAG_SYS_SPECIAL_WILD_BATTLE,
-                // …TryRemove…` rows ride on) (M586).
-                // A sight battle's event script (the Tower grunts' own
-                // `DefeatedGrunt*` blocks): no run was waiting on the battle,
-                // so a win starts the block here (M588).
                 if let Some((root, entry, owner)) = self.sight_battle_end.take() {
                     if self.battle_outcome == 1 && self.script_run.is_none() {
                         self.start_script_at(&root, &entry, owner);
                     }
                 }
-                // CB2_EndScriptedWildBattle/CB2_EndTrainerBattle test defeat
-                // before entering CB2_ReturnToField. A loss must not execute
-                // this map's OnResume, return script, sprites or map music.
-                let lost = matches!(b.outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew));
+                let outcome = b.outcome;
+                let lost = matches!(outcome, Some(crate::battle::BattleOutcome::Lost | crate::battle::BattleOutcome::Drew));
                 let visiting = b.is_ereader_trainer();
                 if visiting {
                     use firered_data::ereader_trainer::Speech;
-                    self.buffer_ereader_speech(match b.outcome {
+                    self.buffer_ereader_speech(match outcome {
                         Some(crate::battle::BattleOutcome::Drew) => None,
                         Some(crate::battle::BattleOutcome::Won) => Some(Speech::PlayerWon),
                         _ => Some(Speech::PlayerLost),
                     });
                 }
+                let enemy_species = b.enemy.species.clone();
+                let player_species = b.player.species.clone();
+                let enemy_personality = b.enemy.personality;
+                let caught_was_delivered = b.caught_was_delivered();
+                let is_old_man = b.is_old_man_tutorial();
+                let is_pokedude = b.is_pokedude();
+                let marowak_event = b.marowak_event;
+                let safari_no_balls = b.safari_no_balls;
+                #[cfg(test)]
+                let debug_trainer_id = b.trainer_id.clone();
+                let (exp_learns, exp_evolutions) = if !lost && !visiting && caught_species.is_none() {
+                    (std::mem::take(&mut b.exp_learns), std::mem::take(&mut b.exp_evolutions))
+                } else {
+                    (Vec::new(), Vec::new())
+                };
+                drop(b);
+                #[cfg(target_os = "none")]
+                self.restore_suspended_battle_map();
+                let back_map = self.map.name().to_string();
                 if lost && !visiting
                     && !(self.map.name().starts_with("TrainerTower_") && self.script_run.is_some())
                 {
                     self.whiteout();
                     return true;
                 }
-                let back_map = self.map.name().to_string();
-                // ReturnToFieldLocal first InitOverworldBgs, which initializes
-                // text windows/printers + InitFieldMessageBox; ResumeMap then
-                // ResetTasks before OnResume scripts (overworld.c1936–1944).
                 self.native_init_field_message_box();
                 self.native_field_tasks.reset();
                 self.reset_field_sprites();
                 self.run_map_script_now(&back_map, "on_resume");
                 self.recreate_field_object_sprites();
                 self.run_map_script_now(&back_map, "on_return_to_field");
-                // Native creates the helper after the return script, so any
-                // object spawned there precedes it in the sprite callback pass.
                 self.init_field_camera_helper();
                 self.seed_return_ground_effects();
                 self.camera_locked = false;
                 self.center_camera();
-                // The field's music comes back with it: every battle's end
-                // hands the frame to `CB2_ReturnToFieldContinueScriptPlayMap
-                // Music` (src/battle_setup.c:422/:444/:922), whose first act is
-                // `Overworld_PlaySpecialMapMusic` (:1014-1046) — the `savebgm`
-                // slot when the field was left with one, else the map's own
-                // song (M587).
                 if !party_synced || self.special_map_music_id()!=self.sfx.current_bgm() {
                     self.play_special_map_music();
                 }
-                // A lost battle keeps the screen black (`CB2_WhiteOut` takes
-                // it from here, M712); a win hands the field back with
-                // `FieldCB_ContinueScriptHandleMusic`'s own `FadeInFromBlack`
-                // (src/field_fadetransition.c:155-161, M715).
                 if !lost || visiting {
                     self.field_fade_in = Some(0);
                     self.fade_color = (0.0, 0.0, 0.0);
                     self.fade_level = 1.0;
                 }
-                // A lost battle whites out: money loss + warp to the last
-                // heal point (DoWhiteOut). No exp / story progress. A lost
-                // *tower* battle is the script's own scene instead
-                // (`TrainerTower_EventScript_WarpToLobbyLost` heals the party
-                // and warps to the lobby counter), so the port leaves the
-                // field alone and lets the run's `waitstate` carry on (M579).
                 if visiting {
                     self.battle_loss_keeps_script = lost;
                     return true;
@@ -458,38 +480,28 @@ impl FireRedGame {
                         #[cfg(test)]
                         eprintln!(
                             "LOST BATTLE vs {} (trainer={:?}) on {}",
-                            b.enemy.species, b.trainer_id, self.map.name()
+                            enemy_species, debug_trainer_id, self.map.name()
                         );
                         self.whiteout();
                     }
                     return true;
                 }
                 if let Some(sp) = &caught_species {
-                    if !b.caught_was_delivered() {
-                        self.dex_catch_with_personality(sp, b.enemy.personality);
+                    if !caught_was_delivered {
+                        self.dex_catch_with_personality(sp, enemy_personality);
                     }
-                    if !is_trainer && !visiting && !b.is_old_man_tutorial() && !b.is_pokedude() && !b.marowak_event {
+                    if !is_trainer && !visiting && !is_old_man && !is_pokedude && !marowak_event {
                         self.record_quest_log_wild_battle(None, Some(sp));
                     }
-                    // The battle already ran the registration/naming chain;
-                    // no naming callback remains for the field to open.
                 } else {
-                    // The exp landed at each faint (`Cmd_getexp`, M824): the
-                    // field takes up the learn asks and evolution scenes.
-                    self.take_battle_exp(&mut b, self.battle_outcome == 1);
-                    if !is_trainer && !visiting && !b.is_old_man_tutorial() && !b.is_pokedude() && !b.marowak_event && self.battle_outcome == 1 {
-                        self.record_quest_log_wild_battle(Some(&b.enemy.species), None);
+                    self.take_exp_bank(exp_learns, exp_evolutions, self.battle_outcome == 1);
+                    if !is_trainer && !visiting && !is_old_man && !is_pokedude && !marowak_event && self.battle_outcome == 1 {
+                        self.record_quest_log_wild_battle(Some(&enemy_species), None);
                     }
                 }
-                // Victory/catch music played inside the battle. Keep the
-                // map music restored by ReturnFromBattle instead of replaying it.
-                // A woken SNORLAX that was beaten or fled from heads back to
-                // the mountains (EventScript_FoughtSnorlax; a capture or a
-                // loss leaves the text unplayed, exactly as the script's
-                // outcome switch does).
                 if self.pending_snorlax_aftermath {
-                    let won = matches!(b.outcome, Some(crate::battle::BattleOutcome::Won));
-                    let ran = matches!(b.outcome, Some(crate::battle::BattleOutcome::Ran | crate::battle::BattleOutcome::PlayerTeleported | crate::battle::BattleOutcome::Fled));
+                    let won = matches!(outcome, Some(crate::battle::BattleOutcome::Won));
+                    let ran = matches!(outcome, Some(crate::battle::BattleOutcome::Ran | crate::battle::BattleOutcome::PlayerTeleported | crate::battle::BattleOutcome::Fled));
                     if caught_species.is_none() && (won || ran) {
                         self.dialogue = Some(Dialogue::new(
                             "SNORLAX calmed down.\nIt gave a huge yawn…\\lAnd returned to the mountains.",
@@ -498,15 +510,11 @@ impl FireRedGame {
                     self.pending_snorlax_aftermath = false;
                 }
 
-                // `CB2_EndSafariBattle` (src/safari_zone.c:60-77): a safari
-                // battle ends on the balls, not on the outcome — no balls left
-                // is the visit's own way out.
                 if self.safari_active && self.bag.count("SAFARI_BALL") == 0 {
-                    self.safari_out_of_balls_scene(b.safari_no_balls);
+                    self.safari_out_of_balls_scene(safari_no_balls);
                 }
                 let rematch_base = self.active_rematch_base.take();
                 if let Some(tid) = defeated {
-                    // Trainer Tower floors settle their own prizes.
                     if tid.starts_with("TOWER_") {
                         self.settle_tower_victory(&tid);
                         return true;
@@ -515,7 +523,7 @@ impl FireRedGame {
                         self.defeated_trainers.push(tid.clone());
                         self.blocked_gates.clear();
                     }
-                    self.record_quest_log_trainer_victory(&tid, &b.enemy.species, &b.player.species);
+                    self.record_quest_log_trainer_victory(&tid, &enemy_species, &player_species);
                     // Cinnabar Gym: beating a room's trainer opens its quiz
                     // door (decomp Defeated… → call_if_unset QUIZ_N → Complete).
                     let original_common=self.script_run.as_ref().is_some_and(|run|self.trainer_common_active(run));

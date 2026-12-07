@@ -128,6 +128,16 @@ impl FireRedGame {
         state: &SpawnState<'_>,
         assets: Option<&firered_data::studio_graphics::PreviewSprites>,
     ) -> (Vec<(String, SpriteSheet)>, Vec<Npc>, Vec<String>) {
+        Self::spawn_npcs_inner(map_name, events, state, assets, None)
+    }
+
+    pub(super) fn spawn_npcs_inner(
+        map_name: &str,
+        events: &MapEvents,
+        state: &SpawnState<'_>,
+        assets: Option<&firered_data::studio_graphics::PreviewSprites>,
+        existing_active_npcs: Option<&[Npc]>,
+    ) -> (Vec<(String, SpriteSheet)>, Vec<Npc>, Vec<String>) {
         let SpawnState {
             defeated,
             picked,
@@ -145,8 +155,13 @@ impl FireRedGame {
             map_size,
             outdoor,
         } = *state;
+        let _ = (defeated, hof_clears);
         let mut sprites: Vec<(String, SpriteSheet)> = Vec::new();
-        let mut npcs = Vec::new();
+        let mut npcs = if existing_active_npcs.is_some() {
+            Vec::new()
+        } else {
+            Vec::with_capacity(events.objects.len())
+        };
         let mut parked_flags: Vec<String> = Vec::new();
         // `TemplateIsObstacleAndVisibleFromConnectingMap`
         // (src/event_object_movement.c:1428-1466): an obstacle standing on the
@@ -187,6 +202,32 @@ impl FireRedGame {
                 .and_then(|(_, bank)| bank.for_spawn(map_name, obj_index));
             let native_template = spawn_template.map(|source| source.template);
             let object_map = spawn_template.map_or(map_name, |source| source.map);
+            let early_local_id_num = header_event
+                .object_id
+                .unwrap_or_else(|| native_template.map_or((obj_index + 1) as u16, |t| u16::from(t.local_id())));
+            if let Some(existing) = existing_active_npcs {
+                if !from_connection
+                    && existing.iter().any(|n| {
+                        n.active && n.object_map == object_map && n.local_id_num == early_local_id_num
+                    })
+                {
+                    continue;
+                }
+                if !from_connection && spawn_template.is_none_or(|s| !s.is_clone) {
+                    let hidden_by_flag = if let Some(t) = native_template.filter(|_| story_flags.is_empty()) {
+                        let fid = t.flag_id();
+                        fid != 0 && flags.get_num(fid)
+                    } else if let Some(flag) = &header_event.flag {
+                        flags.get(flag) == Some(true)
+                            || story_flags.iter().any(|f| f == flag || *f == format!("hidden:{flag}"))
+                    } else {
+                        false
+                    };
+                    if hidden_by_flag {
+                        continue;
+                    }
+                }
+            }
             let resolved_event = spawn_template.map(|source| {
                 let mut event = if source.is_clone {
                     let registry = registry.expect("native clone spawning needs map registry");
@@ -286,7 +327,11 @@ impl FireRedGame {
             let mut name = graphics_id
                 .map(|id| graphics.sprite_name(id, vars).to_string()).unwrap_or_else(|| o.sprite_name());
             if name == "meteorite" { name = "pushable_boulder".to_string(); }
-            if !sprites.iter().any(|(n, _)| *n == name) {
+            #[cfg(target_os = "none")]
+            let push_legacy_sheet = graphics_id.is_none() || assets.is_some();
+            #[cfg(not(target_os = "none"))]
+            let push_legacy_sheet = true;
+            if push_legacy_sheet && !sprites.iter().any(|(n, _)| *n == name) {
                 // Retain logical objects even when legacy sheet conversion is
                 // absent. Native graphics ID 0 is Red; invisible journals use
                 // movement visibility, not a special empty graphic.
@@ -492,8 +537,13 @@ impl FireRedGame {
         // Keep the connected map's live instances beside their fixed ObjectEvent
         // slots until this phase actually runs. Authored OnTransition callbacks
         // may yield; moving the vector out earlier leaves dangling NPC owners.
-        let retained_objects = from_connection.then(||
-            (std::mem::take(&mut self.npcs), std::mem::take(&mut self.sprites)));
+        let retained_objects = if from_connection {
+            Some((std::mem::take(&mut self.npcs), std::mem::take(&mut self.sprites)))
+        } else {
+            self.npcs = Vec::new();
+            self.sprites = Vec::new();
+            None
+        };
         // Respawn NPCs for the new map.
         let (sprites, npcs, parked) = {
             let state = self.spawn_state((tx, ty), from_connection);
@@ -725,6 +775,22 @@ impl FireRedGame {
             r.update_history(map_name);
             r.move_to_other_set(&mut self.rng);
         }
+        #[cfg(target_os = "none")]
+        let mut map = {
+            self.map.release_heap_buffers();
+            self.events.objects = Vec::new();
+            self.events.warps = Vec::new();
+            self.events.coord_events = Vec::new();
+            self.events.bg_events = Vec::new();
+            self.events.connections = Vec::new();
+            self.events.mart = Vec::new();
+            self.events.marts = Default::default();
+            self.registry.prune_except(&[map_name]);
+            let m = self.registry.take_or_load(map_name);
+            self.registry.prune_except(&[]);
+            m
+        };
+        #[cfg(not(target_os = "none"))]
         let mut map = self.registry.get(map_name).clone();
         // LoadSaveblockMapHeader preserves saved mapLayoutId; ordinary
         // LoadCurrentMapData instead replaces it with the header default.
@@ -738,6 +804,12 @@ impl FireRedGame {
             map.restore_saved_view((tx, ty), &mut view.clone());
         }
         self.events = MapEvents::parse(map.events_json()).expect("embedded events parse");
+        #[cfg(target_os = "none")]
+        for obj in &mut self.events.objects {
+            if firered_data::object_scripts::get(&obj.script).is_some_and(|s| s.runnable) {
+                obj.text = None;
+            }
+        }
         self.map = map;
         self.prune_map_registry_working_set();
         // The loaded logical object replaces the previous actor's direction
@@ -833,6 +905,7 @@ impl FireRedGame {
     /// Evict decoded native maps outside the active map and its connected neighbours.
     pub(super) fn prune_map_registry_working_set(&mut self) {
         let mut keep: Vec<&str> = Vec::with_capacity(1 + self.events.connections.len());
+        #[cfg(not(target_os = "none"))]
         keep.push(self.map.name());
         for c in &self.events.connections {
             if let Some(name) = c.map_name.as_deref() {
@@ -904,7 +977,11 @@ impl FireRedGame {
         self.reset_rematch_live_movements_on_map_change();
         self.reset_trainer_rematches();
         let (tx,ty)=if warp_id>=0 {
-            self.registry.find(map_name).and_then(|map|self.studio_map_events.get(map.name()).cloned().or_else(||MapEvents::parse(map.events_json()).ok()))
+            self.registry.events_json_of(map_name)
+                .and_then(|(resolved_name, raw_json)| {
+                    self.studio_map_events.get(resolved_name).cloned()
+                        .or_else(|| MapEvents::parse(raw_json).ok())
+                })
                 .and_then(|events|events.warp_tile(warp_id as usize)).unwrap_or((tx,ty))
         } else {(tx,ty)};
         self.location_warp_id=warp_id;
@@ -954,7 +1031,43 @@ impl FireRedGame {
             self.screen_fade = None;
             self.league_lighting = None;
             self.league_lighting_bank7 = None;
+            #[cfg(target_os = "none")]
+            {
+                // Reclaim outgoing map's grid/overrides, NPCs, sprites, events, field message windows,
+                // and cached neighbor maps BEFORE decoding the incoming map + events JSON so EWRAM
+                // bump arena never splits!
+                self.native_free_field_message_windows();
+                self.dialogue = None;
+                self.reset_field_picture_windows();
+                self.map.release_heap_buffers();
+                self.npcs = Vec::new();
+                self.sprites = Vec::new();
+                self.events.objects = Vec::new();
+                self.events.warps = Vec::new();
+                self.events.coord_events = Vec::new();
+                self.events.bg_events = Vec::new();
+                self.events.connections = Vec::new();
+                self.events.mart = Vec::new();
+                self.events.marts = Default::default();
+                self.registry.prune_except(&[map_name]);
+            }
         }
+        #[cfg(target_os = "none")]
+        let mut map = {
+            self.map.release_heap_buffers();
+            self.events.objects = Vec::new();
+            self.events.warps = Vec::new();
+            self.events.coord_events = Vec::new();
+            self.events.bg_events = Vec::new();
+            self.events.connections = Vec::new();
+            self.events.mart = Vec::new();
+            self.events.marts = Default::default();
+            self.registry.prune_except(&[map_name]);
+            let m = self.registry.take_or_load(map_name);
+            self.registry.prune_except(&[]);
+            m
+        };
+        #[cfg(not(target_os = "none"))]
         let mut map = self.registry.get(map_name).clone();
         apply_map_onload(&mut map, self.national_dex_magic, &self.story_flags, &self.flags, &self.vars);
         // Route20 OnTransition (ResetSeafoamBouldersForB3F/B4F): crossing
@@ -1023,11 +1136,17 @@ impl FireRedGame {
         // `setobjectmovementtype` need that order to find their templates
         // (M587).
         self.object_templates.load_header(map_name);
-        self.events = self.studio_map_events.get(map.name()).cloned().unwrap_or_else(||MapEvents::parse(map.events_json()).expect("embedded events parse"));
         self.map = map;
+        self.events = self.studio_map_events.get(self.map.name()).cloned().unwrap_or_else(||MapEvents::parse(self.map.events_json()).expect("embedded events parse"));
+        #[cfg(target_os = "none")]
+        for obj in &mut self.events.objects {
+            if firered_data::object_scripts::get(&obj.script).is_some_and(|s| s.runnable) {
+                obj.text = None;
+            }
+        }
         self.prune_map_registry_working_set();
         // LoadMapFromWarp/CameraTransition set header weather before scripts.
-        self.saved_weather=Some(self.registry.get(map_name).instance_weather());
+        self.saved_weather=Some(self.map.instance_weather());
         self.field_weather=self.saved_weather.unwrap();
         self.weather_gamma=crate::field_weather::GammaClock::settled(self.field_weather);
         // `RunOnTransitionMapScript` (src/overworld.c:770/:807 →
@@ -1167,7 +1286,7 @@ impl FireRedGame {
         self.roamer_via_connection = false;
         // Map load (overworld.c:803): arriving OUTDOORS clears
         // FLAG_SYS_FLASH_ACTIVE — the lit cave chain ends on exit.
-        if !from_connection && Self::map_type_is_outdoor(self.registry.get(map_name).instance_map_type()) {
+        if !from_connection && Self::map_type_is_outdoor(self.map.instance_map_type()) {
             self.flash_active = false;
         }
         self.reset_default_flash_level();

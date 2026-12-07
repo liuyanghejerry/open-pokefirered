@@ -228,11 +228,15 @@ impl Battle {
     /// computes is scaled by it — `Cmd_if_can_faint` (:1475-1507) and
     /// `Cmd_get_how_powerful_move_is` (:966-1010) both multiply — so "this
     /// KOs" is an 85..100% estimate, not a certainty.
-    pub(super) fn ai_damage_rolls(&mut self, n: usize) -> Vec<f64> {
+    pub(super) fn ai_damage_rolls(&mut self, _n: usize) -> [u8; 4] {
         // SetupAIData always initializes MAX_MON_MOVES, including empty and
         // exhausted slots, before any script or winner draw runs.
-        let rolls: Vec<_> = (0..4).map(|_| 1.0 - self.rng.next(16) as f64 / 100.0).collect();
-        rolls.into_iter().take(n).collect()
+        [
+            100 - self.rng.next(16) as u8,
+            100 - self.rng.next(16) as u8,
+            100 - self.rng.next(16) as u8,
+            100 - self.rng.next(16) as u8,
+        ]
     }
 
     pub(super) fn ai_move_limited(&self, name: &str, pp: u8, mv: &firered_data::MoveData) -> bool {
@@ -252,14 +256,14 @@ impl Battle {
         self.eff_speed(true) > self.eff_speed(false)
     }
 
-    /// The considered move's damage estimate, `simulatedRNG` included
+    /// The considered move's damage estimate × 100, `simulatedRNG` (`85..=100`) included
     /// (`Cmd_if_can_faint`, battle_ai_script_commands.c:1475-1507).
-    pub(super) fn ai_move_damage(&self, pokedex: &Pokedex, chart: &TypeChart, mv: &firered_data::MoveData, roll: f64) -> f64 {
+    pub(super) fn ai_move_damage_x100(&self, pokedex: &Pokedex, chart: &TypeChart, mv: &firered_data::MoveData, roll_pct: u8) -> u32 {
         let (dmg, _) = self.damage_modifiers(false).damage(
             pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
             &self.player, &self.player_stages, self.player_status, mv, u16::from(mv.power), 1,
         );
-        (dmg as f64 * roll).max(1.0)
+        (u32::from(dmg) * u32::from(roll_pct)).max(100)
     }
 
     /// `Cmd_get_how_powerful_move_is` (battle_ai_script_commands.c:966-1010)
@@ -274,13 +278,13 @@ impl Battle {
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,
-        roll: f64,
-        rolls: &[f64],
+        roll_pct: u8,
+        rolls: &[u8],
     ) -> bool {
         if mv.power <= 1 || is_discouraged_effect(&mv.effect) {
             return true;
         }
-        let mine = self.ai_move_damage(pokedex, chart, mv, roll);
+        let mine = self.ai_move_damage_x100(pokedex, chart, mv, roll_pct);
         for (i, (name, _pp)) in self.enemy.moves.iter().enumerate() {
             // Cmd_get_how_powerful_move_is compares all occupied damaging
             // slots, including exhausted or otherwise masked moves.
@@ -288,8 +292,8 @@ impl Battle {
             if other.power <= 1 || is_discouraged_effect(&other.effect) {
                 continue;
             }
-            let r = rolls.get(i).copied().unwrap_or(1.0);
-            if self.ai_move_damage(pokedex, chart, other, r) > mine {
+            let r = rolls.get(i).copied().unwrap_or(100);
+            if self.ai_move_damage_x100(pokedex, chart, other, r) > mine {
                 return false;
             }
         }
@@ -707,8 +711,9 @@ impl Battle {
                         (score + self.ai_check_viability_penalty(pokedex, chart, mv)).max(0);
                 }
                 if try_to_faint {
+                    let r = rolls.get(i).copied().unwrap_or(100);
                     score = (score
-                        + self.ai_try_to_faint(pokedex, chart, mv, rolls[i], &rolls))
+                        + self.ai_try_to_faint(pokedex, chart, mv, r, &rolls[..moves.len().min(4)]))
                         .max(0);
                 }
             }
@@ -725,9 +730,9 @@ impl Battle {
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,
-        roll: f64,
+        roll_pct: u8,
     ) -> bool {
-        mv.power >= 2 && self.ai_move_damage(pokedex, chart, mv, roll) >= self.player.hp as f64
+        mv.power >= 2 && self.ai_move_damage_x100(pokedex, chart, mv, roll_pct) >= u32::from(self.player.hp) * 100
     }
 
     /// AI_TryToFaint (data/battle_ai_scripts.s:2767-2789) over
@@ -737,10 +742,10 @@ impl Battle {
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,
-        roll: f64,
-        rolls: &[f64],
+        roll_pct: u8,
+        rolls: &[u8],
     ) -> i32 {
-        if self.ai_can_faint(pokedex, chart, mv, roll) {
+        if self.ai_can_faint(pokedex, chart, mv, roll_pct) {
             // :2781 — the self-KO moves leave the bonus chain with no score at
             // all ("if_effect EFFECT_EXPLOSION, AI_TryToFaint_End").
             if matches!(move_effect(mv), MoveEffect::Explosion) {
@@ -752,7 +757,7 @@ impl Battle {
             } else {
                 4
             }
-        } else if !self.ai_most_powerful(pokedex, chart, mv, roll, rolls) {
+        } else if !self.ai_most_powerful(pokedex, chart, mv, roll_pct, rolls) {
             -1 // :2769-2770
         } else {
             0

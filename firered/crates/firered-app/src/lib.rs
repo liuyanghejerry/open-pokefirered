@@ -8,7 +8,18 @@
 
 // `debug_state`'s snapshot is one deeply nested `json!` literal; the default
 // macro recursion limit (128) is one field short of what the protocol carries.
+#![cfg_attr(target_os = "none", no_std)]
+#![cfg_attr(target_os = "none", feature(prelude_import))]
+#![cfg_attr(target_os = "none", allow(internal_features))]
 #![recursion_limit = "256"]
+
+#[cfg(target_os = "none")]
+extern crate alloc;
+
+#[cfg(target_os = "none")]
+#[prelude_import]
+#[allow(unused_imports)]
+use firered_data::platform::alloc_prelude::*;
 
 #[cfg(test)]
 fn regression_scratch_dir() -> std::path::PathBuf {
@@ -57,6 +68,7 @@ mod native_tasks;
 mod battle_sendout;
 mod battle_reshow;
 pub mod game;
+#[cfg(feature = "johto")]
 pub mod johto;
 pub mod hall_of_fame;
 mod hall_of_fame_pc;
@@ -117,6 +129,7 @@ pub mod slot_machine;
 mod slot_machine_render;
 pub mod sprite_anim;
 pub mod storage;
+pub mod gba_ppu;
 pub mod summary;
 pub mod ui;
 pub mod title;

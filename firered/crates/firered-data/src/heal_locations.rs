@@ -57,9 +57,23 @@ impl LastHealWarp {
 
 impl Default for LastHealWarp {
     fn default() -> Self {
-        let mut warp = Self([0; 8]);
-        warp.set_location(&table()["PALLET_TOWN"]);
-        warp
+        #[cfg(target_os = "none")]
+        {
+            let map = crate::rom_maps::map_numeric_of("PalletTown").expect("native PalletTown");
+            let mut raw = [0u8; 8];
+            raw[0] = (map >> 8) as u8;
+            raw[1] = map as u8;
+            raw[2] = 255;
+            raw[4..6].copy_from_slice(&6i16.to_le_bytes());
+            raw[6..8].copy_from_slice(&8i16.to_le_bytes());
+            return Self(raw);
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let mut warp = Self([0; 8]);
+            warp.set_location(&table()["PALLET_TOWN"]);
+            warp
+        }
     }
 }
 

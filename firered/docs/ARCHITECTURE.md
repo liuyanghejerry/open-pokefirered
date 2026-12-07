@@ -18,18 +18,21 @@ flowchart TD
     Linux[Linux 入口：firered-app/main.rs] --> App[firered-app：共享游戏]
     Web[firered-web：浏览器宿主] --> App
     Mobile[firered-mobile：移动端 C ABI] --> App
+    GBA[firered-gba：GBA 裸机卡带宿主] --> App
     App --> Data[firered-data：模型、规则、资源]
     Web --> Data
+    GBA --> Data
     Probe[map_probe：开发工具] --> Data
 ```
 
 | 单元 | 拥有的职责 | 不应承担的职责 |
 | --- | --- | --- |
-| `firered-data` | `Mon`、`SaveState` 等模型，地图/剧情/物品资源，确定性规则及原作数据解释器 | 应用场景调度、窗口/浏览器宿主、设备 I/O；不得反向依赖 app |
+| `firered-data` | `Mon`、`SaveState` 等模型，地图/剧情/物品资源，确定性规则及原作数据解释器（含 `platform` 裸机原语与 `m4a` 音序器） | 应用场景调度、窗口/浏览器宿主、设备 I/O；不得反向依赖 app |
 | `firered-app` 库 | 所有平台共用的场地、剧情、战斗、菜单、动画、存档映射 | 在不同平台复制一套玩法 |
 | `firered-app/src/main.rs` | Linux/CLI 启动、dotzuki 窗口接线、无窗口调试入口 | 新增剧情、伤害、移动或菜单规则 |
 | `firered-web` | Canvas 宿主、浏览器输入/音频输出、启动参数与调试桥 | 修补只在网页生效的游戏规则 |
 | `firered-mobile`、`mobile/` | C ABI、平台生命周期、工作线程、像素/输入传递 | 另建战斗、存档或游戏循环规则 |
+| `firered-gba` | `thumbv4t-none-eabi` 裸机入口、硬件 PPU/DMA 显示提交、DirectSound/PSG 混音驱动、128 KiB Flash 存档驱动 | 复制战斗/场地/剧情规则 |
 | `tools/map_probe`、`tools/`、`scripts/` | 提取、编辑、验证、调试驱动 | 成为正式运行时依赖、另一套权威游戏实现 |
 
 `firered-data` 当前依赖 dotzuki 的资源、颜色、绘图类型，也含原作 UI 的基础
@@ -74,8 +77,8 @@ dotzuki `MobileRuntime` 则由宿主串行调用并拥有 PCM／存档导入导�
 | 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction,signpost}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发；告示牌取消在场地输入阶段替换脚本，菜单交接由共享任务池推进 |
 | 战斗 | `battle/`、`double_battle/`；场地桥在 `game/{battle_*,double_battle_frame}` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
 | 菜单与服务 | `ui/`、`party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 开始菜单、设置、图鉴页面、摘要、训练家卡、背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
-| 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx` | 动画解释、文字打印、窗口/调色板发布、声音请求；奖状与神秘礼物共用 `native_palette` 的原生 BG／OBJ 分半更新和 PLTT 传输门禁 |
-| 持久化 | `game/save_state`、`storage`；模型在 data 的 `save` | 游戏状态映射、兼容读档、存储介质 |
+| 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx`、`gba_ppu`、`game/gba_field_view` | 动画解释、文字打印、窗口/调色板发布、声音请求及裸机只读 PPU 视图快照；奖状与神秘礼物共用 `native_palette` 的原生 BG／OBJ 分半更新和 PLTT 传输门禁 |
+| 持久化 | `game/save_state`、`storage`；模型与流式 `.sav` 编解码在 data 的 `save`、`gba_sav` | 游戏状态映射、兼容读档、4 KiB 扇区流式 Flash 读写、存储介质 |
 | 内容扩展与预览 | `johto`、`studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
 
 调用原则是：**宿主驱动共享游戏，调度层调用功能所有者，所有者使用规则与表现

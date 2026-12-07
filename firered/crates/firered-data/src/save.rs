@@ -789,6 +789,10 @@ pub struct SaveState {
     /// `SaveBlock1.registeredTexts[10][21]` (`0x3AD4..0x3BA6`, Union Room Chat presets).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub union_room_registered_texts: Option<[String; 10]>,
+    /// Compact 288-byte `FlagSet` bitset snapshot used on bare-metal GBA to avoid
+    /// allocating ~260 heap `String`s (`~18.7 KiB`) during Flash `.sav` I/O.
+    #[serde(skip)]
+    pub native_flags_snapshot: Option<Box<[u8; 288]>>,
 }
 
 fn default_empty_bag() -> Bag {
@@ -1151,6 +1155,12 @@ impl SaveState {
     }
 
     pub fn migrated_content(&self) -> std::borrow::Cow<'_, Self> {
+        #[cfg(target_os = "none")]
+        {
+            return std::borrow::Cow::Borrowed(self);
+        }
+        #[cfg(not(target_os = "none"))]
+        {
         let maps = crate::maps::map_aliases();
         let species = species_aliases();
         let moves = move_aliases();
@@ -1175,6 +1185,7 @@ impl SaveState {
         result.migrate_retired_trainers(removed_trainers);
         result.migrate_retired_items(retired);
         std::borrow::Cow::Owned(result)
+        }
     }
 
     pub fn migrated_maps(&self) -> std::borrow::Cow<'_, Self> {
@@ -1205,7 +1216,7 @@ impl SaveState {
     /// bytes, including zero and invalid values, remain authoritative.
     pub fn effective_national_dex_magic(&self) -> u8 {
         self.national_dex_magic.unwrap_or_else(|| {
-            let flag = crate::flags::FlagSet::from_names(&self.flags).get("FLAG_SYS_NATIONAL_DEX") == Some(true)
+            let flag = self.has_flag("FLAG_SYS_NATIONAL_DEX")
                 || self.story_flags.iter().any(|f| matches!(f.as_str(),
                     "FLAG_SYS_NATIONAL_DEX" | "hidden:FLAG_SYS_NATIONAL_DEX" | "sys_national_dex"));
             let vars = crate::vars::VarStore::from_saved_pairs(&self.vars);
@@ -1213,12 +1224,48 @@ impl SaveState {
         })
     }
 
+    pub fn has_flag(&self, name: &str) -> bool {
+        if let Some(snap) = &self.native_flags_snapshot {
+            if let Some(bit) = crate::flags::Flags::shared().num(name) {
+                let byte_idx = (bit >> 3) as usize;
+                if byte_idx < snap.len() && (snap[byte_idx] & (1u8 << (bit & 7))) != 0 {
+                    return true;
+                }
+            }
+        }
+        self.flags.iter().any(|f| f == name)
+    }
+
+    pub fn has_flag_num(&self, bit: u16) -> bool {
+        if let Some(snap) = &self.native_flags_snapshot {
+            let byte_idx = (bit >> 3) as usize;
+            if byte_idx < snap.len() && (snap[byte_idx] & (1u8 << (bit & 7))) != 0 {
+                return true;
+            }
+        }
+        if let Some(name) = crate::flags::Flags::shared().name_by_num(bit) {
+            if self.flags.iter().any(|f| f == name) {
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn clear_flag_num(&mut self, bit: u16) {
+        if let Some(snap) = &mut self.native_flags_snapshot {
+            let byte_idx = (bit >> 3) as usize;
+            if byte_idx < snap.len() {
+                snap[byte_idx] &= !(1u8 << (bit & 7));
+            }
+        }
+    }
+
     pub fn national_dex_enabled(&self) -> bool {
         let vars = crate::vars::VarStore::from_saved_pairs(&self.vars);
         crate::pokedex_screen::NationalDexState {
             magic: self.effective_national_dex_magic(),
             var: vars.get("VAR_NATIONAL_DEX"),
-            flag: crate::flags::FlagSet::from_names(&self.flags).get("FLAG_SYS_NATIONAL_DEX") == Some(true)
+            flag: self.has_flag("FLAG_SYS_NATIONAL_DEX")
                 || self.story_flags.iter().any(|f| matches!(f.as_str(),
                     "FLAG_SYS_NATIONAL_DEX" | "hidden:FLAG_SYS_NATIONAL_DEX" | "sys_national_dex")),
         }.enabled()
@@ -1780,6 +1827,7 @@ mod tests {
             tower_challenge: None,
             link_battle_records: Vec::new(),
             union_room_registered_texts: None,
+            native_flags_snapshot: None,
         }
     }
 

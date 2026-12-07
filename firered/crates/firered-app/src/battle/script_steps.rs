@@ -4,13 +4,15 @@ use super::*;
 
 impl Battle {
 
+    #[inline(never)]
     pub(super) fn apply_step_text(&mut self) {
+        'step_loop: loop {
         // Metadata shares the following visible beat and consumes no input or
         // message time. Values are snapshots, independent of settled turn HP.
         while let Some(step)=self.script.get(self.script_pos).cloned() {
             match step {
                 Step::EnemyDisplay{mon,status,reset_hp}=>{
-                    self.enemy_display=Some((mon,status));
+                    self.enemy_display=Some((*mon,status));
                     if reset_hp {
                         self.hp_show[1]=None;self.hp_hold_recoil[1]=false;self.faint_hidden[1]=false;
                         self.strike_hp_target[1]=None;
@@ -66,7 +68,7 @@ impl Battle {
         // off the lab rival battle, docs/regression-m1014 §1).
         let box_before = self.message.clone();
         self.learn_page = None;
-        if !matches!(self.script.get(self.script_pos),Some(Step::NativeText {..}|Step::PrintAndWait {..}|Step::TrainerPrize(_)|Step::NativePcText(_)|Step::NicknameAsk|Step::TrySetCaughtDexFlags {..}|Step::DexInfo {..}|Step::GiveCaughtMon|Step::End(_))) {self.native_text=None;}
+        if !matches!(self.script.get(self.script_pos),Some(Step::NativeText {..}|Step::PrintAndWait {..}|Step::TrainerPrize(_)|Step::NativePcText(_)|Step::NicknameAsk|Step::TrySetCaughtDexFlags {..}|Step::DexInfo {..}|Step::GiveCaughtMon|Step::End(_))) {self.clear_native_text();}
         let who = |is_player: bool, b: &Battle| {
             if is_player {
                 b.player.display_name().to_string()
@@ -129,8 +131,7 @@ impl Battle {
                     species: species.clone(), personality: *personality,
                 });
                 self.script_pos += 1;
-                self.apply_step_text();
-                return;
+                continue 'step_loop;
             }
             Step::ArmSingleMoveHeal(prepared)=> {
                 self.single_move_heal=Some((**prepared).clone());
@@ -151,7 +152,7 @@ impl Battle {
                 self.hp_show[side]=Some(if side==1 {self.enemy.hp}else{self.player.hp});
                 self.strike_hp_target[side]=Some(prepared.preview_hp);
                 self.pending_single_damage=Some(prepared.clone());
-                self.script_pos+=1;self.apply_step_text();return;
+                self.script_pos+=1;continue 'step_loop;
             },
             Step::SingleShiftOffer {..}|Step::SingleShiftSwitch {..}|Step::ResetSingleSentMons {..}|Step::SingleUseNext|Step::SingleSpikesFaint {..}|Step::SingleSpikesReplacements {..}|Step::SingleReplacementMoveEnd|Step::SingleReplacementDefrost|Step::SingleReplacementChoice|Step::SingleReplacementVisible|Step::SingleReplacementHistory|Step::SingleReplacementAttackerItem|Step::SingleMoveEndItems|Step::SingleChangedItems|Step::SingleTryTrick {..}|Step::SingleItemData(_)|Step::SingleItemAnimation {..}|Step::SingleItemText {..}|Step::SingleHeldItemAnimation|Step::SingleHeldItemReturn|Step::SingleSwitchTail|Step::EndSingleSwitch|Step::SingleImmunityScan|Step::SingleSynchronize {..}|Step::SingleGhostTurn {..}|Step::SingleStatusEffect|Step::SingleStatusAnimation|Step::SingleStatusReturn|Step::SingleContact|Step::SingleContactReturn|Step::SingleMirrorMoveEnd|Step::CancelSingleRemainingActions|Step::RecordSingleSwitchHp {..}|Step::PrintSingleSwitchOut {..}|Step::ReplaceSingleFainted {..}|Step::ChooseBatonPass {..}|Step::CompleteBatonPass {..}|Step::ForceSingleSwitch {..}|Step::FinishSingleForcedExit|Step::FinishSingleForcedEntry {..}|Step::ExecuteSingleAction {..}|Step::ExecuteSingleTryFinishSlot {..}|Step::FinishPlayerItemAction {..}|Step::ResumeCalledAction(_)|Step::FinishChosenAction(_)|Step::TryFinishSingleAction|Step::SingleFaintReplacements {..}|Step::SingleReplacementEntry {..}|Step::SingleEntryEffects {..}|Step::SingleInitialEntry {..}|Step::SingleForecast|Step::FinishSingleAction|Step::ExecutePursuitSingle {..}|Step::ExecutePlayerSwitch {..}|Step::ExecuteEnemySwitch {..}|Step::ExecuteTrainerItem {..}|Step::ApplySinglePostHit|Step::AdvanceSingleMultiHit|Step::FinishSubstituteMove(_)|Step::ApplySinglePreFaint|Step::ApplySingleTryFaint|Step::ApplySingleMoveEnd|Step::ApplySingleDefrost|Step::ApplySingleDamageTail|Step::FinishSingleTurn|Step::RollKickCrash {..}|Step::ApplyKickCrash {..}|Step::ApplySingleFutureDamage {..}|Step::FinishSingleFutureAttack {..}|Step::AdvanceSingleEndTurn {..}|Step::TrySingleResidualFaint {..}|Step::FinishSinglePerish {..}|Step::ExecuteSingleRun|Step::ExecutePlayerRun|Step::SingleRunFailure {..}|Step::SingleSelectionRefusal(_)=>unreachable!("deferred handler expanded before presentation"),
             Step::SingleWeather(_)|Step::SingleTransform {..}=>unreachable!("picture script admitted above"),
@@ -161,12 +162,11 @@ impl Battle {
                     self.start_victory_music(firered_data::sfx::MUS_VICTORY_WILD);
                 }
                 self.script_pos+=1;
-                self.apply_step_text();
-                return;
+                continue 'step_loop;
             }
             Step::ArmSubstituteCost {player,start,cost}=>{
                 self.single_substitute_cost=Some(SingleSubstituteCost {player:*player,start:*start,cost:*cost,phase:0,pause:0,failure:None});
-                self.script_pos+=1;self.apply_step_text();return;
+                self.script_pos+=1;continue 'step_loop;
             }
             Step::SubstituteRefusal {player,already}=>{
                 let name=if *player {self.player.display_name().to_string()}else{self.foe_name()};
@@ -189,7 +189,7 @@ impl Battle {
                 {
                     if let Some(info) = self.dex_info.as_mut() {
                         info.registration_pending = false;
-                        info.gate = Some(crate::pokedex_registration_gate::RegistrationGate::new(false));
+                        info.gate = Some(Box::new(crate::pokedex_registration_gate::RegistrationGate::new(false)));
                     }
                 }
                 self.message = Vec::new();
@@ -210,168 +210,10 @@ impl Battle {
             Step::PlannedAttackResult { sound_eff } => {
                 self.next_attack_result_sound = Some(*sound_eff);
                 self.script_pos += 1;
-                self.apply_step_text();
-                return;
+                continue 'step_loop;
             }
-            Step::Attack { attacker_is_player, move_name, damage, eff_x10, missed, dyn_power }
-            | Step::MultiAttack { attacker_is_player, move_name, damage, eff_x10, missed, dyn_power, .. } => {
-                if let Some((before_hp, after_hp)) = Self::multi_attack_display_endpoints(&self.script, self.script_pos).filter(|_| self.pending_single_damage.is_none()) {
-                    for side in 0..2 {
-                        let actor = side == usize::from(!*attacker_is_player);
-                        let changed = before_hp[side] != after_hp[side];
-                        self.hp_show[side] = Some(before_hp[side]);
-                        self.strike_hp_target[side] = (!actor || changed).then_some(after_hp[side]);
-                        self.hp_hold_recoil[side] = actor && changed;
-                    }
-                }
-                let power = dyn_power.map(|p| p.power);
-                let skip = *missed || *eff_x10 == 0
-                    || !crate::move_anim::move_animation_enabled(self.anim_on, move_name);
-                let sound_effectiveness = self.next_attack_result_sound.unwrap_or(*eff_x10);
-                let animation = if skip {
-                    let hit_sound = (!*missed && *eff_x10 != 0).then_some((sound_effectiveness, *attacker_is_player));
-                    PendingAnim::Pause { hit_sound }
-                } else {
-                    PendingAnim::Move { name: move_name.clone(), attacker_is_player: *attacker_is_player, power }
-                };
-                // MAGNITUDE's script prints `STRINGID_MAGNITUDESTRENGTH`
-                // ("MAGNITUDE {n}!") between the attack string and the hit
-                // chain (`BattleScript_EffectMagnitude`,
-                // data/battle_scripts_1.s:1679-1688: `attackstring` →
-                // `magnitudedamagecalculation` → `pause B_WAIT_TIME_SHORT` →
-                // `printstring` → `waitmessage B_WAIT_TIME_LONG` →
-                // `BattleScript_HitsAll…`).  Those beats run first; the
-                // animation is created only once they are through, so the box
-                // shows the strength line for the whole animation.
-                let strength = dyn_power.and_then(|p| p.magnitude);
-                // The line this strike's own `attackstring` prints — it goes up
-                // *first*, and the animation waits for it (below; M1014).
-                let name = if *attacker_is_player {
-                    self.player.display_name().to_string()
-                } else {
-                    format!("{}{}",if self.is_trainer{"Foe "}else{"Wild "},self.displayed_enemy().display_name())
-                };
-                self.last_attack_is_player = *attacker_is_player;
-                if std::mem::take(&mut self.next_attack_printed) {
-                    self.typing=false;self.typed_frames=self.typed_cost();
-                } else if caller_animation {
-                    self.typing=false;
-                } else if matches!(step, Step::MultiAttack { first: false, .. }) {
-                    self.message.clear(); self.typing = false; self.typed_frames = 0;
-                } else if self.script_pos > 0 && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. }) {
-                    self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
-                    self.typing = false; self.typed_frames = self.typed_cost();
-                } else {
-                    self.message = vec![format!("{} used", name), format!("{}!", self.move_label(move_name))];
-                    self.typing = true; self.typed_frames = self.per_char();
-                }
-                self.strike = Some(StrikeBeat::Anim);
-                let scripted = if let Some(n) = strength {
-                    // The animation waits for the beats: `StrikeBeat::PreText`
-                    // owns the step until they are through and creates it then.
-                    self.pending_magnitude = Some(PendingMagnitude {
-                        line: format!("MAGNITUDE {n}!"),
-                        animation,
-                    });
-                    self.strike = Some(StrikeBeat::PreText { frames: 0 });
-                    true
-                } else if self.message_typed() {
-                    // The line is already up (a message-less attack, or one
-                    // whose text the player fast-forwarded): `attackanimation`
-                    // runs straight on.
-                    self.start_strike_animation(animation)
-                } else {
-                    // `attackstring`'s own printer blocks the battler's
-                    // controller, so `attackanimation` — and with it the whole
-                    // hit chain — is created only once the line is up
-                    // (`OpponentHandlePrintString` hands the battler to
-                    // `CompleteOnInactiveTextPrinter`, src/battle_controller_
-                    // opponent.c:1329-1345).  Measured off the lab rival
-                    // battle: the "used SCRATCH!" box's last glyph lands 108
-                    // frames before the animation's first visible frame
-                    // (docs/regression-m1014 §1.2).  `StrikeBeat::Anim` starts
-                    // it then; the flag it needs (`scripted`) is the same
-                    // lookup `start_move_anim` does.
-                    self.pending_anim = Some(animation);
-                    skip || self.studio_animations.contains_key(move_name)||firered_data::move_anims::MoveAnimsDb::shared()
-                        .script_for(self.move_animation_source(move_name))
-                        .is_some()
-                };
-                // M583: the *victim's* healthbox catches up when this
-                // animation ends (the decomp's healthbarupdate beat).
-                self.strike_show_side = Some(*attacker_is_player);
-                // Hit shake: the victim side shivers; the attacker dashes in.
-                if !*missed && *eff_x10 != 0 {
-                    // A strike that was still waiting for its animation when
-                    // the next one starts (input can skip steps faster than
-                    // the animation runs) lands its feedback now.
-                    if let Some(prev) = self.pending_hit.take() {
-                        self.hit_anim = Some(prev);
-                    }
-                    // A scripted move's hit feedback waits for its animation
-                    // to end (M583): the ROM jitters the victim's healthbox
-                    // when the damage lands, not while the move plays.
-                    if scripted {
-                        self.pending_hit = Some((10, *attacker_is_player));
-                    } else {
-                        self.hit_anim = Some((10, *attacker_is_player));
-                        self.dash_anim = Some((12, *attacker_is_player));
-                    }
-                    self.last_eff = *eff_x10;
-                    // `Cmd_effectivenesssound`: super effective →
-                    // SE_SUPER_EFFECTIVE, not very → SE_NOT_EFFECTIVE, plain
-                    // → SE_EFFECTIVE; a miss or "doesn't affect" is silent
-                    // (src/battle_script_commands.c:1884-1924).
-                    if !skip { self.queue_effectiveness_sound(sound_effectiveness, *attacker_is_player); }
-                } else {
-                    self.hit_anim = None;
-                    self.pending_hit = None;
-                    if !scripted {
-                        self.dash_anim = None;
-                    }
-                }
-                // `sText_AttackerUsedX` = "{B_ATK_NAME_WITH_PREFIX} used\n
-                // {B_BUFF2}" (src/battle_message.c:421) — the attacker's name
-                // carries the wild/foe prefix (M709), and `{B_BUFF2}` is the
-                // move's own name (`gMoveNames`) with its "!": the line carries
-                // *nothing* else.  The effectiveness/miss words are the ROM's
-                // `resultmessage`, a separate string printed once the animation
-                // and the bar have landed (M867; `strike` walks those beats).
-                // (The line itself went up above, with the animation's own
-                // gate — M1014.)
-                let _ = damage;
-                // `Cmd_resultmessage` (src/battle_script_commands.c:1930-2017)
-                // picks its string from the move's result flags: a miss and a
-                // no-effect hit answer with `gMissStringIds` / `sText_
-                // ItDoesntAffect` (whose `{B_DEF_NAME_WITH_PREFIX}` is the
-                // *defender*, the one the strike failed to touch), a super- or
-                // not-very-effective one with its own line, and a plain hit
-                // leaves the "used MOVE!" box up untouched.
-                let planned_result = self.next_attack_result_sound.take().is_some();
-                self.strike_result = if planned_result { None } else if *missed {
-                    // `Cmd_resultmessage` answers a `MOVE_RESULT_MISSED`
-                    // strike with `sText_AttackMissed` ("…'s\nattack missed!",
-                    // src/battle_message.c:65).  The shield's own line is not
-                    // here: the ROM's protected strike leaves the script at
-                    // `BattleScript_PrintMoveMissed` and plans its page where
-                    // the shield is detected (M1051 §4.1).
-                    Some(vec![format!("{}'s", name), "attack missed!".into()])
-                } else if *eff_x10 == 0 {
-                    let defender = if *attacker_is_player { format!("{}{}",if self.is_trainer{"Foe "}else{"Wild "},self.displayed_enemy().display_name()) } else { self.player.display_name().to_string() };
-                    Some(vec!["It doesn't affect".into(), format!("{}…", defender)])
-                } else if matches!(step, Step::MultiAttack { .. }) {
-                    // BattleScript_MultiHitPrintStrings runs resultmessage
-                    // once after the loop. The planner emits that final page;
-                    // each strike only owns its animation and healthbar.
-                    None
-                } else {
-                    match *eff_x10 {
-                        n if n > 0 && n < 10 => Some(vec!["It's not very effective…".into()]),
-                        n if n > 10 => Some(vec!["It's super effective!".into()]),
-                        _ => None,
-                    }
-                };
-                if self.pending_single_damage.is_some() {self.strike_result=None;}
+            Step::Attack { .. } | Step::MultiAttack { .. } => {
+                self.apply_attack_step(&step, caller_animation);
             }
             Step::PlayLabelAnim { label, attacker_is_player, target_is_player, controller_behind_substitute } => {
                 if *label=="General_FocusPunchSetUp" {
@@ -468,29 +310,7 @@ impl Battle {
                 self.message = vec![name, format!("{text} ({} dmg)", damage)];
             }
             Step::ArmSingleEndTurnHeal {player,start,target,kind} => {
-                // playanimation preserves the prior page until printstring.
-                let mut p=SingleEndTurnHeal {player:*player,start:*start,target:*target,kind:*kind,phase:1,wait:0};
-                let label=match kind {0=>Some("General_IngrainHeal"),2=>Some("General_HeldItemEffect"),3 if start!=target=>Some("General_WishHeal"),_=>None};
-                if let Some(label)=label {
-                    let sub=if *player {self.player_sub>0}else {self.enemy_sub>0};
-                    if !crate::move_anim::general_animation_skipped_behind_substitute(label,sub) {
-                        if label == "General_HeldItemEffect"
-                            && self.queue_native_general_animation(
-                                crate::battle_sendout::GeneralAnimation::HeldItemEffect,
-                                *player,
-                                sub,
-                            )
-                        {
-                            p.phase=0;
-                        } else {
-                            let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,*player,*player,0).expect("original heal animation");
-                            anim.species=[self.player.species.clone(),self.enemy.species.clone()];
-                            anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
-                            self.move_anim=Some(anim);p.phase=0;
-                        }
-                    }
-                } else {self.message=self.endturn_heal_caption(*player,*kind);p.phase=2;}
-                self.single_endturn_heal=Some(p);
+                self.apply_endturn_heal_step(*player, *start, *target, *kind);
             }
             Step::ArmSingleEndTurnWeather { weather, caption } => {
                 self.single_endturn_weather = Some(SingleEndTurnWeather {
@@ -511,21 +331,7 @@ impl Battle {
                 self.single_future_attack=Some(SingleFutureAttack {shot:shot.clone(),phase:0,wait:0,start:if player {self.player.hp}else {self.enemy.hp},sub_start:if player {self.player_sub}else {self.enemy_sub},damage:0,survival:0,blink_count:0,blink_hidden:false});
             }
             Step::ArmSingleWrapResidual {player,start,damage,move_name,freed} => {
-                let caption=self.wrap_caption(*player,move_name,*freed);
-                let mut p=SingleResidual {player:*player,start:*start,damage:*damage,status:if *player {self.player_status}else {self.enemy_status},kind:if *freed {4}else {3},phase:if *freed {0}else {8},wait:0};
-                if *freed {self.message=caption;}
-                else {
-                    self.wrap_residual_caption=Some(caption);
-                    let sub=if *player {self.player_sub>0}else {self.enemy_sub>0};
-                    if !crate::move_anim::general_animation_skipped_behind_substitute("General_TurnTrap",sub) {
-                        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),"General_TurnTrap",*player,*player,0).expect("original turn-trap animation");
-                        let d=Pokedex::load();let id=d.all_moves().position(|m|m.name==*move_name).unwrap_or(35) as u16;
-                        anim.bind_battle_animation_arg(id);anim.species=[self.player.species.clone(),self.enemy.species.clone()];
-                        anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
-                        self.move_anim=Some(anim);p.phase=7;
-                    }
-                }
-                self.single_residual=Some(p);
+                self.apply_wrap_residual_step(*player, *start, *damage, move_name, *freed);
             }
             Step::ArmSinglePerish {player,start} => {
                 // PerishSongTakesLife has no status animation: count/wait64,
@@ -679,9 +485,8 @@ impl Battle {
             }
             Step::NativePcText(text) => {
                 self.message=text.text.split('\n').map(str::to_owned).collect();
-                let mut next=crate::battle_text::Message::from_raw(text.string_id,text.raw.clone(),self.native_text_policy());
-                if let Some(previous)=&self.native_text {next.reuse_window(previous);}
-                self.native_text=Some(next);self.native_message_wait=Some(0);
+                self.install_native_raw(text.string_id, text.raw.clone());
+                self.native_message_wait=Some(0);
             }
             Step::TrainerPrize(prize) => {
                 self.battle_money.award_trainer_prize(*prize);
@@ -756,8 +561,7 @@ impl Battle {
                         self.script[self.script_pos] = Step::LearnMoveText {
                             text: format!("{mon} learned\n{}!{{WAIT_SE}}", move_label(name)), learned: true,
                         };
-                        self.apply_step_text();
-                        return;
+                        continue 'step_loop;
                     }
                     Err(GiveMoveError::AlreadyKnown) => {
                         self.script_pos += 1;
@@ -789,122 +593,392 @@ impl Battle {
             Step::GiveCaughtMon | Step::CaughtPcDone | Step::CaughtOutcome =>
                 unreachable!("deferred capture command"),
             Step::End(o) => {
-                if matches!(o, BattleOutcome::Ran | BattleOutcome::Fled) {
-                    let player = matches!(o, BattleOutcome::Ran) && self.single_action_owner.native_attacker() == 0;
-                    let reason = if matches!(o, BattleOutcome::Fled) { replacement::Reason::EnemyEscape } else { replacement::Reason::Escape };
-                    if self.start_single_replacement(player, 0, reason) { return; }
+                match self.apply_step_end(o) {
+                    Some(true) => continue 'step_loop,
+                    Some(false) => return,
+                    None => {}
                 }
-                // A trainer win's own lines come first (M693): splice them in
-                // front of the End step and let the executor page them; the
-                // End runs again once they are through.
-                if matches!(o, BattleOutcome::Won) && self.is_trainer && !self.victory_shown {
-                    self.victory_shown = true;
-                    // HandleEndTurn_BattleWon selects LEADER/CHAMPION only;
-                    // ELITE_FOUR uses the ordinary trainer victory theme.
-                    let class=self.trainer_id.as_deref()
-                        .and_then(|id|firered_data::TrainerDb::load().get(id).map(|t|t.class.clone()))
-                        .unwrap_or_default();
-                    let song=if matches!(class.as_str(),"TRAINER_CLASS_LEADER"|"TRAINER_CLASS_CHAMPION") {
-                        firered_data::sfx::MUS_VICTORY_GYM_LEADER
-                    } else {firered_data::sfx::MUS_VICTORY_TRAINER};
-                    self.start_victory_music(song);
-                    // `trainerslidein BS_ATTACKER` (data/battle_scripts_1.s:
-                    // 2914): the trainer's portrait slides back in while the
-                    // win's pages print.
-                    self.win_slide = Some(0);
-                    let mut steps = self.victory_steps();
-                    steps.push(self.script[self.script_pos].clone());
-                    self.script.splice(self.script_pos..=self.script_pos, steps);
-                    self.apply_step_text();
-                    return;
-                }
-                // A loss prints its own pages first (M703): the wild and
-                // trainer branches of `BattleScript_LocalBattleLost` both
-                // print before `end2` hands the field back.
-                if matches!(o, BattleOutcome::Lost | BattleOutcome::Drew) && !self.loss_shown {
-                    self.loss_shown = true;
-                    // `trainerslidein BS_ATTACKER` in `BattleScript_
-                    // RivalBattleLost` (data/battle_scripts_1.s:2959): the
-                    // winner's portrait slides back in while it talks.
-                    if self.loss_multistring != 0 {
-                        self.win_slide = Some(0);
-                    }
-                    let mut steps = self.loss_steps();
-                    steps.push(self.script[self.script_pos].clone());
-                    self.script.splice(self.script_pos..=self.script_pos, steps);
-                    self.apply_step_text();
-                    return;
-                }
-                if *o == BattleOutcome::Won && self.outcome.is_none()
-                    && self.native_sendout_flags & firered_data::battle_seen::LINK == 0
-                    && self.pokedude.is_none() && !self.old_man {
-                    use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, TRAINER_TOWER};
-                    if self.native_sendout_flags & (BATTLE_TOWER | EREADER_TRAINER | TRAINER_TOWER) == 0 {
-                        if let Some(amount) = self.battle_money.give(self.money_multiplier()) {
-                            self.script.insert(self.script_pos, Step::PrintAndWait {
-                                string_id: 123, text: format!("{} picked up\n¥{amount}!", self.player_name),
-                                suffix: vec![0xfb],
-                            });
-                            self.apply_step_text();
-                            return;
-                        }
-                    }
-                    self.pickup_after_win();
-                }
-                self.outcome = Some(match o {
-                    BattleOutcome::Caught => BattleOutcome::Caught,
-                    BattleOutcome::Won => BattleOutcome::Won,
-                    BattleOutcome::Ran => BattleOutcome::Ran,
-                    BattleOutcome::PlayerTeleported => BattleOutcome::PlayerTeleported,
-                    BattleOutcome::Fled => BattleOutcome::Fled,
-                    BattleOutcome::Lost => BattleOutcome::Lost,
-                    BattleOutcome::Drew => BattleOutcome::Drew,
-                });
-                // The battle's own last box, by outcome and type (M694):
-                //   * a **win** prints nothing here — the wild win just hands
-                //     the field back (the ROM's faint path runs the EXP script
-                //     and `end2`), and a trainer win's three pages ran above
-                //     (`victory_steps`);
-                //   * running away is `sText_GotAwaySafely` = "Got away
-                //     safely!" (src/battle_message.c:320);
-                //   * a loss's pages ran above too (M703, `loss_steps`), and
-                //     `end2` hands the field back with nothing more to say
-                //     (data/battle_scripts_1.s:2937/:2947).
-                self.message = match o {
-                    BattleOutcome::Won | BattleOutcome::Caught => Vec::new(),
-                    BattleOutcome::Ran => vec!["Got away safely!".into(), String::new()],
-                    BattleOutcome::PlayerTeleported | BattleOutcome::Fled => self.message.clone(),
-                    BattleOutcome::Lost | BattleOutcome::Drew => Vec::new(),
-                };
             }
         }
-        // A step that put a new line up hands it to the printer (M1014). The
-        // first character lands on this frame — the ROM's `AddTextPrinter`
-        // draws its first glyph on the frame the window's graphic is written
-        // (measured: the lab rival battle's "CHARMANDER used\nSCRATCH!" has
-        // its "C" on the same frame the box's graphic appears, its "H" four
-        // frames later; docs/regression-m1014 §1.2) — which is what starting
-        // `typed_frames` at one beat (`per_char`) buys the shared
-        // `glyphs_revealed` clock.
         if self.message != box_before {
             self.typing = true;
             self.typed_frames = self.per_char();
-            // The step's own beat: the ROM's printer blocks the controller
-            // until the line is up (`CompleteOnInactiveTextPrinter`) and the
-            // script's `waitmessage B_WAIT_TIME_LONG` then counts 64 frames
-            // from there (`Cmd_waitmessage`, src/battle_script_commands.c:
-            // 2041-2058) — so a step whose line types out holds for its own
-            // typing plus that count. A step with no line keeps the plain
-            // 64-frame beat.
             self.step_beat = self.typed_cost() + B_WAIT_TIME_LONG;
         } else {
             self.step_beat = B_WAIT_TIME_LONG;
         }
         if matches!(step, Step::ExplosionHpZero { .. }) { self.step_beat = 0; }
         if self.pokedude_caught_ball.is_some() && matches!(&step,Step::ShowText(text) if text.starts_with("Gotcha!")) {
-            // GOTCHAPKMNCAUGHT2 carries WAIT_SE, PLAY_BGM and PAUSE127;
-            // this tutorial script has no ordinary waitmessage64 command.
             self.step_beat=self.typed_cost()+127;
         }
+        break 'step_loop;
+        }
+    }
+
+    #[inline(never)]
+    fn apply_attack_step(&mut self, step: &Step, caller_animation: bool) {
+        let (
+            Step::Attack {
+                attacker_is_player,
+                move_name,
+                damage,
+                eff_x10,
+                missed,
+                dyn_power,
+            }
+            | Step::MultiAttack {
+                attacker_is_player,
+                move_name,
+                damage,
+                eff_x10,
+                missed,
+                dyn_power,
+                ..
+            }
+        ) = step
+        else {
+            unreachable!("attack step expected");
+        };
+        if let Some((before_hp, after_hp)) =
+            Self::multi_attack_display_endpoints(&self.script, self.script_pos)
+                .filter(|_| self.pending_single_damage.is_none())
+        {
+            for side in 0..2 {
+                let actor = side == usize::from(!*attacker_is_player);
+                let changed = before_hp[side] != after_hp[side];
+                self.hp_show[side] = Some(before_hp[side]);
+                self.strike_hp_target[side] = (!actor || changed).then_some(after_hp[side]);
+                self.hp_hold_recoil[side] = actor && changed;
+            }
+        }
+        let power = dyn_power.map(|p| p.power);
+        let skip = *missed
+            || *eff_x10 == 0
+            || !crate::move_anim::move_animation_enabled(self.anim_on, move_name);
+        let sound_effectiveness = self.next_attack_result_sound.unwrap_or(*eff_x10);
+        let animation = if skip {
+            let hit_sound = (!*missed && *eff_x10 != 0)
+                .then_some((sound_effectiveness, *attacker_is_player));
+            PendingAnim::Pause { hit_sound }
+        } else {
+            PendingAnim::Move {
+                name: move_name.clone(),
+                attacker_is_player: *attacker_is_player,
+                power,
+            }
+        };
+        let strength = dyn_power.and_then(|p| p.magnitude);
+        let name = if *attacker_is_player {
+            self.player.display_name().to_string()
+        } else {
+            format!(
+                "{}{}",
+                if self.is_trainer { "Foe " } else { "Wild " },
+                self.displayed_enemy().display_name()
+            )
+        };
+        self.last_attack_is_player = *attacker_is_player;
+        if std::mem::take(&mut self.next_attack_printed) {
+            self.typing = false;
+            self.typed_frames = self.typed_cost();
+        } else if caller_animation {
+            self.typing = false;
+        } else if matches!(step, Step::MultiAttack { first: false, .. }) {
+            self.message.clear();
+            self.typing = false;
+            self.typed_frames = 0;
+        } else if self.script_pos > 0
+            && matches!(self.script[self.script_pos - 1], Step::ExplosionHpZero { .. })
+        {
+            self.message = vec![
+                format!("{} used", name),
+                format!("{}!", self.move_label(move_name)),
+            ];
+            self.typing = false;
+            self.typed_frames = self.typed_cost();
+        } else {
+            self.message = vec![
+                format!("{} used", name),
+                format!("{}!", self.move_label(move_name)),
+            ];
+            self.typing = true;
+            self.typed_frames = self.per_char();
+        }
+        self.strike = Some(StrikeBeat::Anim);
+        let scripted = if let Some(n) = strength {
+            self.pending_magnitude = Some(PendingMagnitude {
+                line: format!("MAGNITUDE {n}!"),
+                animation,
+            });
+            self.strike = Some(StrikeBeat::PreText { frames: 0 });
+            true
+        } else if self.message_typed() {
+            self.start_strike_animation(animation)
+        } else {
+            self.pending_anim = Some(animation);
+            skip || self.studio_animations.contains_key(move_name)
+                || firered_data::move_anims::MoveAnimsDb::shared()
+                    .script_for(self.move_animation_source(move_name))
+                    .is_some()
+        };
+        self.strike_show_side = Some(*attacker_is_player);
+        if !*missed && *eff_x10 != 0 {
+            if let Some(prev) = self.pending_hit.take() {
+                self.hit_anim = Some(prev);
+            }
+            if scripted {
+                self.pending_hit = Some((10, *attacker_is_player));
+            } else {
+                self.hit_anim = Some((10, *attacker_is_player));
+                self.dash_anim = Some((12, *attacker_is_player));
+            }
+            self.last_eff = *eff_x10;
+            if !skip {
+                self.queue_effectiveness_sound(sound_effectiveness, *attacker_is_player);
+            }
+        } else {
+            self.hit_anim = None;
+            self.pending_hit = None;
+            if !scripted {
+                self.dash_anim = None;
+            }
+        }
+        let _ = damage;
+        let planned_result = self.next_attack_result_sound.take().is_some();
+        self.strike_result = if planned_result {
+            None
+        } else if *missed {
+            Some(vec![format!("{}'s", name), "attack missed!".into()])
+        } else if *eff_x10 == 0 {
+            let defender = if *attacker_is_player {
+                format!(
+                    "{}{}",
+                    if self.is_trainer { "Foe " } else { "Wild " },
+                    self.displayed_enemy().display_name()
+                )
+            } else {
+                self.player.display_name().to_string()
+            };
+            Some(vec!["It doesn't affect".into(), format!("{}…", defender)])
+        } else if matches!(step, Step::MultiAttack { .. }) {
+            None
+        } else {
+            match *eff_x10 {
+                n if n > 0 && n < 10 => Some(vec!["It's not very effective…".into()]),
+                n if n > 10 => Some(vec!["It's super effective!".into()]),
+                _ => None,
+            }
+        };
+        if self.pending_single_damage.is_some() {
+            self.strike_result = None;
+        }
+    }
+
+    #[inline(never)]
+    fn apply_endturn_heal_step(&mut self, player: bool, start: u16, target: u16, kind: u8) {
+        let mut p = SingleEndTurnHeal {
+            player,
+            start,
+            target,
+            kind,
+            phase: 1,
+            wait: 0,
+        };
+        let label = match kind {
+            0 => Some("General_IngrainHeal"),
+            2 => Some("General_HeldItemEffect"),
+            3 if start != target => Some("General_WishHeal"),
+            _ => None,
+        };
+        if let Some(label) = label {
+            let sub = if player {
+                self.player_sub > 0
+            } else {
+                self.enemy_sub > 0
+            };
+            if !crate::move_anim::general_animation_skipped_behind_substitute(label, sub) {
+                if label == "General_HeldItemEffect"
+                    && self.queue_native_general_animation(
+                        crate::battle_sendout::GeneralAnimation::HeldItemEffect,
+                        player,
+                        sub,
+                    )
+                {
+                    p.phase = 0;
+                } else {
+                    let mut anim = crate::move_anim::MoveAnim::from_label(
+                        firered_data::move_anims::MoveAnimsDb::shared(),
+                        label,
+                        player,
+                        player,
+                        0,
+                    )
+                    .expect("original heal animation");
+                    anim.species = [self.player.species.clone(), self.enemy.species.clone()];
+                    anim.bind_substitute_pictures([
+                        self.shown_substitute(true),
+                        self.shown_substitute(false),
+                        false,
+                        false,
+                    ]);
+                    self.move_anim = Some(Box::new(anim));
+                    p.phase = 0;
+                }
+            }
+        } else {
+            self.message = self.endturn_heal_caption(player, kind);
+            p.phase = 2;
+        }
+        self.single_endturn_heal = Some(p);
+    }
+
+    #[inline(never)]
+    fn apply_wrap_residual_step(
+        &mut self,
+        player: bool,
+        start: u16,
+        damage: u16,
+        move_name: &str,
+        freed: bool,
+    ) {
+        let caption = self.wrap_caption(player, move_name, freed);
+        let mut p = SingleResidual {
+            player,
+            start,
+            damage,
+            status: if player {
+                self.player_status
+            } else {
+                self.enemy_status
+            },
+            kind: if freed { 4 } else { 3 },
+            phase: if freed { 0 } else { 8 },
+            wait: 0,
+        };
+        if freed {
+            self.message = caption;
+        } else {
+            self.wrap_residual_caption = Some(caption);
+            let sub = if player {
+                self.player_sub > 0
+            } else {
+                self.enemy_sub > 0
+            };
+            if !crate::move_anim::general_animation_skipped_behind_substitute(
+                "General_TurnTrap",
+                sub,
+            ) {
+                let mut anim = crate::move_anim::MoveAnim::from_label(
+                    firered_data::move_anims::MoveAnimsDb::shared(),
+                    "General_TurnTrap",
+                    player,
+                    player,
+                    0,
+                )
+                .expect("original turn-trap animation");
+                let d = Pokedex::load();
+                let id = d
+                    .all_moves()
+                    .position(|m| m.name == move_name)
+                    .unwrap_or(35) as u16;
+                anim.bind_battle_animation_arg(id);
+                anim.species = [self.player.species.clone(), self.enemy.species.clone()];
+                anim.bind_substitute_pictures([
+                    self.shown_substitute(true),
+                    self.shown_substitute(false),
+                    false,
+                    false,
+                ]);
+                self.move_anim = Some(Box::new(anim));
+                p.phase = 7;
+            }
+        }
+        self.single_residual = Some(p);
+    }
+
+    #[inline(never)]
+    fn apply_step_end(&mut self, o: &BattleOutcome) -> Option<bool> {
+        if matches!(o, BattleOutcome::Ran | BattleOutcome::Fled) {
+            let player = matches!(o, BattleOutcome::Ran)
+                && self.single_action_owner.native_attacker() == 0;
+            let reason = if matches!(o, BattleOutcome::Fled) {
+                replacement::Reason::EnemyEscape
+            } else {
+                replacement::Reason::Escape
+            };
+            if self.start_single_replacement(player, 0, reason) {
+                return Some(false);
+            }
+        }
+        if matches!(o, BattleOutcome::Won) && self.is_trainer && !self.victory_shown {
+            self.victory_shown = true;
+            let class = self
+                .trainer_id
+                .as_deref()
+                .and_then(|id| firered_data::TrainerDb::load().get(id).map(|t| t.class.clone()))
+                .unwrap_or_default();
+            let song = if matches!(
+                class.as_str(),
+                "TRAINER_CLASS_LEADER" | "TRAINER_CLASS_CHAMPION"
+            ) {
+                firered_data::sfx::MUS_VICTORY_GYM_LEADER
+            } else {
+                firered_data::sfx::MUS_VICTORY_TRAINER
+            };
+            self.start_victory_music(song);
+            self.win_slide = Some(0);
+            let mut steps = self.victory_steps();
+            steps.push(self.script[self.script_pos].clone());
+            self.script.splice(self.script_pos..=self.script_pos, steps);
+            return Some(true);
+        }
+        if matches!(o, BattleOutcome::Lost | BattleOutcome::Drew) && !self.loss_shown {
+            self.loss_shown = true;
+            if self.loss_multistring != 0 {
+                self.win_slide = Some(0);
+            }
+            let mut steps = self.loss_steps();
+            steps.push(self.script[self.script_pos].clone());
+            self.script.splice(self.script_pos..=self.script_pos, steps);
+            return Some(true);
+        }
+        if *o == BattleOutcome::Won
+            && self.outcome.is_none()
+            && self.native_sendout_flags & firered_data::battle_seen::LINK == 0
+            && self.pokedude.is_none()
+            && !self.old_man
+        {
+            use firered_data::battle_seen::{BATTLE_TOWER, EREADER_TRAINER, TRAINER_TOWER};
+            if self.native_sendout_flags & (BATTLE_TOWER | EREADER_TRAINER | TRAINER_TOWER) == 0 {
+                if let Some(amount) = self.battle_money.give(self.money_multiplier()) {
+                    self.script.insert(
+                        self.script_pos,
+                        Step::PrintAndWait {
+                            string_id: 123,
+                            text: format!("{} picked up\n¥{amount}!", self.player_name),
+                            suffix: vec![0xfb],
+                        },
+                    );
+                    return Some(true);
+                }
+            }
+            self.pickup_after_win();
+        }
+        self.outcome = Some(match o {
+            BattleOutcome::Caught => BattleOutcome::Caught,
+            BattleOutcome::Won => BattleOutcome::Won,
+            BattleOutcome::Ran => BattleOutcome::Ran,
+            BattleOutcome::PlayerTeleported => BattleOutcome::PlayerTeleported,
+            BattleOutcome::Fled => BattleOutcome::Fled,
+            BattleOutcome::Lost => BattleOutcome::Lost,
+            BattleOutcome::Drew => BattleOutcome::Drew,
+        });
+        self.message = match o {
+            BattleOutcome::Won | BattleOutcome::Caught => Vec::new(),
+            BattleOutcome::Ran => vec!["Got away safely!".into(), String::new()],
+            BattleOutcome::PlayerTeleported | BattleOutcome::Fled => self.message.clone(),
+            BattleOutcome::Lost | BattleOutcome::Drew => Vec::new(),
+        };
+        None
     }
 }

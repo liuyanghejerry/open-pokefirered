@@ -14,9 +14,9 @@ impl FireRedGame {
     }
 
     fn save_slot_requires_overwrite(&self) -> bool {
-        match self.save_slot.read() {
+        match self.save_slot.read_state() {
             None => false,
-            Some(Ok(raw)) => SaveState::from_json(&raw).is_ok(),
+            Some(Ok(_)) => true,
             // Unreadable storage is not proof of an empty/invalid slot.
             Some(Err(_)) => true,
         }
@@ -129,8 +129,27 @@ impl FireRedGame {
             SaveStage::Saving => {
                 self.save_player_party_to_bank();
                 self.game_stats.increment("GAME_STAT_SAVED_GAME");
-                let payload = self.to_save().to_json();
-                let failed = self.save_slot.write_regular(&payload, self.different_save_file).is_err();
+                #[cfg(target_os = "none")]
+                let suspended_map_view = {
+                    let pos = self.saved_player_position();
+                    let view = self.snapshot_map_view_at(pos);
+                    self.registry.prune_except(&[]);
+                    self.dialogue = None;
+                    self.native_free_field_message_windows();
+                    if self.map.can_suspend_during_battle() {
+                        self.map.release_heap_buffers();
+                    }
+                    view
+                };
+                let mut state = self.to_save();
+                #[cfg(target_os = "none")]
+                {
+                    state.map_view = Some(suspended_map_view);
+                }
+                let failed = self.save_slot.write_regular_state(&state, self.different_save_file).is_err();
+                drop(state);
+                #[cfg(target_os = "none")]
+                self.restore_suspended_battle_map();
                 self.different_save_file = false;
                 let d = self.save_dialog.as_mut().unwrap();
                 d.failed = failed;

@@ -259,13 +259,13 @@ impl Battle {
         let mut controller=self.single_move_controller.take().unwrap();
         match controller.phase {
             0=>{
-                let mut main=*controller.main.take().unwrap();
+                let mut main=controller.main.take().unwrap();
                 main.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
                 self.move_anim=Some(main);controller.phase=1;
             }
             1=>{
                 if controller.remaining<2 {
-                    self.move_anim=Some(self.substitute_swap_animation(controller.player,false));
+                    self.move_anim=Some(Box::new(self.substitute_swap_animation(controller.player,false)));
                     self.substitute_move_body[usize::from(!controller.player)]=false;controller.phase=2;
                 } else {self.move_anim=None;controller.phase=3;}
             }

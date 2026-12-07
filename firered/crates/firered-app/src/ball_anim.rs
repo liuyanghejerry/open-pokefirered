@@ -306,26 +306,33 @@ pub fn frame_at(choreo: &[BallPhase], t: u32) -> BallFrame {
 }
 
 fn frame_in_phase(phase: &BallPhase, local: u32) -> BallFrame {
+    let denom = phase.frames.saturating_sub(1).max(1);
     let k = if phase.frames > 1 {
-        local as f32 / (phase.frames - 1) as f32
+        local as f32 / denom as f32
     } else {
         1.0
+    };
+    let half_turn_idx = if phase.frames > 1 {
+        ((local * 128) / denom).min(128) as u8
+    } else {
+        128
     };
     match phase.kind {
         PhaseKind::Arc => {
             // Linear x lerp with a 40px sine arc (sTransl_ArcAmpl -40).
-            let x = THROW_X + ((TARGET_X - THROW_X) as f32 * k) as i32;
-            let arc = (-40.0 * (std::f32::consts::PI * k).sin()) as i32;
-            let y = THROW_Y + ((TARGET_Y - THROW_Y) as f32 * k) as i32 + arc;
+            let x = THROW_X + ((TARGET_X - THROW_X) * local as i32) / denom as i32;
+            let arc = -firered_data::trig::sin_scaled(half_turn_idx, 40);
+            let y = THROW_Y + ((TARGET_Y - THROW_Y) * local as i32) / denom as i32 + arc;
             BallFrame { ball: Some((x, y)), open: false, mon_scale: 1.0 }
         }
         PhaseKind::GhostDodge => {
             // Adapt the ROM's 34-frame second arc to the port's anchor;
             // GhostBallDodge2 terminates at y >= 65 (frame 4 here).
-            let k = local as f32 / 33.0;
-            let y = TARGET_Y + ((144 - TARGET_Y) as f32 * k
-                + 32.0 * (std::f32::consts::PI * k).sin()) as i32;
-            BallFrame { ball: (y < 65).then_some((TARGET_X - (8.0 * k) as i32, y)),
+            let dodge_idx = ((local * 128) / 33).min(128) as u8;
+            let y = TARGET_Y
+                + ((144 - TARGET_Y) * local as i32) / 33
+                + firered_data::trig::sin_scaled(dodge_idx, 32);
+            BallFrame { ball: (y < 65).then_some((TARGET_X - (8 * local as i32) / 33, y)),
                 open: false, mon_scale: 1.0 }
         }
         PhaseKind::Open => BallFrame {
@@ -341,21 +348,21 @@ fn frame_in_phase(phase: &BallPhase, local: u32) -> BallFrame {
         PhaseKind::Fall => {
             // Drop from the open point to the ground, one soft bounce in
             // the Cos curve (InitialFall data[4] = 40).
-            let drop = 40.0 * (1.0 - k);
+            let drop = 36 * denom.saturating_sub(local) as i32 / denom as i32;
             BallFrame {
-                ball: Some((TARGET_X, GROUND_Y - (drop * 0.9) as i32)),
+                ball: Some((TARGET_X, GROUND_Y - drop)),
                 open: false,
                 mon_scale: 0.0,
             }
         }
         PhaseKind::Bounces => {
             // 4 bounces; the nth bounce peaks at (40 - 10n)px.
-            let per = phase.frames / 4;
+            let per = (phase.frames / 4).max(1);
             let n = local / per;
-            let bk = (local % per) as f32 / per as f32;
-            let height = (40.0 - 10.0 * n as f32) * (std::f32::consts::PI * bk).sin();
+            let b_idx = (((local % per) * 128) / per).min(128) as u8;
+            let height = firered_data::trig::sin_scaled(b_idx, (40 - 10 * n as i32).max(0));
             BallFrame {
-                ball: Some((TARGET_X, GROUND_Y - height as i32)),
+                ball: Some((TARGET_X, GROUND_Y - height)),
                 open: false,
                 mon_scale: 0.0,
             }
@@ -368,8 +375,7 @@ fn frame_in_phase(phase: &BallPhase, local: u32) -> BallFrame {
         PhaseKind::Shake => {
             // The DoShake 4-phase wobble: lean right ~15px, back, left
             // ~25px, settle (approximated with one sine sweep).
-            let wobble = (std::f32::consts::PI * k).sin();
-            let x = TARGET_X + (15.0 * wobble) as i32;
+            let x = TARGET_X + firered_data::trig::sin_scaled(half_turn_idx, 15);
             BallFrame { ball: Some((x, GROUND_Y)), open: false, mon_scale: 0.0 }
         }
         PhaseKind::RestCaught => BallFrame {

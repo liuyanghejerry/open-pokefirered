@@ -2,6 +2,195 @@
 use super::*;
 
 impl IntroScene {
+    pub(in crate::game) fn static_mode3_frame_key(&self) -> Option<u64> {
+        // 1. Controls Guide settled pages (7/8 of parked frames identical):
+        if self.page < GUIDE_PAGES
+            && self.guide_flip.is_none()
+            && self.guide_exit.is_none()
+            && self.guide_entry == 0
+            && self.guide_entry_shown == 0
+            && self.guide_entry_prev == 0
+            && self.name_entry.is_none()
+            && self.naming_transition.is_none()
+        {
+            let y2 = text_cursor_y2(self.cursor_frames.saturating_sub(TEXT_CURSOR_PORT_LEAD)) as u8;
+            return Some(0xA100_0000_0000_0000 | ((self.page as u64) << 8) | u64::from(y2));
+        }
+
+        // 2. PikaExit 80-frame black hold & 80-frame Oak portrait welcome hold:
+        if let Some(exit) = &self.exit {
+            if exit.cleared && !exit.loaded {
+                return Some(0xA200_0000_0000_0001);
+            }
+            if exit.loaded && exit.out.is_none() && exit.fade_in.is_none() {
+                return Some(0xA200_0000_0000_0002);
+            }
+            return None;
+        }
+
+        // 3. Settled Oak Speech pages & menus (no active fade/slide/Nidoran animation):
+        if self.page >= Self::oak_speech_start()
+            && self.name_entry.is_none()
+            && self.naming_transition.is_none()
+            && self.finale.is_none()
+            && self.gender_transition.is_none()
+            && self.player_intro_transition.is_none()
+            && self.player_rival_transition.is_none()
+            && self.rival_player_transition.is_none()
+            && self
+                .nidoran
+                .as_ref()
+                .is_none_or(|n| {
+                    n.frame > Nidoran::MON_FADE_START + 16
+                        && n.recall
+                            .as_ref()
+                            .is_none_or(|r| r.sprite_timer == 0 && r.frame >= 48)
+                })
+        {
+            let arrow_y2 = text_cursor_y2(self.arrow_frames) as u8;
+            let flags = u64::from(self.oak_box)
+                | (u64::from(self.gender_menu_open) << 1)
+                | (u64::from(self.player_female) << 2)
+                | (u64::from(self.name_confirm_open) << 3)
+                | ((self.name_confirm_cursor as u64 & 1) << 4)
+                | (u64::from(self.nidoran.is_some()) << 5)
+                | (u64::from(self.rival_repeat_question) << 6)
+                | (u64::from(self.turn_pending) << 7);
+            let rival_sel = self.rival_choices.map_or(0xFFu64, |c| c as u64 & 0x7F);
+            return Some(
+                0xA300_0000_0000_0000
+                    | (((self.page as u64) & 0x1F) << 48)
+                    | (((self.sub as u64) & 0x0F) << 44)
+                    | (((self.revealed.min(0xFFF) as u64) & 0xFFF) << 32)
+                    | (flags << 24)
+                    | ((rival_sel & 0xFF) << 16)
+                    | (u64::from(self.rival_shift) << 8)
+                    | u64::from(arrow_y2),
+            );
+        }
+
+        None
+    }
+
+    pub(in crate::game) fn mode3_underlay_key(&self) -> Option<u64> {
+        if self.oak_box
+            && self.exit.is_none()
+            && self.page >= Self::oak_speech_start()
+            && self.name_entry.is_none()
+            && self.naming_transition.is_none()
+            && self.finale.is_none()
+            && self.gender_transition.is_none()
+            && self.player_intro_transition.is_none()
+            && self.player_rival_transition.is_none()
+            && self.rival_player_transition.is_none()
+            && self.pika_fade == 0
+            && self.guide_entry_shown == 0
+            && self
+                .nidoran
+                .as_ref()
+                .is_none_or(|n| {
+                    n.frame > Nidoran::MON_FADE_START + 16
+                        && n.recall
+                            .as_ref()
+                            .is_none_or(|r| r.sprite_timer == 0 && r.frame >= 48)
+                })
+        {
+            let flags = u64::from(self.gender_menu_open)
+                | (u64::from(self.player_female) << 1)
+                | (u64::from(self.name_confirm_open) << 2)
+                | (u64::from(self.rival_choices.is_some()) << 3)
+                | (u64::from(self.nidoran.is_some()) << 4);
+            return Some(
+                0xA900_0000_0000_0000
+                    | (((self.page as u64) & 0x1F) << 24)
+                    | (u64::from(self.rival_shift) << 16)
+                    | flags,
+            );
+        }
+        None
+    }
+
+    pub(in crate::game) fn try_draw_mode3_incremental(
+        &self,
+        fb: &mut FrameBuffer,
+        player_name: &str,
+        rival_name: &str,
+        prev_underlay_key: Option<u64>,
+    ) -> Option<u64> {
+        let ukey = self.mode3_underlay_key()?;
+        if prev_underlay_key != Some(ukey) {
+            return None;
+        }
+        let texts = Self::page_texts();
+        let text = self.current_text(&texts, player_name, rival_name)?;
+        let d = Dialogue::new(&text);
+        let pages = &d.pages;
+        let mut shown = self.sub.min(pages.len() - 1);
+        let mut rem = self.revealed;
+        if pages.get(shown).map(|p| p.char_len()).unwrap_or(0) == 0 && shown > 0 {
+            shown -= 1;
+            rem = pages[shown].char_len();
+        }
+        let last = &pages[shown];
+        let last_rem = rem.min(Self::sub_len(last));
+        let arrow = Some(text.as_str())
+            .filter(|t| {
+                let sub_len = pages.get(self.sub).map(|p| p.char_len()).unwrap_or(0);
+                Self::intro_parked(t, self.revealed, self.sub, sub_len)
+            })
+            .and_then(|_| self.arrow_frames.checked_sub(self.arrow_delay));
+        let (win_x, win_y) = (16i32, 120i32);
+        let fb_w = fb.width as usize;
+        for y in 0..32usize {
+            let row = (win_y as usize + y) * fb_w + win_x as usize;
+            fb.data[row * 4..(row + 208) * 4].fill(255);
+        }
+        if self.gender_page() && self.gender_menu_open {
+            self.draw_gender_window(fb);
+        }
+        let n = texts.len();
+        if (self.page == n || self.page == n + 2) && self.name_confirm_open {
+            self.draw_name_menu(fb, &["YES", "NO"], self.name_confirm_cursor, 48, 32, 2);
+        } else if let Some(row) = self.rival_choices {
+            self.draw_name_menu(
+                fb,
+                &["NEW NAME", "GREEN", "GARY", "KAZ", "TORU"],
+                row,
+                96,
+                80,
+                1,
+            );
+        }
+        let lines = &last.lines;
+        let ink = text_window_ink();
+        let shadow = text_window_shadow();
+        let start = lines.len().saturating_sub(2);
+        let mut remaining = last_rem;
+        let mut pen = (win_x, win_y + 1);
+        for (i, line) in lines.iter().enumerate().skip(start) {
+            let take = remaining.min(line.chars().count());
+            let shown_str: String = line.chars().take(take).collect();
+            let y = win_y + 1 + (i - start) as i32 * FIELD_LINE_PX;
+            crate::battle::draw_text_shadow_ls(fb, win_x, y, &shown_str, ink, shadow, 0);
+            if take > 0 {
+                let mut pen_x = win_x;
+                for ch in shown_str.chars() {
+                    if let Some(code) = LatinFont::code_char(ch) {
+                        pen_x += LatinFont::width(code) as i32;
+                    } else {
+                        pen_x += 8;
+                    }
+                }
+                pen = (pen_x, y);
+            }
+            remaining -= take;
+        }
+        if let Some(frames) = arrow {
+            draw_down_arrow(fb, pen.0, pen.1, frames);
+        }
+        Some(ukey)
+    }
+
     /// BG2 and semitransparent platform OBJ each blend against their raw
     /// second target; keep overlapping shoes out of a double blend.
     pub(in crate::game) fn draw_intro_alpha(&self, fb: &mut FrameBuffer, pic: &[u8], alpha: u32, platform_visible: bool) {
@@ -109,12 +298,10 @@ impl IntroScene {
             entry.draw(fb);
             return;
         }
-        // Scene background: the original shows bg art per stage; a flat
-        // near-black stage with the standard dialogue box reads closest.
-        for py in 0..SCREEN_H as u32 {
-            for px in 0..SCREEN_W as u32 {
-                fb.set_pixel(px, py, Rgba::rgb(0x18, 0x20, 0x28));
-            }
+        // Scene background: only fill when not immediately overwritten by a full-screen
+        // Controls Guide, Pikachu Intro, or Oak Speech backdrop (`blit_intro_screen`).
+        if self.page >= GUIDE_PAGES && self.page + 3 < Self::oak_speech_start() {
+            fb.clear(Rgba::rgb(0x18, 0x20, 0x28));
         }
         let texts = Self::page_texts();
         let Some(text) = self.current_text(&texts, player_name, rival_name) else { return };
@@ -167,25 +354,21 @@ impl IntroScene {
         // (`((c * (16 - coeff)) >> 4)`, src/palette.c).
         if self.pika_fade > 0 {
             let keep = (16 - self.pika_fade) as u32;
-            for px in fb.data.chunks_exact_mut(4) {
-                for c in 0..3 {
-                    let v5 = (px[c] as u32) >> 3;
-                    let n5 = (v5 * keep) >> 4;
-                    px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
-                }
-            }
+            let lut: [u8; 32] = std::array::from_fn(|v5| {
+                let n5 = ((v5 as u32) * keep) >> 4;
+                ((n5 << 3) | (n5 >> 2)) as u8
+            });
+            crate::game::apply_rgb5_lut_to_fb(fb, &lut, 0xFF00_0000);
         }
         // 入场淡入：`BlendPalette(slot, RGB_BLACK, coeff)` —— 5bit 域里往黑里
         // 混 `coeff` 个十六分之一。`guide_entry_shown` = 16 时整屏黑。
         if self.guide_entry_shown > 0 {
             let coeff = self.guide_entry_shown as i32;
-            for px in fb.data.chunks_exact_mut(4) {
-                for c in 0..3 {
-                    let v5 = ((px[c] as u32) >> 3) as u16;
-                    let n5 = blend_entry(v5, 0, coeff);
-                    px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
-                }
-            }
+            let lut: [u8; 32] = std::array::from_fn(|v5| {
+                let n5 = blend_entry(v5 as u16, 0, coeff) as u32;
+                ((n5 << 3) | (n5 >> 2)) as u8
+            });
+            crate::game::apply_rgb5_lut_to_fb(fb, &lut, 0xFF00_0000);
         }
         // 那颗文字光标精灵最后画：它的调色板是 OBJ 那一半，两层 fade 都比背景慢
         // 一帧（`pika_fade_prev` / `guide_entry_prev`），所以它不在上面两遍里。
@@ -770,12 +953,29 @@ impl IntroScene {
         // `BATTLER_AFFINE_EMERGE` 按中心缩放（与对战送出那一套**同一个**渲染，
         // `crate::battle::blit_affine_mon`）。
         if let Some((x, y, x2, y2, scale)) = n.mon() {
-            if let Some(art) = firered_data::icons::IconDb::shared().front("NIDORAN_F") {
-                let target = if pink {
-                    Nidoran::BALL_OPEN_PINK
-                } else {
-                    crate::fade::FadeColor::White.target5()
-                };
+            let target = if pink {
+                Nidoran::BALL_OPEN_PINK
+            } else {
+                crate::fade::FadeColor::White.target5()
+            };
+            let packed_nidoran = if cfg!(target_os = "none") {
+                firered_data::icons::IconDb::shared().front_packed("NIDORAN_F", 0)
+            } else {
+                None
+            };
+            if let Some(packed) = packed_nidoran {
+                crate::battle::blit_affine_mon_src(
+                    fb,
+                    x + x2,
+                    y + y2,
+                    scale,
+                    None,
+                    crate::battle::MonArt::Packed(packed),
+                    |r, g, b| {
+                        crate::fade::blend_rgb_target(Rgba::new(r, g, b, 255), target, mon_coeff)
+                    },
+                );
+            } else if let Some(art) = firered_data::icons::IconDb::shared().front("NIDORAN_F") {
                 crate::battle::blit_affine_mon(
                     fb,
                     x + x2,

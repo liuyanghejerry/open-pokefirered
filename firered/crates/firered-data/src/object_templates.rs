@@ -133,37 +133,38 @@ impl ObjectTemplates {
     }
 }
 
-/// Original header bytes include script pointers and clone union fields.
-#[derive(serde::Deserialize)]
-struct Header {
-    objects: Vec<[u8; TEMPLATE_SIZE]>,
-    scripts: Option<Vec<u32>>,
+include!(concat!(env!("OUT_DIR"), "/static_object_templates.rs"));
+
+#[inline]
+fn header_for(map: &str) -> Option<&'static StaticObjHeader> {
+    STATIC_OBJ_HEADERS
+        .binary_search_by_key(&map, |&(k, _)| k)
+        .ok()
+        .map(|i| &STATIC_OBJ_HEADERS[i].1)
 }
-fn headers() -> &'static std::collections::BTreeMap<String, Header> {
-    static HEADERS: std::sync::OnceLock<std::collections::BTreeMap<String, Header>> = std::sync::OnceLock::new();
-    HEADERS.get_or_init(|| serde_json::from_str(include_str!("../../../assets/object_template_headers.json"))
-        .expect("verified native object headers"))
-}
+
 pub fn movement_type_number(name: &str) -> Option<u8> {
-    static TYPES: std::sync::OnceLock<std::collections::BTreeMap<String, u8>> = std::sync::OnceLock::new();
-    TYPES.get_or_init(|| serde_json::from_str(include_str!("../../../assets/object_movement_types.json"))
-        .expect("native movement IDs")).get(name).copied()
+    STATIC_MOVEMENT_TYPES
+        .binary_search_by_key(&name, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_MOVEMENT_TYPES[i].1)
         .or_else(|| name.strip_prefix("0x").and_then(|n| u8::from_str_radix(n, 16).ok()))
         .or_else(|| name.parse().ok())
 }
 pub fn movement_type_name(value: u8) -> Option<&'static str> {
-    static TYPES: std::sync::OnceLock<std::collections::BTreeMap<String, u8>> = std::sync::OnceLock::new();
-    TYPES.get_or_init(|| serde_json::from_str(include_str!("../../../assets/object_movement_types.json"))
-        .expect("native movement IDs")).iter().find(|(_, id)| **id == value).map(|(name, _)| name.as_str())
+    STATIC_MOVEMENT_BY_ID
+        .binary_search_by_key(&value, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_MOVEMENT_BY_ID[i].1)
 }
 /// Native fresh-object initialization increments each zero movement range
 /// for the designated ranged movement types. Saved templates remain unchanged.
 pub fn live_movement_ranges(movement_type: u8, x: u8, y: u8) -> (u8, u8) {
-    static RANGED: std::sync::OnceLock<Vec<bool>> = std::sync::OnceLock::new();
-    let ranged = RANGED.get_or_init(|| serde_json::from_str(include_str!(
-        "../../../assets/object_ranged_movement.json")).expect("native ranged movement table"));
-    if ranged.get(usize::from(movement_type)) == Some(&true) { (x.max(1), y.max(1)) }
-    else { (x, y) }
+    if STATIC_RANGED_MOVEMENT.get(usize::from(movement_type)) == Some(&true) {
+        (x.max(1), y.max(1))
+    } else {
+        (x, y)
+    }
 }
 /// Live InitObjectEventStateFromTemplate resolves clones again from the
 /// target's original header, rather than using the saved clone union as normal.
@@ -188,7 +189,7 @@ impl ObjectTemplates {
         };
         if is_clone {
             let local_id = saved.bytes()[8].checked_sub(1)?;
-            template = Template::from_bytes(*headers().get(identity)?.objects.get(usize::from(local_id))?);
+            template = Template::from_bytes(*header_for(identity)?.objects.get(usize::from(local_id))?);
             let (x, y) = saved.position();
             template.set_position(x, y);
         }
@@ -199,7 +200,7 @@ impl ObjectTemplates {
     /// LoadObjEventTemplatesFromHeader copies only objectEventCount records;
     /// it does not clear trailing slots left by the previous map.
     pub fn load_header(&mut self, map: &str) -> bool {
-        let Some(header) = headers().get(map) else { return false; };
+        let Some(header) = header_for(map) else { return false; };
         for (slot, bytes) in header.objects.iter().enumerate() {
             let mut template = Template::from_bytes(*bytes);
             if template.kind() == 255 {
@@ -207,7 +208,7 @@ impl ObjectTemplates {
                 let num = u16::from_le_bytes([bytes[12], bytes[13]]);
                 let target_map = crate::rom_maps::ROM_MAPS.iter()
                     .find(|(_, _, id)| *id == (group << 8 | num)).expect("clone map").0;
-                let target = headers().get(target_map).expect("clone header").objects[usize::from(bytes[8]) - 1];
+                let target = header_for(target_map).expect("clone header").objects[usize::from(bytes[8]) - 1];
                 let mut resolved = target;
                 resolved[0] = bytes[0];
                 resolved[2] = 255;
@@ -223,8 +224,8 @@ impl ObjectTemplates {
     /// Continue refreshes 64 script words, including words past the header's
     /// objectEventCount. Empty/null header sources have no ROM words to read.
     pub fn refresh_header_scripts(&mut self, map: &str) {
-        if let Some(scripts) = headers().get(map).and_then(|h| h.scripts.as_ref()) {
-            self.refresh_scripts(scripts.as_slice().try_into().expect("64 native script words"));
+        if let Some(scripts) = header_for(map).and_then(|h| h.scripts) {
+            self.refresh_scripts(scripts);
         }
     }
     /// SetNPCInitialCoordsAtScene reads normal union bytes even for a clone.
@@ -366,7 +367,7 @@ mod tests {
         assert!(block.load_header("PalletTown"));
         assert_eq!(&block.slots()[3..], &previous.slots()[3..]);
         block.refresh_header_scripts("PalletTown");
-        assert_eq!(block.slots()[63].script(), headers()["PalletTown"].scripts.as_ref().unwrap()[63]);
+        assert_eq!(block.slots()[63].script(), header_for("PalletTown").unwrap().scripts.unwrap()[63]);
         let saved = serde_json::to_string(&block).unwrap();
         assert_eq!(serde_json::from_str::<ObjectTemplates>(&saved).unwrap(), block);
         assert!(serde_json::from_str::<ObjectTemplates>("[0]").is_err());
@@ -391,7 +392,7 @@ mod tests {
         let mut clone_count = 0;
         for (name, _, _) in crate::rom_maps::ROM_MAPS {
             bank.load_header(name);
-            for (i, t) in headers()[*name].objects.iter().enumerate() {
+            for (i, t) in header_for(name).unwrap().objects.iter().enumerate() {
                 if t[2] == 255 {
                     let resolved = bank.for_spawn(name, i).unwrap();
                     assert!(resolved.is_clone);

@@ -34,7 +34,7 @@ impl Battle {
     pub(in super::super) fn commit_single_form_graphics(&mut self) {
         if self
             .move_anim
-            .as_ref()
+            .as_deref()
             .is_some_and(MoveAnim::castform_graphics_applied)
         {
             if let Some(change) = self.weather_forms.active.as_ref().and_then(|e| e.change) {
@@ -68,7 +68,7 @@ impl Battle {
             false,
         ]);
         anim.bind_battle_animation_arg(argument);
-        self.move_anim = Some(anim);
+        self.move_anim = Some(Box::new(anim));
     }
 
     /// A single script owner holds the return until its controller, printer

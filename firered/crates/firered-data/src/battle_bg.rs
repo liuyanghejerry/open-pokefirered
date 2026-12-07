@@ -38,6 +38,15 @@ pub enum BattleTerrain {
 }
 
 impl BattleTerrain {
+    /// Zero-heap ROM-backed `PackedRgba` descriptor (`(name, width, height, packed)`).
+    pub fn packed_image(self) -> Option<(&'static str, usize, usize, crate::PackedRgba)> {
+        let name = self.asset_name();
+        crate::packed_rgba::BATTLE_TERRAIN_PACKED
+            .iter()
+            .copied()
+            .find(|&(n, ..)| n == name)
+    }
+
     pub const ALL: [BattleTerrain; 20] = [
         BattleTerrain::Grass,
         BattleTerrain::LongGrass,
@@ -111,18 +120,44 @@ pub fn battle_terrain_image(name: &str) -> Option<&'static BattleTerrainImage> {
     if let Some(custom) = crate::studio_battle_art::image(name) {
         return Some(custom);
     }
-    static SLOTS: [std::sync::OnceLock<BattleTerrainImage>; 32] =
-        [const { std::sync::OnceLock::new() }; 32];
     let idx = crate::packed_rgba::BATTLE_TERRAIN_PACKED
         .iter()
         .position(|(n, ..)| *n == name)?;
     let (n, width, height, ref packed) = crate::packed_rgba::BATTLE_TERRAIN_PACKED[idx];
-    Some(SLOTS[idx].get_or_init(|| BattleTerrainImage {
-        name: n,
-        width,
-        height,
-        pixels: packed.as_static_slice(),
-    }))
+    #[cfg(target_os = "none")]
+    {
+        // Never pin a `RING`-evictable slice inside `OnceLock` on GBA!
+        struct SyncTerrain(core::cell::UnsafeCell<BattleTerrainImage>);
+        unsafe impl Sync for SyncTerrain {}
+        static SLOT: SyncTerrain = SyncTerrain(core::cell::UnsafeCell::new(BattleTerrainImage {
+            name: "",
+            width: 0,
+            height: 0,
+            pixels: &[],
+        }));
+        let pixels = packed.as_static_slice();
+        unsafe {
+            let p = &mut *SLOT.0.get();
+            *p = BattleTerrainImage {
+                name: n,
+                width,
+                height,
+                pixels,
+            };
+            Some(p)
+        }
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static SLOTS: [std::sync::OnceLock<BattleTerrainImage>; 32] =
+            [const { std::sync::OnceLock::new() }; 32];
+        Some(SLOTS[idx].get_or_init(|| BattleTerrainImage {
+            name: n,
+            width,
+            height,
+            pixels: packed.as_static_slice(),
+        }))
+    }
 }
 
 /// The battle screen's width: the view inside a terrain asset.
@@ -182,26 +217,69 @@ impl BattleTerrainImage {
 /// its page shows the map's *second* screen block — the half the battle view's
 /// 240-px asset never reaches. Composed by scripts/verify_battle_art.py's
 /// `compose(..., hofs=256)` and verified against the decomp byte for byte.
+pub fn evolution_terrain_packed() -> crate::PackedRgba {
+    crate::packed_rgba::EVOLUTION_TERRAIN_PACKED
+}
+
 pub fn evolution_terrain() -> &'static [u8] {
     crate::studio_screen_art::layer("evolution_bg").unwrap_or_else(|| crate::packed_rgba::EVOLUTION_TERRAIN_PACKED.as_static_slice())
+}
+
+/// Zero-heap `PackedRgba` descriptor for a non-custom trainer battle portrait (`64×64`).
+pub fn trainer_pic_packed(name: &str) -> Option<&'static crate::packed_rgba::PackedRgba> {
+    if crate::studio_graphics::trainer_pic(name).is_some()
+        || crate::studio_species_art::trainer_pic(name).is_some()
+    {
+        return None;
+    }
+    let idx = crate::packed_rgba::TRAINER_PIC_PACKED
+        .iter()
+        .position(|(n, ..)| *n == name)?;
+    Some(&crate::packed_rgba::TRAINER_PIC_PACKED[idx].3)
 }
 
 /// A trainer battle portrait by `TRAINER_PIC_*` name.
 pub fn trainer_pic(name: &str) -> Option<&'static TrainerPicImage> {
     if let Some(image)=crate::studio_graphics::trainer_pic(name) {return Some(image)}
     if let Some(custom)=crate::studio_species_art::trainer_pic(name) {return Some(custom)}
-    static SLOTS: [std::sync::OnceLock<TrainerPicImage>; 160] =
-        [const { std::sync::OnceLock::new() }; 160];
     let idx = crate::packed_rgba::TRAINER_PIC_PACKED
         .iter()
         .position(|(n, ..)| *n == name)?;
     let (n, width, height, ref packed) = crate::packed_rgba::TRAINER_PIC_PACKED[idx];
-    Some(SLOTS[idx].get_or_init(|| TrainerPicImage {
-        name: n,
-        width,
-        height,
-        pixels: packed.as_static_slice(),
-    }))
+    #[cfg(target_os = "none")]
+    {
+        // Never pin a `RING`-evictable slice inside `OnceLock` on GBA!
+        struct SyncPic(core::cell::UnsafeCell<TrainerPicImage>);
+        unsafe impl Sync for SyncPic {}
+        static SLOT: SyncPic = SyncPic(core::cell::UnsafeCell::new(TrainerPicImage {
+            name: "",
+            width: 0,
+            height: 0,
+            pixels: &[],
+        }));
+        let pixels = packed.as_static_slice();
+        unsafe {
+            let p = &mut *SLOT.0.get();
+            *p = TrainerPicImage {
+                name: n,
+                width,
+                height,
+                pixels,
+            };
+            Some(p)
+        }
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static SLOTS: [std::sync::OnceLock<TrainerPicImage>; 160] =
+            [const { std::sync::OnceLock::new() }; 160];
+        Some(SLOTS[idx].get_or_init(|| TrainerPicImage {
+            name: n,
+            width,
+            height,
+            pixels: packed.as_static_slice(),
+        }))
+    }
 }
 
 // ── battler sprite placement ──
@@ -220,11 +298,7 @@ pub struct MonCoords {
     pub back_y: u16,
 }
 
-#[derive(serde::Deserialize)]
-struct MonCoordsFile {
-    species: std::collections::BTreeMap<String, MonCoords>,
-    elevation: std::collections::BTreeMap<String, u8>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_battle_bg.rs"));
 
 /// `sBattlerCoords[IS_DOUBLE_BATTLE()][position]` (battle_anim_mons.c:31):
 /// the sprite CENTRE each battler's picture is drawn at, in a single battle.
@@ -245,22 +319,27 @@ pub const ENEMY_SHADOW_H: i32 = 8;
 /// A species' battle picture metrics; unknown names fall back to a 64x64
 /// picture with no offset.
 pub fn mon_coords(species: &str) -> (MonCoords, u8) {
-    let species=crate::studio_species::graphics_source(species);
-    static FILE: std::sync::OnceLock<MonCoordsFile> = std::sync::OnceLock::new();
-    let f = FILE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/mon_coords.json"))
-            .expect("mon_coords parse")
-    });
-    let key = species.to_uppercase();
-    let coords = f.species.get(&key).copied().unwrap_or(MonCoords {
-        front_w: 64,
-        front_h: 64,
-        front_y: 0,
-        back_w: 64,
-        back_h: 64,
-        back_y: 0,
-    });
-    (coords, f.elevation.get(&key).copied().unwrap_or(0))
+    let species = crate::studio_species::graphics_source(species);
+    let cmp_upper = |entry_key: &str| -> core::cmp::Ordering {
+        entry_key
+            .bytes()
+            .cmp(species.bytes().map(|b| b.to_ascii_uppercase()))
+    };
+    if let Ok(idx) = STATIC_MON_COORDS.binary_search_by(|&(k, _, _)| cmp_upper(k)) {
+        let (_, coords, elev) = STATIC_MON_COORDS[idx];
+        return (coords, elev);
+    }
+    (
+        MonCoords {
+            front_w: 64,
+            front_h: 64,
+            front_y: 0,
+            back_w: 64,
+            back_h: 64,
+            back_y: 0,
+        },
+        0,
+    )
 }
 
 /// The double battle's `sBattlerCoords[TRUE]` slots, by battler position:
@@ -337,36 +416,22 @@ pub fn player_pic_origin(species: &str) -> (i32, i32) {
 
 // ── shiny sprites (graphics/pokemon/<species>/shiny.pal) ──
 
-#[derive(serde::Deserialize)]
-struct ShinyPair {
-    from: [u8; 3],
-    to: [u8; 3],
-}
-
-#[derive(serde::Deserialize)]
-struct ShinyEntry {
-    map: Vec<ShinyPair>,
-}
-
-#[derive(serde::Deserialize)]
-struct ShinyFile {
-    #[serde(flatten)]
-    species: std::collections::BTreeMap<String, ShinyEntry>,
-}
-
-fn shiny_file() -> &'static ShinyFile {
-    static FILE: std::sync::OnceLock<ShinyFile> = std::sync::OnceLock::new();
-    FILE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/shiny_map.json"))
-            .expect("shiny_map parse")
-    })
+fn find_shiny_row(species: &str) -> Option<(&'static str, &'static [([u8; 3], [u8; 3])])> {
+    let cmp_lower = |entry_key: &str| -> core::cmp::Ordering {
+        entry_key
+            .bytes()
+            .cmp(species.bytes().map(|b| b.to_ascii_lowercase()))
+    };
+    let idx = STATIC_SHINY_MAP
+        .binary_search_by(|&(k, _)| cmp_lower(k))
+        .ok()?;
+    Some(STATIC_SHINY_MAP[idx])
 }
 
 /// The species directory a Pokedex name maps to (the sprite index keys) or
 /// `None` when that species has no shiny palette (egg, ghost).
 pub fn shiny_species_dir(species: &str) -> Option<&'static str> {
-    let lower = species.to_lowercase();
-    shiny_file().species.keys().find(|k| **k == lower).map(|k| k.as_str())
+    find_shiny_row(species).map(|(dir, _)| dir)
 }
 
 /// Recolour an RGBA battle sprite through the species' shiny palette: the
@@ -374,9 +439,8 @@ pub fn shiny_species_dir(species: &str) -> Option<&'static str> {
 /// colour maps back through `normal.pal` -> `shiny.pal` (both from the
 /// decomp's `graphics/pokemon/<species>/`). Alpha is preserved.
 pub fn tint_shiny(species: &str, rgba: &[u8]) -> Option<Vec<u8>> {
-    let dir = shiny_species_dir(species)?;
-    let entry = shiny_file().species.get(dir)?;
-    if entry.map.is_empty() {
+    let (_, map) = find_shiny_row(species)?;
+    if map.is_empty() {
         return None;
     }
     let mut out = rgba.to_vec();
@@ -384,11 +448,11 @@ pub fn tint_shiny(species: &str, rgba: &[u8]) -> Option<Vec<u8>> {
         if px[3] == 0 {
             continue;
         }
-        for pair in &entry.map {
-            if px[0] == pair.from[0] && px[1] == pair.from[1] && px[2] == pair.from[2] {
-                px[0] = pair.to[0];
-                px[1] = pair.to[1];
-                px[2] = pair.to[2];
+        for &(from, to) in map {
+            if px[0] == from[0] && px[1] == from[1] && px[2] == from[2] {
+                px[0] = to[0];
+                px[1] = to[1];
+                px[2] = to[2];
                 break;
             }
         }
@@ -407,10 +471,7 @@ pub fn tint_shiny(species: &str, rgba: &[u8]) -> Option<Vec<u8>> {
 pub fn menu_descs() -> &'static [String] {
     use std::sync::OnceLock;
     static DESCS: OnceLock<Vec<String>> = OnceLock::new();
-    DESCS.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/menu_descs.json"))
-            .expect("menu_descs parse")
-    })
+    DESCS.get_or_init(|| STATIC_MENU_DESCS.iter().map(|s| (*s).to_string()).collect())
 }
 
 /// The bag screen's background (240x160 RGBA, `graphics/item_menu`'s BG1):
@@ -425,6 +486,30 @@ pub fn bag_male() -> &'static [u8] {
 pub fn bag_female() -> &'static [u8] {
     crate::packed_rgba::BAG_FEMALE_PACKED.as_static_slice()
 }
+pub fn bag_sprite_packed(female: bool) -> crate::PackedRgba {
+    if female {
+        crate::packed_rgba::BAG_FEMALE_PACKED
+    } else {
+        crate::packed_rgba::BAG_MALE_PACKED
+    }
+}
+
+pub fn bag_bg_packed(female: bool) -> crate::PackedRgba {
+    if female {
+        crate::packed_rgba::BAG_BG_FEMALE_PACKED
+    } else {
+        crate::packed_rgba::BAG_BG_PACKED
+    }
+}
+
+pub fn item_pc_bg_packed() -> crate::PackedRgba {
+    crate::packed_rgba::ITEM_PC_BG_PACKED
+}
+
+pub fn textbox_frame_packed() -> crate::PackedRgba {
+    crate::packed_rgba::TEXTBOX_FRAME_PACKED
+}
+
 pub fn bag_bg_female() -> &'static [u8] {
     crate::packed_rgba::BAG_BG_FEMALE_PACKED.as_static_slice()
 }
@@ -1244,11 +1329,13 @@ mod tests {
         assert_eq!(shiny_species_dir("charmander"), Some("charmander"));
         assert!(shiny_species_dir("NOT_A_SPECIES").is_none());
         // A synthetic pixel in the normal palette gets the shiny colour.
-        let map = shiny_file().species.get("charmander").unwrap();
-        let pair = &map.map[0];
-        let mut px = vec![pair.from[0], pair.from[1], pair.from[2], 255];
+        let idx = STATIC_SHINY_MAP
+            .binary_search_by_key(&"charmander", |&(k, _)| k)
+            .unwrap();
+        let (from, to) = STATIC_SHINY_MAP[idx].1[0];
+        let mut px = vec![from[0], from[1], from[2], 255];
         let tinted = tint_shiny("CHARMANDER", &px).expect("charmander shiny map");
-        assert_eq!(&tinted[..3], &pair.to[..]);
+        assert_eq!(&tinted[..3], &to[..]);
         assert_eq!(tinted[3], 255, "alpha preserved");
         // Transparent pixels stay transparent, unknown colours stay put.
         px = vec![0, 0, 0, 0];

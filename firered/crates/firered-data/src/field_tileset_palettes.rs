@@ -1,32 +1,18 @@
 //! Original 16-bank tileset palette arrays. Colour-zero words are retained;
 //! the RGBA map renderer's transparency conversion is not a palette source.
-use std::sync::OnceLock;
 
 pub struct TilesetPalette {
-    pub symbol: String,
-    pub key: String,
+    pub symbol: &'static str,
+    pub key: &'static str,
     pub secondary: bool,
     pub colors: [u16; 256],
 }
 
-#[derive(serde::Deserialize)]
-struct Index { sets: Vec<Entry> }
-#[derive(serde::Deserialize)]
-struct Entry { symbol:String, key:String, secondary:bool, offset:usize, words:usize }
+include!(concat!(env!("OUT_DIR"), "/static_tileset_palettes.rs"));
 
+#[inline]
 pub fn sets() -> &'static [TilesetPalette] {
-    static TABLE: OnceLock<Vec<TilesetPalette>> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let bytes = include_bytes!("../../../assets/field_tileset_palettes_native/palettes.bin");
-        let index:Index = serde_json::from_str(include_str!("../../../assets/field_tileset_palettes_native/index.json"))
-            .expect("original tileset palette index");
-        index.sets.into_iter().map(|row| {
-            assert_eq!(row.words,256,"whole original tileset palette table");
-            let raw = &bytes[row.offset..row.offset + row.words * 2];
-            let colors = std::array::from_fn(|i|u16::from_le_bytes([raw[i*2],raw[i*2+1]]));
-            TilesetPalette {symbol:row.symbol,key:row.key,secondary:row.secondary,colors}
-        }).collect()
-    })
+    STATIC_TILESET_PALETTES
 }
 
 pub fn for_symbol(symbol:&str) -> Option<&'static TilesetPalette> {

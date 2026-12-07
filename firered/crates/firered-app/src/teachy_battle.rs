@@ -182,10 +182,8 @@ pub(crate) fn voice_callback(healthbox:bool,state:&mut u8,palette_busy:bool,prin
 }
 impl Voiceover {
     fn new(label:&str,healthbox:bool,exp:bool,per:usize)->Self {
-        static TEXT:std::sync::LazyLock<serde_json::Value>=std::sync::LazyLock::new(||
-            serde_json::from_str(include_str!("../../../assets/text/lines.json")).expect("native text table"));
         let key=format!("Pokedude_Text_{label}");
-        let text=TEXT["lines"].get(&key).and_then(serde_json::Value::as_str).expect("native Pokedude text");
+        let text=firered_data::text_lines::get(&key).expect("native Pokedude text");
         Self {state:0,healthbox,exp,command:Command::ChooseAction,fade:None,mask:0,next_obj:false,coeffs:[0;3],page:crate::game::BattleLearnPage::new(text,false,per),se_left:0}
     }
     fn begin_fade(&mut self,mask:u8,from:u8,to:u8) {

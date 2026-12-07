@@ -36,11 +36,16 @@ fn decode(library:&Value)->HashMap<String,Sprite> {
     result
 }
 pub(crate) fn frame(key:&str,size:usize,index:usize)->Option<&'static [u8]> {
-    static ART:OnceLock<HashMap<String,Sprite>>=OnceLock::new();
-    let art=ART.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library")));
-    let sprite=art.get(key)?;
-    if sprite.size!=size {return None}
-    Some(sprite.frames.get(index.min(sprite.frames.len()-1))?.as_slice())
+    #[cfg(target_os = "none")]
+    { let _ = (key, size, index); return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        static ART:OnceLock<HashMap<String,Sprite>>=OnceLock::new();
+        let art=ART.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library")));
+        let sprite=art.get(key)?;
+        if sprite.size!=size {return None}
+        Some(sprite.frames.get(index.min(sprite.frames.len()-1))?.as_slice())
+    }
 }
 
 #[cfg(test)] mod tests {
@@ -56,9 +61,14 @@ pub(crate) fn frame(key:&str,size:usize,index:usize)->Option<&'static [u8]> {
 
 /// The same indexed sprite library supplies custom trainer portraits.
 pub(crate) fn trainer_pic(key:&str)->Option<&'static crate::battle_gen::TrainerPicImage> {
-    static PICS:OnceLock<HashMap<String,crate::battle_gen::TrainerPicImage>>=OnceLock::new();
-    let pics=PICS.get_or_init(|| portraits(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library")));
-    pics.get(key)
+    #[cfg(target_os = "none")]
+    { let _ = key; return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        static PICS:OnceLock<HashMap<String,crate::battle_gen::TrainerPicImage>>=OnceLock::new();
+        let pics=PICS.get_or_init(|| portraits(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library")));
+        pics.get(key)
+    }
 }
 fn portraits(library:&Value)->HashMap<String,crate::battle_gen::TrainerPicImage> {
         decode(library).into_iter().filter(|(_,s)|s.size==64).map(|(key,s)|{

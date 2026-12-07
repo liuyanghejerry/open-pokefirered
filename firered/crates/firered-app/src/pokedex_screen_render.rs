@@ -7,14 +7,15 @@
 
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use firered_data::pokedex_screen::{self as data, Snapshot};
+use firered_data::static_catalogs::{
+    pokedex_front_chunk, pokedex_mon_pal_chunk, pokedex_ui_pal_chunk, pokedex_ui_tile_chunk,
+};
 use firered_data::{LatinFont, SmallFont};
-use serde::Deserialize;
 use std::collections::BTreeMap;
 use crate::pokedex_screen::ScreenState;
 
 const TILES: &[u8] = include_bytes!("../../../assets/pokedex_native/tiles.4bpp");
 const PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/palettes.u16le");
-const CATALOG: &str = include_str!("../../../assets/pokedex_native/catalog.json");
 pub(crate) static FRONTS: &[u8] = include_bytes!("../../../assets/pokedex_native/fronts.4bpp");
 pub(crate) static MON_PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/mon_palettes.u16le");
 pub(crate) static SHINY_PALS: &[u8] = include_bytes!("../../../assets/pokedex_native/shiny_palettes.u16le");
@@ -27,10 +28,6 @@ pub(crate) static ICON_PALETTES: [&[u8]; 3] = [
     include_bytes!("../../../assets/trainer_card_original/icons1.gbapal"),
     include_bytes!("../../../assets/trainer_card_original/icons2.gbapal"),
 ];
-pub(crate) fn picture_catalog() -> &'static BTreeMap<String, Chunk> {
-    static DATA: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(include_str!("../../../assets/pokedex_native/front_catalog.json")).unwrap())
-}
 
 #[cfg(test)]
 #[path = "tests/pokedex_screen_render_native_leaves_tests.rs"]
@@ -38,38 +35,15 @@ mod native_leaves_tests;
 #[cfg(test)]
 #[path = "tests/pokedex_screen_render_graphics_rom_tests.rs"]
 mod graphics_rom_tests;
-pub(crate) fn mon_palette_catalog(shiny: bool) -> &'static BTreeMap<String, Chunk> {
-    static NORMAL: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();
-    static SHINY: std::sync::OnceLock<BTreeMap<String, Chunk>> = std::sync::OnceLock::new();
-    if shiny { SHINY.get_or_init(|| serde_json::from_str(include_str!("../../../assets/pokedex_native/shiny_palette_catalog.json")).unwrap()) }
-    else { NORMAL.get_or_init(|| serde_json::from_str(include_str!("../../../assets/pokedex_native/mon_palette_catalog.json")).unwrap()) }
-}
+
 fn words(bytes: &[u8]) -> Vec<u16> { bytes.chunks_exact(2).map(|b|u16::from_le_bytes([b[0],b[1]])).collect() }
 
-#[derive(Deserialize)]
-pub(crate) struct Chunk {
-    pub(crate) offset: usize,
-    pub(crate) bytes: usize,
-    #[serde(default)]
-    pub(crate) width: usize,
-    #[serde(default)]
-    pub(crate) height: usize,
-}
-#[derive(Deserialize)]
-struct Catalog {
-    tiles: BTreeMap<String, Chunk>,
-    palettes: BTreeMap<String, Chunk>,
-}
-fn catalog() -> &'static Catalog {
-    static DATA: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
-    DATA.get_or_init(|| serde_json::from_str(CATALOG).expect("original dex graphics catalog"))
-}
 fn art(name: &str) -> (&'static [u8], usize, usize) {
-    let c = &catalog().tiles[name];
+    let c = pokedex_ui_tile_chunk(name).unwrap_or_else(|| panic!("missing dex tile: {name}"));
     (&TILES[c.offset..c.offset + c.bytes], c.width, c.height)
 }
 fn palette(name: &str) -> Vec<u16> {
-    let c = &catalog().palettes[name];
+    let c = pokedex_ui_pal_chunk(name).unwrap_or_else(|| panic!("missing dex pal: {name}"));
     PALS[c.offset..c.offset + c.bytes]
         .chunks_exact(2)
         .map(|c| u16::from_le_bytes([c[0], c[1]]))
@@ -118,7 +92,7 @@ struct Window {
 }
 #[derive(Clone)]
 struct Bg {
-    map: [u16; 1024],
+    map: Vec<u16>,
     char_base: usize,
     map_base: usize,
     visible: bool,
@@ -141,7 +115,7 @@ pub(crate) struct DexGraphics {
     vram: Vec<u8>,
     pending_vram: Vec<(usize, Vec<u8>)>,
     palette_writes: Vec<PaletteWrite>,
-    turn_maps: Option<[[u16; 1024]; 3]>,
+    turn_maps: Option<Box<[Vec<u16>; 3]>>,
     objects: Vec<Option<Object>>,
     arrows: BTreeMap<u8,ArrowPair>,
     cursors: BTreeMap<u8,u8>,
@@ -164,7 +138,7 @@ impl DexGraphics {
         Self {
             national: snapshot.national,
             bgs: std::array::from_fn(|i| Bg {
-                map: [0; 1024],
+                map: vec![0; 1024],
                 char_base: [0, 2, 2, 0][i],
                 map_base: [5, 4, 6, 7][i],
                 visible: false,
@@ -181,6 +155,11 @@ impl DexGraphics {
             area_markers:Vec::new(),area_visible:false,area_voff:0,
             shown_area:(Vec::new(),false,0),pending_area:None,objwin:false,
         }
+    }
+
+    #[inline(never)]
+    pub(crate) fn new_boxed(snapshot: &Snapshot) -> Box<Self> {
+        Box::new(Self::new(snapshot))
     }
 
     pub(crate) fn load_resources(&mut self) {
@@ -375,7 +354,11 @@ impl DexGraphics {
         fill(1,left+1,top+1,width,div-top-1);fill(8,left+1,div,width,1);fill(2,left+1,div+1,width,top+height-div);
     }
     pub(crate) fn capture_page_turn(&mut self) {
-        self.turn_maps = Some([self.bgs[3].map, self.bgs[2].map, self.bgs[1].map]);
+        self.turn_maps = Some(Box::new([
+            self.bgs[3].map.clone(),
+            self.bgs[2].map.clone(),
+            self.bgs[1].map.clone(),
+        ]));
     }
     pub(crate) fn turn_page(&mut self, row: u8) {
         let saved = self.turn_maps.as_ref().expect("original page-turn buffer allocated");
@@ -588,7 +571,8 @@ impl DexGraphics {
         let palette_name=if name=="unown" {"unown".to_owned()}else if name=="castform" {"castform/normal".to_owned()}else{name.clone()};
         if name=="unown" {let letter=Self::unown_letter(pid);name=format!("unown/{}",if letter<26 {((b'a'+letter as u8)as char).to_string()}else if letter==26 {"exclamation_mark".into()}else{"question_mark".into()});}
         if name=="castform" {name="castform/normal".into();}
-        let c=&picture_catalog()[&name];let bytes=&FRONTS[c.offset..c.offset+c.bytes];
+        let c = pokedex_front_chunk(&name).unwrap_or_else(|| panic!("missing dex front: {name}"));
+        let bytes=&FRONTS[c.offset..c.offset+c.bytes];
         let mut out=(0..64*64).map(|i|native_pixel(bytes,64,i%64,i/64)).collect::<Vec<_>>();
         if Self::native_name(species)=="SPINDA" {
             let spots=include_bytes!("../../../assets/spinda_spots.bin");let mut p=pid;
@@ -599,7 +583,10 @@ impl DexGraphics {
             }
         }
         // DexScreen uses OTID SHINY_ODDS (8), not a forced nonshiny path.
-        let shiny=(8^(pid as u16)^(pid>>16)as u16)<8;let pc=&mon_palette_catalog(shiny)[&palette_name];let pals=if shiny {SHINY_PALS}else{MON_PALS};
+        let shiny=(8^(pid as u16)^(pid>>16)as u16)<8;
+        let pc = pokedex_mon_pal_chunk(shiny, &palette_name)
+            .unwrap_or_else(|| panic!("missing dex mon pal: {palette_name}"));
+        let pals=if shiny {SHINY_PALS}else{MON_PALS};
         (out,words(&pals[pc.offset..pc.offset+pc.bytes]))
     }
     fn mon_picture(&mut self,id:u8,species:u16,snap:&Snapshot,offset:usize) {
@@ -800,6 +787,13 @@ impl DexGraphics {
                     }
                     pixel.copy_from_slice(&[color.r, color.g, color.b, color.a]);
                 }
+            }
+            #[cfg(target_os = "none")]
+            {
+                mask.clear();
+                mask.shrink_to_fit();
+                objs.clear();
+                objs.shrink_to_fit();
             }
         });
     }

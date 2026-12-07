@@ -25,8 +25,13 @@ fn decode(doc:&Value)->HashMap<String,Vec<u8>>{
  }out
 }
 pub(crate) fn sheet(slot:&str)->Option<&'static [u8]>{
- static ART:OnceLock<HashMap<String,Vec<u8>>>=OnceLock::new();
- ART.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(slot).map(Vec::as_slice)
+ #[cfg(target_os = "none")]
+ { let _ = slot; return None; }
+ #[cfg(not(target_os = "none"))]
+ {
+  static ART:OnceLock<HashMap<String,Vec<u8>>>=OnceLock::new();
+  ART.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(slot).map(Vec::as_slice)
+ }
 }
 
 // Preserve the palette index, even when two native entries have identical RGB.
@@ -47,18 +52,23 @@ fn decode_indexed(bundle:&Value,key:&str,slot:&str)->Option<(Vec<u8>,[[u8;3];16]
  Some((packed,palette))
 }
 pub(crate) fn indexed(slot:&str)->Option<(&'static [u8],&'static [[u8;3];16])>{
- type Indexed=HashMap<String,(Vec<u8>,[[u8;3];16])>;
- static ART:OnceLock<Indexed>=OnceLock::new();
- ART.get_or_init(||{
-  let doc:Value=serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library");
-  let mut result=HashMap::new();for b in doc["tilesets"].as_array().into_iter().flatten(){
-   for (slot,key) in b["ui_icons"].as_object().into_iter().flatten(){
-    if (slot.starts_with("field_")&&slot!="field_emotes")||slot=="hatch_egg"||slot=="hatch_shards"||slot=="ferry_boat"||slot=="ferry_wake"{
-     if let Some(art)=key.as_str().and_then(|key|decode_indexed(b,key,slot)){result.insert(slot.clone(),art);}
+ #[cfg(target_os = "none")]
+ { let _ = slot; return None; }
+ #[cfg(not(target_os = "none"))]
+ {
+  type Indexed=HashMap<String,(Vec<u8>,[[u8;3];16])>;
+  static ART:OnceLock<Indexed>=OnceLock::new();
+  ART.get_or_init(||{
+   let doc:Value=serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library");
+   let mut result=HashMap::new();for b in doc["tilesets"].as_array().into_iter().flatten(){
+    for (slot,key) in b["ui_icons"].as_object().into_iter().flatten(){
+     if (slot.starts_with("field_")&&slot!="field_emotes")||slot=="hatch_egg"||slot=="hatch_shards"||slot=="ferry_boat"||slot=="ferry_wake"{
+      if let Some(art)=key.as_str().and_then(|key|decode_indexed(b,key,slot)){result.insert(slot.clone(),art);}
+     }
     }
-   }
-  }result
- }).get(slot).map(|(raw,pal)|(raw.as_slice(),pal))
+   }result
+  }).get(slot).map(|(raw,pal)|(raw.as_slice(),pal))
+ }
 }
 
 #[cfg(test)]

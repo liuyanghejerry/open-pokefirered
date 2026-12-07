@@ -51,8 +51,10 @@ fn trainer_slide_matches_original_gate_and_next_cb1_ack_for_both_genders() {
             assert_eq!(h.sprites.slot(p).frames.concat(), assets::art(key));
             assert_eq!((h.sprites.slot(p).x, h.sprites.slot(p).y), (80, 80));
             assert_eq!((h.sprites.slot(e).x, h.sprites.slot(e).y), (176, 40));
-            let trainer = &trainers()["TRAINER_PIC_YOUNG_COUPLE"];
-            assert_eq!(h.sprites.slot(e).affine_param, trainer.id);
+            let (trainer_id, _, _) =
+                firered_data::static_catalogs::sendout_trainer("TRAINER_PIC_YOUNG_COUPLE")
+                    .unwrap();
+            assert_eq!(h.sprites.slot(e).affine_param, trainer_id);
             assert_ne!(h.sprites.slot(e).tile_num, h.sprites.slot(e).data[5] as u16);
             assert!(h
                 .sprites

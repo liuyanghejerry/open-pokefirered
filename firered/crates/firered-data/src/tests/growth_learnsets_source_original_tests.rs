@@ -7,7 +7,7 @@ fn all412_native_firered_learnsets_keep_exact_source_order_and_version_branches(
     assert_eq!(expected.len(),412);
     let growth=Growth::shared();
     for(species,rows)in expected{
-        assert_eq!(growth.learnsets.get(&species),Some(&rows),"original FIRERED species {species}");
+        assert_eq!(growth.learnset_rows(&species),Some(rows),"original FIRERED species {species}");
     }
 }
 #[test]

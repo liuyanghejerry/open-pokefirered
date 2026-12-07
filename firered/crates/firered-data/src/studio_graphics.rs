@@ -98,38 +98,68 @@ fn decode(raw: &str) -> Result<HashMap<String, Registered>, String> {
 
 fn library() -> &'static HashMap<String,Registered> {
     static LIBRARY: OnceLock<HashMap<String,Registered>>=OnceLock::new();
-    LIBRARY.get_or_init(|| decode(include_str!("../../../assets/editor/tilesets.json"))
-        .expect("Studio graphics must pass asset validation"))
+    LIBRARY.get_or_init(|| {
+        let raw = include_str!("../../../assets/editor/tilesets.json");
+        if raw.trim() == "{\"version\":1,\"tilesets\":[]}" {
+            return HashMap::new();
+        }
+        decode(raw).expect("Studio graphics must pass asset validation")
+    })
 }
 pub fn npc(name: &str) -> Option<SpriteSheet> {
-    let lib = library();
-    if lib.is_empty() { return None; }
-    let sprite=lib.get(&format!("npc:{name}"))?;
-    Some(SpriteSheet::from_rgba(&sprite.rgba,sprite.width,sprite.height,sprite.width/sprite.frames.len(),sprite.height))
+    #[cfg(target_os = "none")]
+    { let _ = name; return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        let lib = library();
+        if lib.is_empty() { return None; }
+        let sprite=lib.get(&format!("npc:{name}"))?;
+        Some(SpriteSheet::from_rgba(&sprite.rgba,sprite.width,sprite.height,sprite.width/sprite.frames.len(),sprite.height))
+    }
 }
 pub fn has_npc(name: &str) -> bool {
-    let lib = library();
-    !lib.is_empty() && lib.contains_key(&format!("npc:{name}"))
+    #[cfg(target_os = "none")]
+    { let _ = name; return false; }
+    #[cfg(not(target_os = "none"))]
+    {
+        let lib = library();
+        !lib.is_empty() && lib.contains_key(&format!("npc:{name}"))
+    }
 }
 pub fn image(kind: &str,target: &str,frame: usize) -> Option<&'static [u8]> {
-    let lib = library();
-    if lib.is_empty() { return None; }
-    let sprite=lib.get(&format!("{kind}:{target}"))?;
-    Some(&sprite.frames[frame.min(sprite.frames.len()-1)])
+    #[cfg(target_os = "none")]
+    { let _ = (kind, target, frame); return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        let lib = library();
+        if lib.is_empty() { return None; }
+        let sprite=lib.get(&format!("{kind}:{target}"))?;
+        Some(&sprite.frames[frame.min(sprite.frames.len()-1)])
+    }
 }
 /// A pixel-editor sprite frame; palette index zero remains transparent.
 pub fn sprite_frame(asset:&str,sprite:&str,frame:usize)->Option<(usize,usize,&'static [u8])> {
-    let lib = library();
-    if lib.is_empty() { return None; }
-    let s=lib.get(&format!("sprite:{asset}:{sprite}"))?;
-    Some((s.width/s.frames.len(),s.height,s.frames.get(frame)?.as_slice()))
+    #[cfg(target_os = "none")]
+    { let _ = (asset, sprite, frame); return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        let lib = library();
+        if lib.is_empty() { return None; }
+        let s=lib.get(&format!("sprite:{asset}:{sprite}"))?;
+        Some((s.width/s.frames.len(),s.height,s.frames.get(frame)?.as_slice()))
+    }
 }
 /// Loop a generic pixel-editor sprite's frames for a particle.
 pub fn particle_frame(asset:&str,sprite:&str,frame:usize)->Option<(usize,usize,&'static [u8])>{
-    let lib = library();
-    if lib.is_empty() { return None; }
-    let s=lib.get(&format!("sprite:{asset}:{sprite}"))?;
-    Some((s.width/s.frames.len(),s.height,s.frames.get(frame%s.frames.len())?.as_slice()))
+    #[cfg(target_os = "none")]
+    { let _ = (asset, sprite, frame); return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        let lib = library();
+        if lib.is_empty() { return None; }
+        let s=lib.get(&format!("sprite:{asset}:{sprite}"))?;
+        Some((s.width/s.frames.len(),s.height,s.frames.get(frame%s.frames.len())?.as_slice()))
+    }
 }
 
 /// Owned unsaved sprite library for Studio previews; never replaces the game library.
@@ -181,17 +211,27 @@ impl PreviewSprites {
 }
 
 pub fn item_icon(name: &str) -> Option<crate::items::ItemIcon<'static>> {
-    let lib = library();
-    if lib.is_empty() { return None; }
-    let sprite=lib.get(&format!("item_icon:{name}"))?;
-    Some(crate::items::ItemIcon{tiles:&sprite.item_tiles,palette:&sprite.palette})
+    #[cfg(target_os = "none")]
+    { let _ = name; return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        let lib = library();
+        if lib.is_empty() { return None; }
+        let sprite=lib.get(&format!("item_icon:{name}"))?;
+        Some(crate::items::ItemIcon{tiles:&sprite.item_tiles,palette:&sprite.palette})
+    }
 }
 pub fn trainer_pic(name: &str) -> Option<&'static crate::battle_gen::TrainerPicImage> {
-    static PICS: OnceLock<HashMap<&'static str,crate::battle_gen::TrainerPicImage>>=OnceLock::new();
-    PICS.get_or_init(||library().iter().filter_map(|(key,sprite)| {
-        let name=key.strip_prefix("trainer_pic:")?;
-        Some((name,crate::battle_gen::TrainerPicImage{name,width:64,height:64,pixels:&sprite.frames[0]}))
-    }).collect()).get(name)
+    #[cfg(target_os = "none")]
+    { let _ = name; return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        static PICS: OnceLock<HashMap<&'static str,crate::battle_gen::TrainerPicImage>>=OnceLock::new();
+        PICS.get_or_init(||library().iter().filter_map(|(key,sprite)| {
+            let name=key.strip_prefix("trainer_pic:")?;
+            Some((name,crate::battle_gen::TrainerPicImage{name,width:64,height:64,pixels:&sprite.frames[0]}))
+        }).collect()).get(name)
+    }
 }
 
 #[cfg(test)]

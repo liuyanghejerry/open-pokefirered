@@ -6,8 +6,23 @@
 //! lifecycle belong to firered-app and its hosts, never back in this crate.
 //! See `firered/docs/ARCHITECTURE.md` in the repository for module boundaries.
 
+#![cfg_attr(target_os = "none", no_std)]
+#![cfg_attr(target_os = "none", feature(prelude_import))]
+#![cfg_attr(target_os = "none", allow(internal_features))]
+
+extern crate alloc;
+
+pub mod platform;
+
+#[cfg(target_os = "none")]
+#[prelude_import]
+#[allow(unused_imports)]
+use platform::alloc_prelude::*;
+
 pub mod map_music;
-pub(crate) mod packed_rgba;
+pub mod packed_rgba;
+pub use packed_rgba::PackedRgba;
+pub mod static_catalogs;
 pub mod bgm_scanlines;
 pub mod abilities;
 pub mod castform;
@@ -32,6 +47,7 @@ pub mod battle_transition;
 pub mod boot;
 pub mod trig;
 pub mod cries;
+pub mod m4a;
 pub mod credits;
 pub use credits::credits_image;
 pub mod daycare;
@@ -98,7 +114,9 @@ pub mod ram_script_native;
 pub mod native_easy_chat;
 pub mod movement;
 pub mod maps;
+#[cfg(feature = "johto")]
 pub mod johto_maps_gen;
+#[cfg(feature = "johto")]
 mod johto_doors_gen;
 pub mod field_tileset_palettes;
 pub mod metatile_texts;
@@ -203,10 +221,22 @@ pub use maps::{
     PLAYER_FRAME_W, PLAYER_FRAMES, TILE,
 };
 
+#[cfg(feature = "pcm-assets")]
 mod cries_gen;
+#[cfg(not(feature = "pcm-assets"))]
+mod cries_gen {
+    include!(concat!(env!("OUT_DIR"), "/static_cries_meta.rs"));
+}
+#[cfg(feature = "pcm-assets")]
 mod music_gen;
+#[cfg(feature = "pcm-assets")]
 mod sfx_gen;
+#[cfg(not(target_os = "none"))]
 mod maps_gen;
+#[cfg(target_os = "none")]
+mod maps_gen {
+    include!(concat!(env!("OUT_DIR"), "/static_gba_maps_gen.rs"));
+}
 mod font_gen;
 #[cfg(test)]
 mod sprites_gen;

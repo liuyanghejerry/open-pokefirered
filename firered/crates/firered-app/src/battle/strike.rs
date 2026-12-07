@@ -97,7 +97,7 @@ pub(super) fn strike_action_sequence(b:&mut Battle,pokedex:&Pokedex,chart:&TypeC
         let outgoing_enemy = (b.enemy.clone(), b.enemy_status, b.enemy_queue.len());
         dispatch_effect(b, pokedex, chart, steps, attacker_is_player, mv_name.clone(), rebound, Some(&mut series),context);
         if b.enemy_queue.len() < outgoing_enemy.2 {
-            steps.insert(before, Step::EnemyDisplay { mon: outgoing_enemy.0, status: outgoing_enemy.1, reset_hp: false });
+            steps.insert(before, Step::EnemyDisplay { mon: Box::new(outgoing_enemy.0), status: outgoing_enemy.1, reset_hp: false });
         }
         let hit = steps[before..].iter().any(|s| matches!(s, Step::Attack { missed: false, eff_x10, damage, .. } if *eff_x10 > 0 && *damage > 0));
         no_effect = steps[before..].iter().any(|s| matches!(s, Step::Attack { missed: false, eff_x10: 0, .. }));
@@ -500,7 +500,7 @@ pub(super) fn apply_single_damage_tail(b:&mut Battle,pokedex:&Pokedex,steps:&mut
                         if let Some(hp) = b.weaken_to {
                             b.enemy.hp = hp.max(1);
                         }
-                        steps.push(Step::EnemyDisplay { mon: b.enemy.clone(), status: b.enemy_status, reset_hp: true });
+                        steps.push(Step::EnemyDisplay { mon: Box::new(b.enemy.clone()), status: b.enemy_status, reset_hp: true });
                         steps.push(Step::ShowText(format!(
                             "{} sent out {}!",
                             b.trainer_name, name

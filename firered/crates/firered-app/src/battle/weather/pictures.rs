@@ -13,7 +13,7 @@ impl Battle {
                 if effect.phase == Phase::FormAnimation
                     && self
                         .move_anim
-                        .as_ref()
+                        .as_deref()
                         .and_then(MoveAnim::drawn_castform)
                         .is_some_and(|s| !s.applied)
                 {

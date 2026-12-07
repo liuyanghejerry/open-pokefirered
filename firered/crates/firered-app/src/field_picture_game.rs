@@ -78,6 +78,8 @@ pub(super) struct Sprite {
     studio_rgba_fallback: Option<Arc<[u8]>>,
 }
 
+static PIC_INTERIOR_TILES_4BPP: [[u8; 32]; 64] = [[0x11u8; 32]; 64];
+
 #[derive(Clone)]
 pub(super) struct Window {
     pub(super) window_id: u8,
@@ -89,7 +91,7 @@ pub(super) struct Window {
     /// 9 8×8 4bpp GBA border tiles (`STD_WINDOW_BASE_TILE_NUM..+9`).
     pub(super) border_tiles_4bpp: [u8; 288],
     /// 64 8×8 4bpp GBA interior tiles (`PIXEL_FILL(1)` = `0x11`).
-    pub(super) interior_tiles_4bpp: Arc<[[u8; 32]; 64]>,
+    pub(super) interior_tiles_4bpp: &'static [[u8; 32]; 64],
     /// 10×10 BG0 screenblock entries (`(pal << 12) | tile_num`).
     pub(super) tilemap_entries: [u16; 100],
     pub(super) border_palette_rgb555: [u16; 16],
@@ -98,14 +100,14 @@ pub(super) struct Window {
 
 #[derive(Default)]
 pub(super) struct Picture {
-    pub(super) sprite: Option<Sprite>,
-    pub(super) window: Option<Window>,
+    pub(super) sprite: Option<Arc<Sprite>>,
+    pub(super) window: Option<Arc<Window>>,
     // BuildOamBuffer and ScheduleBgCopyTilemapToVram(0) are separate sources.
     // Some(None) queues removal while None means no new publication.
-    oam_pending: Option<Option<Sprite>>,
-    map_pending: Option<Option<Window>>,
-    pub(super) visible_sprite: Option<Sprite>,
-    pub(super) visible_window: Option<Window>,
+    oam_pending: Option<Option<Arc<Sprite>>>,
+    map_pending: Option<Option<Arc<Window>>>,
+    pub(super) visible_sprite: Option<Arc<Sprite>>,
+    pub(super) visible_window: Option<Arc<Window>>,
 }
 
 pub(super) struct FieldPictures {
@@ -114,8 +116,10 @@ pub(super) struct FieldPictures {
     pub(super) obj_palette_tags: [Option<u16>; 16],
     pub(super) cpu_obj_pltt: [[u16; 16]; 16],
     pub(super) published_obj_pltt: [[u16; 16]; 16],
-    /// Shared BG0 screenblock (`32×32` entries) + VBlank-published mirror.
+    /// Shared BG0 screenblock (`32×32` entries) + VBlank-published mirror (test oracle only).
+    #[cfg(test)]
     pub(super) cpu_bg0_map: [u16; 1024],
+    #[cfg(test)]
     pub(super) vram_bg0_map: [u16; 1024],
     pub(super) cpu_bg_pltt_14: [u16; 16],
     pub(super) cpu_bg_pltt_15: [u16; 16],
@@ -133,7 +137,9 @@ impl Default for FieldPictures {
             obj_palette_tags: [None; 16],
             cpu_obj_pltt: [[0; 16]; 16],
             published_obj_pltt: [[0; 16]; 16],
+            #[cfg(test)]
             cpu_bg0_map: [0; 1024],
+            #[cfg(test)]
             vram_bg0_map: [0; 1024],
             cpu_bg_pltt_14: [0; 16],
             cpu_bg_pltt_15: [0; 16],
@@ -143,6 +149,23 @@ impl Default for FieldPictures {
             #[cfg(test)]
             events: Vec::new(),
         }
+    }
+}
+
+impl FieldPictures {
+    pub(super) fn has_pending_publication(&self) -> bool {
+        self.bg0_copy_scheduled
+            || self.pictures.iter().any(|p| p.oam_pending.is_some() || p.map_pending.is_some())
+    }
+
+    pub(super) fn gba_static_key(&self) -> u64 {
+        let mut h = 0u64;
+        for (i, p) in self.pictures.iter().enumerate() {
+            let sp = p.visible_sprite.as_ref().map_or(0usize, |s| Arc::as_ptr(s) as usize);
+            let wn = p.visible_window.as_ref().map_or(0usize, |w| Arc::as_ptr(w) as usize);
+            h = h.rotate_left(13) ^ ((sp as u64).wrapping_mul(0x517C_C1B7)) ^ (wn as u64) ^ (i as u64);
+        }
+        h
     }
 }
 
@@ -224,6 +247,54 @@ fn pack_rgba_64x64_to_4bpp(
     (tiles, palette, fallback)
 }
 
+/// Zero-heap streaming `PackedRgba` -> 64 GBA 8×8 4bpp OBJ tiles + 16-entry RGB555 palette (`0 B` heap!).
+fn pack_packed_rgba_64x64_to_4bpp(
+    packed: &firered_data::packed_rgba::PackedRgba,
+) -> Option<([u8; 2048], [u16; 16])> {
+    let mut palette = [0u16; 16];
+    let mut used = 1usize;
+    let mut indices = [0u8; 64 * 64];
+    let mut overflow = false;
+    packed.for_each_rgba(|px_idx, px| {
+        if overflow || px_idx >= 64 * 64 {
+            return;
+        }
+        if px[3] == 0 {
+            indices[px_idx] = 0;
+            return;
+        }
+        let c5 = rgb_to_rgb555([px[0], px[1], px[2]]);
+        if let Some(pos) = palette[1..used].iter().position(|&w| w == c5) {
+            indices[px_idx] = (pos + 1) as u8;
+        } else if used < 16 {
+            palette[used] = c5;
+            indices[px_idx] = used as u8;
+            used += 1;
+        } else {
+            overflow = true;
+        }
+    });
+    if overflow {
+        return None;
+    }
+    let mut tiles = [0u8; 2048];
+    for ty in 0..8usize {
+        for tx in 0..8usize {
+            let tile_idx = ty * 8 + tx;
+            for row in 0..8usize {
+                let y = ty * 8 + row;
+                for pair in 0..4usize {
+                    let x0 = tx * 8 + pair * 2;
+                    let lo = indices[y * 64 + x0] & 0x0F;
+                    let hi = indices[y * 64 + x0 + 1] & 0x0F;
+                    tiles[tile_idx * 32 + row * 4 + pair] = lo | (hi << 4);
+                }
+            }
+        }
+    }
+    Some((tiles, palette))
+}
+
 fn build_native_window(
     window_id: u8,
     species: String,
@@ -241,7 +312,7 @@ fn build_native_window(
     let mut interior_palette_rgb555 = [0u16; 16];
     interior_palette_rgb555[1] = RGB555_WHITE;
 
-    let interior_tiles_4bpp = Arc::new([[0x11u8; 32]; 64]);
+    let interior_tiles_4bpp = &PIC_INTERIOR_TILES_4BPP;
     let base_block = PIC_WINDOW_BASE_BLOCK + u16::from(window_id) * 64;
     let border_pal_bits = u16::from(STD_WINDOW_PALETTE_NUM) << 12;
     let interior_pal_bits = u16::from(PIC_WINDOW_PALETTE_NUM) << 12;
@@ -340,27 +411,33 @@ impl FieldPictures {
     fn write_window_to_bg0(&mut self, w: &Window) {
         self.cpu_bg_pltt_14 = w.border_palette_rgb555;
         self.cpu_bg_pltt_15 = w.interior_palette_rgb555;
-        let x0 = w.tilemap_left.wrapping_sub(1);
-        let y0 = w.tilemap_top.wrapping_sub(1);
-        for r in 0..10u8 {
-            let ty = usize::from(y0.wrapping_add(r) & 31);
-            for c in 0..10u8 {
-                let tx = usize::from(x0.wrapping_add(c) & 31);
-                self.cpu_bg0_map[ty * 32 + tx] =
-                    w.tilemap_entries[usize::from(r) * 10 + usize::from(c)];
+        #[cfg(test)]
+        {
+            let x0 = w.tilemap_left.wrapping_sub(1);
+            let y0 = w.tilemap_top.wrapping_sub(1);
+            for r in 0..10u8 {
+                let ty = usize::from(y0.wrapping_add(r) & 31);
+                for c in 0..10u8 {
+                    let tx = usize::from(x0.wrapping_add(c) & 31);
+                    self.cpu_bg0_map[ty * 32 + tx] =
+                        w.tilemap_entries[usize::from(r) * 10 + usize::from(c)];
+                }
             }
         }
         self.bg0_copy_scheduled = true;
     }
 
-    fn clear_window_from_bg0(&mut self, w: &Window) {
-        let x0 = w.tilemap_left.wrapping_sub(1);
-        let y0 = w.tilemap_top.wrapping_sub(1);
-        for r in 0..10u8 {
-            let ty = usize::from(y0.wrapping_add(r) & 31);
-            for c in 0..10u8 {
-                let tx = usize::from(x0.wrapping_add(c) & 31);
-                self.cpu_bg0_map[ty * 32 + tx] = 0;
+    fn clear_window_from_bg0(&mut self, _w: &Window) {
+        #[cfg(test)]
+        {
+            let x0 = _w.tilemap_left.wrapping_sub(1);
+            let y0 = _w.tilemap_top.wrapping_sub(1);
+            for r in 0..10u8 {
+                let ty = usize::from(y0.wrapping_add(r) & 31);
+                for c in 0..10u8 {
+                    let tx = usize::from(x0.wrapping_add(c) & 31);
+                    self.cpu_bg0_map[ty * 32 + tx] = 0;
+                }
             }
         }
         self.bg0_copy_scheduled = true;
@@ -375,7 +452,10 @@ impl FieldPictures {
     pub(super) fn vblank(&mut self) {
         self.published_obj_pltt = self.cpu_obj_pltt;
         if self.bg0_copy_scheduled {
-            self.vram_bg0_map = self.cpu_bg0_map;
+            #[cfg(test)]
+            {
+                self.vram_bg0_map = self.cpu_bg0_map;
+            }
             self.published_bg_pltt_14 = self.cpu_bg_pltt_14;
             self.published_bg_pltt_15 = self.cpu_bg_pltt_15;
             self.bg0_copy_scheduled = false;
@@ -535,16 +615,6 @@ impl FireRedGame {
         if self.field_picture_task(Kind::Mon).is_some() {
             return false;
         }
-        // CreateMonSprite_PicBox uses otId=0, personality=0x8000, front=TRUE.
-        let Some(pixels) = self
-            .pokedex
-            .preview_icons_ref()
-            .unwrap_or(&self.icons)
-            .front_for(&species, 0x8000)
-        else {
-            self.script_field_runtime_fault(format!("missing picture sprite for {species}"));
-            return false;
-        };
         let is_studio = self.pokedex.preview_icons_ref().is_some()
             || self
                 .pokedex
@@ -552,7 +622,41 @@ impl FireRedGame {
                 .and_then(|s| s.front_sprite.as_deref())
                 .is_some();
         let tag = self.pokedex.native_species_id(&species).unwrap_or(0xFFFE);
-        let (tiles, palette, fallback) = pack_rgba_64x64_to_4bpp(pixels.as_ref(), is_studio);
+        // CreateMonSprite_PicBox uses otId=0, personality=0x8000, front=TRUE.
+        let (tiles, palette, fallback) = if !is_studio {
+            if let Some(packed) = self.icons.front_packed(&species, 0x8000) {
+                if let Some((t, p)) = pack_packed_rgba_64x64_to_4bpp(packed) {
+                    (t, p, None)
+                } else {
+                    let Some(pixels) = self.icons.front_for(&species, 0x8000) else {
+                        self.script_field_runtime_fault(format!(
+                            "missing picture sprite for {species}"
+                        ));
+                        return false;
+                    };
+                    pack_rgba_64x64_to_4bpp(pixels.as_ref(), false)
+                }
+            } else {
+                let Some(pixels) = self.icons.front_for(&species, 0x8000) else {
+                    self.script_field_runtime_fault(format!(
+                        "missing picture sprite for {species}"
+                    ));
+                    return false;
+                };
+                pack_rgba_64x64_to_4bpp(pixels.as_ref(), false)
+            }
+        } else {
+            let Some(pixels) = self
+                .pokedex
+                .preview_icons_ref()
+                .unwrap_or(&self.icons)
+                .front_for(&species, 0x8000)
+            else {
+                self.script_field_runtime_fault(format!("missing picture sprite for {species}"));
+                return false;
+            };
+            pack_rgba_64x64_to_4bpp(pixels.as_ref(), true)
+        };
         self.create_field_picture(
             Kind::Mon,
             species,
@@ -631,10 +735,10 @@ impl FireRedGame {
         }
         data[2] = i16::from(id);
         data[5] = i16::from(window_id);
-        let window = build_native_window(window_id, species, x, y, self.frame_type);
+        let window = Arc::new(build_native_window(window_id, species, x, y, self.frame_type));
         self.field_pictures.write_window_to_bg0(&window);
         let pic = &mut self.field_pictures.pictures[kind.index()];
-        pic.sprite = Some(Sprite {
+        pic.sprite = Some(Arc::new(Sprite {
             id,
             center: (
                 i32::from(x.wrapping_mul(8).wrapping_add(40) as i16),
@@ -645,7 +749,7 @@ impl FireRedGame {
             tiles_4bpp,
             palette_rgb555,
             studio_rgba_fallback,
-        });
+        }));
         pic.window = Some(window.clone());
         pic.map_pending = Some(Some(window));
         #[cfg(test)]

@@ -15,8 +15,16 @@ fn decode(doc:&Value)->HashMap<String,Vec<u8>>{
  }out
 }
 fn custom(slot:&str)->Option<&'static [u8]>{
+ #[cfg(target_os = "none")]
+ {
+  let _ = slot;
+  return None;
+ }
+ #[cfg(not(target_os = "none"))]
+ {
  static ART:OnceLock<HashMap<String,Vec<u8>>>=OnceLock::new();
  ART.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(slot).map(Vec::as_slice)
+ }
 }
 
 pub fn portrait(slot:&str)->&'static [u8]{

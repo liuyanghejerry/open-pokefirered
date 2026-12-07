@@ -465,76 +465,89 @@ impl Instruction {
     }
 }
 
-/// The extracted table: the shared `Common_Movement_*` sequences plus each
-/// map's own labels.
-pub struct MovementSet {
-    source_maps: std::collections::HashMap<String,std::collections::HashMap<String,Vec<String>>>,
-    common: std::collections::HashMap<String, Vec<Instruction>>,
-    maps: std::collections::HashMap<String, std::collections::HashMap<String, Vec<Instruction>>>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_movements.rs"));
 
+#[cfg(test)]
 pub(crate) static MOVEMENTS_JSON: &str = include_str!("../../../assets/movements.json");
+
+/// The extracted table: the shared `Common_Movement_*` sequences plus each
+/// map's own labels, backed directly by `.rodata` (`0` bytes of heap).
+pub struct MovementSet;
+
+static SHARED_MOVEMENT_SET: MovementSet = MovementSet;
 
 impl MovementSet {
     pub fn load() -> Self {
-        #[derive(serde::Deserialize)]
-        struct Raw {
-            common: std::collections::HashMap<String, Vec<String>>,
-            maps: std::collections::HashMap<
-                String,
-                std::collections::HashMap<String, Vec<String>>,
-            >,
-        }
-        let raw: Raw = serde_json::from_str(MOVEMENTS_JSON).expect("movements parse");
-        let parse = |names: &Vec<String>| -> Vec<Instruction> {
-            names.iter().filter_map(|n| Instruction::parse(n)).collect()
-        };
-        Self {
-            common: raw.common.iter().map(|(k, v)| (k.clone(), parse(v))).collect(),
-            maps: raw
-                .maps
-                .iter()
-                .map(|(m, seqs)| {
-                    (
-                        m.clone(),
-                        seqs.iter().map(|(k, v)| (k.clone(), parse(v))).collect(),
-                    )
-                })
-                .collect(),
-            source_maps:raw.maps,
-        }
+        MovementSet
     }
 
     pub fn shared() -> &'static MovementSet {
-        static SET: std::sync::OnceLock<MovementSet> = std::sync::OnceLock::new();
-        SET.get_or_init(MovementSet::load)
+        &SHARED_MOVEMENT_SET
     }
 
     /// The instructions of `label` on `map`, falling back to the shared
     /// `Common_Movement_*` set (scripts apply both from the same namespace).
     pub fn sequence(&self, map: &str, label: &str) -> Option<&[Instruction]> {
-        if let Some(seq) = self.maps.get(map).and_then(|m| m.get(label)) {
-            return Some(seq);
-        }
-        self.common.get(label).map(|v| v.as_slice())
+        self.local_sequence(map, label)
+            .or_else(|| self.common_sequence(label))
     }
 
-    pub fn unchanged_local_sequence(&self,map:&str,label:&str,rows:&[String])->Option<&[Instruction]>{
-        if self.source_maps.get(map)?.get(label)?.as_slice()!=rows{return None;}
-        self.local_sequence(map,label)
+    pub fn unchanged_local_sequence(
+        &self,
+        map: &str,
+        label: &str,
+        rows: &[String],
+    ) -> Option<&[Instruction]> {
+        let mi = STATIC_MAP_MOVEMENTS
+            .binary_search_by_key(&map, |&(m, _)| m)
+            .ok()?;
+        let seqs = STATIC_MAP_MOVEMENTS[mi].1;
+        let li = seqs.binary_search_by_key(&label, |&(l, _, _)| l).ok()?;
+        let (_, src, instrs) = seqs[li];
+        if src.len() != rows.len() || src.iter().zip(rows).any(|(a, b)| *a != b.as_str()) {
+            return None;
+        }
+        Some(instrs)
     }
-    pub fn local_sequence(&self,map:&str,label:&str)->Option<&[Instruction]>{
-        self.maps.get(map).and_then(|m|m.get(label)).map(Vec::as_slice)
+
+    pub fn local_sequence(&self, map: &str, label: &str) -> Option<&[Instruction]> {
+        let mi = STATIC_MAP_MOVEMENTS
+            .binary_search_by_key(&map, |&(m, _)| m)
+            .ok()?;
+        let seqs = STATIC_MAP_MOVEMENTS[mi].1;
+        let li = seqs.binary_search_by_key(&label, |&(l, _, _)| l).ok()?;
+        Some(seqs[li].2)
     }
-    pub fn common_sequence(&self,label:&str)->Option<&[Instruction]>{
-        self.common.get(label).map(Vec::as_slice)
+
+    pub fn common_sequence(&self, label: &str) -> Option<&[Instruction]> {
+        let ci = STATIC_COMMON_MOVEMENTS
+            .binary_search_by_key(&label, |&(l, _, _)| l)
+            .ok()?;
+        Some(STATIC_COMMON_MOVEMENTS[ci].2)
+    }
+
+    pub(crate) fn raw_sequence_tokens(
+        map: &str,
+        label: &str,
+    ) -> Option<&'static [&'static str]> {
+        if let Ok(mi) = STATIC_MAP_MOVEMENTS.binary_search_by_key(&map, |&(m, _)| m) {
+            let seqs = STATIC_MAP_MOVEMENTS[mi].1;
+            if let Ok(li) = seqs.binary_search_by_key(&label, |&(l, _, _)| l) {
+                return Some(seqs[li].1);
+            }
+        }
+        STATIC_COMMON_MOVEMENTS
+            .binary_search_by_key(&label, |&(l, _, _)| l)
+            .ok()
+            .map(|ci| STATIC_COMMON_MOVEMENTS[ci].1)
     }
 
     /// Every label of a map (audit/tests).
     pub fn map_labels(&self, map: &str) -> Vec<&str> {
-        self.maps
-            .get(map)
-            .map(|m| m.keys().map(String::as_str).collect())
+        STATIC_MAP_MOVEMENTS
+            .binary_search_by_key(&map, |&(m, _)| m)
+            .ok()
+            .map(|mi| STATIC_MAP_MOVEMENTS[mi].1.iter().map(|&(l, _, _)| l).collect())
             .unwrap_or_default()
     }
 }

@@ -22,36 +22,15 @@
 //! `include/constants/event_objects.h` rather than the generated header, so
 //! they are written in here.
 
-use std::collections::HashMap;
-use std::sync::OnceLock;
+include!(concat!(env!("OUT_DIR"), "/static_local_ids.rs"));
 
-const LOCAL_IDS_JSON: &str = include_str!("../../../assets/local_ids.json");
+pub struct LocalIds;
 
-#[derive(serde::Deserialize)]
-struct Raw {
-    count: usize,
-    local_ids: HashMap<String, u16>,
-}
-
-pub struct LocalIds {
-    by_name: HashMap<&'static str, u16>,
-    count: usize,
-}
+static SHARED_LOCAL_IDS: LocalIds = LocalIds;
 
 impl LocalIds {
     pub fn shared() -> &'static LocalIds {
-        static TABLE: OnceLock<LocalIds> = OnceLock::new();
-        TABLE.get_or_init(|| {
-            let raw: Raw = serde_json::from_str(LOCAL_IDS_JSON).expect("local id table parses");
-            LocalIds {
-                by_name: raw
-                    .local_ids
-                    .into_iter()
-                    .map(|(k, v)| (Box::leak(k.into_boxed_str()) as &'static str, v))
-                    .collect(),
-                count: raw.count,
-            }
-        })
+        &SHARED_LOCAL_IDS
     }
 
     /// Generated map IDs plus the reserved native event_objects.h IDs.
@@ -62,11 +41,14 @@ impl LocalIds {
             "LOCALID_NONE" => return Some(0),
             _ => {}
         }
-        self.by_name.get(name).copied()
+        STATIC_LOCAL_IDS
+            .binary_search_by_key(&name, |&(k, _)| k)
+            .ok()
+            .map(|i| STATIC_LOCAL_IDS[i].1)
     }
 
     pub fn count(&self) -> usize {
-        self.count
+        STATIC_LOCAL_IDS_COUNT
     }
 }
 

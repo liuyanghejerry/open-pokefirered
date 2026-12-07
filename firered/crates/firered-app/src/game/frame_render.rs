@@ -3,9 +3,13 @@ use super::*;
 impl FireRedGame {
     pub(super) fn draw_active_menu(&mut self,fb:&mut FrameBuffer)->bool {
         if let Some(menu) = &self.menu {
-            let card_bg_fade = self.pokedex_field_coeffs()
-                .or_else(|| self.trainer_card_field_coeffs())
-                .map(|(bg, _)| bg);
+            let card_bg_fade = if cfg!(target_os = "none") {
+                None
+            } else {
+                self.pokedex_field_coeffs()
+                    .or_else(|| self.trainer_card_field_coeffs())
+                    .map(|(bg, _)| bg)
+            };
             let mut card_overlay = card_bg_fade.map(|_| FrameBuffer::new(
                 dotzuki_engine::render_config::RenderConfig::new(240,160), Rgba::new(0,0,0,0)));
             let party = std::mem::take(&mut self.party);
@@ -380,8 +384,8 @@ impl FireRedGame {
             let strength = if b.frame < 122 { 4 } else { 4 - ((b.frame - 122) / 21).min(4) as i32 };
             if b.frame >= 2 { shake_y += if (b.frame / 2) % 2 == 1 { -strength } else { strength }; }
         }
-        let cam_x = self.camera.position.x.round() as i32 + shake_x;
-        let cam_y = self.camera.position.y.round() as i32 + shake_y + i32::from(self.fall_camera_pan) + self.deoxys_shatter.as_ref().map_or(0,|s|s.shake());
+        let cam_x = firered_data::platform::round_f32_i32(self.camera.position.x) + shake_x;
+        let cam_y = firered_data::platform::round_f32_i32(self.camera.position.y) + shake_y + i32::from(self.fall_camera_pan) + self.deoxys_shatter.as_ref().map_or(0,|s|s.shake());
 
         // Door-warp overlay: (tile, image, sheet) while an open-door frame is
         // showing. Doors whose metatile has no anim sheet (cave doors, e.g.)
@@ -417,8 +421,12 @@ impl FireRedGame {
         let mx1 = (cam_x + SCREEN_W).div_euclid(MT) + 1;
         let my1 = (cam_y + SCREEN_H).div_euclid(MT) + 1;
 
-        let mut shop_return_banks=self.shop.as_ref().filter(|s|s.returning.is_some()||s.phase==shop_menu::ShopPhase::EntryFade)
-            .map(|_|vec![false;(SCREEN_W*SCREEN_H) as usize]);
+        let mut shop_return_banks = (cfg!(not(target_os = "none"))).then(|| {
+            self.shop
+                .as_ref()
+                .filter(|s| s.returning.is_some() || s.phase == shop_menu::ShopPhase::EntryFade)
+                .map(|_| vec![false; (SCREEN_W * SCREEN_H) as usize])
+        }).flatten();
         let slice_x=self.slice_shift();
         if slice_x.is_none() && (self.overlay_top || self.weather_gamma.fog.is_some() || self.restored_field_coeffs.is_some() || self.escalator_field_fade().is_some() || self.hall_of_fame_field_coeffs().is_some() || self.photo_flash.is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some() || shop_return_banks.is_some()) {
             if fb.width != SCREEN_W as u32 || fb.height != SCREEN_H as u32 {
@@ -522,7 +530,9 @@ impl FireRedGame {
                                  intro.slice.row0_window(SCREEN_W));
                 }
                 firered_data::battle_transition::Transition::ClockwiseWipe => {
-                    clockwise_wipe(fb, &intro.wipe)
+                    if let Some(wipe) = &intro.wipe {
+                        clockwise_wipe(fb, wipe);
+                    }
                 }
                 firered_data::battle_transition::Transition::WhiteBarsFade => {
                     if let Some(bars) = &intro.bars {
@@ -541,7 +551,7 @@ impl FireRedGame {
                 }
                 firered_data::battle_transition::Transition::Ripple => {
                     if let Some(ripple) = &intro.ripple {
-                        row_offsets(fb, ripple);
+                        row_offsets(fb, ripple.as_ref());
                     }
                 }
                 firered_data::battle_transition::Transition::Blur => {
@@ -565,13 +575,13 @@ impl FireRedGame {
                 angled_wipes(fb, angled);
             }
             if let Some(shuffle) = &intro.shuffle {
-                row_offsets(fb, shuffle);
+                row_offsets(fb, shuffle.as_ref());
             }
             if let Some(swirl) = &intro.swirl {
                 swirl_transition(fb, swirl);
             }
             if let Some(ripple) = &intro.ripple {
-                row_offsets(fb, ripple);
+                row_offsets(fb, ripple.as_ref());
             }
             if let Some(grid) = &intro.grid {
                 grid_squares(fb, grid);
@@ -661,7 +671,7 @@ impl FireRedGame {
         // Photo's live money/message windows belong to BG, independently of
         // the OBJ pixels underneath. Keep this layer transparent until it is
         // blended, rather than fading the already composited field again.
-        let palette_field = (self.photo_flash.is_some() || self.quest_log_playback.is_some() || self.restored_field_coeffs.is_some() || self.escalator_field_fade().is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some()).then(|| {
+        let palette_field = (cfg!(not(target_os = "none")) && (self.photo_flash.is_some() || self.quest_log_playback.is_some() || self.restored_field_coeffs.is_some() || self.escalator_field_fade().is_some() || self.party_choose_field_coeffs().is_some() || self.move_relearner_field_coeffs().is_some())).then(|| {
             let field = fb.data.clone();
             fb.clear(Rgba::new(0, 0, 0, 0));
             field
@@ -990,25 +1000,33 @@ impl FireRedGame {
         self.draw_touch_dialogue_card(fb);
         if let Some(arrival) = self.new_game_arrival.as_ref() {
             let (bg, obj) = arrival.coefficients();
-            let mut sprites = FrameBuffer::new(
-                dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
-                Rgba::new(0, 0, 0, 0));
-            self.draw_field_sprites(&mut sprites, cam_x, cam_y);
-            apply_fade(fb, bg as i32, crate::fade::FadeColor::Black);
-            for (dst, src) in fb.data.chunks_exact_mut(4).zip(sprites.data.chunks_exact(4)) {
-                if src[3] == 0 { continue; }
-                for c in 0..3 { dst[c] = crate::fade::blend5(src[c], 0, obj); }
-                dst[3] = src[3];
+            #[cfg(target_os = "none")]
+            {
+                let _ = obj;
+                apply_fade(fb, bg as i32, crate::fade::FadeColor::Black);
+            }
+            #[cfg(not(target_os = "none"))]
+            {
+                let mut sprites = FrameBuffer::new(
+                    dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, SCREEN_H as u32),
+                    Rgba::new(0, 0, 0, 0));
+                self.draw_field_sprites(&mut sprites, cam_x, cam_y);
+                apply_fade(fb, bg as i32, crate::fade::FadeColor::Black);
+                for (dst, src) in fb.data.chunks_exact_mut(4).zip(sprites.data.chunks_exact(4)) {
+                    if src[3] == 0 { continue; }
+                    for c in 0..3 { dst[c] = crate::fade::blend5(src[c], 0, obj); }
+                    dst[3] = src[3];
+                }
             }
         }
         self.apply_palette_fade(fb);
         if let Some(forest)=self.warp_anim.as_ref().and_then(|w|w.forest.as_ref()) {
-            forest.draw(fb,(self.fade_level.clamp(0.0,1.0)*16.0).round() as u8);
+            forest.draw(fb, firered_data::platform::round_f32_i32(self.fade_level.clamp(0.0, 1.0) * 16.0) as u8);
         }
         if let Some(WarpAnim { kind: WarpKind::DefaultExit { door: true, wipe_frame, .. }, .. }) = &self.warp_anim {
             if let Some((left, right)) = barn_door_wipe_edges(*wipe_frame) {
                 let backdrop = self.map.palette(0)[0];
-                let coeff = (self.fade_level.clamp(0.0, 1.0) * 16.0).round() as u8;
+                let coeff = firered_data::platform::round_f32_i32(self.fade_level.clamp(0.0, 1.0) * 16.0) as u8;
                 let target = if self.fade_color.0 == 1.0 { crate::fade::FadeColor::White } else { crate::fade::FadeColor::Black };
                 let color = crate::fade::blend_rgb(backdrop, target, coeff);
                 for y in 0..SCREEN_H as u32 { for x in 0..SCREEN_W as u32 {
@@ -1045,15 +1063,15 @@ impl FireRedGame {
     /// frames measure directly (docs/regression-m1006).
     pub(super) fn apply_palette_fade(&self, fb: &mut FrameBuffer) {
         if self.quest_log_playback.is_some() { return; }
-        let coeff = (self.fade_level.clamp(0.0, 1.0) * 16.0).round() as u8;
+        let coeff = firered_data::platform::round_f32_i32(self.fade_level.clamp(0.0, 1.0) * 16.0) as u8;
         if coeff == 0 {
             return;
         }
         let (fr, fg, fbv) = self.fade_color;
         let target5 = [
-            (fr * 31.0).round() as i32,
-            (fg * 31.0).round() as i32,
-            (fbv * 31.0).round() as i32,
+            firered_data::platform::round_f32_i32(fr * 31.0),
+            firered_data::platform::round_f32_i32(fg * 31.0),
+            firered_data::platform::round_f32_i32(fbv * 31.0),
         ];
         for px in fb.data.chunks_exact_mut(4) {
             for c in 0..3 {

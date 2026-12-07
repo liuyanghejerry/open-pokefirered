@@ -112,8 +112,8 @@ impl DepartureSprite {
 impl FireRedGame {
     fn ss_anne_hull(&self) -> Option<(usize, i16)> {
         let (i, n) = self.npcs.iter().enumerate().find(|(_, n)| n.sprite_name == "ss_anne")?;
-        Some((i, (n.px.round() as i32 + 8 + i32::from(n.sprite_x2)
-            - self.camera.position.x.round() as i32) as i16))
+        Some((i, (firered_data::platform::round_f32_i32(n.px) + 8 + i32::from(n.sprite_x2)
+            - firered_data::platform::round_f32_i32(self.camera.position.x)) as i16))
     }
 
     pub(super) fn start_ss_anne_departure(&mut self, caller: ScriptEngine) {

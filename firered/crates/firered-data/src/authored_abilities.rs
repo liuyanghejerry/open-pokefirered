@@ -84,8 +84,12 @@ fn parse_catalog(source:&str)->Result<Library,String> {
 }
 
 pub fn get(id: &str) -> Option<&'static Ability> {
+    let raw = include_str!("../../../assets/editor/abilities.json");
+    if raw.trim() == "{\"version\":1,\"abilities\":{}}" {
+        return None;
+    }
     static DATA: OnceLock<Library> = OnceLock::new();
-    DATA.get_or_init(||parse_catalog(include_str!("../../../assets/editor/abilities.json")).expect("authored abilities must validate before build")).abilities.get(id).filter(|a|!a.studio_retired)
+    DATA.get_or_init(||parse_catalog(raw).expect("authored abilities must validate before build")).abilities.get(id).filter(|a|!a.studio_retired)
 }
 
 /// Resolve immutable owned trigger rules before the compiled catalog. A rule

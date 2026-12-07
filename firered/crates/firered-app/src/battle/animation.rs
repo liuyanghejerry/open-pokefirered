@@ -61,7 +61,7 @@ impl Battle {
     }
 
     pub(super) fn picture_animation(&self)->Option<&crate::move_anim::MoveAnim<'static>> {
-        self.single_faint.as_ref().and_then(|f|f.swap.as_deref()).or(self.move_anim.as_ref())
+        self.single_faint.as_ref().and_then(|f|f.swap.as_deref()).or(self.move_anim.as_deref())
     }
 
     /// Max PP and type for the currently active move slots, including the
@@ -95,9 +95,10 @@ impl Battle {
         self.message = vec![String::new()];self.typing = false;
         self.sendout_t = None;self.foe_sendout_t = None;
         self.box_entry = Some(23);self.foe_box_entry = Some(23);self.party_tray = None;
-        self.move_anim = Some(anim);
+        self.move_anim = Some(Box::new(anim));
     }
 
+    #[inline(never)]
     pub fn start_move_anim(
         &mut self,
         move_name: &str,
@@ -153,13 +154,13 @@ impl Battle {
                     };
                     if self.substitute_move_body[id] {
                         self.single_move_controller=Some(SingleMoveController {player:attacker_is_player,phase:1,remaining,main:None});
-                        self.move_anim=Some(anim);
+                        self.move_anim=Some(Box::new(anim));
                     } else {
                         self.substitute_move_body[id]=true;
                         self.single_move_controller=Some(SingleMoveController {player:attacker_is_player,phase:0,remaining,main:Some(Box::new(anim))});
-                        self.move_anim=Some(self.substitute_swap_animation(attacker_is_player,true));
+                        self.move_anim=Some(Box::new(self.substitute_swap_animation(attacker_is_player,true)));
                     }
-                } else {self.move_anim=Some(anim);}
+                } else {self.move_anim=Some(Box::new(anim));}
                 true
             }
             None => false,
@@ -222,7 +223,7 @@ impl Battle {
                 anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
                 anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
                 anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or(0);
-                self.move_anim = Some(anim);
+                self.move_anim = Some(Box::new(anim));
                 true
             }
             None => false,

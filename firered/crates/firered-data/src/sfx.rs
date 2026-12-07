@@ -20,7 +20,7 @@ use std::sync::OnceLock;
 #[path = "studio_audio_files.rs"]
 mod studio_audio;
 
-const SONGS_JSON: &str = include_str!("../../../assets/sfx/songs.json");
+include!(concat!(env!("OUT_DIR"), "/static_sfx_tables.rs"));
 
 /// Ids below this are the SE bank; 256 and up are music (decomp
 /// `gSongTable`'s own split: `MUS_HEAL` is 256).
@@ -81,103 +81,18 @@ pub struct Fanfare {
     pub frames: u16,
 }
 
-/// The file's own shape: strings arrive owned, the table's are `'static`
-/// (the embedded JSON outlives the process).
-#[derive(Deserialize)]
-struct RawSong {
-    id: u16,
-    name: String,
-    label: String,
-    rs_name: String,
-    player: u8,
-    priority: u8,
-    volume: u8,
-    reverb: i16,
-    voicegroup: u16,
-    frames: u32,
-}
-
-#[derive(Deserialize)]
-struct RawPlayer {
-    tracks: u8,
-    gate: u8,
-}
-
-#[derive(Deserialize)]
-struct RawFanfare {
-    num: u8,
-    name: String,
-    /// The `gSongTable` label; the id is what everything else uses.
-    #[allow(dead_code)]
-    song: String,
-    song_id: u16,
-    frames: u16,
-}
-
-#[derive(Deserialize)]
-struct SongsFile {
-    entries: Vec<RawSong>,
-    players: Vec<RawPlayer>,
-    fanfares: Vec<RawFanfare>,
-}
-
-fn file() -> &'static SongsFile {
-    static FILE: OnceLock<SongsFile> = OnceLock::new();
-    FILE.get_or_init(|| {
-        serde_json::from_str(SONGS_JSON).expect("assets/sfx/songs.json is generated")
-    })
-}
-
 fn table() -> &'static [SongName] {
-    static TABLE: OnceLock<Vec<SongName>> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        file()
-            .entries
-            .iter()
-            .map(|e| SongName {
-                id: e.id,
-                name: Box::leak(e.name.clone().into_boxed_str()),
-                label: Box::leak(e.label.clone().into_boxed_str()),
-                rs_name: Box::leak(e.rs_name.clone().into_boxed_str()),
-                player: e.player,
-                priority: e.priority,
-                volume: e.volume,
-                reverb: e.reverb,
-                voicegroup: e.voicegroup,
-                frames: e.frames,
-            })
-            .collect()
-    })
+    STATIC_SONGS
 }
 
 /// The four `gMPlayTable` players, in order (0 BGM, 1 SE1, 2 SE2, 3 SE3).
 pub fn players() -> &'static [Player] {
-    static PLAYERS: OnceLock<Vec<Player>> = OnceLock::new();
-    PLAYERS.get_or_init(|| {
-        file()
-            .players
-            .iter()
-            .map(|p| Player { tracks: p.tracks, gate: p.gate != 0 })
-            .collect()
-    })
+    STATIC_PLAYERS
 }
 
 /// `sFanfares`, by `FANFARE_*` number.
 pub fn fanfares() -> &'static [Fanfare] {
-    static FANFARES: OnceLock<Vec<Fanfare>> = OnceLock::new();
-    FANFARES.get_or_init(|| {
-        file()
-            .fanfares
-            .iter()
-            .map(|f| Fanfare {
-                num: f.num,
-                name: Box::leak(f.name.clone().into_boxed_str()),
-                song_name: lookup(f.song_id).map(|s| s.name).unwrap_or("UNKNOWN_SONG"),
-                song_id: f.song_id,
-                frames: f.frames,
-            })
-            .collect()
-    })
+    STATIC_FANFARES
 }
 
 pub fn fanfare(num: u8) -> Option<&'static Fanfare> {
@@ -407,6 +322,7 @@ pub const MUS_DUMMY: u16 = 0;
 // itself is `sfx_gen.rs` (generated); `index.json` next to the WAVs carries
 // each cue's id/player/volume/length, which `se_files()` reads.
 
+#[cfg(feature = "pcm-assets")]
 use crate::sfx_gen::SE_FILES;
 
 /// One rendered SE's metadata (`assets/sfx/index.json`), written by the
@@ -449,17 +365,42 @@ pub struct RenderedSe {
     pub loop_ticks: u32,
 }
 
-fn se_index() -> &'static Vec<RenderedSe> {
-    #[derive(Deserialize)]
-    struct File {
-        ses: Vec<RenderedSe>,
+impl StaticRenderedSe {
+    fn to_owned(&self) -> RenderedSe {
+        RenderedSe {
+            label: self.label.to_string(),
+            name: self.name.to_string(),
+            id: self.id,
+            player: self.player,
+            volume: self.volume,
+            voicegroup: self.voicegroup,
+            rate: self.rate,
+            bytes: self.bytes,
+            samples: self.samples,
+            seconds: self.seconds,
+            peak: self.peak,
+            loops: self.loops,
+            loop_seconds: self.loop_seconds,
+            track_ticks: self.track_ticks,
+            track_frames: self.track_frames,
+            loop_ticks: self.loop_ticks,
+        }
     }
-    static INDEX: OnceLock<Vec<RenderedSe>> = OnceLock::new();
-    INDEX.get_or_init(|| {
-        serde_json::from_str::<File>(include_str!("../../../assets/sfx/index.json"))
-            .expect("assets/sfx/index.json is generated")
-            .ses
+}
+
+fn lazy_se_slots() -> &'static [OnceLock<Box<RenderedSe>>] {
+    static SLOTS: OnceLock<Box<[OnceLock<Box<RenderedSe>>]>> = OnceLock::new();
+    SLOTS.get_or_init(|| {
+        (0..STATIC_RENDERED_SES.len())
+            .map(|_| OnceLock::new())
+            .collect::<Vec<_>>()
+            .into_boxed_slice()
     })
+}
+
+fn se_index() -> &'static Vec<RenderedSe> {
+    static INDEX: OnceLock<Vec<RenderedSe>> = OnceLock::new();
+    INDEX.get_or_init(|| STATIC_RENDERED_SES.iter().map(StaticRenderedSe::to_owned).collect())
 }
 
 /// Every rendered SE, in converter order (the app's own call sites first,
@@ -472,7 +413,17 @@ pub fn se_files() -> &'static [RenderedSe] {
 pub fn authored_effects() -> &'static [RenderedSe] {studio_audio::effects()}
 
 pub fn se_for(id: u16) -> Option<&'static RenderedSe> {
-    bound_effects().iter().chain(se_files()).chain(studio_audio::effects()).find(|s| s.id == id)
+    if let Some(hit) = bound_effects().iter().find(|s| s.id == id) {
+        return Some(hit);
+    }
+    if let Some(idx) = STATIC_RENDERED_SES.iter().position(|s| s.id == id) {
+        return Some(
+            lazy_se_slots()[idx]
+                .get_or_init(|| Box::new(STATIC_RENDERED_SES[idx].to_owned()))
+                .as_ref(),
+        );
+    }
+    studio_audio::effects().iter().find(|s| s.id == id)
 }
 
 /// Whether `id`'s cue loops until stopped (M556): `PlaySE(SE_LOW_HEALTH)`
@@ -480,7 +431,13 @@ pub fn se_for(id: u16) -> Option<&'static RenderedSe> {
 /// (src/battle_gfx_sfx_util.c:811-832, src/battle_controller_player.c:803-840),
 /// every other rendered SE rings once.
 pub fn loops(id: u16) -> bool {
-    se_for(id).is_some_and(|s| s.loops)
+    if let Some(hit) = bound_effects().iter().find(|s| s.id == id) {
+        return hit.loops;
+    }
+    if let Some(hit) = STATIC_RENDERED_SES.iter().find(|s| s.id == id) {
+        return hit.loops;
+    }
+    studio_audio::effects().iter().any(|s| s.id == id && s.loops)
 }
 
 /// The sample rate the converter renders SEs at: the GBA's own mixing rate
@@ -490,12 +447,26 @@ pub const WAV_RATE: u32 = 13379;
 /// The rendered SEs' labels (`se_select`, …) — the ones an output backend can
 /// actually play (M512).
 pub fn rendered_se_labels() -> Vec<&'static str> {
-    SE_FILES.iter().map(|s| s.label).collect()
+    #[cfg(feature = "pcm-assets")]
+    {
+        SE_FILES.iter().map(|s| s.label).collect()
+    }
+    #[cfg(not(feature = "pcm-assets"))]
+    {
+        STATIC_RENDERED_SES.iter().map(|s| s.label).collect()
+    }
 }
 
 /// One rendered SE's WAV bytes.
 pub fn wav(label: &str) -> Option<&'static [u8]> {
-    bound_wav(label).or_else(||SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav)).or_else(||studio_audio::wav(label)).or_else(||crate::studio_audio::sound_wav(label))
+    #[cfg(feature = "pcm-assets")]
+    let embedded = SE_FILES.iter().find(|s| s.label == label).map(|s| s.wav);
+    #[cfg(not(feature = "pcm-assets"))]
+    let embedded: Option<&'static [u8]> = None;
+    bound_wav(label)
+        .or(embedded)
+        .or_else(|| studio_audio::wav(label))
+        .or_else(|| crate::studio_audio::sound_wav(label))
 }
 
 /// A parsed WAV header plus its PCM payload.
@@ -518,6 +489,7 @@ pub struct Wav<'a> {
 // the ROM's own 13379 Hz since M1056 (see `music_loops`' own docs for why the
 // depth is 6-bit BFP rather than 16-bit PCM).
 
+#[cfg(feature = "pcm-assets")]
 use crate::music_gen::MUSIC_FILES;
 /// One rendered loop's metadata (`assets/bgm/index.json`), written by the
 /// converter next to the WAV.
@@ -566,47 +538,53 @@ fn default_bits() -> u8 {
     16
 }
 
-static BGM_INDEX_JSON: &str = include_str!("../../../assets/bgm/index.json");
+impl StaticMusicLoop {
+    fn to_owned(&self) -> MusicLoop {
+        MusicLoop {
+            label: self.label.to_string(),
+            file: self.file.to_string(),
+            name: self.name.to_string(),
+            id: self.id,
+            rate: self.rate,
+            bits: self.bits,
+            channels: self.channels,
+            frames: self.frames,
+            seconds: self.seconds,
+            loop_start_tick: self.loop_start_tick,
+            loop_end_tick: self.loop_end_tick,
+            loop_seconds: self.loop_seconds,
+            loop_start_frame: self.loop_start_frame,
+            loop_frames: self.loop_frames,
+            tracks: self.tracks,
+            notes: self.notes,
+            voicegroup: self.voicegroup,
+            volume: self.volume,
+            bytes: self.bytes,
+        }
+    }
+}
 
-/// The per-song byte cap the converter encoded `label` under — `song_bytes_cap`
-/// with its `song_cap_overrides` applied, exactly as `convert.py` planned it.
-/// The loop-size test checks against this instead of a hardcoded number, so a
-/// budget reallocation (M947: the early-game tracks) does not need a test edit.
+fn lazy_music_slots() -> &'static [OnceLock<Box<MusicLoop>>] {
+    static SLOTS: OnceLock<Box<[OnceLock<Box<MusicLoop>>]>> = OnceLock::new();
+    SLOTS.get_or_init(|| {
+        (0..STATIC_MUSIC_LOOPS.len())
+            .map(|_| OnceLock::new())
+            .collect::<Vec<_>>()
+            .into_boxed_slice()
+    })
+}
+
 pub fn music_song_cap(label: &str) -> u64 {
-    #[derive(Deserialize)]
-    struct Override {
-        label: String,
-        bytes: u64,
-    }
-    #[derive(Deserialize)]
-    struct Caps {
-        song_bytes_cap: u64,
-        #[serde(default)]
-        song_cap_overrides: Vec<Override>,
-    }
-    static CAPS: OnceLock<Caps> = OnceLock::new();
-    let caps = CAPS.get_or_init(|| {
-        serde_json::from_str::<Caps>(BGM_INDEX_JSON)
-            .expect("assets/bgm/index.json is generated")
-    });
-    caps.song_cap_overrides
+    STATIC_BGM_CAP_OVERRIDES
         .iter()
-        .find(|o| o.label == label)
-        .map(|o| o.bytes)
-        .unwrap_or(caps.song_bytes_cap)
+        .find(|&&(l, _)| l == label)
+        .map(|&(_, b)| b)
+        .unwrap_or(STATIC_BGM_DEFAULT_CAP)
 }
 
 fn music_index() -> &'static Vec<MusicLoop> {
-    #[derive(Deserialize)]
-    struct File {
-        songs: Vec<MusicLoop>,
-    }
     static INDEX: OnceLock<Vec<MusicLoop>> = OnceLock::new();
-    INDEX.get_or_init(|| {
-        serde_json::from_str::<File>(BGM_INDEX_JSON)
-            .expect("assets/bgm/index.json is generated")
-            .songs
-    })
+    INDEX.get_or_init(|| STATIC_MUSIC_LOOPS.iter().map(StaticMusicLoop::to_owned).collect())
 }
 
 /// Every rendered music loop, in converter order.
@@ -616,11 +594,37 @@ pub fn music_loops() -> &'static [MusicLoop] {
 
 /// The loop whose `MUS_*` id is `id` — what a `PlayBGM` request can sound.
 pub fn music_for(id: u16) -> Option<&'static MusicLoop> {
-    bound_music().iter().chain(music_loops()).chain(studio_audio::music()).find(|m| m.id == id).or_else(||crate::studio_audio::music(id))
+    if let Some(hit) = bound_music().iter().find(|m| m.id == id) {
+        return Some(hit);
+    }
+    if let Some(idx) = STATIC_MUSIC_LOOPS.iter().position(|m| m.id == id) {
+        return Some(
+            lazy_music_slots()[idx]
+                .get_or_init(|| Box::new(STATIC_MUSIC_LOOPS[idx].to_owned()))
+                .as_ref(),
+        );
+    }
+    studio_audio::music()
+        .iter()
+        .find(|m| m.id == id)
+        .or_else(|| crate::studio_audio::music(id))
 }
 
 pub fn music_loop_of(label: &str) -> Option<&'static MusicLoop> {
-    bound_music().iter().chain(music_loops()).chain(studio_audio::music()).find(|m| m.label == label).or_else(||crate::studio_audio::music_named(label))
+    if let Some(hit) = bound_music().iter().find(|m| m.label == label) {
+        return Some(hit);
+    }
+    if let Some(idx) = STATIC_MUSIC_LOOPS.iter().position(|m| m.label == label) {
+        return Some(
+            lazy_music_slots()[idx]
+                .get_or_init(|| Box::new(STATIC_MUSIC_LOOPS[idx].to_owned()))
+                .as_ref(),
+        );
+    }
+    studio_audio::music()
+        .iter()
+        .find(|m| m.label == label)
+        .or_else(|| crate::studio_audio::music_named(label))
 }
 
 /// One rendered loop's WAV bytes: the row's `file`, looked up in the embedded
@@ -630,43 +634,33 @@ pub fn music_wav(label: &str) -> Option<&'static [u8]> {
     if let Some(raw)=bound_wav(label){return Some(raw);}
     if crate::studio_audio::music_named(label).is_some() {return crate::studio_audio::sound_wav(label);}
     let file = music_loop_of(label)?.file.as_str();
-    MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav).or_else(||studio_audio::wav(label))
+    #[cfg(feature = "pcm-assets")]
+    let embedded = MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav);
+    #[cfg(not(feature = "pcm-assets"))]
+    let embedded: Option<&'static [u8]> = {
+        let _ = file;
+        None
+    };
+    embedded.or_else(|| studio_audio::wav(label))
 }
 
 /// The songs the size guardrail could not hold, with the converter's reason
 /// (`assets/bgm/index.json`'s `skipped`: M556's `mus_credits`).
 pub fn skipped_songs() -> Vec<(&'static str, &'static str)> {
-    #[derive(Deserialize)]
-    struct Row {
-        label: String,
-        reason: String,
-    }
-    #[derive(Deserialize)]
-    struct File {
-        skipped: Vec<Row>,
-    }
-    static INDEX: OnceLock<Vec<(&'static str, &'static str)>> = OnceLock::new();
-    INDEX
-        .get_or_init(|| {
-            serde_json::from_str::<File>(BGM_INDEX_JSON)
-                .expect("assets/bgm/index.json is generated")
-                .skipped
-                .into_iter()
-                .map(|r| {
-                    (
-                        Box::leak(r.label.into_boxed_str()) as &'static str,
-                        Box::leak(r.reason.into_boxed_str()) as &'static str,
-                    )
-                })
-                .collect()
-        })
-        .clone()
+    STATIC_BGM_SKIPPED.to_vec()
 }
 
 /// The embedded WAVs, in converter order — one entry a *file* (M1071: 88 for
 /// the 91 songs, three of which share their render with the file's own label).
 pub fn rendered_music_files() -> Vec<&'static str> {
-    MUSIC_FILES.iter().map(|m| m.file).collect()
+    #[cfg(feature = "pcm-assets")]
+    {
+        MUSIC_FILES.iter().map(|m| m.file).collect()
+    }
+    #[cfg(not(feature = "pcm-assets"))]
+    {
+        Vec::new()
+    }
 }
 
 impl Wav<'_> {
@@ -1450,34 +1444,55 @@ fn bound_wav(label: &str) -> Option<&'static [u8]> {
 }
 
 fn bound_names() -> &'static [SongName] {
-    static CACHE: OnceLock<Vec<SongName>>=OnceLock::new();
-    CACHE.get_or_init(||table().iter().filter_map(|native|{
-        let source=studio_audio::bound_source(native.name)?;
-        let authored=studio_audio::names().iter().find(|s|s.name==source)?;
-        Some(SongName{frames:authored.frames,..*native})
-    }).collect())
+    #[cfg(target_os = "none")]
+    {
+        return &[];
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static CACHE: OnceLock<Vec<SongName>>=OnceLock::new();
+        CACHE.get_or_init(||table().iter().filter_map(|native|{
+            let source=studio_audio::bound_source(native.name)?;
+            let authored=studio_audio::names().iter().find(|s|s.name==source)?;
+            Some(SongName{frames:authored.frames,..*native})
+        }).collect())
+    }
 }
 
 /// A replacement fanfare holds for its new sample duration; original tables stay intact.
 pub fn bound_audio_frames(id:u16)->Option<u32>{bound_names().iter().find(|s|s.id==id).map(|s|s.frames)}
 
 fn bound_music() -> &'static [MusicLoop] {
-    static CACHE: OnceLock<Vec<MusicLoop>>=OnceLock::new();
-    CACHE.get_or_init(||music_index().iter().filter_map(|native|{
-        let source=studio_audio::bound_source(&native.name)?;
-        let mut row=studio_audio::music().iter().find(|s|s.name==source)?.clone();
-        row.id=native.id;row.name=native.name.clone();row.label=native.label.clone();row.volume=native.volume;
-        Some(row)
-    }).collect())
+    #[cfg(target_os = "none")]
+    {
+        return &[];
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static CACHE: OnceLock<Vec<MusicLoop>>=OnceLock::new();
+        CACHE.get_or_init(||music_index().iter().filter_map(|native|{
+            let source=studio_audio::bound_source(&native.name)?;
+            let mut row=studio_audio::music().iter().find(|s|s.name==source)?.clone();
+            row.id=native.id;row.name=native.name.clone();row.label=native.label.clone();row.volume=native.volume;
+            Some(row)
+        }).collect())
+    }
 }
 
 fn bound_effects() -> &'static [RenderedSe] {
-    static CACHE: OnceLock<Vec<RenderedSe>>=OnceLock::new();
-    CACHE.get_or_init(||se_files().iter().filter_map(|native|{
-        let source=studio_audio::bound_source(&native.name)?;
-        let mut row=studio_audio::effects().iter().find(|s|s.name==source)?.clone();
-        row.id=native.id;row.name=native.name.clone();row.label=native.label.clone();row.player=native.player;row.volume=native.volume;row.voicegroup=native.voicegroup;row.loops=native.loops;
-        row.loop_seconds=if native.loops{row.seconds}else{0.0};
-        Some(row)
-    }).collect())
+    #[cfg(target_os = "none")]
+    {
+        return &[];
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static CACHE: OnceLock<Vec<RenderedSe>>=OnceLock::new();
+        CACHE.get_or_init(||se_files().iter().filter_map(|native|{
+            let source=studio_audio::bound_source(&native.name)?;
+            let mut row=studio_audio::effects().iter().find(|s|s.name==source)?.clone();
+            row.id=native.id;row.name=native.name.clone();row.label=native.label.clone();row.player=native.player;row.volume=native.volume;row.voicegroup=native.voicegroup;row.loops=native.loops;
+            row.loop_seconds=if native.loops{row.seconds}else{0.0};
+            Some(row)
+        }).collect())
+    }
 }

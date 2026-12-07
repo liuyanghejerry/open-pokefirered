@@ -118,6 +118,55 @@ impl PaletteFade {
     }
 }
 
+#[cfg(all(target_os = "none", target_arch = "arm"))]
+#[instruction_set(arm::a32)]
+#[link_section = ".iwram"]
+#[inline(never)]
+unsafe fn apply_rgb5_lut_iwram(words_ptr: *mut u32, len: usize, lut_ptr: *const u8, skip_word: u32) {
+    let mut i = 0usize;
+    while i < len {
+        let p = unsafe { words_ptr.add(i) };
+        let v = unsafe { *p };
+        if v != skip_word {
+            let r = unsafe { *lut_ptr.add(((v >> 3) & 31) as usize) } as u32;
+            let g = unsafe { *lut_ptr.add(((v >> 11) & 31) as usize) } as u32;
+            let b = unsafe { *lut_ptr.add(((v >> 19) & 31) as usize) } as u32;
+            unsafe {
+                *p = r | (g << 8) | (b << 16) | (v & 0xFF00_0000);
+            }
+        }
+        i += 1;
+    }
+}
+
+pub(crate) fn apply_rgb5_lut_to_fb(fb: &mut FrameBuffer, lut: &[u8; 32], skip_word: u32) {
+    let (prefix, words, suffix) = unsafe { fb.data.align_to_mut::<u32>() };
+    if prefix.is_empty() && suffix.is_empty() {
+        #[cfg(all(target_os = "none", target_arch = "arm"))]
+        unsafe {
+            apply_rgb5_lut_iwram(words.as_mut_ptr(), words.len(), lut.as_ptr(), skip_word);
+            return;
+        }
+        #[cfg(not(all(target_os = "none", target_arch = "arm")))]
+        for w in words {
+            let v = *w;
+            if v == skip_word {
+                continue;
+            }
+            let r = lut[((v >> 3) & 31) as usize] as u32;
+            let g = lut[((v >> 11) & 31) as usize] as u32;
+            let b = lut[((v >> 19) & 31) as usize] as u32;
+            *w = r | (g << 8) | (b << 16) | (v & 0xFF00_0000);
+        }
+    } else {
+        for px in fb.data.chunks_exact_mut(4) {
+            px[0] = lut[(px[0] >> 3) as usize];
+            px[1] = lut[(px[1] >> 3) as usize];
+            px[2] = lut[(px[2] >> 3) as usize];
+        }
+    }
+}
+
 /// `BlendPalette(_, 16, y, RGB_WHITE)` over a whole frame — the other half of
 /// the ROM's software fade (`src/blend_palette.c:5-20`: `c + ((31 - c) * y) >> 4`
 /// in 5-bit, then the GBA's own expansion). The intro's white lead-ins are this
@@ -127,13 +176,12 @@ pub(crate) fn apply_white_fade(fb: &mut FrameBuffer, y: i32) {
         return;
     }
     let y = y.min(16) as u32;
-    for px in fb.data.chunks_exact_mut(4) {
-        for c in 0..3 {
-            let v5 = (px[c] as u32) >> 3;
-            let n5 = v5 + (((31 - v5) * y) >> 4);
-            px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
-        }
-    }
+    let lut: [u8; 32] = std::array::from_fn(|v5| {
+        let v5 = v5 as u32;
+        let n5 = v5 + (((31 - v5) * y) >> 4);
+        ((n5 << 3) | (n5 >> 2)) as u8
+    });
+    apply_rgb5_lut_to_fb(fb, &lut, 0xFFFF_FFFF);
 }
 
 pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
@@ -141,11 +189,10 @@ pub(crate) fn apply_black_fade(fb: &mut FrameBuffer, y: i32) {
         return;
     }
     let y = y.min(16) as u32;
-    for px in fb.data.chunks_exact_mut(4) {
-        for c in 0..3 {
-            let v5 = (px[c] as u32) >> 3;
-            let n5 = v5 - (v5 * y + 15) / 16;
-            px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
-        }
-    }
+    let lut: [u8; 32] = std::array::from_fn(|v5| {
+        let v5 = v5 as u32;
+        let n5 = v5 - (v5 * y + 15) / 16;
+        ((n5 << 3) | (n5 >> 2)) as u8
+    });
+    apply_rgb5_lut_to_fb(fb, &lut, 0xFF00_0000);
 }

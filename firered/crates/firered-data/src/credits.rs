@@ -156,14 +156,34 @@ pub struct CreditsGround {
 
 /// The three ground sheets, in scene-cycle order.
 pub fn grounds() -> &'static Vec<CreditsGround> {
-    static TABLE: OnceLock<Vec<CreditsGround>> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        vec![
-            CreditsGround { name: "ground_city", w: 64, h: 256, pixels: authored("credits_ground_city").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[0].as_static_slice()) },
-            CreditsGround { name: "ground_dirt", w: 64, h: 256, pixels: authored("credits_ground_dirt").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[1].as_static_slice()) },
-            CreditsGround { name: "ground_grass", w: 64, h: 256, pixels: authored("credits_ground_grass").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[2].as_static_slice()) },
-        ]
-    })
+    #[cfg(target_os = "none")]
+    {
+        struct SyncGrounds(core::cell::UnsafeCell<Vec<CreditsGround>>);
+        unsafe impl Sync for SyncGrounds {}
+        static SLOT: SyncGrounds = SyncGrounds(core::cell::UnsafeCell::new(Vec::new()));
+        let p0 = authored("credits_ground_city").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[0].as_static_slice());
+        let p1 = authored("credits_ground_dirt").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[1].as_static_slice());
+        let p2 = authored("credits_ground_grass").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[2].as_static_slice());
+        unsafe {
+            let v = &mut *SLOT.0.get();
+            v.clear();
+            v.push(CreditsGround { name: "ground_city", w: 64, h: 256, pixels: p0 });
+            v.push(CreditsGround { name: "ground_dirt", w: 64, h: 256, pixels: p1 });
+            v.push(CreditsGround { name: "ground_grass", w: 64, h: 256, pixels: p2 });
+            v
+        }
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        static TABLE: OnceLock<Vec<CreditsGround>> = OnceLock::new();
+        TABLE.get_or_init(|| {
+            vec![
+                CreditsGround { name: "ground_city", w: 64, h: 256, pixels: authored("credits_ground_city").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[0].as_static_slice()) },
+                CreditsGround { name: "ground_dirt", w: 64, h: 256, pixels: authored("credits_ground_dirt").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[1].as_static_slice()) },
+                CreditsGround { name: "ground_grass", w: 64, h: 256, pixels: authored("credits_ground_grass").unwrap_or_else(|| crate::packed_rgba::CREDITS_GROUNDS_PACKED[2].as_static_slice()) },
+            ]
+        })
+    }
 }
 
 pub fn scene_sprite(name: &str) -> Option<(u32, u32, &'static [u8])> {
