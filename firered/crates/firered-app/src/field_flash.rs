@@ -10,10 +10,12 @@ const BLACK_ROW: [u8; 240*4] = {
     row
 };
 
+static ZERO_FLASH_BUF: [u16; 960] = [0; 960];
+
 #[derive(Debug)]
 pub(crate) struct FlashScreen {
     pub(crate) level: u8,
-    buffers: [[u16; 960]; 2],
+    buffers: Option<Box<[[u16; 960]; 2]>>,
     visible: [u16; 160],
     src: usize,
     dma: bool,
@@ -23,7 +25,7 @@ pub(crate) struct FlashScreen {
 
 impl Default for FlashScreen {
     fn default() -> Self {
-        Self { level: 0, buffers: [[0; 960]; 2], visible: [0; 160],
+        Self { level: 0, buffers: None, visible: [0; 160],
             src: 0, dma: false, window: false, last_win0h: 0 }
     }
 }
@@ -49,6 +51,16 @@ fn write_circle(dest: &mut [u16], center_x: i32, center_y: i32, radius: i32) {
 }
 
 impl FlashScreen {
+    fn bufs_mut(&mut self) -> &mut [[u16; 960]; 2] {
+        self.buffers.get_or_insert_with(|| {
+            vec![[0u16; 960]; 2].into_boxed_slice().try_into().unwrap_or_else(|_| unreachable!())
+        })
+    }
+
+    fn buf(&self, idx: usize) -> &[u16; 960] {
+        self.buffers.as_ref().map_or(&ZERO_FLASH_BUF, |b| &b[idx])
+    }
+
     pub(crate) fn set_level(&mut self, level: u16) {
         self.level = if level <= 4 { level as u8 } else { 0 };
     }
@@ -60,14 +72,19 @@ impl FlashScreen {
         self.set_level(u16::from(level));
         self.window = self.level != 0;
         if self.window {
-            write_circle(&mut self.buffers[0], 120, 80, i32::from(RADII[self.level as usize]));
-            self.buffers[1] = self.buffers[0];
+            let r = i32::from(RADII[self.level as usize]);
+            let bufs = self.bufs_mut();
+            write_circle(&mut bufs[0], 120, 80, r);
+            bufs[1] = bufs[0];
             self.dma = true;
         }
     }
 
     fn clear(&mut self) {
-        self.buffers = [[0; 960]; 2];
+        if let Some(bufs) = &mut self.buffers {
+            bufs[0].fill(0);
+            bufs[1].fill(0);
+        }
         self.src = 0;
         self.dma = false;
         // ScanlineEffect_Clear does not write WIN0H or disable WIN0.
@@ -75,8 +92,9 @@ impl FlashScreen {
 
     pub(crate) fn vblank(&mut self) {
         if self.dma {
-            self.visible.copy_from_slice(&self.buffers[self.src][..160]);
-            self.last_win0h = self.buffers[self.src][160];
+            let src_buf = *self.buf(self.src);
+            self.visible.copy_from_slice(&src_buf[..160]);
+            self.last_win0h = src_buf[160];
             self.src ^= 1;
         } else {
             self.visible.fill(self.last_win0h);
@@ -111,7 +129,9 @@ impl FlashScreen {
         let data = &mut tasks.slots[id as usize].data;
         match data[0] {
             0 | 1 => {
-                write_circle(&mut self.buffers[self.src], i32::from(data[1]), i32::from(data[2]), i32::from(data[3]));
+                let src_idx = self.src;
+                let (cx, cy, rad) = (i32::from(data[1]), i32::from(data[2]), i32::from(data[3]));
+                write_circle(&mut self.bufs_mut()[src_idx], cx, cy, rad);
                 if data[0] == 0 { data[0] = 1; }
                 else {
                     data[0] = 0;
@@ -220,7 +240,7 @@ mod tests {
                 let got=[frame,flash.src as u32,u32::from(flash.dma),enables,1,update.map_or(255,|id|id as u32),
                     data[0] as i32 as u32,data[3] as i32 as u32,
                     u32::from(pool.slots.iter().any(|t|t.active&&t.function==Function::FlashWait)),
-                    hash(&flash.buffers[0]),hash(&flash.buffers[1]),hash(&flash.visible),u32::from(flash.last_win0h)];
+                    hash(flash.buf(0)),hash(flash.buf(1)),hash(&flash.visible),u32::from(flash.last_win0h)];
                 let expected:Vec<u32>=ORIGINAL[at..at+52].chunks_exact(4)
                     .map(|b|u32::from_le_bytes(b.try_into().unwrap())).collect();
                 assert_eq!(got.as_slice(),expected,"level {current}->{target}, frame {frame}");

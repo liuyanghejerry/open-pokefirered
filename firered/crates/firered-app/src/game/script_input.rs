@@ -164,11 +164,11 @@ impl FireRedGame {
                     .or_else(|| {
                         self.native_script_source(&run.label)
                             .and_then(|script| script.stmts.get(label))
-                            .map(Vec::as_slice)
+                            .map(|v| &v[..])
                             .or_else(|| {
-                                field_message_game::standard_statements(label).map(Vec::as_slice)
+                                field_message_game::standard_statements(label)
                             })
-                            .or_else(|| trainer_common_game::statements(label).map(Vec::as_slice))
+                            .or_else(|| trainer_common_game::statements(label))
                             .or_else(|| {
                                 (run.ram.active
                                     || firered_data::object_scripts::is_authored(&run.label))

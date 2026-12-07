@@ -14,10 +14,7 @@ pub const MAX_COMMANDS: usize = 32;
 
 /// Original region_map_sections.json ordering, not Pokédex area indices.
 pub fn native_map_section(map: &str) -> Option<u16> {
-    static SECTIONS: std::sync::OnceLock<std::collections::BTreeMap<String,u16>> = std::sync::OnceLock::new();
-    let sections = SECTIONS.get_or_init(|| serde_json::from_str(include_str!(
-        "../../../assets/quest_log_map_sections.json")).expect("embedded native map sections"));
-    sections.get(crate::dex_area::map_section(map)?).copied()
+    crate::static_catalogs::ql_map_section(crate::dex_area::map_section(map)?)
 }
 
 pub fn records_arrival_flag(flag: &str) -> bool {
@@ -42,16 +39,14 @@ pub const USED_ITEM_EVENT: u16 = 4;
 pub const USED_CENTER_EVENT: u16 = 11;
 pub const DEPARTED_EVENT: u16 = 35;
 
-#[derive(Debug, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DepartureLocation {
     pub id: u8,
-    pub inside: String,
-    pub outside: String,
+    pub inside: &'static str,
+    pub outside: &'static str,
 }
 pub fn departure_locations() -> &'static [DepartureLocation] {
-    static LOCATIONS: std::sync::OnceLock<Vec<DepartureLocation>> = std::sync::OnceLock::new();
-    LOCATIONS.get_or_init(|| serde_json::from_str(include_str!(
-        "../../../assets/quest_log_departures.json")).expect("embedded native departure pairs"))
+    crate::static_catalogs::STATIC_QL_DEPARTURES
 }
 
 /// QuestLog_CheckDepartingIndoorsMap's first matching pair wins. Visiting the
@@ -214,36 +209,87 @@ pub fn party_action_blocks_scene_start(
     !can_link_with_rs && (matches!(event_id, 4..=10 | 22 | 25 | 26))
 }
 
+static EMPTY_SCENES: [NativeScene; SCENE_COUNT] = [const {
+    NativeScene {
+        bytes: [0; SCENE_BYTES],
+    }
+}; SCENE_COUNT];
+
 /// Four raw scene slots plus the native EWRAM next-scene cursor. Begin clears
 /// that slot, RecordSceneEnd advances it, and saving packs occupied scenes in
 /// chronological order starting at the cursor (SortQuestLogInSav1).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Eq)]
 pub struct SceneBank {
-    scenes: [NativeScene; SCENE_COUNT],
+    scenes: Option<Box<[NativeScene; SCENE_COUNT]>>,
     next: usize,
+}
+impl PartialEq for SceneBank {
+    fn eq(&self, other: &Self) -> bool {
+        self.next == other.next && self.scenes() == other.scenes()
+    }
+}
+impl Clone for SceneBank {
+    fn clone(&self) -> Self {
+        let scenes = self.scenes.as_ref().map(|src| {
+            let mut out = Self::alloc_scenes();
+            for i in 0..SCENE_COUNT {
+                out[i].bytes.copy_from_slice(&src[i].bytes);
+            }
+            out
+        });
+        Self {
+            scenes,
+            next: self.next,
+        }
+    }
 }
 impl Default for SceneBank {
     fn default() -> Self {
         Self {
-            scenes: std::array::from_fn(|_| NativeScene {
-                bytes: [0; SCENE_BYTES],
-            }),
+            scenes: None,
             next: 0,
         }
     }
 }
 impl SceneBank {
+    pub fn clear_heap(&mut self) {
+        self.scenes = None;
+        self.next = 0;
+    }
+
+    fn alloc_scenes() -> Box<[NativeScene; SCENE_COUNT]> {
+        let v: Vec<NativeScene> = (0..SCENE_COUNT)
+            .map(|_| NativeScene {
+                bytes: [0; SCENE_BYTES],
+            })
+            .collect();
+        v.into_boxed_slice().try_into().unwrap_or_else(|_| unreachable!())
+    }
+
+    fn scenes_mut(&mut self) -> &mut [NativeScene; SCENE_COUNT] {
+        self.scenes.get_or_insert_with(Self::alloc_scenes)
+    }
+
     /// RAM import requires the separate cursor: it is not stored in the raw
     /// four-scene block, and cannot be inferred from a full wrapped bank.
     pub fn from_bytes(bytes: &[u8], next: u8) -> Option<Self> {
         if bytes.len() != SCENE_COUNT * SCENE_BYTES || usize::from(next) >= SCENE_COUNT {
             return None;
         }
-        let scenes = std::array::from_fn(|i| {
-            NativeScene::from_bytes(&bytes[i * SCENE_BYTES..(i + 1) * SCENE_BYTES]).unwrap()
-        });
+        if bytes.iter().all(|&b| b == 0) {
+            return Some(Self {
+                scenes: None,
+                next: usize::from(next),
+            });
+        }
+        let mut scenes = Self::alloc_scenes();
+        for i in 0..SCENE_COUNT {
+            scenes[i]
+                .bytes
+                .copy_from_slice(&bytes[i * SCENE_BYTES..(i + 1) * SCENE_BYTES]);
+        }
         Some(Self {
-            scenes,
+            scenes: Some(scenes),
             next: usize::from(next),
         })
     }
@@ -251,13 +297,15 @@ impl SceneBank {
         self.next
     }
     pub fn scenes(&self) -> &[NativeScene; SCENE_COUNT] {
-        &self.scenes
+        self.scenes.as_deref().unwrap_or(&EMPTY_SCENES)
     }
     pub fn begin(&mut self, scene: NativeScene) {
-        self.scenes[self.next] = scene;
+        let next = self.next;
+        self.scenes_mut()[next] = scene;
     }
     pub fn update_script(&mut self, script: &[u8; SCRIPT_BYTES]) {
-        self.scenes[self.next].bytes[0x568..].copy_from_slice(script);
+        let next = self.next;
+        self.scenes_mut()[next].bytes[0x568..].copy_from_slice(script);
     }
     pub fn end_scene(&mut self) {
         self.next = (self.next + 1) % SCENE_COUNT;
@@ -265,20 +313,24 @@ impl SceneBank {
     /// The scene owner must CutRecording first, as SaveQuestLogData does.
     /// This does not invent a SceneEnd or discard a valid overflow recording.
     pub fn sort_for_save(&mut self) {
-        let mut sorted = Self::default().scenes;
+        let Some(current) = self.scenes.as_ref() else {
+            self.next = 0;
+            return;
+        };
+        let mut sorted = Self::alloc_scenes();
         let mut count = 0;
         for offset in 0..SCENE_COUNT {
-            let scene = &self.scenes[(self.next + offset) % SCENE_COUNT];
+            let scene = &current[(self.next + offset) % SCENE_COUNT];
             if scene.start_type() != 0 {
-                sorted[count] = scene.clone();
+                sorted[count].bytes.copy_from_slice(&scene.bytes);
                 count += 1;
             }
         }
-        self.scenes = sorted;
+        self.scenes = if count == 0 { None } else { Some(sorted) };
         self.next = count % SCENE_COUNT;
     }
     pub fn bytes(&self) -> Vec<u8> {
-        self.scenes
+        self.scenes()
             .iter()
             .flat_map(|scene| scene.bytes.iter().copied())
             .collect()
@@ -287,16 +339,42 @@ impl SceneBank {
 
 /// SaveQuestLogData's sorted four native scenes. The RAM cursor and active
 /// recording pointer are not save fields; Restore uses the first empty slot.
+#[cfg(not(target_os = "none"))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 #[serde(transparent)]
 pub struct SavedScenes(Vec<u8>);
+
+#[cfg(target_os = "none")]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(transparent)]
+pub struct SavedScenes(Vec<Box<[u8]>>);
+
+#[cfg(not(target_os = "none"))]
 impl SavedScenes {
     pub fn from_bank(bank:&SceneBank) -> Self {
-        let mut sorted=bank.clone();sorted.sort_for_save();Self(sorted.bytes().to_vec())
+        let mut out = vec![0u8; SCENE_BYTES * SCENE_COUNT];
+        let current = bank.scenes();
+        let mut count = 0usize;
+        for offset in 0..SCENE_COUNT {
+            let scene = &current[(bank.next + offset) % SCENE_COUNT];
+            if scene.start_type() != 0 {
+                out[count * SCENE_BYTES..(count + 1) * SCENE_BYTES]
+                    .copy_from_slice(&scene.bytes);
+                count += 1;
+            }
+        }
+        Self(out)
     }
     pub fn bank(&self) -> SceneBank {
         let count=self.0.chunks_exact(SCENE_BYTES).filter(|scene|scene[0]!=0).count();
         SceneBank::from_bytes(&self.0,(count%SCENE_COUNT) as u8).expect("validated saved scenes")
+    }
+    pub fn start_types(&self) -> [u8; SCENE_COUNT] {
+        let mut out = [0u8; SCENE_COUNT];
+        for (i, chunk) in self.0.chunks_exact(SCENE_BYTES).take(SCENE_COUNT).enumerate() {
+            out[i] = chunk[0];
+        }
+        out
     }
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
         if bytes.len() != SCENE_BYTES * SCENE_COUNT {
@@ -305,7 +383,74 @@ impl SavedScenes {
         Ok(Self(bytes.to_vec()))
     }
     pub fn bytes(&self) -> &[u8] {&self.0}
+    pub fn write_into(&self, dst: &mut [u8]) {
+        if dst.len() >= SCENE_BYTES * SCENE_COUNT && self.0.len() == SCENE_BYTES * SCENE_COUNT {
+            dst[..SCENE_BYTES * SCENE_COUNT].copy_from_slice(&self.0);
+        }
+    }
 }
+
+#[cfg(target_os = "none")]
+impl SavedScenes {
+    pub fn from_bank(bank: &SceneBank) -> Self {
+        let current = bank.scenes();
+        let mut chunks = Vec::new();
+        for offset in 0..SCENE_COUNT {
+            let scene = &current[(bank.next + offset) % SCENE_COUNT];
+            if scene.start_type() != 0 {
+                chunks.push(scene.bytes.to_vec().into_boxed_slice());
+            }
+        }
+        Self(chunks)
+    }
+    pub fn bank(&self) -> SceneBank {
+        if self.0.is_empty() {
+            return SceneBank { scenes: None, next: 0 };
+        }
+        let mut scenes = SceneBank::alloc_scenes();
+        let mut count = 0usize;
+        for chunk in self.0.iter().take(SCENE_COUNT) {
+            if chunk[0] != 0 {
+                scenes[count].bytes.copy_from_slice(&chunk[..]);
+                count += 1;
+            }
+        }
+        SceneBank {
+            scenes: if count == 0 { None } else { Some(scenes) },
+            next: count % SCENE_COUNT,
+        }
+    }
+    pub fn start_types(&self) -> [u8; SCENE_COUNT] {
+        let mut out = [0u8; SCENE_COUNT];
+        for (i, chunk) in self.0.iter().take(SCENE_COUNT).enumerate() {
+            out[i] = chunk.first().copied().unwrap_or(0);
+        }
+        out
+    }
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, &'static str> {
+        if bytes.len() != SCENE_BYTES * SCENE_COUNT {
+            return Err("Quest Log must contain four 0x668-byte native scenes");
+        }
+        let mut chunks = Vec::new();
+        for raw in bytes.chunks_exact(SCENE_BYTES) {
+            if raw[0] != 0 {
+                chunks.push(raw.to_vec().into_boxed_slice());
+            }
+        }
+        Ok(Self(chunks))
+    }
+    pub fn write_into(&self, dst: &mut [u8]) {
+        if dst.len() < SCENE_BYTES * SCENE_COUNT {
+            return;
+        }
+        dst[..SCENE_BYTES * SCENE_COUNT].fill(0);
+        for (i, chunk) in self.0.iter().take(SCENE_COUNT).enumerate() {
+            dst[i * SCENE_BYTES..(i + 1) * SCENE_BYTES].copy_from_slice(&chunk[..]);
+        }
+    }
+}
+
+#[cfg(not(target_os = "none"))]
 impl<'de> serde::Deserialize<'de> for SavedScenes {
     fn deserialize<D:serde::Deserializer<'de>>(deserializer:D) -> Result<Self,D::Error> {
         let bytes=<Vec<u8> as serde::Deserialize>::deserialize(deserializer)?;
@@ -313,6 +458,14 @@ impl<'de> serde::Deserialize<'de> for SavedScenes {
             return Err(serde::de::Error::custom("Quest Log must contain four 0x668-byte native scenes"));
         }
         Ok(Self(bytes))
+    }
+}
+
+#[cfg(target_os = "none")]
+impl<'de> serde::Deserialize<'de> for SavedScenes {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let bytes = <Vec<u8> as serde::Deserialize>::deserialize(deserializer)?;
+        Self::from_bytes(&bytes).map_err(serde::de::Error::custom)
     }
 }
 

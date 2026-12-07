@@ -4,6 +4,7 @@ use super::*;
 
 impl StartMenu {
 
+    #[inline(never)]
     pub(crate) fn update_menu_input_with_catalog(
         &mut self, dex: &Pokedex, dex_entries: &firered_data::DexEntries,
         input: &InputState,

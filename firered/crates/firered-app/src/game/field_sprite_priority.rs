@@ -112,14 +112,17 @@ impl FireRedGame {
     /// (`objectEvent->active == FALSE`), so the loop never sees it.
     pub(super) fn rustle_walkers(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
         std::iter::once((
-            self.actor.px().round() as i32,
-            self.actor.py().round() as i32,
+            firered_data::platform::round_f32_i32(self.actor.px()),
+            firered_data::platform::round_f32_i32(self.actor.py()),
         ))
         .chain(
             self.npcs
                 .iter()
                 .filter(|n| !n.hidden)
-                .map(|n| (n.px.round() as i32, n.py.round() as i32)),
+                .map(|n| (
+                    firered_data::platform::round_f32_i32(n.px),
+                    firered_data::platform::round_f32_i32(n.py),
+                )),
         )
     }
 
@@ -180,9 +183,9 @@ impl FireRedGame {
     /// The same question for the player alone (M997): the rustle's rank against
     /// the player's sprite.
     pub(super) fn rustle_in_front_of_the_player(&self, r: &GrassRustle) -> bool {
-        let cam_y = self.camera.position.y.round() as i32;
+        let cam_y = firered_data::platform::round_f32_i32(self.camera.position.y);
         let rank = self.rustle_rank(r, cam_y);
-        let py = self.actor.py().round() as i32;
+        let py = firered_data::platform::round_f32_i32(self.actor.py());
         Self::rustle_in_front_of_rank(
             r,
             cam_y,
@@ -244,7 +247,7 @@ impl FireRedGame {
             ObjectSlotOwner::Npc(i) => (self.npcs[i].px,self.npcs[i].py),
             ObjectSlotOwner::Camera(i) => self.camera_events[i].position,
         };
-        (x.round() as i32,y.round() as i32)
+        (firered_data::platform::round_f32_i32(x), firered_data::platform::round_f32_i32(y))
     }
 
     pub(super) fn init_fixed_object_sprite_priority(&mut self, slot:usize) {
@@ -252,7 +255,7 @@ impl FireRedGame {
         if self.object_sprite_ids[slot].is_none() {return;}
         if self.object_elevation(owner).is_some_and(|e| e.fixed_priority) {
             let (_,py) = self.object_pixel_position(owner);
-            let cam_y = self.camera.position.y.round() as i32;
+            let cam_y = firered_data::platform::round_f32_i32(self.camera.position.y);
             let sub = Self::elevation_subpriority_base(self.object_elevation(owner).unwrap().previous)
                 + Self::walker_subpriority(py,cam_y);
             self.fixed_sprite_priorities[slot] = Some(FixedObjectSpritePriority {priority:2,subpriority:sub as u8});
@@ -273,7 +276,7 @@ impl FireRedGame {
         let (px,py) = self.object_pixel_position(owner);
         let state = FixedObjectSpritePriority {priority:self.object_priority(owner),
             subpriority:subpriority.unwrap_or_else(|| self.object_subpriority(owner,py,
-                self.camera.position.y.round() as i32) as u8)};
+                firered_data::platform::round_f32_i32(self.camera.position.y)) as u8)};
         let tile = (px.div_euclid(MT),py.div_euclid(MT));
         let known = self.field_elevation_at(tile.0,tile.1);
         let elevation = match owner {
@@ -336,7 +339,10 @@ impl FireRedGame {
                 ObjectSlotOwner::Npc(i) => (self.npcs[i].px,self.npcs[i].py),
                 ObjectSlotOwner::Camera(i) => self.camera_events[i].position,
             };
-            let (px,py) = (px.round() as i32,py.round() as i32);
+            let (px,py) = (
+                firered_data::platform::round_f32_i32(px),
+                firered_data::platform::round_f32_i32(py),
+            );
             let h = i32::from(self.shadow_graphics_info(owner).height);
             let centre_y = py + 16 - h / 2;
             let lyhi = centre_y - h / 2;
@@ -358,7 +364,7 @@ impl FireRedGame {
     ) {
         items.clear();
         let sprite_index = |owner| self.object_sprite_id(owner).map_or(64, usize::from);
-        let py = self.actor.py().round() as i32 + i32::from(self.player_sprite_y_offset);
+        let py = firered_data::platform::round_f32_i32(self.actor.py()) + i32::from(self.player_sprite_y_offset);
         items.push((
             self.object_priority(ObjectSlotOwner::Player),
             self.object_subpriority(ObjectSlotOwner::Player, py, cam_y),
@@ -371,7 +377,7 @@ impl FireRedGame {
                 continue;
             }
             let owner = ObjectSlotOwner::Npc(i);
-            let ny = npc.py.round() as i32;
+            let ny = firered_data::platform::round_f32_i32(npc.py);
             let h = i32::from(self.shadow_graphics_info(owner).height);
             items.push((
                 self.object_priority(owner),

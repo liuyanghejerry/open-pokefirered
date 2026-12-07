@@ -102,6 +102,7 @@ impl DoubleBattle {
         self.execute_prepared_action(dex,chart,&actual,slot,None);
     }
 
+    #[inline(never)]
     pub(super) fn execute_prepared_action(&mut self,dex:&Pokedex,chart:&TypeChart,action:&Action,
         slot:Option<usize>,target:Option<(Side,usize)>) {
         let first_page = self.presented_pages + self.messages.len();

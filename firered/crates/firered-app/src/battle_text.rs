@@ -31,11 +31,18 @@ pub(crate) fn expanded(text:&str)->Vec<u8> {
     raw
 }
 
+pub(crate) type WindowPool = (
+    firered_data::TextWindow,
+    Option<firered_data::TextWindow>,
+    bool,
+);
+
 pub(crate) struct Message {
     string_id:u16,
     printer:MailMessage,
     controller_pending:bool,
     error:Option<Error>,
+    visible_epoch:u64,
 }
 impl Message {
     pub(crate) fn new(string_id:u16,text:&str,suffix:&[u8],policy:Policy)->Self {
@@ -43,9 +50,40 @@ impl Message {
         Self::from_raw(string_id,raw,policy)
     }
     pub(crate) fn from_raw(string_id:u16,raw:Vec<u8>,policy:Policy)->Self {
-        Self {string_id,printer:MailMessage::battle(raw,policy.text_speed,policy.link,
-            policy.pokedude,policy.quest_log_playback).expect("valid expanded B_WIN_MSG"),
-            controller_pending:true,error:None}
+        Self::from_raw_with_pool(string_id, raw, policy, None, false, 0)
+    }
+    pub(crate) fn from_raw_with_pool(
+        string_id: u16,
+        raw: Vec<u8>,
+        policy: Policy,
+        pool: Option<WindowPool>,
+        live_replace: bool,
+        prev_epoch: u64,
+    ) -> Self {
+        Self {
+            string_id,
+            printer: MailMessage::battle_with_pool(
+                raw,
+                policy.text_speed,
+                policy.link,
+                policy.pokedude,
+                policy.quest_log_playback,
+                pool,
+                live_replace,
+            )
+            .expect("valid expanded B_WIN_MSG"),
+            controller_pending: true,
+            error: None,
+            visible_epoch: prev_epoch.wrapping_add(1),
+        }
+    }
+    pub(crate) fn into_pool(self) -> (Option<WindowPool>, u64) {
+        let epoch = self.visible_epoch;
+        (self.printer.into_window_pool(), epoch)
+    }
+    #[inline]
+    pub(crate) fn visible_epoch(&self) -> u64 {
+        self.visible_epoch
     }
     /// CB1 runs the director before controllers. This return is sampled by
     /// the director; it cannot see printer EOS from the current CB2.
@@ -67,8 +105,13 @@ impl Message {
     }
     pub(crate) fn reuse_window(&mut self,previous:&Self) {
         self.printer.reuse_window(&previous.printer).expect("same B_WIN_MSG");
+        self.visible_epoch = previous.visible_epoch.wrapping_add(1);
     }
-    pub(crate) fn vblank(&mut self) {self.printer.vblank();}
+    pub(crate) fn vblank(&mut self) {
+        if self.printer.vblank_changed() {
+            self.visible_epoch = self.visible_epoch.wrapping_add(1);
+        }
+    }
     pub(crate) fn free_window_buffer(&mut self) {self.printer.free_window_buffer();}
     #[cfg(test)]
     pub(crate) fn debug_original_bytes_for_name_test(&self)->Vec<u8> {
@@ -84,10 +127,28 @@ impl Message {
     }
     pub(crate) fn draw(&self,fb:&mut FrameBuffer,mix:impl Fn(Rgba)->Rgba) {
         let Some(pixels)=self.printer.visible() else {return;};
-        for y in 0..32 {for x in 0..224 {
-            let rgb=firered_data::battle_bg::textbox_color(usize::from(pixels.at(x,y)));
-            fb.set_pixel(x as u32+8,y as u32+120,mix(Rgba::rgb(rgb[0],rgb[1],rgb[2])));
-        }}
+        let pal: [[u8; 4]; 16] = std::array::from_fn(|i| {
+            let rgb = firered_data::battle_bg::textbox_color(i);
+            let c = mix(Rgba::rgb(rgb[0], rgb[1], rgb[2]));
+            [c.r, c.g, c.b, c.a]
+        });
+        if fb.width == 240 && fb.height >= 152 {
+            for y in 0..32usize {
+                let row_off = ((y + 120) * 240 + 8) * 4;
+                for x in 0..224usize {
+                    let c = pal[usize::from(pixels.at(x, y)) & 15];
+                    let d = row_off + x * 4;
+                    fb.data[d..d + 4].copy_from_slice(&c);
+                }
+            }
+        } else {
+            for y in 0..32usize {
+                for x in 0..224usize {
+                    let c = pal[usize::from(pixels.at(x, y)) & 15];
+                    fb.set_pixel(x as u32 + 8, y as u32 + 120, Rgba::new(c[0], c[1], c[2], c[3]));
+                }
+            }
+        }
     }
 }
 

@@ -238,22 +238,22 @@ impl Battle {
                 let behind=self.shown_substitute(p.actor);
                 if behind&&!self.substitute_move_body[id] {
                     self.substitute_move_body[id]=true;
-                    self.move_anim=Some(self.substitute_swap_animation(p.actor,true));p.movie=Some(Movie::Special);
+                    self.move_anim=Some(Box::new(self.substitute_swap_animation(p.actor,true)));p.movie=Some(Movie::Special);
                 }
                 p.controllers[id]=Controller::DoMove(1);
             }
             Controller::DoMove(1)=>{
-                if p.movie.is_none() {self.move_anim=Some(self.heal_main_movie(p));p.movie=Some(Movie::Main);p.controllers[id]=Controller::DoMove(2);}
+                if p.movie.is_none() {self.move_anim=Some(Box::new(self.heal_main_movie(p)));p.movie=Some(Movie::Main);p.controllers[id]=Controller::DoMove(2);}
             }
             Controller::DoMove(2)=>{
                 let mut anim=self.move_anim.take().expect("owned main move callback");
                 if self.heal_movie_callback(&mut anim,p,AnimationCallback::MainScript) {
                     // EOF is observed in CB1. Its same-cycle CB2 must still
                     // publish/run the old scene before the object is retired.
-                    self.move_heal_main_tail=Some(Box::new(anim));
+                    self.move_heal_main_tail=Some(anim);
                     p.movie=None;
                     if if p.actor {self.player_sub>0}else {self.enemy_sub>0} {
-                        self.move_anim=Some(self.substitute_swap_animation(p.actor,false));p.movie=Some(Movie::Special);
+                        self.move_anim=Some(Box::new(self.substitute_swap_animation(p.actor,false)));p.movie=Some(Movie::Special);
                         self.substitute_move_body[id]=false;
                     }
                     p.controllers[id]=Controller::DoMove(3);

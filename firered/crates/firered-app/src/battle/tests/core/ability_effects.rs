@@ -807,7 +807,7 @@ fn attract_single_accuracy_before_oblivious_passes_sub_and_has_no_duration_roll(
     // Both battlers currently show a genderless species. The original
     // Snorlax in the parties still have opposite genders.
     b.party[0] = b.player.clone();
-    b.enemy_transform_original = Some(b.enemy.clone());
+    b.enemy_transform_original = Some(Box::new(b.enemy.clone()));
     b.player_transformed = true;
     b.enemy_transformed = true;
     b.player.species = "MAGNEMITE".into();

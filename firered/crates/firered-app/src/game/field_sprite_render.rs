@@ -81,16 +81,16 @@ impl FireRedGame {
             .map_or(0,|slot|self.object_subsprite_tables[slot]);
         let parts=firered_data::object_subsprites::ObjectSubsprites::shared().parts(id,&self.vars,table)?;
         let (_,height)=firered_data::object_graphics::ObjectGraphics::shared().dimensions(id,&self.vars);
-        Some((parts,(npc.px+f32::from(npc.sprite_x2)).round() as i32+8,
-            (npc.py+npc.jump_z as f32).round() as i32+16-i32::from(height)/2))
+        Some((parts, firered_data::platform::round_f32_i32(npc.px + f32::from(npc.sprite_x2)) + 8,
+            firered_data::platform::round_f32_i32(npc.py + npc.jump_z as f32) + 16 - i32::from(height) / 2))
     }
 
     pub(super) fn npc_primary_geometry(&self,i:usize)->Option<(firered_data::object_subsprites::Part,i32,i32)> {
         let npc=&self.npcs[i];let id=npc.graphics_id?;
         let part=firered_data::object_subsprites::ObjectSubsprites::shared().primary(id,&self.vars);
         let (_,height)=firered_data::object_graphics::ObjectGraphics::shared().dimensions(id,&self.vars);
-        Some((part,(npc.px+f32::from(npc.sprite_x2)).round() as i32+8,
-            (npc.py+npc.jump_z as f32).round() as i32+16-i32::from(height)/2))
+        Some((part, firered_data::platform::round_f32_i32(npc.px + f32::from(npc.sprite_x2)) + 8,
+            firered_data::platform::round_f32_i32(npc.py + npc.jump_z as f32) + 16 - i32::from(height) / 2))
     }
 
     pub(super) fn field_sprite_draw_bounds(&self, sprite:FieldSprite, cam_x:i32, cam_y:i32)->(u32,u32,u32,u32) {
@@ -126,8 +126,8 @@ impl FireRedGame {
                                     self.quest_log_field.sprite_offset.1
                                         + self.player_fishing_offset.1,
                                 )) as f32;
-                        let sx = wx.round() as i32 - cam_x + (MT - fw as i32) / 2;
-                        let sy = wy.round() as i32 - cam_y - sheet.lift();
+                        let sx = firered_data::platform::round_f32_i32(wx) - cam_x + (MT - fw as i32) / 2;
+                        let sy = firered_data::platform::round_f32_i32(wy) - cam_y - sheet.lift();
                         (sx, sy, fw as i32, fh as i32)
                     } else {
                         (0, 0, 0, 0)
@@ -143,8 +143,8 @@ impl FireRedGame {
                 let n=&self.npcs[i];
                 if let Some(sheet)=self.custom_npc_sheet(n) {
                     let (w,h)=sheet.frame_size();
-                    ((n.px+f32::from(n.sprite_x2)).round() as i32-cam_x,
-                        (n.py+n.jump_z as f32).round() as i32-cam_y-sheet.lift(),w as i32,h as i32)
+                    (firered_data::platform::round_f32_i32(n.px + f32::from(n.sprite_x2)) - cam_x,
+                        firered_data::platform::round_f32_i32(n.py + n.jump_z as f32) - cam_y - sheet.lift(), w as i32, h as i32)
                 } else if n.script=="BirthIsland_Exterior_EventScript_Triangle" {
                     (n.px as i32-8-cam_x,n.py as i32-16-cam_y,32,32)
                 } else if let Some((parts,bx,by))=self.npc_subsprite_geometry(i) {
@@ -163,7 +163,7 @@ impl FireRedGame {
                     }else{(0,0,0,0)}
                 } else if let Some((_,sheet))=self.sprites.iter().find(|(name,_)| *name==n.sprite_name) {
                     let (w,h)=sheet.frame_size();
-                    ((n.px+f32::from(n.sprite_x2)).round() as i32-cam_x,(n.py+n.jump_z as f32).round() as i32-cam_y-sheet.lift(),w as i32,h as i32)
+                    (firered_data::platform::round_f32_i32(n.px + f32::from(n.sprite_x2)) - cam_x, firered_data::platform::round_f32_i32(n.py + n.jump_z as f32) - cam_y - sheet.lift(), w as i32, h as i32)
                 } else {(0,0,0,0)}
             }
             FieldSprite::Rustle(i) => {let r=&self.grass_rustles[i];(r.tx*MT-cam_x,r.ty*MT-cam_y,16,16)}
@@ -206,7 +206,7 @@ impl FireRedGame {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_field_sprite_regions_with_layer(
+    pub(super) fn draw_field_sprite_regions_with_layer(
         &self,
         fb: &mut FrameBuffer,
         cam_x: i32,
@@ -224,6 +224,209 @@ impl FireRedGame {
             || self.quest_log_playback.is_some()
             || self.sweet_scent.is_some()
             || priorities.is_some();
+        #[cfg(target_os = "none")]
+        if provided_layer.is_none() && priorities.is_none() {
+            let mut local_order = Vec::new();
+            let order_buf = sprite_order_scratch.unwrap_or(&mut local_order);
+            self.fill_field_sprite_order(cam_y_rank, order_buf);
+            let mut max_bw = 0u32;
+            let mut max_bh = 0u32;
+            if need_layer {
+                for &(_, _, _, _, sprite) in order_buf.iter() {
+                    if matches!(sprite, FieldSprite::SsAnne(_) | FieldSprite::FlyBird) {
+                        continue;
+                    }
+                    let excluded = match sprite {
+                        FieldSprite::Player => true,
+                        FieldSprite::Npc(i) => {
+                            let graphics = firered_data::object_graphics::ObjectGraphics::shared();
+                            let id = self.npcs[i].graphics_id.unwrap_or_else(|| {
+                                graphics
+                                    .num(&format!(
+                                        "OBJ_EVENT_GFX_{}",
+                                        self.npcs[i].sprite_name.to_uppercase()
+                                    ))
+                                    .unwrap_or(16)
+                            });
+                            graphics.palette_slot(id, &self.vars) == 0
+                        }
+                        _ => false,
+                    };
+                    let tinted = self.sweet_scent.is_some() && !excluded;
+                    let gamma_type = self.field_sprite_gamma(sprite);
+                    let weather_tinted =
+                        gamma != 0 && gamma_type == crate::field_weather::GammaType::Normal;
+                    if tinted || weather_tinted || self.quest_log_playback.is_some() {
+                        let (x0, y0, x1, y1) = if bounded {
+                            self.field_sprite_draw_bounds(sprite, cam_x, cam_y)
+                        } else {
+                            (0, 0, SCREEN_W as u32, SCREEN_H as u32)
+                        };
+                        let bw = x1.saturating_sub(x0);
+                        let bh = y1.saturating_sub(y0);
+                        if bw > 0 && bh > 0 && bw <= 64 && bh <= 64 {
+                            max_bw = max_bw.max(bw);
+                            max_bh = max_bh.max(bh);
+                        }
+                    }
+                }
+            }
+            let mut mini_canvas = (max_bw > 0 && max_bh > 0).then(|| {
+                FrameBuffer::new(
+                    dotzuki_engine::render_config::RenderConfig::new(max_bw, max_bh),
+                    Rgba::new(0, 0, 0, 0),
+                )
+            });
+            for &(_, _, _, _, sprite) in order_buf.iter().rev() {
+                let excluded = match sprite {
+                    FieldSprite::Player => true,
+                    FieldSprite::Npc(i) => {
+                        let graphics = firered_data::object_graphics::ObjectGraphics::shared();
+                        let id = self.npcs[i].graphics_id.unwrap_or_else(|| {
+                            graphics
+                                .num(&format!(
+                                    "OBJ_EVENT_GFX_{}",
+                                    self.npcs[i].sprite_name.to_uppercase()
+                                ))
+                                .unwrap_or(16)
+                        });
+                        graphics.palette_slot(id, &self.vars) == 0
+                    }
+                    _ => false,
+                };
+                let tinted = self.sweet_scent.is_some() && !excluded;
+                let gamma_type = self.field_sprite_gamma(sprite);
+                let weather_tinted =
+                    gamma != 0 && gamma_type == crate::field_weather::GammaType::Normal;
+                let scratch = tinted || weather_tinted || self.quest_log_playback.is_some();
+                let (x0, y0, x1, y1) = if bounded {
+                    self.field_sprite_draw_bounds(sprite, cam_x, cam_y)
+                } else {
+                    (0, 0, SCREEN_W as u32, SCREEN_H as u32)
+                };
+                let bw = x1.saturating_sub(x0);
+                let bh = y1.saturating_sub(y0);
+                let can_mini = scratch
+                    && bw > 0
+                    && bh > 0
+                    && bw <= 64
+                    && bh <= 64
+                    && !matches!(sprite, FieldSprite::SsAnne(_) | FieldSprite::FlyBird);
+                if can_mini {
+                    let canvas = mini_canvas.as_mut().unwrap();
+                    canvas.fill_rect(0, 0, bw, bh, Rgba::new(0, 0, 0, 0));
+                    let lcx = cam_x + x0 as i32;
+                    let lcy = cam_y + y0 as i32;
+                    match sprite {
+                        FieldSprite::Player => {
+                            if !player_hidden {
+                                self.draw_player(canvas, lcx, lcy);
+                            }
+                        }
+                        FieldSprite::Npc(i) => self.draw_npc(canvas, i, lcx, lcy),
+                        FieldSprite::Rustle(i) => {
+                            if let Some(r) = self.grass_rustles.get(i) {
+                                self.draw_rustle(canvas, r, lcx, lcy);
+                            }
+                        }
+                        FieldSprite::Dust(i) => {
+                            if let Some(d) = self.dust.get(i) {
+                                self.draw_dust(canvas, d, lcx, lcy);
+                            }
+                        }
+                        FieldSprite::Ground(i) => {
+                            self.draw_ground_sprite(canvas, self.ground_sprites.sprites[i], lcx, lcy)
+                        }
+                        FieldSprite::Shadow(i) => {
+                            self.draw_field_shadow(canvas, &self.field_shadows[i], lcx, lcy)
+                        }
+                        FieldSprite::SsAnne(_) | FieldSprite::FlyBird => {}
+                    }
+                    let ql_bank = self.quest_log_playback.as_ref().map(|_| {
+                        let graphics = firered_data::object_graphics::ObjectGraphics::shared();
+                        match sprite {
+                            FieldSprite::Player => {
+                                graphics.palette_slot(self.player_graphics_id(), &self.vars)
+                            }
+                            FieldSprite::Npc(i) => {
+                                graphics.palette_slot(self.npcs[i].graphics_id.unwrap_or(16), &self.vars)
+                            }
+                            FieldSprite::Shadow(_) | FieldSprite::FlyBird => 0,
+                            FieldSprite::Ground(i) => {
+                                self.ground_sprite_palette(self.ground_sprites.sprites[i])
+                            }
+                            FieldSprite::SsAnne(_) => 10,
+                            FieldSprite::Dust(_) | FieldSprite::Rustle(_) => 13,
+                        }
+                    });
+                    for ly in 0..bh {
+                        let c_row = ly as usize * max_bw as usize;
+                        let fb_row = (y0 + ly) as usize * fb.width as usize;
+                        for lx in 0..bw {
+                            let ci = (c_row + lx as usize) * 4;
+                            let src = &canvas.data[ci..ci + 4];
+                            if src[3] != 0 {
+                                let c = Rgba::new(src[0], src[1], src[2], src[3]);
+                                let c = if let Some(bank) = ql_bank {
+                                    self.quest_log_gamma_color(
+                                        self.quest_log_palette_color(
+                                            c,
+                                            256 + usize::from(bank) * 16 + 1,
+                                        ),
+                                        gamma_type,
+                                        gamma,
+                                    )
+                                } else {
+                                    crate::field_weather::colour(c, gamma_type, gamma)
+                                };
+                                let out_c = if tinted {
+                                    self.sweet_scent_colour(c, true)
+                                } else {
+                                    c
+                                };
+                                let fi = (fb_row + (x0 + lx) as usize) * 4;
+                                fb.data[fi..fi + 4]
+                                    .copy_from_slice(&[out_c.r, out_c.g, out_c.b, out_c.a]);
+                            }
+                        }
+                    }
+                } else {
+                    match sprite {
+                        FieldSprite::Player => {
+                            if !player_hidden {
+                                self.draw_player(fb, cam_x, cam_y);
+                            }
+                        }
+                        FieldSprite::Npc(i) => self.draw_npc(fb, i, cam_x, cam_y),
+                        FieldSprite::Rustle(i) => {
+                            if let Some(r) = self.grass_rustles.get(i) {
+                                self.draw_rustle(fb, r, cam_x, cam_y);
+                            }
+                        }
+                        FieldSprite::Dust(i) => {
+                            if let Some(d) = self.dust.get(i) {
+                                self.draw_dust(fb, d, cam_x, cam_y);
+                            }
+                        }
+                        FieldSprite::Ground(i) => {
+                            self.draw_ground_sprite(fb, self.ground_sprites.sprites[i], cam_x, cam_y)
+                        }
+                        FieldSprite::Shadow(i) => {
+                            self.draw_field_shadow(fb, &self.field_shadows[i], cam_x, cam_y)
+                        }
+                        FieldSprite::SsAnne(i) => self.draw_ss_anne_sprite(fb, i),
+                        FieldSprite::FlyBird => {
+                            if let Some(bird) =
+                                self.fly_flow.as_ref().and_then(|f| f.visible_bird.as_ref())
+                            {
+                                bird.draw(fb);
+                            }
+                        }
+                    }
+                }
+            }
+            return;
+        }
         let mut fallback_layer = if need_layer && provided_layer.is_none() {
             Some(Self::transparent_field_layer())
         } else {
@@ -499,8 +702,8 @@ impl FireRedGame {
     pub(super) fn draw_actor_flips(&self, fb: &mut FrameBuffer, sheet: &SpriteSheet, frame: usize,
         hflip: bool, vflip: bool, wx: f32, wy: f32, cam_x: i32, cam_y: i32) {
         let (fw, fh) = sheet.frame_size();
-        let screen_x = wx.round() as i32 - cam_x + (MT - fw as i32) / 2;
-        let screen_y = wy.round() as i32 - cam_y - sheet.lift();
+        let screen_x = firered_data::platform::round_f32_i32(wx) - cam_x + (MT - fw as i32) / 2;
+        let screen_y = firered_data::platform::round_f32_i32(wy) - cam_y - sheet.lift();
         for fy in 0..fh {
             let py = screen_y + fy as i32;
             if py < 0 || py >= SCREEN_H {

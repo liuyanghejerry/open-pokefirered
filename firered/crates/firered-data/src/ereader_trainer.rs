@@ -28,7 +28,7 @@ pub fn trainer_message(words: &[u16; 6]) -> Vec<u8> {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EReaderTrainer {
-    bytes: [u8; RECORD_BYTES],
+    bytes: Box<[u8; RECORD_BYTES]>,
 }
 
 impl serde::Serialize for EReaderTrainer {
@@ -51,7 +51,9 @@ impl Default for EReaderTrainer {
 
 impl EReaderTrainer {
     pub fn from_bytes(bytes: [u8; RECORD_BYTES]) -> Self {
-        Self { bytes }
+        Self {
+            bytes: Box::new(bytes),
+        }
     }
 
     pub fn as_bytes(&self) -> &[u8; RECORD_BYTES] {

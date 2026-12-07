@@ -46,7 +46,7 @@ impl FireRedGame {
             play_time_minutes: pt.minutes as u8,
             pokedex_caught: self.dex_caught.len() as u16,
             wireless: self.link.wireless_adapter,
-            union_board_offer: self.link.union_board_offer.clone(),
+            union_board_offer: self.link.union_board_offer.as_deref().cloned(),
             map: self.map.name().to_string(),
             x,
             y,
@@ -577,7 +577,7 @@ impl FireRedGame {
                 self.resume_script_from_link(h.caller_native);
                 self.script_lock = false;
                 self.script_lock_all = false;
-                self.start_or_join_union_room_chat(peer.as_ref());
+                self.start_or_join_union_room_chat(peer.as_deref());
                 return;
             } else if h.frames >= 8 && (a_pressed || b_pressed) {
                 self.sfx.play(songs::SE_SELECT);
@@ -1184,7 +1184,7 @@ impl FireRedGame {
                                             resumed.trade_epoch = t.trade_epoch.wrapping_add(1);
                                             resumed.notice = Some("Trade completed!".into());
                                             self.link.pending_trade_return_slot = Some(my_slot);
-                                            self.link.pending_trade_resume = Some(resumed);
+                                            self.link.pending_trade_resume = Some(Box::new(resumed));
                                             self.begin_link_trade_scene(
                                                 my_slot,
                                                 incoming_mon,
@@ -1926,8 +1926,8 @@ impl FireRedGame {
 
     fn auto_save_link(&mut self) {
         self.different_save_file = false;
-        let json = self.to_save().to_json();
-        let _ = self.save_slot.write(&json);
+        let state = self.to_save();
+        let _ = self.save_slot.write_state(&state);
     }
 
     /// Called by `TradeScene` at the end of a Link Trade (`id == u16::MAX`).
@@ -1975,7 +1975,7 @@ impl FireRedGame {
             rec.in_seat = true;
             rec.trade_epoch = resumed.trade_epoch;
             self.link.write_peer(rec);
-            self.link.screen = Some(LinkScreen::TradeRoom(resumed));
+            self.link.screen = Some(LinkScreen::TradeRoom(*resumed));
         }
         self.script_lock = false;
     }
@@ -2241,7 +2241,7 @@ impl FireRedGame {
                 };
                 self.script_strings[0] = peer.name.clone();
                 self.script_strings[1] = color.to_string();
-                self.link.union_dialog_peer = Some(peer.clone());
+                self.link.union_dialog_peer = Some(Box::new(peer.clone()));
                 format!(
                     "{}: {}\nScore! Looked at {}'s {} CARD! (ID:{:05})",
                     peer.name,
@@ -2568,14 +2568,14 @@ impl FireRedGame {
                     let pslot = *party_slot;
                     let wanted = TYPE_CHOICES[*type_cursor];
                     if let Some(mon) = self.party.get(pslot).cloned() {
-                        self.link.union_board_offer = Some(UnionBoardOffer {
+                        self.link.union_board_offer = Some(Box::new(UnionBoardOffer {
                             party_slot: pslot,
                             mon,
                             wanted_type: wanted,
                             accepted_by: None,
                             counter_mon: None,
                             counter_trainer: None,
-                        });
+                        }));
                         let mut rec = self.base_peer_record();
                         rec.wireless = true;
                         rec.union_room = true;
@@ -2663,14 +2663,14 @@ impl FireRedGame {
                         }
                     }
                     // Notify poster via `accepted_by = Some(partner.slot)` + `counter_mon`!
-                    self.link.union_board_offer = Some(UnionBoardOffer {
+                    self.link.union_board_offer = Some(Box::new(UnionBoardOffer {
                         party_slot: chosen,
                         mon: my_mon.clone(),
                         wanted_type: None,
                         accepted_by: Some(partner.slot),
                         counter_mon: Some(my_mon),
                         counter_trainer: Some(self.player_name.clone()),
-                    });
+                    }));
                     let mut rec = self.base_peer_record();
                     rec.wireless = true;
                     rec.union_room = true;
@@ -2699,7 +2699,7 @@ impl FireRedGame {
     // ── Union Room Real-Time Chat (`src/union_room_chat.c`) ─────────────────
     pub(super) fn enter_union_room_chat_special(&mut self) {
         let peer = self.link.union_dialog_peer.clone();
-        self.start_or_join_union_room_chat(peer.as_ref());
+        self.start_or_join_union_room_chat(peer.as_deref());
     }
 
     pub(super) fn start_or_join_union_room_chat(&mut self, dialog_peer: Option<&PeerRecord>) {

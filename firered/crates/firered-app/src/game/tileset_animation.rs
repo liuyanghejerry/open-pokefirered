@@ -7,6 +7,37 @@ impl FireRedGame {
     /// One frame of the tileset-animation dispatchers for this map's primary
     /// and secondary tilesets (src/tileset_anims.c UpdateTilesetAnimations).
     pub(super) fn tick_tileset_anims(&mut self) {
+        #[cfg(target_os = "none")]
+        if self.tileset_anims.is_pure_static() && self.map.custom_animation_clocks().next().is_none() {
+            let (p0, s0) = self.map.tileset_key_strs();
+            let keys = if p0 == s0 { [p0, ""] } else { [p0, s0] };
+            for key in keys {
+                if key.is_empty() {
+                    continue;
+                }
+                let cycle = self.tileset_anims.cycle(key);
+                if cycle == 0 {
+                    continue;
+                }
+                let counter = if let Some(c) = self.tileset_anim_counters.get_mut(key) {
+                    *c += 1;
+                    if *c >= cycle {
+                        *c = 0;
+                    }
+                    *c
+                } else {
+                    let v = if 1 >= cycle { 0 } else { 1 };
+                    self.tileset_anim_counters.insert(key.to_string(), v);
+                    v
+                };
+                self.tileset_anims.apply_static(key, counter, &mut |idx, px| {
+                    self.map.set_tile_static(idx, px);
+                    self.tileset_anim_gen = self.tileset_anim_gen.wrapping_add(1);
+                    crate::gba_ppu::mark_tileset_tile_dirty(idx);
+                });
+            }
+            return;
+        }
         let writes = self.collect_field_tileset_animation_copies();
         self.apply_field_tileset_animation_copies(writes);
     }
@@ -30,6 +61,7 @@ impl FireRedGame {
                     custom_keys.push(key.to_owned());
                 }
             }
+            #[cfg(not(target_os = "none"))]
             for c in &self.events.connections {
                 if let Some(name) = c.map_name.as_deref() {
                     if let Some(m) = self.registry.find(name) {
@@ -67,6 +99,7 @@ impl FireRedGame {
                 self.tileset_anims
                     .apply(key, counter, &mut |idx, px| writes.push((None, idx, *px)));
             }
+            #[cfg(not(target_os = "none"))]
             for c in &self.events.connections {
                 let Some(name) = c.map_name.as_deref() else { continue };
                 let Some(m) = self.registry.find(name) else { continue };
@@ -110,6 +143,7 @@ impl FireRedGame {
             };
             self.map
                 .apply_custom_animation(&key, counter, &mut |idx, px| writes.push((None, idx, *px)));
+            #[cfg(not(target_os = "none"))]
             for c in &self.events.connections {
                 let Some(name) = c.map_name.as_deref() else { continue };
                 let Some(m) = self.registry.find(name) else { continue };
@@ -124,10 +158,18 @@ impl FireRedGame {
     pub(super) fn apply_field_tileset_animation_copies(&mut self, writes: Vec<(Option<String>, usize, [u8; 64])>) {
         for (owner, idx, px) in writes {
             match owner {
-                None => self.map.set_tile(idx, &px),
+                None => {
+                    self.map.set_tile(idx, &px);
+                    self.tileset_anim_gen = self.tileset_anim_gen.wrapping_add(1);
+                    crate::gba_ppu::mark_tileset_tile_dirty(idx);
+                }
                 Some(name) => {
                     if let Some(m) = self.registry.find_mut(&name) {
                         m.set_tile(idx, &px);
+                    }
+                    if idx < firered_data::NUM_TILES_IN_PRIMARY as usize {
+                        self.tileset_anim_gen = self.tileset_anim_gen.wrapping_add(1);
+                        crate::gba_ppu::mark_tileset_tile_dirty(idx);
                     }
                 }
             }

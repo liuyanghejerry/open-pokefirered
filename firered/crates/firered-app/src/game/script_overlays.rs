@@ -5,6 +5,7 @@ impl FireRedGame {
     /// overlay owns the frame; the party page's arm returns false so the menu
     /// branch goes on to feed it input (it clears the overlay itself when the
     /// pick lands).
+    #[inline(never)]
     pub(super) fn tick_script_overlay(&mut self, input: &InputState) -> bool {
         let Some(overlay) = self.script_overlay.take() else {
             return false;

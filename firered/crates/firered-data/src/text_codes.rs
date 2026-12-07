@@ -392,37 +392,15 @@ impl SpeakerColor {
     }
 }
 
-/// `npc_text_colors.json`: which `SpeakerColor` each `OBJ_EVENT_GFX_*` sprite
-/// speaks in, straight out of `sTextColorTable` (`dynamic_placeholder_text_util.c`).
-fn npc_text_colors() -> &'static std::collections::HashMap<String, SpeakerColor> {
-    static TABLE: std::sync::OnceLock<std::collections::HashMap<String, SpeakerColor>> =
-        std::sync::OnceLock::new();
-    TABLE.get_or_init(|| {
-        let raw: std::collections::HashMap<String, String> = serde_json::from_str(include_str!(
-            "../../../assets/npc_text_colors.json"
-        ))
-        .expect("npc_text_colors.json parses");
-        raw.into_iter()
-            .map(|(name, color)| {
-                let color = match color.as_str() {
-                    "MALE" => SpeakerColor::Male,
-                    "FEMALE" => SpeakerColor::Female,
-                    _ => SpeakerColor::Neutral,
-                };
-                (name, color)
-            })
-            .collect()
-    })
-}
-
 /// The colour an NPC's sprite speaks in (`OBJ_EVENT_GFX_LASS` -> female ->
 /// TEXT_COLOR_RED). A sprite the table does not carry is neutral, exactly as
 /// `GetColorFromTextColorTable`'s out-of-range branch (`:133-134`) is.
 pub fn npc_text_color(graphics_id: &str) -> SpeakerColor {
-    npc_text_colors()
-        .get(graphics_id)
-        .copied()
-        .unwrap_or(SpeakerColor::Neutral)
+    match crate::static_catalogs::npc_text_color_code(graphics_id) {
+        1 => SpeakerColor::Male,
+        2 => SpeakerColor::Female,
+        _ => SpeakerColor::Neutral,
+    }
 }
 
 #[cfg(test)]
@@ -446,7 +424,10 @@ mod tests {
         assert_eq!(SpeakerColor::Neutral.color(), color::DARK_GRAY);
         assert_eq!(SpeakerColor::Male.color(), color::BLUE);
         assert_eq!(SpeakerColor::Female.color(), color::RED);
-        assert!(npc_text_colors().len() > 100, "the whole table came over");
+        assert!(
+            crate::static_catalogs::npc_text_color_count() > 100,
+            "the whole table came over"
+        );
     }
 
     /// M859: `textcolor`'s own ids (include/constants/vars.h:336-343) as the

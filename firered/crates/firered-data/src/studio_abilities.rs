@@ -47,8 +47,12 @@ pub(crate) fn parse_catalog(source:&str)->Result<BTreeMap<String,Ability>,serde_
 }
 
 pub fn get(id: &str) -> Option<&'static Ability> {
+    let raw = include_str!("../../../assets/editor/abilities.json");
+    if raw.trim() == "{\"version\":1,\"abilities\":{}}" {
+        return None;
+    }
     static DOC: OnceLock<Document> = OnceLock::new();
-    DOC.get_or_init(||Document{abilities:parse_catalog(include_str!("../../../assets/editor/abilities.json")).expect("Studio rule ability document")}).abilities.get(id)
+    DOC.get_or_init(||Document{abilities:parse_catalog(raw).expect("Studio rule ability document")}).abilities.get(id)
 }
 
 /// Resolve rules through the current preview catalog, preserving native defaults.

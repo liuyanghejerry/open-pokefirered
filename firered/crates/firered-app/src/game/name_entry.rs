@@ -802,12 +802,133 @@ impl NameEntry {
             debug_assert!(!message);
             self.draw_base(fb, false);
         }
-        let mut obj = vec![false; fb.width as usize * fb.height as usize];
+        let fb_w = fb.width as usize;
+        let fb_h = fb.height as usize;
+        let obj_c = fade.obj_coeff();
+        let bg_c = fade.bg_coeff();
+        if obj_c == 0 && bg_c == 0 {
+            if cursor {
+                self.draw_cursor(fb, Some(fade));
+            }
+            return;
+        }
+        if fb_w == 240 && fb_h == 160 {
+            let mut obj_bits = [0u32; 240 * 160 / 32]; // 4.7 KiB stack bitset (0 B heap!)
+            if self.mon_identity.is_none() && !self.box_name {
+                for y in 0..32usize {
+                    for x in 0..16usize {
+                        if self.naming_avatar_pixel(x, y).a != 0 {
+                            let idx = (21 + y) * 240 + (48 + x);
+                            obj_bits[idx >> 5] |= 1u32 << (idx & 31);
+                        }
+                    }
+                }
+            }
+            let mut mark = |art: &[u8], w: usize, h: usize, ox: usize, oy: usize| {
+                for y in 0..h {
+                    for x in 0..w {
+                        let px = ox + x;
+                        let py = oy + y;
+                        if px < 240 && py < 160 && art[(y * w + x) * 4 + 3] != 0 {
+                            let idx = py * 240 + px;
+                            obj_bits[idx >> 5] |= 1u32 << (idx & 31);
+                        }
+                    }
+                }
+            };
+            if let Some((species, pid)) = &self.mon_identity {
+                if let Some(icon) = firered_data::IconDb::shared().icon_for(species, *pid) {
+                    mark(icon, 32, 32, 40, 24);
+                }
+            } else if self.box_name {
+                mark(
+                    box_naming_icon::frame(self.frames),
+                    box_naming_icon::WIDTH,
+                    box_naming_icon::HEIGHT,
+                    box_naming_icon::X,
+                    box_naming_icon::Y,
+                );
+            }
+            let base = (240 - self.max * 8) / 2 + 6;
+            let dx = [0i32, -4, -2, -1][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
+            mark(
+                firered_data::naming_gen::INPUT_ARROW,
+                8,
+                8,
+                (base as i32 - 9 + dx) as usize,
+                52,
+            );
+            let pos = self.name.chars().count().min(self.max - 1);
+            let bob = [2usize, 3, 2, 1]
+                [((self.frames.saturating_sub(self.entry_pos_frame + 1) / 9) % 4) as usize];
+            for slot in 0..self.max {
+                mark(
+                    firered_data::naming_gen::UNDERSCORE,
+                    8,
+                    8,
+                    base - 1 + slot * 8,
+                    56 + if slot == pos { bob } else { 0 },
+                );
+            }
+            mark(firered_data::naming_gen::SWAP_FRAME, 40, 32, 184, 72);
+            mark(firered_data::naming_gen::SWAP_BUTTON, 32, 16, 188, 75);
+            let label = match (self.page + 1) % 3 {
+                0 => firered_data::naming_gen::SWAP_TEXT_UPPER,
+                1 => firered_data::naming_gen::SWAP_TEXT,
+                _ => firered_data::naming_gen::SWAP_TEXT_OTHERS,
+            };
+            mark(label, 40, 8, 192, 80);
+            mark(firered_data::naming_gen::BACK_BUTTON, 40, 24, 184, 104);
+            mark(firered_data::naming_gen::OK_BUTTON, 40, 24, 184, 128);
+            if message {
+                for y in 112..160usize {
+                    for x in 8..232usize {
+                        let idx = y * 240 + x;
+                        obj_bits[idx >> 5] &= !(1u32 << (idx & 31));
+                    }
+                }
+            }
+            let obj_c = fade.obj_coeff();
+            let bg_c = fade.bg_coeff();
+            let obj_lut: [u8; 32] = std::array::from_fn(|v5| {
+                crate::fade::blend_rgb(
+                    Rgba::new(((v5 << 3) | (v5 >> 2)) as u8, 0, 0, 255),
+                    crate::fade::FadeColor::Black,
+                    obj_c,
+                )
+                .r
+            });
+            let bg_lut: [u8; 32] = std::array::from_fn(|v5| {
+                crate::fade::blend_rgb(
+                    Rgba::new(((v5 << 3) | (v5 >> 2)) as u8, 0, 0, 255),
+                    crate::fade::FadeColor::Black,
+                    bg_c,
+                )
+                .r
+            });
+            for (i, rgba) in fb.data.chunks_exact_mut(4).take(240 * 160).enumerate() {
+                let (coeff, lut) = if (obj_bits[i >> 5] >> (i & 31)) & 1 != 0 {
+                    (obj_c, &obj_lut)
+                } else {
+                    (bg_c, &bg_lut)
+                };
+                if coeff > 0 {
+                    rgba[0] = lut[(rgba[0] >> 3) as usize];
+                    rgba[1] = lut[(rgba[1] >> 3) as usize];
+                    rgba[2] = lut[(rgba[2] >> 3) as usize];
+                }
+            }
+            if cursor {
+                self.draw_cursor(fb, Some(fade));
+            }
+            return;
+        }
+        let mut obj = vec![false; fb_w * fb_h];
         let mut mark = |art: &[u8], w: usize, h: usize, ox: usize, oy: usize| {
             for y in 0..h {
                 for x in 0..w {
-                    if ox + x < fb.width as usize && oy + y < fb.height as usize && art[(y*w+x)*4+3] != 0 {
-                        obj[(oy+y)*fb.width as usize+ox+x] = true;
+                    if ox + x < fb_w && oy + y < fb_h && art[(y*w+x)*4+3] != 0 {
+                        obj[(oy+y)*fb_w+ox+x] = true;
                     }
                 }
             }
@@ -838,7 +959,7 @@ impl NameEntry {
         mark(label,40,8,192,80);
         mark(firered_data::naming_gen::BACK_BUTTON,40,24,184,104);
         mark(firered_data::naming_gen::OK_BUTTON,40,24,184,128);
-        if message { for y in 112..160 { for x in 8..232 { obj[y*fb.width as usize+x] = false; } } }
+        if message { for y in 112..160 { for x in 8..232 { obj[y*fb_w+x] = false; } } }
         for (i, rgba) in fb.data.chunks_exact_mut(4).enumerate() {
             let coeff = if obj[i] { fade.obj_coeff() } else { fade.bg_coeff() };
             let c = crate::fade::blend_rgb(Rgba::new(rgba[0],rgba[1],rgba[2],rgba[3]),crate::fade::FadeColor::Black,coeff);

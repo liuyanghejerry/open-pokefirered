@@ -1,7 +1,42 @@
 use super::*;
 
+struct PostBattleFrameCtx {
+    input: InputState,
+    field_input: InputState,
+    field_actions_were_locked: bool,
+    field_movement_owned_input: bool,
+    boulder_owned_input: bool,
+    shop_owned_input: bool,
+    vs_seeker_owned_field: bool,
+    quest_log_no_arrow_returned: bool,
+}
+
 impl FireRedGame {
-    pub(super) fn update_frame(&mut self, input: &InputState) {
+    pub(super) fn update_frame(&mut self, orig_input: &InputState) {
+        let mut post_ctx = None;
+        self.update_frame_pre_battle(orig_input, &mut post_ctx);
+        let Some(ctx) = post_ctx else {
+            return;
+        };
+        if self.update_double_battle_frame(&ctx.input) {
+            return;
+        }
+        // ShowDiploma installs a new CB2; finish this old field callback.
+        if self.diploma.is_some() {
+            return;
+        }
+        if self.update_battle_frame(&ctx.input) {
+            return;
+        }
+        self.update_frame_post_battle(ctx);
+    }
+
+    #[inline(never)]
+    fn update_frame_pre_battle(
+        &mut self,
+        input: &InputState,
+        out_ctx: &mut Option<PostBattleFrameCtx>,
+    ) {
         // A completed step is a single CB1 input, not a deferred task that may
         // replay after a script/UI releases the field many callbacks later.
         let connection_arrival = self.pending_connection_arrival.take();
@@ -68,9 +103,6 @@ impl FireRedGame {
             self.native_field_tasks.cb1_camera_slice = starts_slice;
             self.native_field_tasks.cb1_walking = self.actor.is_moving() || starts_slice;
         }
-        let now = Instant::now();
-        let dt = now.duration_since(self.last_frame);
-        self.last_frame = now;
         // Sound events are stamped with this frame — the same clock the debug
         // protocol's traces number their records with (M510).
         if !self.help_outer_sound_frame_started { self.sfx.begin_frame(); }
@@ -194,6 +226,16 @@ impl FireRedGame {
         // tasks/windows once; never reset them when merely constructing a DB.
         let double_callback=self.double_battle.is_some()&&self.trainer_intro.is_none();
         if double_callback {self.native_enter_double_field_message_callback();}
+        #[cfg(target_os = "none")]
+        if self.battle.is_some() && self.encounter_intro.is_none() && self.trainer_intro.is_none() {
+            if self.native_field_message.has_allocated_buffers() {
+                self.native_free_field_message_windows();
+            }
+            self.dialogue = None;
+            if self.map.can_suspend_during_battle() {
+                self.map.release_heap_buffers();
+            }
+        }
         // DoCB1_Overworld selects a field context before CB2's ScriptContext
         // pass. Sample ownership at entry so closing a UI cannot reuse its A.
         let cb1_available = field_owner_at_entry && !field_actions_were_locked
@@ -330,7 +372,12 @@ impl FireRedGame {
         // before UpdatePaletteFade. It observes the preceding palette state.
         let default_exit_fading = self.warp_anim.as_ref().is_some_and(|w|
             matches!(w.kind, WarpKind::DefaultExit { fade, .. } if w.weather_fade.as_ref().map_or(fade.active(),crate::fade::WeatherFadeIn::active)));
-        if let Some(fog)=&mut self.weather_gamma.fog {fog.update(self.camera.position.x.round() as i32,self.camera.position.y.round() as i32);}
+        if let Some(fog)=&mut self.weather_gamma.fog {
+            fog.update(
+                firered_data::platform::round_f32_i32(self.camera.position.x),
+                firered_data::platform::round_f32_i32(self.camera.position.y),
+            );
+        }
         if self.teleport_weather_palette_state!=1 { self.weather_gamma.tick(); }
         if self.teleport_weather_palette_state==1 && self.screen_fade.is_none() && !default_exit_fading {
             self.teleport_weather_palette_state=0;
@@ -355,25 +402,7 @@ impl FireRedGame {
         {
             let handed = self.new_game.as_ref().map(|n| n.handed_over).unwrap_or(false);
             if handed {
-                // case 10 办完的下一帧：`gTasks[taskId].func =
-                // Task_ControlsGuide_HandleInput` —— 屏幕归 Controls Guide，
-                // 入场淡入从黑开始（系数 16，`Task_NewGameScene` 的 case 10 起
-                // 的 `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)`）。
-                self.new_game = None;
-                let mut intro = IntroScene::new();
-                // 文字光标/闪动的时钟从 case 7 就在走（`ControlsGuide_LoadPage1`
-                // 与 `CreateTextCursorSprite` 都在那一格，src/oak_speech.c:773-779）。
-                intro.guide_frames = NEW_GAME_GUIDE_HEAD_START;
-                intro.guide_entry = 16;
-                intro.guide_entry_shown = 16;
-                // 精灵的调色板这一帧是 case 7 那次 `BlendPalettes(PALETTES_ALL,
-                // 16, RGB_BLACK)` 留下的：和上一屏一样是黑（`objPaletteToggle` 要
-                // 等下一帧的 OBJ 那一趟才轮到它，src/palette.c:393-440）。
-                intro.guide_entry_prev = 16;
-                // 那颗 Ⓐ 光标自己的钟（[`IntroScene::cursor_frames`]）：真机在
-                // case 7 就建了它（与 `guide_frames` 同一个起步偏移）。
-                intro.cursor_frames = NEW_GAME_CURSOR_HEAD_START;
-                self.intro = Some(Box::new(intro));
+                self.begin_oak_intro_scene();
             } else if let Some(ng) = &mut self.new_game {
                 ng.tick(&mut self.sfx);
                 return; // 这一帧还是那 11 格自己的屏幕
@@ -397,6 +426,7 @@ impl FireRedGame {
                 None => {}
             }
             if let Some((player, rival, female)) = finished {
+                drop(intro);
                 self.player_name = player;
                 self.rival_name = rival;
                 self.player_female = female; // `gSaveBlock2Ptr->playerGender`
@@ -550,54 +580,7 @@ impl FireRedGame {
             || self.trainer_intro.as_ref().is_some_and(|intro| intro.frame == 0)) { return; }
         if self.encounter_intro.is_none() {
             if let Some(pair) = self.pending_encounter.take() {
-                // `GetWildBattleTransition` (src/battle_setup.c:612-620): the
-                // map's own state picks the type, the level rule the body.
-                let (px, py) = self.actor.tile();
-                let kind = firered_data::battle_transition::kind_for_map(
-                    self.map.instance_map_type(),
-                    self.flash_active as u8,
-                    // `MetatileBehavior_IsSurfable(MapGridGetMetatileBehaviorAt(x, y))`
-                    // — the tile the player stands on.
-                    firered_data::battle_bg::is_surfable(self.map.behavior_at(px, py)),
-                );
-                // `GetSumOfPlayerPartyLevel(1)` (src/battle_setup.c:542-556):
-                // the level of the first *healthy* party mon — not the whole
-                // party's sum, and a fainted lead does not count.
-                let lead_level: u32 = self
-                    .party
-                    .iter()
-                    .find(|m| m.hp > 0)
-                    .map(|m| m.level as u32)
-                    .unwrap_or(0);
-                let transition = if self.tutorial_battle {
-                    firered_data::battle_transition::Transition::Slice
-                } else if self.legendary_battle {
-                    // StartLegendaryBattle explicitly requests BLUR, regardless
-                    // of the ordinary wild map/healthy-lead-level rule.
-                    firered_data::battle_transition::Transition::Blur
-                } else { firered_data::battle_transition::wild_transition(
-                    kind, pair.1, lead_level,
-                ) };
-                self.help.disable();
-                self.encounter_intro = Some(Box::new(BattleIntro {
-                    pair,
-                    transition,
-                    frame: 0,
-                    slice: firered_data::battle_transition::SliceState::new(),
-                    wipe: firered_data::battle_transition::ClockwiseWipeState::new(),
-                    bars: (transition
-                        == firered_data::battle_transition::Transition::WhiteBarsFade)
-                        .then(firered_data::battle_transition::WhiteBarsFadeState::new),
-                    grid: (transition
-                        == firered_data::battle_transition::Transition::GridSquares)
-                        .then(firered_data::battle_transition::GridSquaresState::new),
-                    wave: (transition == firered_data::battle_transition::Transition::Wave)
-                        .then(firered_data::battle_transition::WaveState::new),
-                    ripple: (transition == firered_data::battle_transition::Transition::Ripple)
-                        .then(firered_data::battle_transition::RippleState::new),
-                    blur: (transition == firered_data::battle_transition::Transition::Blur)
-                        .then(firered_data::battle_transition::BlurState::new),
-                }));
+                self.begin_wild_encounter_intro(pair);
             }
         }
         if let Some(intro) = &mut self.encounter_intro {
@@ -641,7 +624,7 @@ impl FireRedGame {
                 // `ClockwiseWipe_End`'s `FadeScreenBlack` drops the screen to
                 // black for the battle.
                 firered_data::battle_transition::Transition::ClockwiseWipe => {
-                    let done = intro.wipe.step();
+                    let done = intro.wipe.as_mut().map(|w| w.step()).unwrap_or(true);
                     if done {
                         self.fade_level = 1.0;
                         self.fade_color = (0.0, 0.0, 0.0);
@@ -815,14 +798,28 @@ impl FireRedGame {
             }
         }
 
-        if self.update_double_battle_frame(input) {return;}
+        *out_ctx = Some(PostBattleFrameCtx {
+            input: input.clone(),
+            field_input: field_input.clone(),
+            field_actions_were_locked,
+            field_movement_owned_input,
+            boulder_owned_input,
+            shop_owned_input,
+            vs_seeker_owned_field,
+            quest_log_no_arrow_returned,
+        });
+    }
 
-        // ShowDiploma installs a new CB2; finish this old field callback.
-        if self.diploma.is_some() { return; }
-
-        if self.update_battle_frame(input) {
-            return;
-        }
+    #[inline(never)]
+    fn update_frame_post_battle(&mut self, ctx: PostBattleFrameCtx) {
+        let input = &ctx.input;
+        let field_input = &ctx.field_input;
+        let field_actions_were_locked = ctx.field_actions_were_locked;
+        let field_movement_owned_input = ctx.field_movement_owned_input;
+        let boulder_owned_input = ctx.boulder_owned_input;
+        let shop_owned_input = ctx.shop_owned_input;
+        let vs_seeker_owned_field = ctx.vs_seeker_owned_field;
+        let quest_log_no_arrow_returned = ctx.quest_log_no_arrow_returned;
 
         // The shared shop task already consumed this callback's pad. Closing
         // it cannot recycle A/B/START into another field interaction.
@@ -1277,7 +1274,90 @@ impl FireRedGame {
         let field_action_idle = InputState::new();
         let input = if field_actions_were_locked || field_movement_owned_input { &field_action_idle } else { input };
         let field_input = if field_actions_were_locked || field_movement_owned_input { &field_action_idle } else { field_input };
-        self.update_field_movement(field_input, input, dt, boulder_owned_input);
+        self.update_field_movement(field_input, input, boulder_owned_input);
+    }
+
+    #[inline(never)]
+    fn begin_oak_intro_scene(&mut self) {
+        self.new_game = None;
+        let mut intro = IntroScene::new();
+        intro.guide_frames = NEW_GAME_GUIDE_HEAD_START;
+        intro.guide_entry = 16;
+        intro.guide_entry_shown = 16;
+        intro.guide_entry_prev = 16;
+        intro.cursor_frames = NEW_GAME_CURSOR_HEAD_START;
+        self.intro = Some(Box::new(intro));
+    }
+
+    #[inline(never)]
+    fn begin_wild_encounter_intro(&mut self, pair: (String, u8)) {
+        let (px, py) = self.actor.tile();
+        #[cfg(target_os = "none")]
+        {
+            let cam_x = firered_data::platform::round_f32_i32(self.camera.position.x);
+            let cam_y = firered_data::platform::round_f32_i32(self.camera.position.y);
+            let mw = self.map.map_width() as i32;
+            let mh = self.map.map_height() as i32;
+            let need_north = cam_y.div_euclid(MT) - 1 < 0;
+            let need_south = (cam_y + SCREEN_H).div_euclid(MT) + 1 >= mh;
+            let need_west = (cam_x - SCREEN_W).div_euclid(MT) - 1 < 0;
+            let need_east = (cam_x + SCREEN_W * 2).div_euclid(MT) + 1 >= mw;
+            let mut keep: Vec<&str> = Vec::new();
+            for c in &self.events.connections {
+                let needed = match c.direction {
+                    firered_data::events::ConnectDir::Up => need_north,
+                    firered_data::events::ConnectDir::Down => need_south,
+                    firered_data::events::ConnectDir::Left => need_west,
+                    firered_data::events::ConnectDir::Right => need_east,
+                };
+                if needed {
+                    if let Some(name) = c.map_name.as_deref() {
+                        keep.push(name);
+                    }
+                }
+            }
+            self.registry.prune_except(&keep);
+            if self.native_field_message.idle_and_unmapped() {
+                let _ = self.native_retire_inactive_field_message_window();
+            }
+        }
+        let kind = firered_data::battle_transition::kind_for_map(
+            self.map.instance_map_type(),
+            self.flash_active as u8,
+            firered_data::battle_bg::is_surfable(self.map.behavior_at(px, py)),
+        );
+        let lead_level: u32 = self
+            .party
+            .iter()
+            .find(|m| m.hp > 0)
+            .map(|m| m.level as u32)
+            .unwrap_or(0);
+        let transition = if self.tutorial_battle {
+            firered_data::battle_transition::Transition::Slice
+        } else if self.legendary_battle {
+            firered_data::battle_transition::Transition::Blur
+        } else {
+            firered_data::battle_transition::wild_transition(kind, pair.1, lead_level)
+        };
+        self.help.disable();
+        self.encounter_intro = Some(Box::new(BattleIntro {
+            pair,
+            transition,
+            frame: 0,
+            slice: firered_data::battle_transition::SliceState::new(),
+            wipe: (transition == firered_data::battle_transition::Transition::ClockwiseWipe)
+                .then(|| Box::new(firered_data::battle_transition::ClockwiseWipeState::new())),
+            bars: (transition == firered_data::battle_transition::Transition::WhiteBarsFade)
+                .then(|| Box::new(firered_data::battle_transition::WhiteBarsFadeState::new())),
+            grid: (transition == firered_data::battle_transition::Transition::GridSquares)
+                .then(|| Box::new(firered_data::battle_transition::GridSquaresState::new())),
+            wave: (transition == firered_data::battle_transition::Transition::Wave)
+                .then(|| Box::new(firered_data::battle_transition::WaveState::new())),
+            ripple: (transition == firered_data::battle_transition::Transition::Ripple)
+                .then(|| Box::new(firered_data::battle_transition::RippleState::new())),
+            blur: (transition == firered_data::battle_transition::Transition::Blur)
+                .then(|| Box::new(firered_data::battle_transition::BlurState::new())),
+        }));
     }
 
 }

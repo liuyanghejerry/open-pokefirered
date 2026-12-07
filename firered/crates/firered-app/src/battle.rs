@@ -81,7 +81,9 @@ use animation_render::{
 pub use animation_render::draw_anim_sprite;
 pub(crate) use animation_render::{
     draw_studio_particle, draw_anim_sprite_blended, expand5, MinimizeOccluder,
-    draw_minimize_clones, draw_surf_wave, draw_picture_window, draw_role_play_silhouette, draw_mon_bg_copy, draw_mon_trace,
+    draw_minimize_clones, draw_surf_wave, draw_picture_window, draw_picture_window_src,
+    draw_role_play_silhouette, draw_mon_bg_copy, draw_mon_bg_copy_src, draw_mon_trace,
+    draw_mon_trace_src,
 };
 use bag::{
     bag_list_first, draw_authored_bag, TossStep, BAG_MENU_ITEMS, BAG_MENU_BALLS, BAG_MENU_KEY,
@@ -199,8 +201,10 @@ pub(crate) use sendout::{
     SEND_OUT_BALL_OPEN, SEND_OUT_FLASH, SEND_OUT_FLASH_LEN, SEND_OUT_MATERIALIZE,
     SEND_OUT_MATERIALIZE_LEN, intro_box_cleared, SEND_OUT_LEN, SEND_OUT_LEAD, FOE_BALL_APPEAR,
     FOE_BALL_OPEN, FOE_BALL_GONE, FOE_FLASH, FOE_FLASH_LEN, FOE_MATERIALIZE, sendout_emergence,
-    ball_throw_pos, sendout_emerge_scale, blit_affine_mon, blit_affine_mon_alpha,
-    blit_affine_mon_matrix, blit_affine_mon_matrix_alpha, SEND_OUT_PINK, draw_party_tray,
+    ball_throw_pos, sendout_emerge_scale, MonArt, blit_affine_mon, blit_affine_mon_src,
+    blit_affine_mon_alpha, blit_affine_mon_alpha_src, blit_affine_mon_matrix,
+    blit_affine_mon_matrix_src, blit_affine_mon_matrix_alpha, blit_affine_mon_matrix_alpha_src,
+    SEND_OUT_PINK, draw_party_tray,
 };
 use state::{
     MAGNITUDE_PAUSE_FRAMES, MAGNITUDE_WAIT_FRAMES, B_WAIT_TIME_LONG, PendingMagnitude,

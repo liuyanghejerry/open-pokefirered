@@ -190,7 +190,7 @@ impl Battle {
                 steps.extend(exp.iter().cloned());
             }
             if let Some((name, _, dmg, false, _)) = survivor.first() {
-                steps.push(Step::EnemyDisplay { mon: self.enemy.clone(), status: self.enemy_status, reset_hp: true });
+                steps.push(Step::EnemyDisplay { mon: Box::new(self.enemy.clone()), status: self.enemy_status, reset_hp: true });
                 steps.push(Step::ShowText(format!(
                     "{} sent out {}!",
                     self.trainer_name, name
@@ -564,7 +564,7 @@ impl Battle {
     /// Restore the permanent identity for recall or Cmd_givecaughtmon.
     /// HP, primary status and item changes belong to the original party row.
     pub(super) fn enemy_party_mon(&self) -> Mon {
-        let mut mon = self.enemy_transform_original.clone()
+        let mut mon = self.enemy_transform_original.as_deref().cloned()
             .unwrap_or_else(|| self.enemy.clone());
         self.restore_enemy_form_types(&mut mon);
         if self.enemy_transform_original.is_none() {

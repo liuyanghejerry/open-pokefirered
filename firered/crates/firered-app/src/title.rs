@@ -198,6 +198,7 @@ impl Slash {
 
     /// Whether the window covers this screen pixel: the mask's own pixel, in
     /// a 64x64 box centred on the sprite's position.
+    #[inline(always)]
     fn covers(&self, x: i32, y: i32) -> bool {
         if self.invisible {
             return false;
@@ -214,10 +215,11 @@ impl Slash {
 /// of its distance to white. The registers carry five bits but the increment
 /// is not snapped to them — the ROM's own pixels are the eight-bit result
 /// (`lighten(0) = 207` at `BLDY` 13).
+#[inline(always)]
 fn lighten(c: Rgba, evy: u32) -> Rgba {
     let ch = |v: u8| {
         let v = v as u32;
-        (v + (255 - v) * evy / 16) as u8
+        (v + (((255 - v) * evy) >> 4)) as u8
     };
     Rgba::new(ch(c.r), ch(c.g), ch(c.b), 255)
 }
@@ -233,12 +235,13 @@ fn lighten(c: Rgba, evy: u32) -> Rgba {
 /// 真人真事：`(140,140,206)` 在 `BLDY = 7` 下是 `(79,78,115)`（R 79、G 78），
 /// `(255,255,255)` 是 `(144,143,143)`（ROM 主菜单首帧的整屏色，见
 /// docs/regression-m851）。
+#[inline(always)]
 pub(crate) fn darken(c: Rgba, evy: u32) -> Rgba {
     let r = {
         let v = c.r as u32;
-        v - v * evy / 16
+        v - ((v * evy) >> 4)
     };
-    let gb = |v: u8| (v as u32) * (16 - evy) / 16;
+    let gb = |v: u8| ((v as u32) * (16 - evy)) >> 4;
     Rgba::new(r as u8, gb(c.g) as u8, gb(c.b) as u8, 255)
 }
 
@@ -333,6 +336,7 @@ const GRAYSCALE_MAP: [u8; 32] = [
 /// `BlendPalette` (src/blend_palette.c:5-20): `coeff` sixteenths of the way
 /// from the unfaded colour to `color`, channel by channel. The ROM's channels
 /// are `s8`s, so the difference is signed and its `>> 4` floors a negative one.
+#[inline(always)]
 pub(crate) fn blend_entry(src: u16, color: u16, coeff: i32) -> u16 {
     let mut out = 0u16;
     for shift in [0, 5, 10] {
@@ -541,6 +545,7 @@ impl SlideWin0 {
     /// Whether a layer (0 = BG0 … 3 = BG3) shows at `x`. With `WIN0` off
     /// (`DISPCNT`'s own bit — the task's last case clears it) the in/out masks
     /// stop applying altogether and every layer shows.
+    #[inline(always)]
     fn shows(&self, layer: usize, x: usize) -> bool {
         if !self.on {
             return true;
@@ -1239,6 +1244,48 @@ impl Startup {
         let cry = |c5: u16| blend_entry(c5, blend_to, blend_y);
         let backdrop = expand_5bit(cry(0));
         let has_embers = !embers.is_empty();
+        self.draw_inner(
+            fb,
+            slash,
+            custom_box,
+            custom_logo,
+            custom_field,
+            custom_copy,
+            backdrop,
+            cry,
+            |y, row_buf| {
+                if !has_embers {
+                    return false;
+                }
+                let start = y * GBA_SCREEN_WIDTH as usize;
+                row_buf.copy_from_slice(&embers[start..start + GBA_SCREEN_WIDTH as usize]);
+                true
+            },
+            |x, y| {
+                if has_embers {
+                    embers[y * GBA_SCREEN_WIDTH as usize + x]
+                } else {
+                    Rgba::new(0, 0, 0, 0)
+                }
+            },
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_inner(
+        &self,
+        fb: &mut FrameBuffer,
+        slash: &Slash,
+        custom_box: Option<&'static [u8]>,
+        custom_logo: Option<&'static [u8]>,
+        custom_field: Option<&'static [u8]>,
+        custom_copy: Option<&'static [u8]>,
+        backdrop: Rgba,
+        cry: impl Fn(u16) -> u16,
+        mut fill_ember_row: impl FnMut(usize, &mut [Rgba; 240]) -> bool,
+        ember_at: impl Fn(usize, usize) -> Rgba,
+    ) {
+        let v = &self.visible;
         if custom_box.is_none()
             && custom_logo.is_none()
             && custom_field.is_none()
@@ -1267,24 +1314,54 @@ impl Startup {
                     expand_5bit(cry(src))
                 }
             });
+            let mut ember_row = [Rgba::new(0, 0, 0, 0); 240];
+            let bg2_off = v.win.bg2_offset();
+            let win_on = v.win.on;
+            let win_left = v.win.left;
+            let win_right = v.win.right;
+            let show_bg3_all = !win_on || v.win.outside[3];
+            let show_bg2_all = !win_on || v.win.outside[2];
             for y in 0..GBA_SCREEN_HEIGHT as usize {
+                let row_has_embers = fill_ember_row(y, &mut ember_row);
                 let evy = v.scanlines[y] as u32;
                 let row = y * LAYER_W;
                 let screen = y * GBA_SCREEN_WIDTH as usize;
-                let bg2_off = v.win.bg2_offset();
                 let lighten_val = ((255 * evy) >> 4) as u8;
                 let lighten_rgba = Rgba::new(lighten_val, lighten_val, lighten_val, 255);
+                let slash_row: Option<(usize, usize, &[u8])> = if !slash.invisible && v.logo_shown {
+                    let ry = y as i32 - (slash.y - 32);
+                    if (0..64).contains(&ry) {
+                        let sx0 = (slash.x - 32).max(0) as usize;
+                        let sx1 = (slash.x + 32).min(GBA_SCREEN_WIDTH as i32).max(0) as usize;
+                        if sx0 < sx1 {
+                            Some((
+                                sx0,
+                                sx1,
+                                &SLASH_MASK[(ry as usize * 64)..(ry as usize * 64 + 64)],
+                            ))
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                let slash_ox = slash.x - 32;
                 let out_row = &mut fb.data[screen * 4..(screen + GBA_SCREEN_WIDTH as usize) * 4];
                 for (x, dst) in out_row.chunks_exact_mut(4).enumerate() {
                     let mut color = backdrop;
-                    if v.field_lit && v.win.shows(3, x) {
+                    if v.field_lit
+                        && (show_bg3_all || ((x as i32) >= win_left && (x as i32) < win_right))
+                    {
                         let i = (FIELD_ART[row + x] & 15) as usize;
                         if i != 0 {
                             color = field_lut[i];
                         }
                     }
-                    if has_embers {
-                        let c = embers[screen + x];
+                    if row_has_embers {
+                        let c = ember_row[x];
                         if c.a != 0 {
                             color = match (v.cry_y, v.restart_y) {
                                 (Some(y), _) => expand_5bit(blend_entry(rgb5(c), RGB_WHITE, y)),
@@ -1293,8 +1370,10 @@ impl Startup {
                             };
                         }
                     }
-                    if v.copy_lit && v.win.shows(2, x) {
-                        let i = (COPY_ART[row + (x + bg2_off) % LAYER_W] & 15) as usize;
+                    if v.copy_lit
+                        && (show_bg2_all || ((x as i32) >= win_left && (x as i32) < win_right))
+                    {
+                        let i = (COPY_ART[row + ((x + bg2_off) & (LAYER_W - 1))] & 15) as usize;
                         if i != 0 {
                             color = copy_lut[i];
                         }
@@ -1307,8 +1386,10 @@ impl Startup {
                         let li = LOGO_ART[row + x] as usize;
                         if li != 0 {
                             color = logo_lut[li];
-                            if slash.covers(x as i32, y as i32) {
-                                color = lighten(color, 13);
+                            if let Some((sx0, sx1, mask_row)) = slash_row {
+                                if x >= sx0 && x < sx1 && mask_row[(x as i32 - slash_ox) as usize] != 0 {
+                                    color = lighten(color, 13);
+                                }
                             }
                         }
                     }
@@ -1332,8 +1413,8 @@ impl Startup {
                         color = expand_5bit(cry(c));
                     }
                 }
-                if has_embers && embers[screen + x].a != 0 {
-                    let c = embers[screen + x];
+                let c = ember_at(x, y);
+                if c.a != 0 {
                     // 火焰是 OBJ 精灵，它的调色板槽同样在 `PALETTES_ALL` 里
                     // （CRY 那张掩码只排除 OBJ 槽 12-15），所以也过整屏混合 —— 精灵
                     // 调色板是 5bit，得先折回来再混，没淡出时原样用。
@@ -1384,6 +1465,7 @@ impl Startup {
 
 /// A 5-bit channel as the ROM's own output has it (mgba's expansion, which is
 /// how the port's baked plates are stored too).
+#[inline(always)]
 pub(crate) fn expand_5bit(color: u16) -> Rgba {
     let mut out = [0u8; 3];
     for (i, shift) in [0, 5, 10].iter().enumerate() {
@@ -1396,6 +1478,7 @@ pub(crate) fn expand_5bit(color: u16) -> Rgba {
 /// [`expand_5bit`] 的逆：把展开过的 8bit 颜色折回 5bit 槽位。精灵图（火焰、
 /// 图标那些）是以 8bit 展开值存的，而 `BlendPalette` 在 5bit 域里算，所以要
 /// 淡出的精灵像素得先折回来。
+#[inline(always)]
 pub(crate) fn rgb5(c: Rgba) -> u16 {
     let v = |k: u8| (k >> 3) as u16;
     v(c.r) | (v(c.g) << 5) | (v(c.b) << 10)
@@ -1429,7 +1512,7 @@ struct CryScene {
     /// （`y` 会在 apply 之后的那次调用里先走一步）。
     applied_y: Option<i32>,
     /// case 2 的 `LoadGameSave` 结果。
-    save: Option<Option<Result<SaveState, String>>>,
+    save: Option<Option<Result<Box<SaveState>, String>>>,
     /// `LoadGameSave` 那几帧的倒计时（见 [`SAVE_LOAD_FRAMES_EMPTY`]）。
     load_hold: u32,
     /// case 2 已经起过表。
@@ -1492,12 +1575,7 @@ impl CryScene {
                         // `LoadGameSave(SAVE_NORMAL)`：读存档 + `Sav2_ClearSetDefault()`
                         // （空存档时把 SaveBlock2 还原成默认值）。flash 那一段的
                         // 白屏用实测帧数补。
-                        self.save = Some(game.save_slot.read().map(|raw| {
-                            raw.and_then(|raw| {
-                                SaveState::from_json(&raw).map_err(|e| e.to_string())
-                            })
-                        }));
-                        game.import_help_save_globals(self.save.as_ref().and_then(|save| save.as_ref()));
+                        self.load_cry_save(game);
                         // 空 flash 上签名一读就挂，整份存档要读 + 校验，两者差几帧。
                         self.load_hold = if game.save_slot.exists() {
                             SAVE_LOAD_FRAMES_OK
@@ -1514,6 +1592,19 @@ impl CryScene {
             }
         }
         false
+    }
+
+    #[inline(never)]
+    fn load_cry_save(&mut self, game: &mut FireRedGame) {
+        #[cfg(target_os = "none")]
+        game.release_title_cold_map_buffers();
+        self.save = Some(game.save_slot.read_state_boxed());
+        let view = self
+            .save
+            .as_ref()
+            .and_then(|o| o.as_ref())
+            .map(|r| r.as_deref().map_err(String::as_str));
+        game.import_help_save_globals_ref(view);
     }
 }
 
@@ -1666,17 +1757,96 @@ impl TitleScreen {
     /// The external output device drains accepted sound commands each frame.
     pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus { &mut self.game.sfx }
 
+    pub fn gba_field_view(&self) -> Option<crate::gba_ppu::GbaFieldView<'_>> {
+        if self.started
+            && self.frame > self.menu_draw_until
+            && self.continue_load.is_none()
+            && self.mystery_gift.is_none()
+            && self.clear_save.is_none()
+        {
+            self.game.gba_field_view()
+        } else {
+            None
+        }
+    }
+
+    pub fn current_field_map(&self) -> &firered_data::GameMap {
+        self.game.current_map_ref()
+    }
+
+    pub fn gba_runtime_status(&self) -> crate::gba_ppu::GbaRuntimeStatus<'_> {
+        if self.clear_save.is_some() {
+            return crate::gba_ppu::GbaRuntimeStatus {
+                phase: "clear_save",
+                map_name: "",
+                player_x: 0,
+                player_y: 0,
+                party_len: 0,
+                trainer_id: 0,
+                in_battle: false,
+                menu_open: true,
+                dialogue_open: false,
+            };
+        }
+        if self.mystery_gift.is_some() {
+            return crate::gba_ppu::GbaRuntimeStatus {
+                phase: "mystery_gift",
+                map_name: "",
+                player_x: 0,
+                player_y: 0,
+                party_len: 0,
+                trainer_id: 0,
+                in_battle: false,
+                menu_open: true,
+                dialogue_open: false,
+            };
+        }
+        if self.continue_load.is_some() {
+            return crate::gba_ppu::GbaRuntimeStatus {
+                phase: "continue_load",
+                map_name: self.game.current_map_name(),
+                player_x: 0,
+                player_y: 0,
+                party_len: 0,
+                trainer_id: 0,
+                in_battle: false,
+                menu_open: false,
+                dialogue_open: false,
+            };
+        }
+        if !self.started || self.frame <= self.menu_draw_until {
+            return crate::gba_ppu::GbaRuntimeStatus {
+                phase: if self.menu.is_some() { "main_menu" } else { "title" },
+                map_name: "",
+                player_x: 0,
+                player_y: 0,
+                party_len: 0,
+                trainer_id: 0,
+                in_battle: false,
+                menu_open: self.menu.is_some(),
+                dialogue_open: false,
+            };
+        }
+        self.game.gba_runtime_status()
+    }
+
     /// Credits use a full reset, unlike the title screen's idle restart.
     /// The caller runs BootScreens::new so the save globals are reloaded.
     pub fn take_soft_reset(&mut self) -> Option<FireRedGame> {
         self.game.take_soft_reset()
     }
 
+    #[inline(never)]
+    pub fn take_soft_reset_boxed(&mut self) -> Option<Box<FireRedGame>> {
+        self.game.take_soft_reset_boxed()
+    }
+
     pub(crate) fn request_soft_reset(&mut self) {
         self.game.request_soft_reset();
     }
 
-    pub fn new(mut game: FireRedGame) -> Self {
+    #[inline(never)]
+    pub fn from_boxed(mut game: Box<FireRedGame>) -> Self {
         game.load_cold_help_save_globals_once();
         game.help.disable();
         game.help.set_context_dont_check_battle(0);
@@ -1684,7 +1854,7 @@ impl TitleScreen {
         // src/title_screen.c:389）。喷火龙的叫喊**不在这里**：原作是在
         // `TITLESCREENSCENE_CRY` 的 case 0（:710-716）才播的，见 [`CryScene`]。
         Self {
-            game: Box::new(game),
+            game,
             started: false,
             frame: 0,
             startup: Box::new(Startup::new()),
@@ -1709,6 +1879,10 @@ impl TitleScreen {
             clear_save: None,
             menu_draw_until: 0,
         }
+    }
+
+    pub fn new(game: FireRedGame) -> Self {
+        Self::from_boxed(Box::new(game))
     }
 
     /// `CB2_InitTitleScreen`：菜单那边按 B（`Task_ReturnToTileScreen`）回来的
@@ -1744,13 +1918,18 @@ impl TitleScreen {
     /// `CB2_InitCopyrightScreenAfterBootup` 才有的，src/intro.c:1002-1010）。
     /// 这里给 `TitleScreen` 换上一份 `PalletTown` 的空壳：交棒之后调用方立刻把它
     /// 丢掉，这份壳不会再跑一帧（和 `BootScreens::update` 交出去时同一个写法）。
-    pub fn take_boot_restart(&mut self) -> Option<FireRedGame> {
+    #[inline(never)]
+    pub fn take_boot_restart_boxed(&mut self) -> Option<Box<FireRedGame>> {
         if !self.boot_restart {
             return None;
         }
         self.boot_restart = false;
-        let placeholder = FireRedGame::new("PalletTown").ok()?;
-        Some(*std::mem::replace(&mut self.game, Box::new(placeholder)))
+        let placeholder = FireRedGame::new_boxed("PalletTown").ok()?;
+        Some(std::mem::replace(&mut self.game, placeholder))
+    }
+
+    pub fn take_boot_restart(&mut self) -> Option<FireRedGame> {
+        self.take_boot_restart_boxed().map(|b| *b)
     }
 
     /// `SignalEndTitleScreenPaletteSomethingTask()`（src/title_screen.c:859-863）：
@@ -1943,11 +2122,55 @@ impl TitleScreen {
 
     fn update_title_callback(&mut self, input: &InputState) {
         self.frame = self.frame.wrapping_add(1);
+        if self.continue_load.is_some()
+            || self.clear_save.is_some()
+            || self.mystery_gift.is_some()
+        {
+            self.update_title_modal_screens(input);
+            return;
+        }
+        // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`
+        // （src/title_screen.c:427-428）：VBlank 在每帧末尾跑，等于下一帧的帧首。
+        // 计时任务造出来的那一帧末尾也要 +1（那一帧的帧首它还不存在）。
+        if self.timer_alive {
+            self.timer += 1;
+            if self.timer >= TITLE_TIMER_FRAMES {
+                self.timer_alive = false;
+            }
+        }
+        if self.started {
+            if self.frame > self.menu_draw_until {
+                self.menu = None;
+                self.cry = None;
+                if self.embers.capacity() > 0 {
+                    self.embers = Vec::new();
+                }
+                if self.drawn_embers.capacity() > 0 {
+                    self.drawn_embers = Vec::new();
+                }
+            } else {
+                self.drawn_embers.clear();
+                self.drawn_embers.extend_from_slice(&self.embers);
+            }
+            self.game.update_game_callback(input);
+            return;
+        }
+        self.drawn_embers.clear();
+        self.drawn_embers.extend_from_slice(&self.embers);
+        self.drawn_slash = self.slash;
+        self.startup.visible.copy_pal = self.startup.bgs.copy_pal;
+        self.update_unstarted_title_callback(input);
+    }
+
+    #[inline(never)]
+    fn update_title_modal_screens(&mut self, input: &InputState) {
         if let Some((_, remaining)) = &mut self.continue_load {
             *remaining -= 1;
             if *remaining == 0 {
+                self.menu = None;
                 let (save, _) = self.continue_load.take().unwrap();
                 self.game.finish_local_continue(&save);
+                drop(save);
                 self.started = true;
             }
             return;
@@ -1972,38 +2195,17 @@ impl TitleScreen {
         }
         if let Some(gift) = &mut self.mystery_gift {
             let exit = gift.tick_owned(input, self.game.sfx.fanfare_task_active(), |save| {
-                self.game.save_slot.write_regular(&save.to_json(), false)
+                self.game.save_slot.write_regular_state(save, false)
             });
             for sound in gift.take_sounds() {
                 if sound&0x8000!=0 {self.game.sfx.fanfare(sound&0x7fff);}else{self.game.sfx.play(sound);}
             }
             if exit { self.restart_title(); }
-            return;
         }
-        // `VBlankCB` 的 `if (sTitleScreenTimerTaskId != TASK_NONE) data[0]++`
-        // （src/title_screen.c:427-428）：VBlank 在每帧末尾跑，等于下一帧的帧首。
-        // 计时任务造出来的那一帧末尾也要 +1（那一帧的帧首它还不存在）。
-        if self.timer_alive {
-            self.timer += 1;
-            if self.timer >= TITLE_TIMER_FRAMES {
-                // `Task_TitleScreenTimer` 自己：到点就把 id 清成 `TASK_NONE` 并自毁
-                // （:431-438）。它排在主任务（优先级 4）前面，所以主任务**同一帧**就
-                // 看得见 —— 切不切场景由主任务那一格决定（见 `SetTitleScreenScene_Run`
-                // 的 case 1）。
-                self.timer_alive = false;
-            }
-        }
-        self.drawn_embers.clear();
-        self.drawn_embers.extend_from_slice(&self.embers);
-        self.drawn_slash = self.slash;
-        // The palette buffer's own snapshot: a write lands in the frame after
-        // the tick that made it. `Startup::tick` takes it while the startup is
-        // running; after the handover the only writer left is the blink task.
-        self.startup.visible.copy_pal = self.startup.bgs.copy_pal;
-        if self.started {
-            self.game.update_game_callback(input);
-            return;
-        }
+    }
+
+    #[inline(never)]
+    fn update_unstarted_title_callback(&mut self, input: &InputState) {
         let mut skipped = false;
         if !self.startup.run {
             // `CB2_InitTitleScreen` and the scenes it hands to. The ROM's
@@ -2090,84 +2292,11 @@ impl TitleScreen {
 
         // ---- `TITLESCREENSCENE_CRY`（:708-745）与它递过去的 CB2_InitMainMenu ----
         if self.menu.is_some() {
-            // `CB2_MainMenu`：菜单自己的任务链。
-            let input = input.clone();
-            let exit = self.menu.as_mut().unwrap().tick(&input);
-            match exit {
-                None => {}
-                Some(crate::main_menu::MenuExit::Continue(state)) => {
-                    self.game.leave_help_startup_owner();
-                    if self.game.start_continue_playback_or_warp(&state) {
-                        self.started = true;
-                    } else {
-                        self.continue_load = Some((state, FireRedGame::LOCAL_CONTINUE_VBLANKS));
-                    }
-                }
-                Some(crate::main_menu::MenuExit::MysteryGift(state)) => {
-                    self.game.help.disable();
-                    self.game.sfx.bgm(329); // MUS_MYSTERY_GIFT, original songs.h
-                    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-                    let mut mg = crate::mystery_gift_menu::MysteryGiftMenu::new(state);
-                    #[cfg(not(target_arch = "wasm32"))]
-                    if let Some(ref hub) = self.game.link.hub_dir {
-                        mg.set_link_dir(Some(hub.clone()));
-                    }
-                    self.mystery_gift = Some(Box::new(mg));
-                    self.menu = None;
-                }
-                Some(crate::main_menu::MenuExit::NewGame) => {
-                    self.game.leave_help_startup_owner();
-                    // `Task_ExecuteMainMenuSelection` 的 NEWGAME 那一支：
-                    // `StartNewGameScene()`（src/oak_speech.c:686-692）——
-                    // `CreateTask(Task_NewGameScene, 0)` + 换回调，屏幕从下一帧
-                    // 起是那 11 格。
-                    //
-                    // 底色：`gPlttBufferUnfaded[0] = RGB_BLACK` 要等下一次
-                    // `TransferPlttBuffer` 才落到 PAL RAM，而菜单的 VBlank 回调
-                    // 只有走到 `Task_WaitDma3AndFadeIn` 才装上 —— 无存档那条路
-                    // 走不到，PAL RAM 里还是 CRY 那一拍留下的陈旧白。
-                    let stale = !self.menu.as_ref().map(|m| m.palette_live()).unwrap_or(false);
-                    if firered_data::new_game::settings().enabled {
-                        *self.game = self.game.fresh_pallet_town(false);
-                    }
-                    self.game.start_intro_with_backdrop(if stale { RGB_WHITE } else { RGB_BLACK });
-                    if let Some(menu) = &mut self.menu {
-                        menu.start_new_game_backdrop_black();
-                    }
-                    self.started = true;
-                    // 交棒那一帧（和它的下帧）画面上还是菜单：VRAM 要到
-                    // `Task_NewGameScene` 的 case 0 才清，调色板也还没搬。
-                    self.menu_draw_until = self.frame + 1;
-                }
-                Some(crate::main_menu::MenuExit::BackToTitle) => self.restart_title(),
-            }
+            self.step_title_active_menu(input);
             return;
         }
-        if let Some(cry) = &mut self.cry {
-            // 画的是上一帧写进缓冲的系数（`CB2_TitleScreenRun` 的尾巴每帧走
-            // 一步 `UpdatePaletteFade`）。
-            self.startup.visible.cry_y = cry.applied_y;
-            let done = cry.tick(&mut self.game, &mut self.slash);
-            if let Some((y, _c, _s)) = cry.fade.step() {
-                if let Some(c) = self.cry.as_mut() {
-                    c.applied_y = Some(y);
-                }
-            }
-            if self.cry.as_ref().is_some_and(|c| c.signalled) {
-                self.cry.as_mut().unwrap().signalled = false;
-                self.signal_blink_end();
-            }
-            if done {
-                // `LoadGameSave(SAVE_NORMAL)` 的结果：`gSaveFileStatus` 的三档。
-                let status = self.cry.as_mut().and_then(|c| c.save.take());
-                let status = match status {
-                    None | Some(None) => crate::main_menu::SaveFileStatus::Empty,
-                    Some(Some(Ok(state))) => crate::main_menu::SaveFileStatus::Ok(Box::new(state)),
-                    Some(Some(Err(_))) => crate::main_menu::SaveFileStatus::Invalid,
-                };
-                self.menu = Some(Box::new(crate::main_menu::MainMenu::new(status)));
-                self.cry = None;
-            }
+        if self.cry.is_some() {
+            self.step_title_active_cry();
             return;
         }
         // 启动幕里被"跳过"吃掉的那一下不会顺手把 CRY 也点了（原作那一格的 if/else）,
@@ -2188,14 +2317,110 @@ impl TitleScreen {
             && input.is_held(GbButton::Select)
             && input.is_held(GbButton::B)
         {
-            self.slash.deactivate = true;
-            self.game.help.disable();
-            self.game.sfx.stop_all();
-            self.clear_save = Some(Box::new(crate::clear_save_screen::ClearSaveScreen::new()));
+            self.open_title_clear_save();
         } else if input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::Start) {
             self.cry = Some(Box::new(CryScene::new()));
         } else if !self.timer_alive && self.timer >= TITLE_TIMER_FRAMES {
             self.restart = Some(RestartScene::new());
+        }
+    }
+
+    #[inline(never)]
+    fn open_title_clear_save(&mut self) {
+        self.slash.deactivate = true;
+        self.game.help.disable();
+        self.game.sfx.stop_all();
+        self.clear_save = Some(Box::new(crate::clear_save_screen::ClearSaveScreen::new()));
+    }
+
+    #[inline(never)]
+    fn step_title_active_menu(&mut self, input: &InputState) {
+        let input = input.clone();
+        let exit = self.menu.as_mut().unwrap().tick(&input);
+        match exit {
+            None => {}
+            Some(crate::main_menu::MenuExit::Continue(state)) => {
+                self.game.leave_help_startup_owner();
+                let takes_immediate = state
+                    .quest_log
+                    .as_ref()
+                    .is_some_and(|s| s.start_types().iter().any(|&t| t != 0))
+                    || (state.continue_game_warp_status
+                        && state.continue_game_warp.and_then(|w| w.map()).is_some());
+                if takes_immediate {
+                    self.menu = None;
+                }
+                match self.game.start_continue_playback_or_warp_owned(state) {
+                    Ok(()) => {
+                        self.menu = None;
+                        self.started = true;
+                    }
+                    Err(state) => {
+                        self.continue_load = Some((state, FireRedGame::LOCAL_CONTINUE_VBLANKS));
+                    }
+                }
+            }
+            Some(crate::main_menu::MenuExit::MysteryGift(state)) => {
+                self.open_title_mystery_gift(state);
+            }
+            Some(crate::main_menu::MenuExit::NewGame) => {
+                self.game.leave_help_startup_owner();
+                let stale = !self.menu.as_ref().map(|m| m.palette_live()).unwrap_or(false);
+                if firered_data::new_game::settings().enabled {
+                    self.game = self.game.fresh_pallet_town_boxed(false);
+                }
+                self.game.start_intro_with_backdrop(if stale { RGB_WHITE } else { RGB_BLACK });
+                if let Some(menu) = &mut self.menu {
+                    menu.start_new_game_backdrop_black();
+                }
+                self.started = true;
+                self.menu_draw_until = self.frame + 1;
+            }
+            Some(crate::main_menu::MenuExit::BackToTitle) => self.restart_title(),
+        }
+    }
+
+    #[inline(never)]
+    fn open_title_mystery_gift(&mut self, state: Box<SaveState>) {
+        self.game.help.disable();
+        self.game.sfx.bgm(329); // MUS_MYSTERY_GIFT, original songs.h
+        #[cfg_attr(any(not(feature = "std"), target_arch = "wasm32"), allow(unused_mut))]
+        let mut mg = crate::mystery_gift_menu::MysteryGiftMenu::new(state);
+        #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
+        if let Some(ref hub) = self.game.link.hub_dir {
+            mg.set_link_dir(Some(hub.clone()));
+        }
+        self.mystery_gift = Some(Box::new(mg));
+        self.menu = None;
+    }
+
+    #[inline(never)]
+    fn step_title_active_cry(&mut self) {
+        let Some(cry) = &mut self.cry else {
+            return;
+        };
+        self.startup.visible.cry_y = cry.applied_y;
+        let done = cry.tick(&mut self.game, &mut self.slash);
+        if let Some((y, _c, _s)) = cry.fade.step() {
+            if let Some(c) = self.cry.as_mut() {
+                c.applied_y = Some(y);
+            }
+        }
+        if self.cry.as_ref().is_some_and(|c| c.signalled) {
+            self.cry.as_mut().unwrap().signalled = false;
+            self.signal_blink_end();
+        }
+        if done {
+            let status = self.cry.as_mut().and_then(|c| c.save.take());
+            self.cry = None;
+            self.embers = Vec::new();
+            self.drawn_embers = Vec::new();
+            let status = match status {
+                None | Some(None) => crate::main_menu::SaveFileStatus::Empty,
+                Some(Some(Ok(state))) => crate::main_menu::SaveFileStatus::Ok(state),
+                Some(Some(Err(_))) => crate::main_menu::SaveFileStatus::Invalid,
+            };
+            self.menu = Some(crate::main_menu::MainMenu::new_boxed(status));
         }
     }
 
@@ -2217,6 +2442,7 @@ impl TitleScreen {
             return;
         }
         if self.started && self.frame > self.menu_draw_until {
+            self.menu = None;
             self.game.draw(fb);
             return;
         }
@@ -2235,7 +2461,402 @@ impl TitleScreen {
             };
             if crate::studio_ui::draw("title",fb,self.frame,fade){return;}
         }
+        #[cfg(target_os = "none")]
+        {
+            self.draw_startup_row_embers_gba(fb);
+            return;
+        }
+        #[cfg(not(target_os = "none"))]
         self.with_ember_layer(|embers| self.startup.draw(fb, embers, &self.drawn_slash));
+    }
+
+    pub(crate) fn static_mode3_frame_key(&self) -> Option<u64> {
+        if self.game.help.in_help != 0 || self.clear_save.is_some() || self.mystery_gift.is_some() {
+            return None;
+        }
+        if self.started && self.frame > self.menu_draw_until {
+            if self.continue_load.is_some() {
+                return None;
+            }
+            return self.game.static_mode3_frame_key();
+        }
+        if let Some(menu) = &self.menu {
+            return menu.static_mode3_frame_key();
+        }
+        None
+    }
+
+    pub(crate) fn mode3_underlay_key(&self) -> Option<u64> {
+        if self.game.help.in_help != 0
+            || self.clear_save.is_some()
+            || self.mystery_gift.is_some()
+            || self.continue_load.is_some()
+        {
+            return None;
+        }
+        if self.started && self.frame > self.menu_draw_until {
+            return self.game.mode3_underlay_key();
+        }
+        None
+    }
+
+    pub(crate) fn try_draw_mode3_incremental(
+        &mut self,
+        fb: &mut FrameBuffer,
+        prev_underlay_key: Option<u64>,
+    ) -> Option<u64> {
+        if self.game.help.in_help != 0
+            || self.clear_save.is_some()
+            || self.mystery_gift.is_some()
+            || self.continue_load.is_some()
+        {
+            return None;
+        }
+        if self.started && self.frame > self.menu_draw_until {
+            self.menu = None;
+            return self.game.try_draw_mode3_incremental(fb, prev_underlay_key);
+        }
+        None
+    }
+
+    #[cfg(target_os = "none")]
+    #[inline(never)]
+    fn draw_startup_row_embers_gba(&self, fb: &mut FrameBuffer) {
+        #[cfg(target_arch = "arm")]
+        #[instruction_set(arm::a32)]
+        #[link_section = ".iwram"]
+        #[inline(never)]
+        #[allow(clippy::too_many_arguments)]
+        unsafe fn title_scanline_iwram(
+            out_row: *mut u32,
+            logo_row: *const u8,
+            box_row: *const u8,
+            copy_row: *const u8,
+            field_row: *const u8,
+            ember_row: *const u32,
+            logo_lut: *const u32,
+            box_lut: *const u32,
+            copy_lut: *const u32,
+            field_lut: *const u32,
+            slash_mask_row: *const u8,
+            slash_sx0: usize,
+            slash_sx1: usize,
+            slash_ox: i32,
+            bg2_off: usize,
+            win_left: i32,
+            win_right: i32,
+            flags: u32,
+            lighten_u32: u32,
+            backdrop_u32: u32,
+        ) {
+            // flags: bit0=logo_shown, bit1=lighten_bg1, bit2=copy_lit, bit3=show_bg2_all,
+            //        bit4=row_has_embers, bit5=field_lit, bit6=show_bg3_all
+            let logo_shown = (flags & 1) != 0;
+            let lighten_bg1 = (flags & 2) != 0;
+            let copy_lit = (flags & 4) != 0;
+            let show_bg2_all = (flags & 8) != 0;
+            let row_has_embers = (flags & 16) != 0;
+            let field_lit = (flags & 32) != 0;
+            let show_bg3_all = (flags & 64) != 0;
+
+            let mut x = 0usize;
+            while x < 240 {
+                if logo_shown {
+                    let li = unsafe { *logo_row.add(x) } as usize;
+                    if li != 0 {
+                        let mut px = unsafe { *logo_lut.add(li) };
+                        if (slash_mask_row as usize) != 0 && x >= slash_sx0 && x < slash_sx1 {
+                            let m = unsafe { *slash_mask_row.add((x as i32 - slash_ox) as usize) };
+                            if m != 0 {
+                                let r = px & 0xFF;
+                                let g = (px >> 8) & 0xFF;
+                                let b = (px >> 16) & 0xFF;
+                                let lr = r + (((255 - r) * 13) >> 4);
+                                let lg = g + (((255 - g) * 13) >> 4);
+                                let lb = b + (((255 - b) * 13) >> 4);
+                                px = lr | (lg << 8) | (lb << 16) | 0xFF00_0000;
+                            }
+                        }
+                        unsafe { *out_row.add(x) = px; }
+                        x += 1;
+                        continue;
+                    }
+                }
+
+                let bi = (unsafe { *box_row.add(x) } & 15) as usize;
+                if bi != 0 {
+                    let px = if lighten_bg1 {
+                        lighten_u32
+                    } else {
+                        unsafe { *box_lut.add(bi) }
+                    };
+                    unsafe { *out_row.add(x) = px; }
+                    x += 1;
+                    continue;
+                }
+
+                let xi = x as i32;
+                if copy_lit && (show_bg2_all || (xi >= win_left && xi < win_right)) {
+                    let ci = (unsafe { *copy_row.add((x + bg2_off) & (LAYER_W - 1)) } & 15) as usize;
+                    if ci != 0 {
+                        unsafe { *out_row.add(x) = *copy_lut.add(ci); }
+                        x += 1;
+                        continue;
+                    }
+                }
+
+                if row_has_embers {
+                    let em = unsafe { *ember_row.add(x) };
+                    if em != 0 {
+                        unsafe { *out_row.add(x) = em; }
+                        x += 1;
+                        continue;
+                    }
+                }
+
+                if field_lit && (show_bg3_all || (xi >= win_left && xi < win_right)) {
+                    let fi = (unsafe { *field_row.add(x) } & 15) as usize;
+                    if fi != 0 {
+                        unsafe { *out_row.add(x) = *field_lut.add(fi); }
+                        x += 1;
+                        continue;
+                    }
+                }
+
+                unsafe { *out_row.add(x) = backdrop_u32; }
+                x += 1;
+            }
+        }
+
+        const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
+        const S: usize = 16;
+
+        #[derive(Clone, Copy)]
+        struct ActiveEmber {
+            gx: i16,
+            gy: i16,
+            slot: u8,
+            base: u16,
+        }
+
+        let mut active_embers = [ActiveEmber {
+            gx: 0,
+            gy: 0,
+            slot: 0,
+            base: 0,
+        }; 64];
+        let mut layer_len = 0usize;
+        for e in &self.drawn_embers {
+            if !e.blank && layer_len < active_embers.len() {
+                let mut fi = 0usize;
+                for (i, start) in EMBER_ANIM_START.iter().enumerate() {
+                    if e.age > *start {
+                        fi = i;
+                    }
+                }
+                active_embers[layer_len] = ActiveEmber {
+                    gx: ((e.sx >> 4) - 8) as i16,
+                    gy: ((e.sy >> 4) - 8) as i16,
+                    slot: e.slot as u8,
+                    base: (fi * S * S * 4) as u16,
+                };
+                layer_len += 1;
+            }
+        }
+        if layer_len > 1 {
+            active_embers[..layer_len].sort_unstable_by_key(|e| (e.gy, std::cmp::Reverse(e.slot)));
+        }
+
+        let v = &self.startup.visible;
+        let slash = &self.drawn_slash;
+        let (blend_to, blend_y) = match (v.cry_y, v.restart_y) {
+            (Some(y), _) => (RGB_WHITE, y),
+            (None, Some(y)) => (RGB_BLACK, y),
+            (None, None) => (RGB_BLACK, 0),
+        };
+        let cry = |c5: u16| blend_entry(c5, blend_to, blend_y);
+        let to_u32 = |c: Rgba| u32::from_le_bytes([c.r, c.g, c.b, 255]);
+        let backdrop_u32 = to_u32(expand_5bit(cry(0)));
+
+        let field_lut: [u32; 16] = std::array::from_fn(|i| {
+            if i == 0 { 0 } else { to_u32(expand_5bit(cry(pal5(BG_PAL, i)))) }
+        });
+        let copy_lut: [u32; 16] = std::array::from_fn(|i| {
+            if i == 0 { 0 } else { to_u32(expand_5bit(cry(v.copy_pal[i]))) }
+        });
+        let box_lut: [u32; 16] = std::array::from_fn(|i| {
+            if i == 0 { 0 } else { to_u32(expand_5bit(cry(v.box_art[i]))) }
+        });
+        let mut logo_lut = [0u32; 256];
+        if v.logo_shown {
+            for i in 1..256 {
+                let c = pal5(LOGO_ART_PAL, i);
+                let src = match v.logo_fade {
+                    Some(y) => blend_entry(c, RGB_SWEEP, y),
+                    None => 0,
+                };
+                logo_lut[i] = to_u32(expand_5bit(cry(src)));
+            }
+        }
+
+        let bg2_off = v.win.bg2_offset();
+        let win_on = v.win.on;
+        let win_left = v.win.left;
+        let win_right = v.win.right;
+        let show_bg3_all = !win_on || v.win.outside[3];
+        let show_bg2_all = !win_on || v.win.outside[2];
+        let slash_ox = slash.x - 32;
+        let has_ember_fade = v.cry_y.is_some() || v.restart_y.is_some();
+
+        let mut ember_row = [0u32; GBA_SCREEN_WIDTH as usize];
+        let total_px = (GBA_SCREEN_WIDTH as usize) * (GBA_SCREEN_HEIGHT as usize);
+        let fb_u32 = fb.data.as_mut_ptr() as *mut u32;
+        debug_assert!(fb.data.len() >= total_px * 4 && (fb_u32 as usize & 3) == 0);
+
+        for y in 0..GBA_SCREEN_HEIGHT as usize {
+            let yi = y as i16;
+            let mut row_has_embers = false;
+            if layer_len != 0 {
+                for e in &active_embers[..layer_len] {
+                    if yi < e.gy || yi >= e.gy + S as i16 {
+                        continue;
+                    }
+                    if !row_has_embers {
+                        ember_row.fill(0);
+                        row_has_embers = true;
+                    }
+                    let py = (yi - e.gy) as usize;
+                    let base = e.base as usize + py * S * 4;
+                    for px in 0..S {
+                        let dx = e.gx as i32 + px as i32;
+                        if (0..GBA_SCREEN_WIDTH as i32).contains(&dx) {
+                            let si = base + px * 4;
+                            if FL[si + 3] != 0 {
+                                let mut c = Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255);
+                                if has_ember_fade {
+                                    c = expand_5bit(cry(rgb5(c)));
+                                }
+                                ember_row[dx as usize] = to_u32(c);
+                            }
+                        }
+                    }
+                }
+            }
+
+            let evy = v.scanlines[y] as u32;
+            let lighten_val = ((255 * evy) >> 4) as u8;
+            let lighten_u32 = u32::from_le_bytes([lighten_val, lighten_val, lighten_val, 255]);
+            let row = y * LAYER_W;
+            let out_row = unsafe { fb_u32.add(y * GBA_SCREEN_WIDTH as usize) };
+
+            let slash_row: Option<(usize, usize, &[u8])> = if !slash.invisible && v.logo_shown {
+                let ry = y as i32 - (slash.y - 32);
+                if (0..64).contains(&ry) {
+                    let sx0 = (slash.x - 32).max(0) as usize;
+                    let sx1 = (slash.x + 32).min(GBA_SCREEN_WIDTH as i32).max(0) as usize;
+                    if sx0 < sx1 {
+                        Some((
+                            sx0,
+                            sx1,
+                            &SLASH_MASK[(ry as usize * 64)..(ry as usize * 64 + 64)],
+                        ))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
+            let logo_row = &LOGO_ART[row..row + GBA_SCREEN_WIDTH as usize];
+            let box_row = &BOX_ART[row..row + GBA_SCREEN_WIDTH as usize];
+            let field_row = &FIELD_ART[row..row + GBA_SCREEN_WIDTH as usize];
+            let copy_row = &COPY_ART[row..row + LAYER_W];
+
+            #[cfg(target_arch = "arm")]
+            unsafe {
+                let (slash_ptr, sx0, sx1) = match slash_row {
+                    Some((a, b, m)) => (m.as_ptr(), a, b),
+                    None => (core::ptr::null(), 0, 0),
+                };
+                let flags = u32::from(v.logo_shown)
+                    | (u32::from(v.lighten_bg1) << 1)
+                    | (u32::from(v.copy_lit) << 2)
+                    | (u32::from(show_bg2_all) << 3)
+                    | (u32::from(row_has_embers) << 4)
+                    | (u32::from(v.field_lit) << 5)
+                    | (u32::from(show_bg3_all) << 6);
+                title_scanline_iwram(
+                    out_row,
+                    logo_row.as_ptr(),
+                    box_row.as_ptr(),
+                    copy_row.as_ptr(),
+                    field_row.as_ptr(),
+                    ember_row.as_ptr(),
+                    logo_lut.as_ptr(),
+                    box_lut.as_ptr(),
+                    copy_lut.as_ptr(),
+                    field_lut.as_ptr(),
+                    slash_ptr,
+                    sx0,
+                    sx1,
+                    slash_ox,
+                    bg2_off,
+                    win_left,
+                    win_right,
+                    flags,
+                    lighten_u32,
+                    backdrop_u32,
+                );
+            }
+            #[cfg(not(target_arch = "arm"))]
+            for x in 0..GBA_SCREEN_WIDTH as usize {
+                if v.logo_shown {
+                    let li = logo_row[x] as usize;
+                    if li != 0 {
+                        let mut px = logo_lut[li];
+                        if let Some((sx0, sx1, mask_row)) = slash_row {
+                            if x >= sx0 && x < sx1 && mask_row[(x as i32 - slash_ox) as usize] != 0 {
+                                let c = Rgba::new(px as u8, (px >> 8) as u8, (px >> 16) as u8, 255);
+                                px = to_u32(lighten(c, 13));
+                            }
+                        }
+                        unsafe { *out_row.add(x) = px; }
+                        continue;
+                    }
+                }
+                let bi = (box_row[x] & 15) as usize;
+                if bi != 0 {
+                    let px = if v.lighten_bg1 { lighten_u32 } else { box_lut[bi] };
+                    unsafe { *out_row.add(x) = px; }
+                    continue;
+                }
+                if v.copy_lit && (show_bg2_all || ((x as i32) >= win_left && (x as i32) < win_right)) {
+                    let ci = (copy_row[(x + bg2_off) & (LAYER_W - 1)] & 15) as usize;
+                    if ci != 0 {
+                        unsafe { *out_row.add(x) = copy_lut[ci]; }
+                        continue;
+                    }
+                }
+                if row_has_embers {
+                    let em = ember_row[x];
+                    if em != 0 {
+                        unsafe { *out_row.add(x) = em; }
+                        continue;
+                    }
+                }
+                if v.field_lit && (show_bg3_all || ((x as i32) >= win_left && (x as i32) < win_right)) {
+                    let fi = (field_row[x] & 15) as usize;
+                    if fi != 0 {
+                        unsafe { *out_row.add(x) = field_lut[fi]; }
+                        continue;
+                    }
+                }
+                unsafe { *out_row.add(x) = backdrop_u32; }
+            }
+        }
     }
 
     #[cfg(test)]

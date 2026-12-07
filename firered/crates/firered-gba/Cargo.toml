@@ -1,0 +1,48 @@
+[package]
+name = "firered-gba"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[features]
+default = []
+# Scripted button input driver for automated mGBA verification.
+autopilot = []
+# Hardware Timer 2 cycle profiler + running EWRAM contiguous-heap watermark.
+profiling = []
+# End-to-end automated playthrough + Flash 1M save/continue verification.
+e2e-verify = ["autopilot", "profiling"]
+
+[dependencies]
+# Allocation-free mGBA debug/panic console without QR/backtrace heap allocations.
+agb = { version = "0.25.0", default-features = false, features = ["testing"] }
+getrandom = { version = "0.2", features = ["custom"] }
+log = { version = "0.4", default-features = false }
+dotzuki-engine = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb" }
+dotzuki-renderer = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb", default-features = false }
+firered-data = { path = "../firered-data", default-features = false, features = ["serde", "m4a-soundbank"] }
+firered-app = { path = "../firered-app", default-features = false }
+
+[profile.dev]
+opt-level = 3
+debug = false
+
+[profile.dev.build-override]
+opt-level = 3
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false
+strip = "debuginfo"
+
+[profile.release.package.firered-gba]
+opt-level = 3
+
+[profile.release.package.dotzuki-engine]
+opt-level = 3
+
+[profile.release.package.dotzuki-renderer]
+opt-level = 3

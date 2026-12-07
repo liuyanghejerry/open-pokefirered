@@ -20,7 +20,7 @@ fn roundtrip_capture_commits_each_ball_before_animation_and_preserves_transform_
         for transformed in [false, true] {
             let mut battle = Battle::new(Pokedex::shared(), vec![mon("CHARMANDER")], "PIDGEY", 5, 7);
             if transformed {
-                battle.enemy_transform_original = Some(Mon::new(Pokedex::shared(), "DITTO", 5, &["TRANSFORM"]));
+                battle.enemy_transform_original = Some(Box::new(Mon::new(Pokedex::shared(), "DITTO", 5, &["TRANSFORM"])));
                 battle.enemy = mon("CHARIZARD");
                 battle.enemy_transformed = true;
                 battle.enemy.hp = 7;

@@ -19,12 +19,12 @@ impl<'a> MoveAnim<'a> {
                     }
                 }
                 "AnimTask_LoadBaitGfx" => {
-                    let state = self.safari.get_or_insert_with(|| safari::State::new(0));
+                    let state = self.safari.get_or_insert_with(|| Box::new(safari::State::new(0)));
                     state.bait_loaded = true; state.bait_loads += 1;
                     self.cur_tag = 10269;
                 }
                 "AnimTask_FreeBaitGfx" => {
-                    let state = self.safari.get_or_insert_with(|| safari::State::new(0));
+                    let state = self.safari.get_or_insert_with(|| Box::new(safari::State::new(0)));
                     state.bait_loaded = false; state.bait_frees += 1;
                 }
                 _ => {self.args[7] = i32::from(self.safari.as_ref().map_or(0, |state| state.reaction));}

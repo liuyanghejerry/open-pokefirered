@@ -14,14 +14,12 @@ pub mod rewards;
 pub(crate) mod damage_stats;
 pub use damage_stats::{complementary_ability, DamageModifiers};
 
-const TYPECHART_JSON: &str = include_str!("../../../assets/typechart.json");
+include!(concat!(env!("OUT_DIR"), "/static_typechart.rs"));
 
 /// Type-effectiveness table entry: (attacking type, defending type, ×10
 /// multiplier — 0 immune, 5 half, 10 normal, 20 double).
-#[derive(Clone)]
-pub struct TypeChart {
-    triples: std::sync::Arc<Vec<(String, String, u8)>>,
-}
+#[derive(Clone, Copy)]
+pub struct TypeChart;
 
 // ── stat stages (Gen III) ────────────────────────────────────────────────────
 
@@ -1058,35 +1056,19 @@ impl TypeChart {
     }
 
     pub fn shared() -> &'static Self {
-        static SHARED: std::sync::OnceLock<TypeChart> = std::sync::OnceLock::new();
-        SHARED.get_or_init(|| {
-            let raw: Vec<[serde_json::Value; 3]> =
-                serde_json::from_str(TYPECHART_JSON).expect("typechart parses");
-            let triples = raw
-                .into_iter()
-                .map(|t| {
-                    (
-                        t[0].as_str().unwrap().to_string(),
-                        t[1].as_str().unwrap().to_string(),
-                        t[2].as_u64().unwrap() as u8,
-                    )
-                })
-                .collect();
-            Self {
-                triples: std::sync::Arc::new(triples),
-            }
-        })
+        static SHARED: TypeChart = TypeChart;
+        &SHARED
     }
 
     pub fn load() -> Self {
-        Self::shared().clone()
+        TypeChart
     }
 
     /// ×10 multiplier of `move_type_id` against one defender type.
     fn mul_vs(&self, dex: &crate::pokedex::Pokedex, atk_type_id: u8, def_type_id: u8) -> Option<u8> {
         let atk_name = dex.type_name(atk_type_id)?;
         let def_name = dex.type_name(def_type_id)?;
-        self.triples
+        STATIC_TYPECHART
             .iter()
             .find(|(a, d, _)| *a == atk_name && *d == def_name)
             .map(|(_, _, m)| *m)
@@ -1100,10 +1082,10 @@ impl TypeChart {
         move_type_id: u8, defender: &Mon, mut damage: u32) -> u32
     {
         let Some(atk) = dex.type_name(move_type_id) else { return damage };
-        for (a, d, multiplier) in self.triples.iter() {
-            if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
-                damage = damage * *multiplier as u32 / 10;
-                if *multiplier != 0 { damage = damage.max(1); }
+        for &(a, d, multiplier) in STATIC_TYPECHART {
+            if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d)) {
+                damage = damage * multiplier as u32 / 10;
+                if multiplier != 0 { damage = damage.max(1); }
             }
         }
         damage
@@ -1115,10 +1097,10 @@ impl TypeChart {
         move_type_id: u8, defender: &Mon, mut damage: i32) -> i32
     {
         let Some(atk) = dex.type_name(move_type_id) else { return damage };
-        for (a, d, multiplier) in self.triples.iter() {
-            if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d.as_str())) {
-                damage = damage.wrapping_mul(i32::from(*multiplier)) / 10;
-                if damage == 0 && *multiplier != 0 { damage = 1; }
+        for &(a, d, multiplier) in STATIC_TYPECHART {
+            if a == atk && defender.type_ids.iter().any(|t| dex.type_name(*t) == Some(d)) {
+                damage = damage.wrapping_mul(i32::from(multiplier)) / 10;
+                if damage == 0 && multiplier != 0 { damage = 1; }
             }
         }
         damage
@@ -2069,7 +2051,7 @@ mod tests {
     #[test]
     fn type_chart_loads_and_matches_decomp_values() {
         let c = TypeChart::load();
-        assert!(c.triples.len() >= 110);
+        assert!(STATIC_TYPECHART.len() >= 110);
         let d = Pokedex::load();
         let eff = |atk: &str, def: &str| -> u16 {
             let atk_id = d.type_id(atk).unwrap();

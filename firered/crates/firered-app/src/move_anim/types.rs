@@ -963,8 +963,8 @@ pub(crate) struct RolePlaySilhouette {
 }
 
 pub(in crate::move_anim) struct AnimCtx<'a> {
-    pub(in crate::move_anim) trainer_ball: &'a Option<ball_throw::State>,
-    pub(in crate::move_anim) safari: &'a mut Option<safari::State>,
+    pub(in crate::move_anim) trainer_ball: &'a Option<Box<ball_throw::State>>,
+    pub(in crate::move_anim) safari: &'a mut Option<Box<safari::State>>,
     pub(in crate::move_anim) fade: &'a mut Option<ScriptFade>,
     /// The hardware fade singleton (a second slot: no animation drives both
     /// at once, and the decomp's `mode` field would be the only difference).
@@ -988,7 +988,7 @@ pub(in crate::move_anim) struct AnimCtx<'a> {
     pub(in crate::move_anim) picture_matrix: &'a mut [Option<(i32,i32,i32,i32)>;4],
     pub(in crate::move_anim) mon_palette_blend: &'a mut [Option<(u8, [i32; 3])>; 4],
     pub(in crate::move_anim) role_play: &'a mut Option<RolePlaySilhouette>,
-    pub(in crate::move_anim) scanline_dx: &'a mut Option<[i16; 112]>,
+    pub(in crate::move_anim) scanline_dx: &'a mut Option<Box<[i16; 112]>>,
     pub(in crate::move_anim) bg_palette_blend: &'a mut [Option<(u8,[i32;3])>;16],
     pub(in crate::move_anim) mon_bg_copies: &'a mut [Option<MonBgCopy>;2],
     pub(in crate::move_anim) drawn_mon_palette_blend: &'a mut [Option<(u8,[i32;3])>;4],
@@ -1109,7 +1109,6 @@ pub(in crate::move_anim) fn arc_tan2_neg(dx: i32, dy: i32) -> u16 {
     if dx == 0 && dy == 0 {
         return 0;
     }
-    let turns = (dy as f64).atan2(dx as f64) / std::f64::consts::TAU;
-    (-(turns * 65536.0).round() as i32) as u16
+    0u16.wrapping_sub(firered_data::trig::gba_bios_arctan2(dx, dy))
 }
 

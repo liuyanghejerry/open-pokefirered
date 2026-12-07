@@ -388,7 +388,7 @@ impl Battle {
         if effect_name == "POKE_FLUTE" {
             if self.bag.count(name) == 0 { return; }
             let woke = self.play_poke_flute(pokedex);
-            self.flute_script = Some(crate::poke_flute::PokeFluteScript::new(&self.player_name, woke, self.text_speed));
+            self.flute_script = Some(Box::new(crate::poke_flute::PokeFluteScript::new(&self.player_name, woke, self.text_speed)));
             self.message = vec![self.flute_script.as_ref().unwrap().text().to_string()];
             self.phase = BattlePhase::Resolving { t: 0 };
             return;

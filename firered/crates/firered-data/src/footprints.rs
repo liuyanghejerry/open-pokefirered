@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-const FOOTPRINTS_JSON: &str = include_str!("../../../assets/dex_footprints.json");
+include!(concat!(env!("OUT_DIR"), "/static_footprints.rs"));
 
 /// Footprint grid size (decomp `DexScreen_DrawMonFootprint` blits 16×16).
 pub const FOOTPRINT_W: usize = 16;
@@ -13,7 +13,7 @@ pub const FOOTPRINT_BYTES: usize = 32;
 
 #[derive(Clone)]
 pub struct Footprints {
-    map: std::sync::Arc<BTreeMap<String, [u8; FOOTPRINT_BYTES]>>,
+    overrides: Option<std::sync::Arc<BTreeMap<String, [u8; FOOTPRINT_BYTES]>>>,
 }
 
 impl Footprints {
@@ -23,31 +23,20 @@ impl Footprints {
     }
 
     fn load_fresh() -> Self {
-        let raw: BTreeMap<String, Vec<u8>> =
-            serde_json::from_str(FOOTPRINTS_JSON).expect("dex footprints parse");
-        let mut map: BTreeMap<String, [u8; FOOTPRINT_BYTES]> = raw
-            .into_iter()
-            .map(|(k, v)| {
-                let mut arr = [0u8; FOOTPRINT_BYTES];
-                let n = v.len().min(FOOTPRINT_BYTES);
-                arr[..n].copy_from_slice(&v[..n]);
-                (k, arr)
-            })
-            .collect();
+        let mut custom: Option<BTreeMap<String, [u8; FOOTPRINT_BYTES]>> = None;
         let dex = crate::Pokedex::shared();
         for species in dex.species_names_iter() {
-            let Some(key) = dex
-                .species(species)
-                .and_then(|s| s.footprint_sprite.as_deref())
-            else {
+            let Some((_, _, Some(key))) = dex.species_sprite_keys(species) else {
                 continue;
             };
             if let Some(pixels) = crate::studio_species_art::frame(key, 16, 0) {
-                map.insert(species.to_owned(), pack_footprint(pixels));
+                custom
+                    .get_or_insert_with(BTreeMap::new)
+                    .insert(species.to_owned(), pack_footprint(pixels));
             }
         }
         Self {
-            map: std::sync::Arc::new(map),
+            overrides: custom.map(std::sync::Arc::new),
         }
     }
 
@@ -65,7 +54,15 @@ impl Footprints {
     /// Raw pixel bytes (16 rows of 2 bytes; bit 7 of each byte = leftmost
     /// pixel of that half-row, 1 = ink).
     pub fn get(&self, species: &str) -> Option<&[u8]> {
-        self.map.get(species).map(|v| v.as_slice())
+        if let Some(ov) = &self.overrides {
+            if let Some(arr) = ov.get(species) {
+                return Some(arr.as_slice());
+            }
+        }
+        STATIC_FOOTPRINTS
+            .binary_search_by_key(&species, |&(sp, _)| sp)
+            .ok()
+            .map(|i| STATIC_FOOTPRINTS[i].1.as_slice())
     }
 }
 

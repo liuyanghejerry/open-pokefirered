@@ -413,8 +413,8 @@ impl DeferredTrainerEvent {
 /// layer never fabricates snapshots or starts a scene merely because of input.
 /// Call callback after recording this frame's field actions and events.
 pub struct RecordingScene {
-    actions: ActionRecorder,
-    writer: ScriptWriter,
+    actions: Box<ActionRecorder>,
+    writer: Box<ScriptWriter>,
     closed: bool,
 }
 impl RecordingScene {
@@ -428,8 +428,8 @@ impl RecordingScene {
     }
     pub fn begin(bank:&mut SceneBank,scene:NativeScene,face:u8)->Option<Self> {
         if !matches!(scene.start_type(),1|2) {return None;}
-        let mut actions=ActionRecorder::new(face)?;
-        let mut writer=ScriptWriter::default();
+        let mut actions=Box::new(ActionRecorder::new(face)?);
+        let mut writer=Box::new(ScriptWriter::default());
         actions.flush(&mut writer);
         bank.begin(scene);bank.update_script(writer.bytes());
         Some(Self {actions,writer,closed:false})

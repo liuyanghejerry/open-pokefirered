@@ -45,8 +45,13 @@ fn decode(library: &Value) -> HashMap<String, ItemIcon<'static>> {
 }
 
 pub(crate) fn icon(key: &str) -> Option<ItemIcon<'static>> {
-    static ICONS: OnceLock<HashMap<String, ItemIcon<'static>>> = OnceLock::new();
-    ICONS.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(key).copied()
+    #[cfg(target_os = "none")]
+    { let _ = key; return None; }
+    #[cfg(not(target_os = "none"))]
+    {
+        static ICONS: OnceLock<HashMap<String, ItemIcon<'static>>> = OnceLock::new();
+        ICONS.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(key).copied()
+    }
 }
 
 #[cfg(test)] mod tests {

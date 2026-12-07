@@ -38,7 +38,7 @@ pub(super) struct TeachyOwner {
     returning: Option<(i8, Option<NativeFade>)>,
     text: Option<BattleLearnPage>,
     text_se_left: u32,
-    battle: Option<Battle>,
+    battle: Option<Box<Battle>>,
     battle_started: bool,
     battle_exit: Option<BattleExit>,
     reshow: Option<crate::teachy_transition::PokedudeReshow>,
@@ -50,6 +50,7 @@ pub(super) struct TeachyOwner {
 }
 
 impl FireRedGame {
+    #[inline(never)]
     pub(super) fn begin_teachy_tv(&mut self, return_to: ReturnTo) {
         if self.teachy_tv.is_some() {
             return;
@@ -170,12 +171,12 @@ impl FireRedGame {
                 }
                 Effect::HelpContextBag => self.help.set_context_dont_check_battle(9),
                 Effect::PrepareBattle(course) => {
-                    let mut battle = Battle::new_pokedude(
+                    let mut battle = Box::new(Battle::new_pokedude(
                         &self.pokedex,
                         course as u8,
                         self.rng.state(),
                         self.trainer_id,
-                    );
+                    ));
                     // Constructors receive an exact LCG state. Preserve the
                     // shared stream's draw count as well as its final value.
                     for _ in 0..battle.rng.calls() {
@@ -320,7 +321,7 @@ impl FireRedGame {
                 if !exit.active() {
                     let cancelled = owner
                         .battle
-                        .as_ref()
+                        .as_deref()
                         .is_some_and(Battle::pokedude_cancelled);
                     self.resume_teachy_tv(&mut owner, cancelled);
                 }

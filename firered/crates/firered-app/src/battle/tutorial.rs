@@ -164,7 +164,7 @@ impl Battle {
         let mut battle=Self::new_with_ivs(dex,party,&enemy.species,enemy.level,0,[0;6]);
         battle.enemy=enemy;battle.rng=rng;
         battle.player_name="The POKé DUDE".into();battle.player_female=false;
-        battle.pokedude=Some(crate::teachy_battle::Pokedude::new(course));
+        battle.pokedude=Some(Box::new(crate::teachy_battle::Pokedude::new(course)));
         battle.anim_on=true; // source explicitly excludes POKEDUDE from BattleSceneOff
         battle
     }
@@ -394,11 +394,11 @@ impl Battle {
             return false;
         }
         self.oak_pages_shown |= kind.flag();
-        self.oak_page = Some(OakPage {
+        self.oak_page = Some(Box::new(OakPage {
             lines: kind.lines(),
             t: 0,
             pressed_at: None,
-        });
+        }));
         true
     }
 

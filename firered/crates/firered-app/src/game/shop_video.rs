@@ -40,6 +40,19 @@ impl ShopVideo {
 /// A single BG or OBJ layer. Transparency is retained until composition, so
 /// an icon cannot inherit the background palette's alternating coefficient.
 pub(super) fn draw_layer(fb:&mut FrameBuffer, coefficient:u8, draw:impl FnOnce(&mut FrameBuffer)) {
+    #[cfg(target_os = "none")]
+    {
+        draw(fb);
+        if coefficient != 0 {
+            for dst in fb.data.chunks_exact_mut(4) {
+                let c = crate::fade::blend_rgb(Rgba::new(dst[0], dst[1], dst[2], dst[3]), FadeColor::Black, coefficient);
+                dst.copy_from_slice(&[c.r, c.g, c.b, c.a]);
+            }
+        }
+        return;
+    }
+    #[cfg(not(target_os = "none"))]
+    {
     if coefficient==0 {draw(fb);return;}
     let mut layer=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(fb.width(),fb.height()),Rgba::TRANSPARENT);
     draw(&mut layer);
@@ -47,6 +60,7 @@ pub(super) fn draw_layer(fb:&mut FrameBuffer, coefficient:u8, draw:impl FnOnce(&
         if src[3]==0 {continue;}
         let c=crate::fade::blend_rgb(Rgba::new(src[0],src[1],src[2],src[3]),FadeColor::Black,coefficient);
         dst.copy_from_slice(&[c.r,c.g,c.b,c.a]);
+    }
     }
 }
 pub(super) fn fade_field(fb:&mut FrameBuffer,banks:&[bool],coefficients:(u8,u8)) {

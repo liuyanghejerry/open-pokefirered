@@ -3,6 +3,7 @@
 use super::*;
 
 impl FireRedGame {
+    #[inline(never)]
     pub(super) fn update_double_battle_frame(&mut self, input: &InputState) -> bool {
         let Some(db) = self.double_battle.as_mut() else {
             return false;

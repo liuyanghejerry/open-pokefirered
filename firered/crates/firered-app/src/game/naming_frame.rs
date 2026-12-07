@@ -1,5 +1,5 @@
 //! Naming CB2 ownership when synchronous keyboard drawing spans VBlank.
-use super::{FireRedGame, InputState, Instant};
+use super::{FireRedGame, InputState};
 
 impl FireRedGame {
     pub(super) fn pc_naming_owns_callback(&self) -> bool {
@@ -66,7 +66,6 @@ impl FireRedGame {
         }
         self.finish_naming_callback_frame();
         self.refresh_help_context();
-        self.last_frame = Instant::now();
         true
     }
 }
