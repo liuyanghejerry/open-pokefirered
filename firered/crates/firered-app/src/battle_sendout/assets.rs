@@ -1,26 +1,27 @@
 //! Indexed source images. Palettes stay RGB555 and all drawing uses the host's
 //! actual OBJ VRAM / faded/published palette owner. No RGBA palette matching.
-use std::{collections::BTreeMap,sync::OnceLock};
-use serde::Deserialize;
 use super::api::{PictureKind,PictureRequest};
+use firered_data::static_catalogs::{pokedex_front_chunk, pokedex_mon_pal_chunk, sendout_chunk};
 
 const EXTRA:&[u8]=include_bytes!("../../../../assets/battle_sendout_native/graphics.4bpp");
 const EXTRA_PALS:&[u8]=include_bytes!("../../../../assets/battle_sendout_native/palettes.u16le");
 use crate::pokedex_screen_render::{
-    Chunk as DexChunk, FRONTS, MON_PALS as NORMAL_PALS, SHINY_PALS,
-    mon_palette_catalog as palettes, picture_catalog as fronts,
+    FRONTS, MON_PALS as NORMAL_PALS, SHINY_PALS,
 };
 
-#[derive(Deserialize)]
-struct Chunk {offset:usize,bytes:usize,#[serde(default)]width:usize,#[serde(default)]height:usize}
-fn extra()->&'static BTreeMap<String,Chunk> {
-    static DATA:OnceLock<BTreeMap<String,Chunk>>=OnceLock::new();
-    DATA.get_or_init(||serde_json::from_str(include_str!("../../../../assets/battle_sendout_native/catalog.json")).expect("native sendout catalog"))
+pub fn art(key:&str)->&'static [u8] {
+    let c = sendout_chunk(key).unwrap_or_else(|| panic!("missing sendout chunk: {key}"));
+    &EXTRA[c.offset..c.offset+c.bytes]
 }
-const _: Option<&DexChunk> = None;
-pub fn art(key:&str)->&'static [u8] {let c=&extra()[key];&EXTRA[c.offset..c.offset+c.bytes]}
-pub fn dimensions(key:&str)->(usize,usize) {let c=&extra()[key];(c.width,c.height)}
-pub fn palette(key:&str)->Vec<u16> {let c=&extra()[&format!("palette/{key}")];words(&EXTRA_PALS[c.offset..c.offset+c.bytes])}
+pub fn dimensions(key:&str)->(usize,usize) {
+    let c = sendout_chunk(key).unwrap_or_else(|| panic!("missing sendout chunk: {key}"));
+    (c.width,c.height)
+}
+pub fn palette(key:&str)->Vec<u16> {
+    let pkey = format!("palette/{key}");
+    let c = sendout_chunk(&pkey).unwrap_or_else(|| panic!("missing sendout palette: {pkey}"));
+    words(&EXTRA_PALS[c.offset..c.offset+c.bytes])
+}
 fn words(bytes:&[u8])->Vec<u16> {bytes.chunks_exact(2).map(|p|u16::from_le_bytes([p[0],p[1]])).collect()}
 
 fn unown_name(pid:u32)->String {
@@ -57,19 +58,28 @@ pub fn mon(request:&PictureRequest)->Picture {
     if species=="castform" {name=format!("castform/{}",["normal","sunny","rainy","snowy"][usize::from(request.form)]);}
     let palname=if species=="unown" {"unown".to_owned()}else if species=="castform" {name.clone()}else{species.clone()};
     let shiny=((request.ot_id>>16)^(request.ot_id&0xffff)^(request.personality>>16)^(request.personality&0xffff))<8;
-    let p=&palettes(shiny)[&palname];let data=if shiny{SHINY_PALS}else{NORMAL_PALS};
+    let p = pokedex_mon_pal_chunk(shiny, &palname)
+        .unwrap_or_else(|| panic!("missing mon palette: {palname}"));
+    let data=if shiny{SHINY_PALS}else{NORMAL_PALS};
     let palette=words(&data[p.offset..p.offset+p.bytes]);
     if species=="castform" {
         // The original decompressor loads all four forms into one image bank;
         // the active form chooses both an image index and its palette.
         let frames=["normal","sunny","rainy","snowy"].map(|form| {
             if request.side==0 {art(&format!("back/castform/{form}")).to_vec()}
-            else {let c=&fronts()[&format!("castform/{form}")];FRONTS[c.offset..c.offset+c.bytes].to_vec()}
+            else {
+                let c = pokedex_front_chunk(&format!("castform/{form}")).expect("castform front");
+                FRONTS[c.offset..c.offset+c.bytes].to_vec()
+            }
         }).into_iter().collect();
         return Picture{frames,palette};
     }
     let bytes=if request.side==0 {art(&format!("back/{name}")).to_vec()}
-        else {let c=&fronts()[&name];FRONTS[c.offset..c.offset+c.bytes].to_vec()};
+        else {
+            let c = pokedex_front_chunk(&name)
+                .unwrap_or_else(|| panic!("missing front chunk: {name}"));
+            FRONTS[c.offset..c.offset+c.bytes].to_vec()
+        };
     let mut frames=bytes.chunks_exact(2048).map(<[u8]>::to_vec).collect::<Vec<_>>();
     assert!(!frames.is_empty(),"native Mon64x64 frame missing");
     if species=="spinda"&&request.side!=0 {
@@ -104,9 +114,9 @@ pub const BALL_NAMES:[&str;12]=["poke","great","safari","ultra","master","net","
                 let mut r=request("CASTFORM",side);r.form=form as u8;
                 let picture=mon(&r);assert_eq!(picture.frames.len(),4);
                 let expected=if side==0 {art(&format!("back/castform/{name}"))}
-                    else {let c=&fronts()[&format!("castform/{name}")];&FRONTS[c.offset..c.offset+c.bytes]};
+                    else {let c=pokedex_front_chunk(&format!("castform/{name}")).unwrap();&FRONTS[c.offset..c.offset+c.bytes]};
                 assert_eq!(picture.frames[form],expected);
-                let p=&palettes(false)[&format!("castform/{name}")];
+                let p=pokedex_mon_pal_chunk(false,&format!("castform/{name}")).unwrap();
                 assert_eq!(picture.palette,words(&NORMAL_PALS[p.offset..p.offset+p.bytes]));
             }
         }

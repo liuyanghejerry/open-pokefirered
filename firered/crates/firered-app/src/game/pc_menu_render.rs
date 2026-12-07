@@ -94,7 +94,7 @@ impl PcMenu {
                     }
                     draw_pc_storage_objects_with_interface(fb,storage,party,boxes,boxidx,icons,true);
                     let display=storage.display_mon(party,boxes,boxidx);
-                    if storage.source_palette_active() {
+                    if cfg!(not(target_os = "none")) && storage.source_palette_active() {
                         let (bg,obj) = storage.item_palette_coefficients();
                         let palette = crate::storage_item_palette::StorageItemPalette { bg,obj };
                         thread_local! {
@@ -669,15 +669,32 @@ impl PcMenu {
                 // 0x00)`), so those windows are transparent and this image *is*
                 // what the ROM shows under them.
                 let db = firered_data::ItemDb::shared();
-                let bg = firered_data::battle_bg::item_pc_bg();
-                for py in 0..SCREEN_H as usize {
-                    for px in 0..SCREEN_W as usize {
-                        let i = (py * SCREEN_W as usize + px) * 4;
-                        fb.set_pixel(
-                            px as u32,
-                            py as u32,
-                            Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
-                        );
+                #[cfg(target_os = "none")]
+                {
+                    let bg = firered_data::battle_bg::item_pc_bg_packed();
+                    for py in 0..SCREEN_H as usize {
+                        for px in 0..SCREEN_W as usize {
+                            let c_px = bg.rgba_at(py * SCREEN_W as usize + px);
+                            fb.set_pixel(
+                                px as u32,
+                                py as u32,
+                                Rgba::new(c_px[0], c_px[1], c_px[2], 255),
+                            );
+                        }
+                    }
+                }
+                #[cfg(not(target_os = "none"))]
+                {
+                    let bg = firered_data::battle_bg::item_pc_bg();
+                    for py in 0..SCREEN_H as usize {
+                        for px in 0..SCREEN_W as usize {
+                            let i = (py * SCREEN_W as usize + px) * 4;
+                            fb.set_pixel(
+                                px as u32,
+                                py as u32,
+                                Rgba::new(bg[i], bg[i + 1], bg[i + 2], 255),
+                            );
+                        }
                     }
                 }
                 // This PC backdrop has a 5x4-tile title window at (1,1).

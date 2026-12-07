@@ -27,6 +27,7 @@ impl DoubleBattle {
         }
     }
 
+    #[inline(never)]
     pub(in crate::double_battle) fn execute_action_switch(
         &mut self,
         dex: &Pokedex,

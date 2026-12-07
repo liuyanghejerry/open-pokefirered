@@ -42,10 +42,10 @@ pub(crate) fn apply_icon_templates(offsets:&mut crate::icons::IconOffsets) {
  let Some(templates)=INPUT.get().and_then(|v|v["species_templates"].as_object()) else{return};
  for (name,value) in templates {
   let Some(template)=value.as_str() else{continue};
-  if let Some(&off)=offsets.icon.get(template){offsets.icon.insert(name.clone(),off);}
+  if let Some(off)=offsets.icon_get(template){offsets.custom_mut().icon.insert(name.clone(),off);}
   let src_up=template.to_ascii_uppercase();
   let dst_up=name.to_ascii_uppercase();
-  if let Some(&off)=offsets.front.get(&src_up){offsets.front.insert(dst_up.clone(),off);}
-  if let Some(&off)=offsets.back.get(&src_up){offsets.back.insert(dst_up,off);}
+  if let Some(off)=offsets.front_get(&src_up){offsets.custom_mut().front.insert(dst_up.clone(),off);}
+  if let Some(off)=offsets.back_get(&src_up){offsets.custom_mut().back.insert(dst_up,off);}
  }
 }

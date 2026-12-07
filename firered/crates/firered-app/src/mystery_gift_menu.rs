@@ -10,7 +10,6 @@ use firered_data::{
     },
     ram_script_native::RamScript1004,
 };
-use std::path::PathBuf;
 
 #[path = "mystery_gift_menu_render.rs"]
 mod render;
@@ -63,7 +62,7 @@ pub struct MysteryGiftMenu {
     is_news: bool,
     source_is_friend: bool,
     peer_name: String,
-    link_dir: Option<PathBuf>,
+    link_dir: Option<wireless::LinkDir>,
     active_offer_id: Option<u64>,
     wireless_pending: Option<Box<wireless::WirelessOffer>>,
     queued: Option<Vec<u8>>,
@@ -89,7 +88,7 @@ impl MysteryGiftMenu {
         let dir = wireless::default_link_dir();
         Self::new_with_link_dir(save, dir)
     }
-    pub fn new_with_link_dir(save: Box<SaveState>, link_dir: Option<PathBuf>) -> Self {
+    pub fn new_with_link_dir(save: Box<SaveState>, link_dir: Option<wireless::LinkDir>) -> Self {
         Self { committed:save, phase:Phase::Top, cursor:0, is_news:false,
             source_is_friend:false, peer_name:String::new(), link_dir,
             active_offer_id:None, wireless_pending:None,
@@ -97,7 +96,7 @@ impl MysteryGiftMenu {
             elapsed:0,frame:0,notice:"gText_DontHaveCardNewOneInput",after_notice:Phase::Source,
             error:None,error_return:Phase::Top,sounds:Vec::new(),video:Box::new(video::Video::new()),callback:0,setup_state:0,task_state:0,phase_state:0,pending_choice:None,exit_target:None }
     }
-    pub fn set_link_dir(&mut self, link_dir: Option<PathBuf>) { self.link_dir = link_dir; }
+    pub fn set_link_dir(&mut self, link_dir: Option<wireless::LinkDir>) { self.link_dir = link_dir; }
     pub fn phase(&self) -> Phase { self.phase }
     pub fn notice_symbol(&self) -> &'static str { self.notice }
     pub fn menu_options(&self) -> Vec<&'static str> { self.options() }
@@ -165,7 +164,7 @@ impl MysteryGiftMenu {
     fn gift_unreceived(&self)->bool {
         if self.is_news || !self.has_card() {return false;}
         let id=self.committed.mystery_gift.as_ref().unwrap().card().flag_id();
-        received_gift_flag(id).is_some_and(|id|!self.committed.flags.iter().chain(&self.committed.story_flags).any(|key|flag_id(key)==Some(id)))
+        received_gift_flag(id).is_some_and(|id|!self.committed.has_flag_num(id) && !self.committed.flags.iter().chain(&self.committed.story_flags).any(|key|flag_id(key)==Some(id)))
     }
     fn can_send(&self)->bool {
         self.committed.mystery_gift.as_ref().is_some_and(|gift|
@@ -580,7 +579,7 @@ impl MysteryGiftMenu {
         self.candidate=Some(candidate);self.operation=Operation::Toss;self.go(Phase::Saving);
     }
     pub fn tick(&mut self, input: &InputState) -> bool {
-        self.tick_with_save(input, |save| crate::storage::write_regular_save(&save.to_json(), false))
+        self.tick_with_save(input, |save| crate::storage::write_regular_save_state(save, false))
     }
     pub fn tick_with_save(&mut self, input: &InputState, mut writer: impl FnMut(&SaveState) -> Result<(), String>) -> bool {
         let processed=crate::game::read_keys(input);
@@ -733,11 +732,14 @@ fn flag_id(key:&str)->Option<u16> {
 }
 pub(crate) fn is_enabled_in_save(save:&SaveState)->bool {
     let native=firered_data::flags::Flags::shared().num("FLAG_SYS_MYSTERY_GIFT_ENABLED");
-    native.is_some_and(|native|save.flags.iter().chain(&save.story_flags).any(|key|flag_id(key)==Some(native)))
+    native.is_some_and(|native|save.has_flag_num(native) || save.flags.iter().chain(&save.story_flags).any(|key|flag_id(key)==Some(native)))
 }
 fn clear_related_save_owners(save:&mut SaveState) {
     if let Some(trainer) = &mut save.ereader_trainer {
         *trainer = Default::default();
+    }
+    for &id in &MYSTERY_GIFT_TEMP_FLAGS {
+        save.clear_flag_num(id);
     }
     save.flags.retain(|key|flag_id(key).is_none_or(|id|!MYSTERY_GIFT_TEMP_FLAGS.contains(&id)));
     save.story_flags.retain(|key|flag_id(key).is_none_or(|id|!MYSTERY_GIFT_TEMP_FLAGS.contains(&id)));

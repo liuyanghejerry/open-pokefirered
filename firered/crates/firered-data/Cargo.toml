@@ -7,17 +7,23 @@ description = "FireRed game models, deterministic rules, and resources for the d
 [dependencies]
 dotzuki-engine = { workspace = true }
 dotzuki-renderer = { workspace = true }
+hashbrown = { workspace = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [features]
-studio-preview = ["serde"]
-default = ["serde"]
+default = ["std", "serde", "studio", "johto", "pcm-assets"]
+std = ["serde?/std", "serde_json?/std"]
 serde = ["dep:serde", "dep:serde_json"]
+studio = ["serde"]
+studio-preview = ["studio", "std"]
+johto = []
+pcm-assets = []
+m4a-soundbank = []
 
 [dev-dependencies]
 flate2 = "1"
 
 [build-dependencies]
-serde = { workspace = true }
-serde_json = { workspace = true }
+serde = { workspace = true, features = ["std"] }
+serde_json = { workspace = true, features = ["std"] }

@@ -342,7 +342,8 @@ impl ExtraTask {
             ExtraTask::ExtrasensoryDistortion { step, shift, base_idx, y_start, y_end, state, timer } => {
                 match *state {
                     0 => {
-                        let mut buf = [0i16; 112];
+                        let buf = ctx.scanline_dx.get_or_insert_with(|| Box::new([0i16; 112]));
+                        buf.fill(0);
                         let mut sine_idx = *base_idx;
                         let table = firered_data::trig::sine_table();
                         let s = (*y_start).clamp(0, 111) as usize;
@@ -357,7 +358,6 @@ impl ExtraTask {
                             buf[y] = var2;
                             sine_idx = sine_idx.wrapping_add(*step);
                         }
-                        *ctx.scanline_dx = Some(buf);
                         *timer += 1;
                         if *timer > 23 {
                             *state = 1;

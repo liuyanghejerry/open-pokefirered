@@ -1,48 +1,36 @@
 //! Native gMapLayouts indices. Empty slots retain their original IDs.
-use std::{collections::BTreeMap, sync::OnceLock};
 
-#[derive(serde::Deserialize)]
 pub struct Layout {
-    pub symbol: String,
+    pub symbol: &'static str,
     pub width: usize,
     pub height: usize,
     pub border_width: usize,
     pub border_height: usize,
-    pub primary_tileset: String,
-    pub secondary_tileset: String,
-    pub graphics_map: Option<String>,
+    pub primary_tileset: &'static str,
+    pub secondary_tileset: &'static str,
+    pub graphics_map: Option<&'static str>,
     border_words: usize,
     offset: usize,
 }
 
-#[derive(serde::Deserialize)]
-struct Table {
-    layouts: Vec<Option<Layout>>,
-    maps: BTreeMap<String, u16>,
-}
-
-fn table() -> &'static Table {
-    static TABLE: OnceLock<Table> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        serde_json::from_str(include_str!("../../../assets/map_layouts/table.json"))
-            .expect("native layout descriptors parse")
-    })
-}
+include!(concat!(env!("OUT_DIR"), "/static_map_layouts.rs"));
 
 pub fn get(id: u16) -> Option<&'static Layout> {
-    table().layouts.get(id.checked_sub(1)? as usize)?.as_ref()
+    STATIC_MAP_LAYOUTS.get(id.checked_sub(1)? as usize)?.as_ref()
 }
 
 pub fn id_of(symbol: &str) -> Option<u16> {
-    table()
-        .layouts
+    STATIC_MAP_LAYOUTS
         .iter()
         .position(|l| l.as_ref().is_some_and(|l| l.symbol == symbol))
         .map(|i| (i + 1) as u16)
 }
 
 pub fn default_id(map: &str) -> Option<u16> {
-    table().maps.get(map).copied()
+    STATIC_MAP_DEFAULT_LAYOUTS
+        .binary_search_by_key(&map, |&(k, _)| k)
+        .ok()
+        .map(|i| STATIC_MAP_DEFAULT_LAYOUTS[i].1)
 }
 
 impl Layout {
@@ -67,15 +55,15 @@ mod tests {
     use super::*;
     #[test]
     fn native_indices_include_holes_and_every_embedded_maps_default() {
-        assert_eq!(table().layouts.len(), 383);
-        assert_eq!(table().layouts.iter().filter(|x| x.is_some()).count(), 365);
-        assert_eq!(table().maps.len(), 425);
+        assert_eq!(STATIC_MAP_LAYOUTS.len(), 383);
+        assert_eq!(STATIC_MAP_LAYOUTS.iter().filter(|x| x.is_some()).count(), 365);
+        assert_eq!(STATIC_MAP_DEFAULT_LAYOUTS.len(), 425);
         let available = crate::GameMap::available();
-        for name in table().maps.keys().map(String::as_str) {
+        for &(name, _) in STATIC_MAP_DEFAULT_LAYOUTS {
             assert!(available.contains(&name), "original map remains available: {name}");
             let id = default_id(name).unwrap();
             let layout = get(id).unwrap();
-            assert_eq!(id_of(&layout.symbol), Some(id));
+            assert_eq!(id_of(layout.symbol), Some(id));
             let map = crate::GameMap::load(name).unwrap();
             assert_eq!(map.layout_id(), id);
             assert_eq!(
@@ -114,7 +102,7 @@ mod tests {
         }
         assert!(get(0).is_none());
         assert!(get(384).is_none());
-        for (i, row) in table().layouts.iter().enumerate() {
+        for (i, row) in STATIC_MAP_LAYOUTS.iter().enumerate() {
             if row.is_none() {
                 assert!(get((i + 1) as u16).is_none());
             }

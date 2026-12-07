@@ -414,7 +414,7 @@ impl FireRedGame {
         let flag = if to == "FiveIsland_RocketWarehouse" {
             "FLAG_WORLD_MAP_FIVE_ISLAND_ROCKET_WAREHOUSE"
         } else {
-            screen.flag.as_str()
+            screen.flag
         };
         Some(crate::map_preview::ForestPreviewTask::new(screen,self.has_flag(flag)))
     }

@@ -70,10 +70,15 @@ struct Entry {
     display: String,
     icon_source: Option<String>,
 }
+include!(concat!(env!("OUT_DIR"), "/static_studio_items.rs"));
+
 fn entries() -> &'static HashMap<String, Entry> {
     static DATA: OnceLock<HashMap<String, Entry>> = OnceLock::new();
     DATA.get_or_init(|| {
-        serde_json::from_str::<Vec<Entry>>(include_str!("../../../assets/items.json"))
+        if STATIC_AUTHORED_ITEMS_JSON == "[]" {
+            return HashMap::new();
+        }
+        serde_json::from_str::<Vec<Entry>>(STATIC_AUTHORED_ITEMS_JSON)
             .expect("parse authored item rules")
             .into_iter()
             .map(|e| (e.name.clone(), e))

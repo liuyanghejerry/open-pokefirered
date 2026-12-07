@@ -7,49 +7,19 @@
 //! (`ledges_hopped`, `total_steps`, …). Those still exist for save
 //! compatibility, but the script-facing count is this table now.
 
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
-
-const STATS_JSON: &str = include_str!("../../../assets/game_stats.json");
-
-#[derive(serde::Deserialize)]
-struct Raw {
-    names: Vec<String>,
-}
-
-struct Table {
-    /// `id` -> `GAME_STAT_*` name (the header's own numbering).
-    names: Vec<&'static str>,
-    ids: BTreeMap<&'static str, usize>,
-}
-
-fn table() -> &'static Table {
-    static TABLE: OnceLock<Table> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let raw: Raw = serde_json::from_str(STATS_JSON).expect("game stats parse");
-        let names: Vec<&'static str> = raw
-            .names
-            .into_iter()
-            .map(|n| -> &'static str { Box::leak(n.into_boxed_str()) })
-            .collect();
-        let ids = names.iter().enumerate().map(|(i, n)| (*n, i)).collect();
-        Table { names, ids }
-    })
-}
-
 /// The counter's id, or `None` for a name the header does not carry.
 pub fn id_of(name: &str) -> Option<usize> {
-    table().ids.get(name).copied()
+    crate::static_catalogs::game_stat_id(name)
 }
 
 /// How many counters the header defines (52).
 pub fn count() -> usize {
-    table().names.len()
+    crate::static_catalogs::STATIC_GAME_STAT_NAMES.len()
 }
 
 /// The `GAME_STAT_*` names in id order (audits and tests iterate this).
 pub fn names() -> &'static [&'static str] {
-    &table().names
+    crate::static_catalogs::STATIC_GAME_STAT_NAMES
 }
 
 /// The counter array itself, indexed by id.

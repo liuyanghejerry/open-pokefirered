@@ -2,6 +2,7 @@ use super::*;
 
 impl FireRedGame {
     /// Dispatch `special` after the shared script admission and native handlers.
+    #[inline(never)]
     pub(super) fn execute_special_command(&mut self, run: &mut ScriptRun, arguments: &[&str]) -> ScriptFlow {
         let arg = |i: usize| arguments.get(i).copied().unwrap_or("");
         match arg(0) {
@@ -446,6 +447,15 @@ impl FireRedGame {
                 }
                 self.vars.set("VAR_RESULT", u16::from(taken));
             }
+            name => return self.execute_special_command_part2(run, name),
+        }
+        ScriptFlow::Continue
+    }
+
+    #[inline(never)]
+    fn execute_special_command_part2(&mut self, run: &mut ScriptRun, cmd: &str) -> ScriptFlow {
+        let arg = |_i: usize| cmd;
+        match cmd {
             // `special ReturnToListMenu` (:1469-1478): the script came
             // back for another description — the same list, the cursor
             // where it was left.

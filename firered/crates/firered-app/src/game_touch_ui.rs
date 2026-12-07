@@ -608,7 +608,7 @@ impl FireRedGame {
         let summary = if let Some(summary) = &self.touch_ui.summary {
             summary.clone()
         } else if d.stage == SaveStage::Overwrite {
-            self.save_slot.read().and_then(Result::ok).and_then(|raw| SaveState::from_json(&raw).ok())
+            self.save_slot.read_state().and_then(Result::ok)
                 .map(|s| json!({"location": place_of(&s.map), "player": s.player_name,
                     "time": format!("{}:{:02}", s.play_frames / (60 * 3600), s.play_frames / (60 * 60) % 60),
                     "badges": (["BROCK", "MISTY", "LT_SURGE", "ERIKA", "KOGA", "SABRINA", "BLAINE", "GIOVANNI"]
@@ -727,8 +727,8 @@ impl FireRedGame {
         let d = self.save_dialog.as_mut().unwrap();
         d.timer += 1;
         if d.stage == SaveStage::Saving && d.timer >= 2 {
-            let payload = self.to_save().to_json();
-            let result = self.save_slot.write(&payload);
+            let state = self.to_save();
+            let result = self.save_slot.write_state(&state);
             let d = self.save_dialog.as_mut().unwrap();
             d.stage = if result.is_ok() {
                 SaveStage::Result
@@ -938,7 +938,7 @@ impl FireRedGame {
                 || !y.is_finite()
                 || !(0.0..240.0).contains(&x)
                 || !(0.0..160.0).contains(&y)
-                || (x - p.x).hypot(y - p.y) > 3.0
+                || (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y) > 9.0
                 || matches!(&p.owner, Owner::Ui {rect,..} if !rect.contains(x,y))
             {
                 p.cancelled = true;

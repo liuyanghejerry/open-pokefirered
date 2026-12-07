@@ -1013,6 +1013,47 @@ pub(super) fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
 /// across and `(tile_offset * 8) / sheet_w * 8` down. `sheet_w` is the *sheet's*
 /// own width, not the frame's: the eye sheet is 32 px across with its two 16x8
 /// frames side by side (the body's 32x32 frames stack in a 32x64 sheet).
+#[cfg(all(target_os = "none", target_arch = "arm"))]
+#[instruction_set(arm::a32)]
+#[link_section = ".iwram"]
+#[inline(never)]
+unsafe fn copy_opaque_screen_iwram(dst: *mut u32, src: *const u8, words: usize) {
+    if (src as usize & 3) == 0 {
+        let src_u32 = src as *const u32;
+        let mut i = 0usize;
+        while i + 4 <= words {
+            unsafe {
+                *dst.add(i) = *src_u32.add(i) | 0xFF00_0000;
+                *dst.add(i + 1) = *src_u32.add(i + 1) | 0xFF00_0000;
+                *dst.add(i + 2) = *src_u32.add(i + 2) | 0xFF00_0000;
+                *dst.add(i + 3) = *src_u32.add(i + 3) | 0xFF00_0000;
+            }
+            i += 4;
+        }
+        while i < words {
+            unsafe {
+                *dst.add(i) = *src_u32.add(i) | 0xFF00_0000;
+            }
+            i += 1;
+        }
+    } else {
+        let mut i = 0usize;
+        while i < words {
+            let p = unsafe { src.add(i * 4) };
+            let w = unsafe {
+                (*p as u32)
+                    | ((*p.add(1) as u32) << 8)
+                    | ((*p.add(2) as u32) << 16)
+                    | 0xFF00_0000
+            };
+            unsafe {
+                *dst.add(i) = w;
+            }
+            i += 1;
+        }
+    }
+}
+
 pub(super) fn blit_intro_sprite_frame(
     fb: &mut FrameBuffer,
     sheet: &[u8],
@@ -1048,6 +1089,30 @@ pub(super) fn blit_intro_sprite_frame(
 
 /// One 240x160 RGBA screen (the intro's backdrops are pre-composed).
 pub(super) fn blit_intro_screen(fb: &mut FrameBuffer, screen: &[u8]) {
+    let total_words = (SCREEN_W as usize) * (SCREEN_H as usize);
+    let total_bytes = total_words * 4;
+    if fb.width == SCREEN_W as u32
+        && fb.height == SCREEN_H as u32
+        && fb.data.len() >= total_bytes
+        && screen.len() >= total_bytes
+    {
+        let dst_ptr = fb.data.as_mut_ptr();
+        if (dst_ptr as usize & 3) == 0 {
+            #[cfg(all(target_os = "none", target_arch = "arm"))]
+            unsafe {
+                copy_opaque_screen_iwram(dst_ptr as *mut u32, screen.as_ptr(), total_words);
+                return;
+            }
+            #[cfg(not(all(target_os = "none", target_arch = "arm")))]
+            {
+                let dst_u32 = unsafe { core::slice::from_raw_parts_mut(dst_ptr as *mut u32, total_words) };
+                for (d, chunk) in dst_u32.iter_mut().zip(screen[..total_bytes].chunks_exact(4)) {
+                    *d = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], 255]);
+                }
+                return;
+            }
+        }
+    }
     for y in 0..SCREEN_H as usize {
         for x in 0..SCREEN_W as usize {
             let o = (y * SCREEN_W as usize + x) * 4;

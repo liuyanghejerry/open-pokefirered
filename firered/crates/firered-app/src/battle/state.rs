@@ -158,7 +158,7 @@ pub struct DynPower {
 #[derive(Clone)]
 pub enum Step {
     /// Presentation identity, independent of the already planned replacement.
-    EnemyDisplay { mon: Mon, status: StatusCondition, reset_hp: bool },
+    EnemyDisplay { mon: Box<Mon>, status: StatusCondition, reset_hp: bool },
     /// Display-only HP timeline for a planned multi-hit strike. Never changes Mon HP.
     StrikeHp { enemy: bool, before: u16, after: u16 },
     /// A post-hit HP change displayed with its own message.
@@ -678,12 +678,12 @@ pub struct Battle {
     pub ball_anim: Option<crate::ball_anim::BallAnim>,
     pub(super) pending_ball: Option<PendingBall>,
     pub(super) pending_ball_enemy_action: Option<EnemyChoice>,
-    pub(super) trainer_ball: Option<trainer_ball::TrainerBall>,
-    pub(super) capture_prefix: Option<capture_prefix::Prefix>,
+    pub(super) trainer_ball: Option<Box<trainer_ball::TrainerBall>>,
+    pub(super) capture_prefix: Option<Box<capture_prefix::Prefix>>,
     pub(super) native_capture_results: firered_data::capture_native::Results,
     pub(super) capture_storage_full: bool,
     pub(super) capture_capacity_refusal: bool,
-    pub(super) safari_selection: Option<safari_selection::Owner>,
+    pub(super) safari_selection: Option<Box<safari_selection::Owner>>,
     pub(super) pending_ball_safari_generation: Option<u64>,
     /// HP bar scroll: side, currently-shown HP, target HP. The original
     /// scrolls the bar a pixel at a time (battle_interface.c MoveHPBar).
@@ -737,7 +737,7 @@ pub struct Battle {
     /// `battle_controller_oak_old_man.c` / `battle_controller_opponent.c`,
     /// whose hooks insert one of the `gText_*` pages — the lab rival battle
     /// shows `gText_InflictingDamageIsKey` the moment the foe's HP bar lands.
-    pub(super) oak_page: Option<OakPage>,
+    pub(super) oak_page: Option<Box<OakPage>>,
     /// The `FIRST_BATTLE_MSG_FLAG_*` bits of the pages already shown (M1014):
     /// the ROM keeps them in `gBattleStruct->simulatedInputState` and each
     /// hook is one-shot.
@@ -788,7 +788,7 @@ pub struct Battle {
     /// effectiveness/faint/exp cues and the battle's BGM changes — while the
     /// two legacy logs above/below keep their own (battle-relative) records.
     pub(super) pending_sfx: Vec<crate::sfx::SfxRequest>,
-    pub(super) flute_script: Option<crate::poke_flute::PokeFluteScript>,
+    pub(super) flute_script: Option<Box<crate::poke_flute::PokeFluteScript>>,
     /// The battle-start party tray (trainer battles only — wild battles never
     /// draw one, battle_main.c BattleIntroDrawPartySummaryScreens). It is
     /// created once the intro's lead-in has played (`tray_pending` holds the
@@ -824,7 +824,7 @@ pub struct Battle {
     pub(super) sendout_pending: bool,
     pub(super) native_sendout_enabled: bool,
     pub(super) native_sendout_flags: u32,
-    pub(super) native_sendout: Option<battle_bridge::NativeSendout>,
+    pub(super) native_sendout: Option<Box<battle_bridge::NativeSendout>>,
     /// Frame counter for the SFX log timebase.
     pub frame: u32,
     /// Hit animation: ticks remaining + target (true = the enemy side).
@@ -833,7 +833,7 @@ pub struct Battle {
     pub dash_anim: Option<(u32, bool)>,
     /// Running move animation (move_anim.rs: the decomp battle-anim script
     /// interpreter) for the move currently resolving.
-    pub move_anim: Option<crate::move_anim::MoveAnim<'static>>,
+    pub move_anim: Option<Box<crate::move_anim::MoveAnim<'static>>>,
     pub(crate) studio_animations:std::collections::HashMap<String,crate::game::studio_scene_preview::PreparedAnimation>,
     pub(crate) studio_moves:std::collections::HashMap<String,(firered_data::MoveData,String)>,
     /// OPTION battle animation: off doubles the tick step (faster screen).
@@ -1077,7 +1077,7 @@ pub struct Battle {
     // stays on Mon for palette/gender and permanent party identity.
     pub(super) player_picture_personality: Option<u32>,
     pub(super) enemy_picture_personality: Option<u32>,
-    pub(super) enemy_transform_original: Option<Mon>,
+    pub(super) enemy_transform_original: Option<Box<Mon>>,
     /// Battle terrain (sNaturePowerMoves / sTerrainToType /
     /// Cmd_getsecretpowereffect read it; grass by default). The value is the
     /// `BATTLE_TERRAIN_*` id (src/battle_setup.c BattleSetup_GetTerrainId +
@@ -1222,6 +1222,8 @@ pub struct Battle {
     pub(super) learn_page: Option<crate::game::BattleLearnPage>,
     pub(super) learn_se_left: u32,
     pub(super) native_text: Option<crate::battle_text::Message>,
+    pub(super) native_text_pool: Option<crate::battle_text::WindowPool>,
+    pub(super) native_text_epoch_seed: u64,
     /// Original Cmd_waitmessage counter; None until the PC printer registers.
     pub(super) native_message_wait: Option<u16>,
     pub(super) native_text_audio: Vec<crate::mail_message::Sound>,
@@ -1285,7 +1287,7 @@ pub struct Battle {
     pub(super) old_man_saved_bag: Option<firered_data::Bag>,
     /// Native POKEDUDE battle controller; its party/bag never belongs to the
     /// actual save and it has its own action, move and voiceover scripts.
-    pub(super) pokedude: Option<crate::teachy_battle::Pokedude>,
+    pub(super) pokedude: Option<Box<crate::teachy_battle::Pokedude>>,
     pub(super) pokedude_caught_ball: Option<(crate::ball_anim::BallKind, crate::ball_anim::BallFrame)>,
     /// The PP item's party screen (`EnterPartyFromItemMenuInBattle`,
     /// party_menu.c:5883-5900): (item, party cursor, frames up). Set while

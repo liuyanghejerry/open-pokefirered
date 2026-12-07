@@ -28,39 +28,52 @@ impl Pool {
             [color.r, color.g, color.b]
         };
         let [bldcnt, bldalpha, bldy] = bg.blend_registers();
-        // Packed per-pixel state (`u16` instead of 16-byte `Option<(u8, usize, bool)>` + `bool`):
+        // Scanline-buffered OAM compositor (`480 B` on stack, `0 B` heap!):
         //   bit 15 (0x8000): `obj_win`
         //   bit 14 (0x4000): `has_object`
         //   bit 13 (0x2000): `semi_transparent`
         //   bits 10..=12:    `priority` (0..=7)
         //   bits 0..=9:      `palette_index` (256..=511)
-        std::thread_local! {
-            static SCRATCH: std::cell::RefCell<Option<Box<[u16]>>> =
-                const { std::cell::RefCell::new(None) };
-        }
-        let mut packed = SCRATCH
-            .with(|cell| cell.borrow_mut().take())
-            .unwrap_or_else(|| vec![0u16; 240 * 160].into_boxed_slice());
-        packed.fill(0);
-        // Published OAM order is already the native priority/subpriority/Y
-        // sort. At OBJ/OBJ overlap the lower OAM entry wins, not priority bits.
-        for o in &self.published_oam {
-            let w = i32::from(o.width);
-            let h = i32::from(o.height);
-            let bw = if o.affine_double { w * 2 } else { w };
-            let bh = if o.affine_double { h * 2 } else { h };
-            let sx = if o.x >= 256 {
-                i32::from(o.x) - 512
-            } else {
-                i32::from(o.x)
-            };
-            let sy = if o.y >= 160 {
-                i32::from(o.y) - 256
-            } else {
-                i32::from(o.y)
-            };
-            for yy in 0..bh {
-                for xx in 0..bw {
+        let mut line_packed = [0u16; 240];
+        for y in 0..160usize {
+            line_packed.fill(0);
+            let yi = y as i32;
+            // Published OAM order is already the native priority/subpriority/Y
+            // sort. At OBJ/OBJ overlap the lower OAM entry wins, not priority bits.
+            for o in &self.published_oam {
+                let w = i32::from(o.width);
+                let h = i32::from(o.height);
+                let bw = if o.affine_double { w * 2 } else { w };
+                let bh = if o.affine_double { h * 2 } else { h };
+                let sy = if o.y >= 160 {
+                    i32::from(o.y) - 256
+                } else {
+                    i32::from(o.y)
+                };
+                let yy = yi - sy;
+                if yy < 0 || yy >= bh {
+                    continue;
+                }
+                let sx = if o.x >= 256 {
+                    i32::from(o.x) - 512
+                } else {
+                    i32::from(o.x)
+                };
+                let xx_min = (-sx).max(0);
+                let xx_max = (240 - sx).min(bw);
+                if xx_min >= xx_max {
+                    continue;
+                }
+                for xx in xx_min..xx_max {
+                    let x = (sx + xx) as usize;
+                    let cur = line_packed[x];
+                    if o.obj_window {
+                        if cur & 0x8000 != 0 {
+                            continue;
+                        }
+                    } else if cur & 0x4000 != 0 {
+                        continue;
+                    }
                     let (u, v) = if let Some(matrix) = o.matrix {
                         let [a, b, c, d] = self.published_matrices[usize::from(matrix)];
                         let (rx, ry) = (xx - bw / 2, yy - bh / 2);
@@ -74,21 +87,7 @@ impl Pool {
                             if o.vflip { h - 1 - yy } else { yy },
                         )
                     };
-                    let (x, y) = (sx + xx, sy + yy);
-                    if !(0..w).contains(&u)
-                        || !(0..h).contains(&v)
-                        || !(0..240).contains(&x)
-                        || !(0..160).contains(&y)
-                    {
-                        continue;
-                    }
-                    let pixel = y as usize * 240 + x as usize;
-                    let cur = packed[pixel];
-                    if o.obj_window {
-                        if cur & 0x8000 != 0 {
-                            continue;
-                        }
-                    } else if cur & 0x4000 != 0 {
+                    if !(0..w).contains(&u) || !(0..h).contains(&v) {
                         continue;
                     }
                     let tile =
@@ -99,20 +98,18 @@ impl Pool {
                         continue;
                     }
                     if o.obj_window {
-                        packed[pixel] = cur | 0x8000;
+                        line_packed[x] = cur | 0x8000;
                     } else {
                         let pal_idx = (256 + u16::from(o.palette) * 16 + u16::from(q)) & 0x03FF;
                         let prio_bits = (u16::from(o.priority) & 7) << 10;
                         let semi_bit = if o.semi_transparent { 0x2000 } else { 0 };
-                        packed[pixel] = (cur & 0x8000) | 0x4000 | semi_bit | prio_bits | pal_idx;
+                        line_packed[x] = (cur & 0x8000) | 0x4000 | semi_bit | prio_bits | pal_idx;
                     }
                 }
             }
-        }
-        for y in 0..160 {
-            for x in 0..240 {
+            for x in 0..240usize {
                 let px_idx = y * 240 + x;
-                let entry = packed[px_idx];
+                let entry = line_packed[x];
                 let at = px_idx * 4;
                 let mask = bg.window_mask_with_objwin(x, y, entry & 0x8000 != 0);
                 // Each pixel keeps the closest two visible layers, including OBJ.
@@ -184,6 +181,5 @@ impl Pool {
                 fb.set_pixel(x as u32, y as u32, Rgba::new(rgb[0], rgb[1], rgb[2], 255));
             }
         }
-        SCRATCH.with(|cell| *cell.borrow_mut() = Some(packed));
     }
 }

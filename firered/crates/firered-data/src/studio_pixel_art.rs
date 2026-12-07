@@ -1,7 +1,13 @@
 //! Generic saved pixel-editor sprite frames, independent of gameplay identities.
+#[cfg(any(test, not(target_os = "none")))]
 use serde_json::Value;
-use std::{collections::HashMap,sync::OnceLock};
+#[cfg(any(test, not(target_os = "none")))]
+use std::collections::HashMap;
+#[cfg(not(target_os = "none"))]
+use std::sync::OnceLock;
+#[cfg(any(test, not(target_os = "none")))]
 struct Sprite{width:u32,height:u32,fps:u32,frames:Vec<Vec<u8>>}
+#[cfg(any(test, not(target_os = "none")))]
 fn decode(doc:&Value)->HashMap<String,Sprite>{
  let mut out=HashMap::new();
  for b in doc["tilesets"].as_array().into_iter().flatten(){
@@ -20,12 +26,25 @@ fn decode(doc:&Value)->HashMap<String,Sprite>{
  }
  out
 }
+#[cfg(any(test, not(target_os = "none")))]
 fn selected(sprite:&Sprite,frame:i32,clock:u32)->Option<&[u8]>{
  let index=if frame==-1{clock as u64*sprite.fps as u64/60%sprite.frames.len()as u64}else{usize::try_from(frame).ok()? as u64};sprite.frames.get(index as usize).map(Vec::as_slice)
 }
 pub fn frame(source:&str,frame:i32,clock:u32)->Option<(u32,u32,&'static [u8])>{
- static ART:OnceLock<HashMap<String,Sprite>>=OnceLock::new();let sprite=ART.get_or_init(||decode(&serde_json::from_str(crate::studio_preview_resources::pixel_library()).expect("Studio pixel library"))).get(source)?;
+ #[cfg(target_os = "none")]
+ {
+  let _ = (source, frame, clock);
+  return None;
+ }
+ #[cfg(not(target_os = "none"))]
+ {
+ static ART:OnceLock<HashMap<String,Sprite>>=OnceLock::new();let sprite=ART.get_or_init(||{
+  let raw = crate::studio_preview_resources::pixel_library();
+  if raw.trim() == r#"{"version":1,"tilesets":[]}"# { return HashMap::new(); }
+  decode(&serde_json::from_str(raw).expect("Studio pixel library"))
+ }).get(source)?;
  Some((sprite.width,sprite.height,selected(sprite,frame,clock)?))
+ }
 }
 #[cfg(test)]mod tests{
  use super::*;

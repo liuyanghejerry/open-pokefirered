@@ -6,11 +6,6 @@
 //! (the `DrawMetatile` bottom/middle/top BG split, collapsed into three
 //! framebuffer passes — see [`LayerType`]).
 
-// `web_time` re-exports std's Instant on native and wraps
-// `performance.now()` on wasm32, where std's time is unimplemented — the
-// frame-delta clock below runs in both builds through this one type.
-use web_time::Instant;
-
 use crate::battle::Battle;
 use crate::sprite_anim::SpriteAnim;
 // `BlendPalette` 与 `BLDCNT_EFFECT_DARKEN` 那两个小工具住在 title.rs（M851 把
@@ -263,7 +258,7 @@ mod single_party_tests;
 #[path = "game/battle_transform_tests.rs"]
 mod battle_transform_tests;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "johto"))]
 #[path = "johto_tests.rs"]
 mod johto_mvp_tests;
 
@@ -527,6 +522,7 @@ pub(crate) use warps::*;
 use map_entry::*;
 pub use script_state::*;
 use trainer_battles::*;
+mod gba_field_view;
 
 #[cfg(test)]
 mod lorelei_dolls_tests;

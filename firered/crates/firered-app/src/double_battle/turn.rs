@@ -231,6 +231,7 @@ impl DoubleBattle {
         true
     }
 
+    #[inline(never)]
     pub(super) fn continue_turn(&mut self,dex:&Pokedex,chart:&TypeChart,actions:[Action;4],order:[usize;4],start:usize) {
         if !self.native_action_poll(dex) {
             self.pending_turn=Some(TurnContinuation {actions,order,next:start});return;
@@ -335,6 +336,7 @@ impl DoubleBattle {
         self.followme = [None, None];
     }
 
+    #[inline(never)]
     pub(super) fn finish_residual_turn(&mut self, dex: &Pokedex) {
             self.faint_pass(dex);
             self.replace_fainted(dex);

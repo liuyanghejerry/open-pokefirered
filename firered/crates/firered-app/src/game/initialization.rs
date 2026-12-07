@@ -20,11 +20,40 @@ impl FireRedGame {
 
     pub fn new(map_name: &str) -> Result<Self, String> { Self::new_internal(map_name,true) }
 
+    #[inline(never)]
+    pub fn new_boxed(map_name: &str) -> Result<Box<Self>, String> {
+        Self::new_with_slot_boxed(map_name, true, crate::storage::SaveSlot::Platform)
+    }
+
     pub(super) fn new_internal(map_name: &str, run_entry_hooks:bool) -> Result<Self, String> {
         Self::new_with_slot(map_name, run_entry_hooks, crate::storage::SaveSlot::Platform)
     }
 
-    pub(crate) fn new_with_slot(map_name: &str, run_entry_hooks: bool, save_slot: crate::storage::SaveSlot) -> Result<Self, String> {
+    pub(crate) fn new_with_slot(
+        map_name: &str,
+        run_entry_hooks: bool,
+        save_slot: crate::storage::SaveSlot,
+    ) -> Result<Self, String> {
+        Self::new_with_slot_boxed(map_name, run_entry_hooks, save_slot).map(|b| *b)
+    }
+
+    #[inline(never)]
+    #[allow(clippy::type_complexity)]
+    fn prepare_initial_map_spawn(
+        map_name: &str,
+    ) -> Result<
+        (
+            MapRegistry,
+            GameMap,
+            MapEvents,
+            (i32, i32),
+            firered_data::flags::FlagSet,
+            Box<firered_data::object_templates::ObjectTemplates>,
+            Vec<(String, SpriteSheet)>,
+            Vec<Npc>,
+        ),
+        String,
+    > {
         let registry = MapRegistry::load_all();
         let mut map = registry
             .find(map_name)
@@ -32,9 +61,14 @@ impl FireRedGame {
             .clone();
         // OnLoad tile edits at fresh-game state (no story flags yet):
         // Silph doors locked, poster stairwell hidden, VR barriers closed.
-        apply_map_onload(&mut map, 0, &[], &firered_data::flags::FlagSet::new(), &firered_data::vars::VarStore::new());
+        apply_map_onload(
+            &mut map,
+            0,
+            &[],
+            &firered_data::flags::FlagSet::new(),
+            &firered_data::vars::VarStore::new(),
+        );
         let events = MapEvents::parse(map.events_json()).map_err(|e| e.to_string())?;
-        let player = SpriteSheet::player();
 
         // Spawn on a walkable tile near the map centre (each map has its own
         // size; scan outward from the middle for the first non-blocked tile).
@@ -51,29 +85,10 @@ impl FireRedGame {
                 }
             }
         }
-        let mut actor = OverworldActor::new(spawn.0, spawn.1, MT);
-        // FireRed cadence: 16 frames walking, 8 running per 16px tile.
-        actor.set_movement_speeds(1.0, 2.0);
 
-        let mut camera = Camera::new(GBA_SCREEN_WIDTH as f32, GBA_SCREEN_HEIGHT as f32);
-        camera.smooth_factor = 0.0; // locked to the player, like the GBA camera
-
-        // Sprites + NPCs from the map's object events.
-        //
-        // The reference's new game runs `EventScript_ResetAllMapFlags`
-        // (`data/event_scripts.s:1012-1062`, `src/new_game.c:149`): 49
-        // `FLAG_HIDE_*` up front, each cleared by the scene that brings its
-        // object in (`addobject`). The port's hand-written scenes place their
-        // objects directly instead of replaying that step, so only the subset
-        // whose objects nothing in the port re-places starts hidden — the whole
-        // 49 sit in `assets/flags.json` for the round that teaches each scene
-        // its `addobject` (see `NEW_GAME_HIDDEN`).
-        // All 49 of them (M568): every one of these objects is brought in by a
-        // scene's `addobject`/`clearflag`, which is what makes "off the field"
-        // mean the same thing here as in the reference.
         let mut flags = firered_data::flags::FlagSet::new();
         // NewGameInitData (new_game.c147) marks all renewable spots spent.
-        firered_data::hidden_items::set_all(|flag,_|flags.set_num(flag));
+        firered_data::hidden_items::set_all(|flag, _| flags.set_num(flag));
         for flag in firered_data::flags::Flags::shared().new_game_set() {
             flags.set(flag);
         }
@@ -84,17 +99,15 @@ impl FireRedGame {
         {
             flags.clear("FLAG_HIDE_THREE_ISLAND_LONE_BIKER");
         }
-        let mut object_templates = firered_data::object_templates::ObjectTemplates::default();
+        let mut object_templates = Box::new(firered_data::object_templates::ObjectTemplates::default());
         object_templates.load_header(map_name);
+        let empty_vars = firered_data::vars::VarStore::new();
         let state = SpawnState {
             defeated: &[],
             picked: &[],
             flags: &flags,
             story_flags: &[],
-            // A brand-new game: no vars have been set, so the Dunsparce
-            // Tunnel's National-Dex question answers FALSE (spawn_npcs only
-            // asks it for that map's prospector).
-            vars: &firered_data::vars::VarStore::new(),
+            vars: &empty_vars,
             national_dex_magic: 0,
             boulders: &[],
             hof_clears: 0,
@@ -110,11 +123,29 @@ impl FireRedGame {
         for flag in parked {
             flags.set(&flag);
         }
+        Ok((registry, map, events, spawn, flags, object_templates, sprites, npcs))
+    }
+
+    #[inline(never)]
+    pub(crate) fn new_with_slot_boxed(
+        map_name: &str,
+        run_entry_hooks: bool,
+        save_slot: crate::storage::SaveSlot,
+    ) -> Result<Box<Self>, String> {
+        let (registry, map, events, spawn, flags, object_templates, sprites, npcs) =
+            Self::prepare_initial_map_spawn(map_name)?;
+        let player = SpriteSheet::player();
+        let mut actor = OverworldActor::new(spawn.0, spawn.1, MT);
+        // FireRed cadence: 16 frames walking, 8 running per 16px tile.
+        actor.set_movement_speeds(1.0, 2.0);
+
+        let mut camera = Camera::new(GBA_SCREEN_WIDTH as f32, GBA_SCREEN_HEIGHT as f32);
+        camera.smooth_factor = 0.0; // locked to the player, like the GBA camera
 
         let initial_weather = map.instance_weather();
         let pokedex = Pokedex::load();
         let icons = firered_data::IconDb::load(&pokedex);
-        let mut game = Self {
+        let mut game = Box::new(Self {
             link: Default::default(),
             pending_learns: Vec::new(),
             battle_learn_hm_retry: false,
@@ -156,12 +187,24 @@ impl FireRedGame {
                     | (t.next(256) as u32) << 24
             },
             last_behavior: 0,
-            party: Vec::new(), // empty until Oak's starter (decomp ZeroPlayerPartyMons)
+            #[cfg(target_os = "none")]
+            party: Vec::new(),
+            #[cfg(not(target_os = "none"))]
+            party: Vec::with_capacity(6), // empty until Oak's starter (decomp ZeroPlayerPartyMons)
+            #[cfg(target_os = "none")]
             saved_player_party: Vec::new(),
+            #[cfg(not(target_os = "none"))]
+            saved_player_party: Vec::with_capacity(6),
             selected_party_order: Default::default(),
             bag: firered_data::Bag::default(), // ClearBag — no items at NEW GAME
+            #[cfg(target_os = "none")]
             defeated_trainers: Vec::new(),
+            #[cfg(not(target_os = "none"))]
+            defeated_trainers: Vec::with_capacity(16),
+            #[cfg(target_os = "none")]
             picked_items: Vec::new(),
+            #[cfg(not(target_os = "none"))]
+            picked_items: Vec::with_capacity(16),
             berry_powder: 0,
             berry_speeds: [0; 4],
             berry_picking_best: 0,
@@ -231,7 +274,7 @@ money: 3000,
             field_weather: initial_weather,
             weather_gamma: crate::field_weather::GammaClock::settled(initial_weather),
             object_template_writes: Vec::new(),
-            object_templates: Box::new(object_templates),
+            object_templates,
             early_rival_battle: None,
             rematch_battle_callback: false,
             #[cfg(test)]
@@ -422,6 +465,7 @@ money: 3000,
             script_lock_owner: None,
             immediate_script_context: false,
             transition_player_coords: None,
+            tileset_anim_gen: 0,
             script_lock_all: false,
             cutscene: None,
             player_script_dir: None,
@@ -604,7 +648,6 @@ money: 3000,
             footprints: firered_data::Footprints::load(),
             items: firered_data::ItemDb::load(),
             prizes: firered_data::PrizeTables::load(),
-            last_frame: Instant::now(),
             navigation: Default::default(),
             touch_ui: Default::default(),
             show_debug: false,
@@ -622,9 +665,10 @@ money: 3000,
             debug_inputs: Vec::new(),
             debug_last_input: 0,
             debug_pressing: false,
+            #[cfg(feature = "std")]
             debug_save_path: None,
             field_render_scratch: std::sync::Mutex::new(None),
-        };
+        });
         game.center_camera();
         game.camera.update(0.0);
         // A fresh game boots *on* the map, the way a warp lands there: the
@@ -672,6 +716,7 @@ money: 3000,
         // the story's initial hide flags, which `new()` already put into the
         // flag store — mirror them into the readable list too, so the debug
         // dump shows them.
+        #[cfg(not(target_os = "none"))]
         for flag in firered_data::flags::Flags::shared().new_game_set() {
             if !self.story_flags.iter().any(|f| f == *flag) {
                 self.story_flags.push((*flag).to_string());
@@ -694,6 +739,7 @@ money: 3000,
     pub(crate) fn start_intro_with_backdrop(&mut self, backdrop: u16) {
         self.bag_menu_memory = crate::storage_item_bag::BagMemory::default();
         self.native_party_bag_memory = crate::party_bag_parent::Context::default();
+        #[cfg(not(target_os = "none"))]
         for flag in firered_data::flags::Flags::shared().new_game_set() {
             if !self.story_flags.iter().any(|f| f == *flag) {
                 self.story_flags.push((*flag).to_string());
@@ -792,11 +838,17 @@ money: 3000,
             vars.set("VAR_TEXT_COLOR", 255);
             vars
         };
-        self.story_flags = firered_data::flags::Flags::shared()
-            .new_game_set()
-            .iter()
-            .map(|f| (*f).to_string())
-            .collect();
+        self.story_flags.clear();
+        #[cfg(target_os = "none")]
+        self.story_flags.shrink_to_fit();
+        #[cfg(not(target_os = "none"))]
+        {
+            self.story_flags = firered_data::flags::Flags::shared()
+                .new_game_set()
+                .iter()
+                .map(|f| (*f).to_string())
+                .collect();
+        }
         // ClearSav1 resets this saved flag; the EWRAM session byte
         // in HELP deliberately survives a new adventure.
         self.clear_flag("FLAG_SYS_SAW_HELP_SYSTEM_INTRO");

@@ -4,7 +4,10 @@
 use crate::pokedex::Mon;
 use serde::Deserialize;
 
+#[cfg(test)]
 const TRAINERS_JSON: &str = include_str!("../../../assets/trainers.json");
+
+include!(concat!(env!("OUT_DIR"), "/static_trainers.rs"));
 
 /// CreateBoxMon's OT_ID_RANDOM_NO_SHINY branch. Personality and fixed IVs
 /// already belong to the trainer template; Random32 chooses the OT and
@@ -109,13 +112,62 @@ pub struct TrainerData {
     pub female: bool,
 }
 
+impl StaticTrainerMon {
+    fn to_owned(self) -> TrainerMon {
+        TrainerMon {
+            level: self.level,
+            species: self.species.to_string(),
+            moves: self.moves.iter().map(|s| (*s).to_string()).collect(),
+            iv: self.iv,
+            held_item: self.held_item.map(str::to_string),
+        }
+    }
+}
+
+impl StaticTrainer {
+    fn into_owned(self) -> TrainerData {
+        TrainerData {
+            studio_retired: self.studio_retired,
+            id: self.id.to_string(),
+            name: self.name.to_string(),
+            class: self.class.to_string(),
+            class_display: self.class_display.to_string(),
+            pic: self.pic.map(str::to_string),
+            money_mult: self.money_mult,
+            party: self
+                .party
+                .iter()
+                .copied()
+                .map(StaticTrainerMon::to_owned)
+                .collect(),
+            ai_flags: self.ai_flags,
+            items: self.items.iter().map(|s| (*s).to_string()).collect(),
+            double_battle: self.double_battle,
+            female: self.female,
+        }
+    }
+}
+
 #[derive(Clone)]
-pub struct TrainerDb {
+struct CustomTrainerDb {
     trainers: std::sync::Arc<Vec<TrainerData>>,
     by_id: std::sync::Arc<std::collections::HashMap<String, usize>>,
 }
 
+#[derive(Clone, Default)]
+pub struct TrainerDb {
+    custom: Option<CustomTrainerDb>,
+}
+
 impl TrainerDb {
+    #[inline]
+    fn lazy_static_trainer(idx: usize) -> Option<&'static TrainerData> {
+        static CACHE: crate::static_catalogs::LazyIdxCache<TrainerData> =
+            crate::static_catalogs::LazyIdxCache::new();
+        let row = STATIC_TRAINERS.get(idx)?;
+        Some(CACHE.get_or_init(idx, || row.into_owned()))
+    }
+
     fn build_index(trainers: &[TrainerData]) -> std::sync::Arc<std::collections::HashMap<String, usize>> {
         let mut by_id = std::collections::HashMap::with_capacity(trainers.len());
         for (i, t) in trainers.iter().enumerate() {
@@ -125,26 +177,54 @@ impl TrainerDb {
     }
 
     pub fn shared() -> &'static TrainerDb {
-        static SHARED: std::sync::OnceLock<TrainerDb> = std::sync::OnceLock::new();
-        SHARED.get_or_init(|| {
-            let trainers: Vec<TrainerData> =
-                serde_json::from_str(TRAINERS_JSON).expect("trainers parse");
-            let by_id = Self::build_index(&trainers);
-            Self {
-                trainers: std::sync::Arc::new(trainers),
-                by_id,
-            }
-        })
+        static SHARED: TrainerDb = TrainerDb { custom: None };
+        &SHARED
     }
 
     pub fn load() -> Self {
-        Self::shared().clone()
+        Self { custom: None }
+    }
+
+    pub fn len(&self) -> usize {
+        self.custom
+            .as_ref()
+            .map_or(STATIC_TRAINERS_COUNT, |c| c.trainers.len())
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn by_index(&self, idx: usize) -> Option<&TrainerData> {
+        if let Some(c) = &self.custom {
+            return c.trainers.get(idx);
+        }
+        Self::lazy_static_trainer(idx)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &TrainerData> {
+        let n = self.len();
+        (0..n).filter_map(move |i| self.by_index(i))
+    }
+
+    #[cfg(test)]
+    fn trainers_mut(&mut self) -> &mut Vec<TrainerData> {
+        let custom = self.custom.get_or_insert_with(|| {
+            let trainers: Vec<TrainerData> =
+                STATIC_TRAINERS.iter().copied().map(StaticTrainer::into_owned).collect();
+            let by_id = Self::build_index(&trainers);
+            CustomTrainerDb {
+                trainers: std::sync::Arc::new(trainers),
+                by_id,
+            }
+        });
+        std::sync::Arc::make_mut(&mut custom.trainers)
     }
 
     /// Instance-local content overrides; no shared/static roster is mutated.
     pub fn with_overrides(records: impl IntoIterator<Item=TrainerData>) -> Self {
-        let mut db = Self::load();
-        let trainers = std::sync::Arc::make_mut(&mut db.trainers);
+        let mut trainers: Vec<TrainerData> =
+            STATIC_TRAINERS.iter().copied().map(StaticTrainer::into_owned).collect();
         for record in records {
             if let Some(slot) = trainers.iter_mut().find(|t| t.id == record.id) {
                 *slot = record;
@@ -152,23 +232,51 @@ impl TrainerDb {
                 trainers.push(record);
             }
         }
-        db.by_id = Self::build_index(trainers);
-        db
+        let by_id = Self::build_index(&trainers);
+        Self {
+            custom: Some(CustomTrainerDb {
+                trainers: std::sync::Arc::new(trainers),
+                by_id,
+            }),
+        }
     }
 
     pub fn get(&self, id: &str) -> Option<&TrainerData> {
-        let &idx = self.by_id.get(id)?;
-        let hit = self.trainers.get(idx)?;
-        (!hit.studio_retired).then_some(hit)
+        if let Some(c) = &self.custom {
+            let &idx = c.by_id.get(id)?;
+            let hit = c.trainers.get(idx)?;
+            return (!hit.studio_retired).then_some(hit);
+        }
+        let pos = STATIC_TRAINERS_BY_ID
+            .binary_search_by_key(&id, |&(k, _)| k)
+            .ok()?;
+        let idx = usize::from(STATIC_TRAINERS_BY_ID[pos].1);
+        if STATIC_TRAINERS[idx].studio_retired {
+            return None;
+        }
+        Self::lazy_static_trainer(idx)
     }
 
     pub fn native_id_of(&self, id: &str) -> Option<u16> {
-        if let Some(&idx) = self.by_id.get(id) {
-            if !self.trainers[idx].studio_retired {
+        if let Some(c) = &self.custom {
+            if let Some(&idx) = c.by_id.get(id) {
+                if !c.trainers[idx].studio_retired {
+                    return Some((idx + 1) as u16);
+                }
+            }
+            return c
+                .trainers
+                .iter()
+                .position(|t| !t.studio_retired && (t.id == id || t.name == id))
+                .map(|i| (i + 1) as u16);
+        }
+        if let Ok(pos) = STATIC_TRAINERS_BY_ID.binary_search_by_key(&id, |&(k, _)| k) {
+            let idx = usize::from(STATIC_TRAINERS_BY_ID[pos].1);
+            if !STATIC_TRAINERS[idx].studio_retired {
                 return Some((idx + 1) as u16);
             }
         }
-        self.trainers
+        STATIC_TRAINERS
             .iter()
             .position(|t| !t.studio_retired && (t.id == id || t.name == id))
             .map(|i| (i + 1) as u16)
@@ -278,28 +386,28 @@ mod tests {
     #[test]
     fn retired_trainer_keeps_slot_and_cannot_build_party() {
         let mut db = TrainerDb::load();
-        let index = db.trainers.iter().position(|t| t.id == "LEADER_BROCK").unwrap();
-        let next = db.trainers[index + 1].clone();
-        let count = db.trainers.len();
+        let index = db.iter().position(|t| t.id == "LEADER_BROCK").unwrap();
+        let next = db.by_index(index + 1).unwrap().clone();
+        let count = db.len();
         let dex = Pokedex::load();
         let before = db.build_party(&dex, &next.id);
         assert!(!before.is_empty());
         // Exercise the JSON default/retirement flag as the Studio writer emits it.
         let mut row: serde_json::Value = serde_json::from_str::<serde_json::Value>(TRAINERS_JSON).unwrap()[index].clone();
         row["studio_retired"] = true.into();
-        std::sync::Arc::make_mut(&mut db.trainers)[index] = serde_json::from_value(row).unwrap();
-        assert_eq!(db.trainers.len(), count);
-        assert_eq!(db.trainers[index].id, "LEADER_BROCK");
+        db.trainers_mut()[index] = serde_json::from_value(row).unwrap();
+        assert_eq!(db.len(), count);
+        assert_eq!(db.by_index(index).unwrap().id, "LEADER_BROCK");
         assert!(db.get("LEADER_BROCK").is_none());
         assert!(db.build_party(&dex, "LEADER_BROCK").is_empty());
-        assert_eq!(db.trainers[index + 1].id, next.id);
+        assert_eq!(db.by_index(index + 1).unwrap().id, next.id);
         let after = db.build_party(&dex, &next.id);
         assert_eq!(format!("{before:?}"), format!("{after:?}"));
     }
     #[test]
     fn roster_loads_with_brock() {
         let db = TrainerDb::load();
-        assert!(db.trainers.len() > 700);
+        assert!(db.len() > 700);
         let t = db.get("LEADER_BROCK").expect("Brock present");
         assert_eq!(t.name, "BROCK");
         assert_eq!(t.party.len(), 2);
@@ -384,7 +492,7 @@ mod tests {
         let mut defaults = 0;
         let mut sampled = 0;
         let mut differs_from_raw_tail = 0;
-        for (ti, t) in db.trainers.iter().enumerate() {
+        for (ti, t) in db.iter().enumerate() {
             for (mi, row) in t.party.iter().enumerate() {
                 if !row.moves.is_empty() {
                     continue;
@@ -450,13 +558,13 @@ mod tests {
     #[test]
     fn ai_flags_match_decomp() {
         let db = TrainerDb::load();
-        let plain = db.trainers.iter().filter(|t| t.ai_flags == 1).count();
-        let strong = db.trainers.iter().filter(|t| t.ai_flags == 7).count();
+        let plain = db.iter().filter(|t| t.ai_flags == 1).count();
+        let strong = db.iter().filter(|t| t.ai_flags == 7).count();
         assert_eq!(plain, 657, "plain CHECK_BAD_MOVE rows in trainers.h");
         assert_eq!(strong, 85, "three-flag rows in trainers.h");
         assert_eq!(
             plain + strong,
-            db.trainers.len(),
+            db.len(),
             "every roster row carries an explicit ai_flags"
         );
         for (id, flags) in [
@@ -480,19 +588,16 @@ mod tests {
     fn leftover_placeholder_parties_are_filled() {
         let db = TrainerDb::load();
         let empty: Vec<&str> = db
-            .trainers
             .iter()
             .filter(|t| t.party.is_empty())
             .map(|t| t.id.as_str())
             .collect();
         assert!(empty.is_empty(), "rows without a party: {empty:?}");
         let ekans = db
-            .trainers
             .iter()
             .filter(|t| t.party.iter().all(|m| m.species == "EKANS"))
             .count();
         let starmie = db
-            .trainers
             .iter()
             .filter(|t| t.party.iter().all(|m| m.species == "STARMIE"))
             .count();
@@ -510,7 +615,6 @@ mod tests {
     fn double_battle_flags_match_decomp() {
         let db = TrainerDb::load();
         let flagged: Vec<&str> = db
-            .trainers
             .iter()
             .filter(|t| t.double_battle)
             .map(|t| t.id.as_str())
@@ -558,7 +662,7 @@ mod tests {
         assert_eq!(show("BUG_CATCHER_RICK"), "BUG CATCHER");
         assert_eq!(show("POKEMANIAC_MARK"), "POKéMANIAC");
         assert!(
-            db.trainers.iter().all(|t| !t.class_display.is_empty()),
+            db.iter().all(|t| !t.class_display.is_empty()),
             "every row resolves its class string"
         );
         // Only the three rival-flagged classes take the save's rival name.
@@ -574,7 +678,7 @@ mod tests {
  use super::*;
  #[test]fn legacy_members_default_empty_and_factory_equips_and_clears_held_item(){
   let legacy:TrainerMon=serde_json::from_str(r#"{"species":"RATTATA","level":5,"iv":0,"moves":[]}"#).unwrap();assert!(legacy.held_item.is_none());
-  let d=crate::Pokedex::load();let mut trainer=TrainerDb::load().get("MAGMA_GRUNT_M").unwrap().clone();trainer.id="HELD_ITEM_TEST".into();trainer.party[0].held_item=Some("FOCUS_BAND".into());let mut db=TrainerDb::with_overrides([trainer]);let idx=db.by_id["HELD_ITEM_TEST"];let p=db.build_party(&d,"HELD_ITEM_TEST");assert_eq!(p[0].held_item.as_deref(),Some("FOCUS_BAND"));let identity=(p[0].species.clone(),p[0].level,p[0].moves.clone());
-  for empty in [None,Some("NONE".into())]{std::sync::Arc::make_mut(&mut db.trainers)[idx].party[0].held_item=empty;let p=db.build_party(&d,"HELD_ITEM_TEST");assert!(p[0].held_item.is_none());assert_eq!((p[0].species.clone(),p[0].level,p[0].moves.clone()),identity);}
+  let d=crate::Pokedex::load();let mut trainer=TrainerDb::load().get("MAGMA_GRUNT_M").unwrap().clone();trainer.id="HELD_ITEM_TEST".into();trainer.party[0].held_item=Some("FOCUS_BAND".into());let mut db=TrainerDb::with_overrides([trainer]);let idx=db.custom.as_ref().unwrap().by_id["HELD_ITEM_TEST"];let p=db.build_party(&d,"HELD_ITEM_TEST");assert_eq!(p[0].held_item.as_deref(),Some("FOCUS_BAND"));let identity=(p[0].species.clone(),p[0].level,p[0].moves.clone());
+  for empty in [None,Some("NONE".into())]{db.trainers_mut()[idx].party[0].held_item=empty;let p=db.build_party(&d,"HELD_ITEM_TEST");assert!(p[0].held_item.is_none());assert_eq!((p[0].species.clone(),p[0].level,p[0].moves.clone()),identity);}
  }
 }

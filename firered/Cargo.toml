@@ -7,6 +7,9 @@ members = [
     "crates/firered-mobile",
     "tools/map_probe",
 ]
+exclude = [
+    "crates/firered-gba",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -15,11 +18,12 @@ edition = "2021"
 [workspace.dependencies]
 # Shared host/input/navigation changes from dotzuki feat/shared-game-host-input.
 dotzuki-engine = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb" }
-dotzuki-renderer = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb", default-features = false, features = ["resource"] }
+dotzuki-renderer = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb", default-features = false }
 dotzuki-app = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb" }
 dotzuki-web = { git = "https://github.com/liuyanghejerry/dotzuki.git", rev = "7e3508e61416b59906f2a6e4d463e9fc1c9178bb" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1", default-features = false, features = ["alloc"] }
+hashbrown = { version = "0.15", default-features = false, features = ["serde"] }
 
 # M923: a release-shaped profile with the arithmetic checks on.  The emulator
 # drives build `--release` (scripts/frlg.py), where a wrapping subtraction is

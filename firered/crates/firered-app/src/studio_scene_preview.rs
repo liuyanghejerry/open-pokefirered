@@ -228,11 +228,21 @@ impl ScenePreview {
         if config.flags.len()>128||config.variables.len()>128||config.flags.keys().any(|s|!state_name(s,"FLAG_"))||config.variables.keys().any(|s|!state_name(s,"VAR_")){return Err("初始状态需要最多128个FLAG_及128个VAR_标识".into());}
         #[cfg(all(target_arch="wasm32",feature="web-audio"))]
         crate::web_audio::set_preview_frame(0);
-        let mut bootstrap=config.map.as_str();let mut seen=std::collections::HashSet::new();
-        while GameMap::load(bootstrap).is_none(){
-            if !seen.insert(bootstrap){return Err("地图模板存在循环".into());}
-            bootstrap=config.draft.as_ref().and_then(|draft|draft.templates.get(bootstrap)).ok_or("新地图缺少已构建模板")?;
-        }
+        let bootstrap = {
+            let mut bootstrap = config.map.as_str();
+            let mut seen = std::collections::HashSet::new();
+            while GameMap::load(bootstrap).is_none() {
+                if !seen.insert(bootstrap) {
+                    return Err("地图模板存在循环".into());
+                }
+                bootstrap = config
+                    .draft
+                    .as_ref()
+                    .and_then(|draft| draft.templates.get(bootstrap))
+                    .ok_or("新地图缺少已构建模板")?;
+            }
+            bootstrap
+        };
         let mut game = FireRedGame::new_with_slot(bootstrap, true, crate::storage::SaveSlot::Memory(None))?;
         if let Some(draft)=&config.draft{
             game.registry.apply_preview_maps(&draft.layouts,&draft.templates)?;

@@ -23,72 +23,28 @@
 //!   (`FLAG_DONT_SHOW_MAP_NAME_POPUP`, …).
 
 use std::collections::BTreeSet;
-use std::sync::OnceLock;
 
-const FLAGS_JSON: &str = include_str!("../../../assets/flags.json");
-
-#[derive(serde::Deserialize)]
-struct Raw {
-    count: usize,
-    ranges: Ranges,
-    temp_cleared: Vec<String>,
-    #[serde(default)]
-    new_game_set: Vec<String>,
-    flags: std::collections::BTreeMap<String, u16>,
-}
-
-#[derive(serde::Deserialize)]
-struct Ranges {
-    temp: Option<[u16; 2]>,
-    trainer: Option<[u16; 2]>,
-    sys: Option<[u16; 2]>,
-    special: Option<[u16; 2]>,
-}
+include!(concat!(env!("OUT_DIR"), "/static_flags.rs"));
 
 /// The decomp's flag table (names and the ranges the engine treats specially).
-pub struct Flags {
-    by_name: std::collections::HashMap<&'static str, u16>,
-    by_num: std::collections::HashMap<u16, &'static str>,
-    temp: (u16, u16),
-    temp_cleared: Vec<&'static str>,
-    new_game_set: Vec<&'static str>,
-    count: usize,
-}
+pub struct Flags;
 
 impl Flags {
     pub fn shared() -> &'static Flags {
-        static TABLE: OnceLock<Flags> = OnceLock::new();
-        TABLE.get_or_init(|| {
-            let raw: Raw = serde_json::from_str(FLAGS_JSON).expect("flag table parses");
-            let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
-            let by_name: std::collections::HashMap<_, _> =
-                raw.flags.into_iter().map(|(k, v)| (leak(k), v)).collect();
-            // Keep the same first alias that the former per-flag scan chose,
-            // but resolve it once. Debug observations also use the save view
-            // every frame, so scanning the whole name table per bit is costly.
-            let mut by_num = std::collections::HashMap::new();
-            for (&name, &num) in &by_name {
-                by_num.entry(num).or_insert(name);
-            }
-            Flags {
-                by_name,
-                by_num,
-                temp: raw.ranges.temp.map(|r| (r[0], r[1])).unwrap_or((0, 0x1F)),
-                temp_cleared: raw.temp_cleared.into_iter().map(leak).collect(),
-                new_game_set: raw.new_game_set.into_iter().map(leak).collect(),
-                count: raw.count,
-            }
-        })
+        static TABLE: Flags = Flags;
+        &TABLE
     }
 
     /// `FLAG_HIDE_MEWTWO` -> 129; a bare number token passes through. `None`
     /// for a name the header does not carry.
     pub fn num(&self, token: &str) -> Option<u16> {
-        if let Some(n) = self.by_name.get(token) {
-            return Some(*n);
+        if let Ok(idx) = STATIC_FLAG_BY_NAME.binary_search_by_key(&token, |&(k, _)| k) {
+            return Some(STATIC_FLAG_BY_NAME[idx].1);
         }
-        let t = token.strip_prefix("FLAG_0x").map(|h| format!("0x{h}"));
-        match t.as_deref().unwrap_or(token) {
+        if let Some(hex) = token.strip_prefix("FLAG_0x") {
+            return u16::from_str_radix(hex, 16).ok();
+        }
+        match token {
             t if t.starts_with("0x") || t.starts_with("0X") => {
                 u16::from_str_radix(&t[2..], 16).ok()
             }
@@ -97,34 +53,55 @@ impl Flags {
         }
     }
 
+    #[inline]
+    pub fn name_by_num(&self, num: u16) -> Option<&'static str> {
+        STATIC_FLAG_BY_NUM
+            .binary_search_by_key(&num, |&(n, _)| n)
+            .ok()
+            .map(|i| STATIC_FLAG_BY_NUM[i].1)
+    }
+
     /// `TEMP_FLAGS_START` .. `TEMP_FLAGS_END`, inclusive.
     pub fn temp_range(&self) -> (u16, u16) {
-        self.temp
+        STATIC_FLAG_TEMP_RANGE
     }
 
     /// The system flags `ClearTempFieldEventData` clears alongside the temp
     /// block (`src/event_data.c:53-56`).
     pub fn cleared_with_temp(&self) -> &[&'static str] {
-        &self.temp_cleared
+        STATIC_FLAG_TEMP_CLEARED
     }
 
     /// The flags `EventScript_ResetAllMapFlags` sets on a fresh save
     /// (`data/event_scripts.s:1012-1062`, run by `src/new_game.c:149`) — the
     /// "not yet" half of every `FLAG_HIDE_*` the scenes later clear.
     pub fn new_game_set(&self) -> &[&'static str] {
-        &self.new_game_set
+        STATIC_FLAG_NEW_GAME_SET
     }
 
     /// How many names the header defines (1469 for this revision).
     pub fn count(&self) -> usize {
-        self.count
+        STATIC_FLAG_COUNT
     }
 }
 
+const INLINE_FLAG_WORDS: usize = 64; // 4,096 inline flag bits (`512` bytes, `0 B` heap!)
+const INLINE_FLAG_BITS: u16 = (INLINE_FLAG_WORDS * 64) as u16;
+
 /// `gSaveBlock1Ptr->flags`: the set bits, keyed by the table above.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlagSet {
-    bits: BTreeSet<u16>,
+    words: [u64; INLINE_FLAG_WORDS],
+    overflow: Option<Box<BTreeSet<u16>>>,
+}
+
+impl Default for FlagSet {
+    fn default() -> Self {
+        Self {
+            words: [0; INLINE_FLAG_WORDS],
+            overflow: None,
+        }
+    }
 }
 
 impl FlagSet {
@@ -140,20 +117,26 @@ impl FlagSet {
 
     /// `FlagGet` for a name we carry. `None` = "not one of ours" (the caller
     /// falls back to whatever it modelled that state with).
+    #[inline]
     pub fn get(&self, token: &str) -> Option<bool> {
         let n = self.num(token)?;
-        Some(self.bits.contains(&n))
+        Some(self.get_num(n))
     }
 
+    #[inline]
     pub fn get_num(&self, n: u16) -> bool {
-        self.bits.contains(&n)
+        if n < INLINE_FLAG_BITS {
+            (self.words[(n >> 6) as usize] & (1u64 << (n & 63))) != 0
+        } else {
+            self.overflow.as_ref().is_some_and(|s| s.contains(&n))
+        }
     }
 
     /// `FlagSet`; false when the token names no flag.
     pub fn set(&mut self, token: &str) -> bool {
         match self.num(token) {
             Some(n) => {
-                self.bits.insert(n);
+                self.set_num(n);
                 true
             }
             None => false,
@@ -164,27 +147,42 @@ impl FlagSet {
     pub fn clear(&mut self, token: &str) -> bool {
         match self.num(token) {
             Some(n) => {
-                self.bits.remove(&n);
+                self.clear_num(n);
                 true
             }
             None => false,
         }
     }
 
+    #[inline]
     pub fn set_num(&mut self, n: u16) {
-        self.bits.insert(n);
+        if n < INLINE_FLAG_BITS {
+            self.words[(n >> 6) as usize] |= 1u64 << (n & 63);
+        } else {
+            self.overflow
+                .get_or_insert_with(|| Box::new(BTreeSet::new()))
+                .insert(n);
+        }
     }
 
+    #[inline]
     pub fn clear_num(&mut self, n: u16) {
-        self.bits.remove(&n);
+        if n < INLINE_FLAG_BITS {
+            self.words[(n >> 6) as usize] &= !(1u64 << (n & 63));
+        } else if let Some(s) = self.overflow.as_mut() {
+            s.remove(&n);
+            if s.is_empty() {
+                self.overflow = None;
+            }
+        }
     }
 
     /// Quest Log copies the full 0x900-bit save-block flag array, including
     /// temporary flags and unnamed numeric bits. Special EWRAM is excluded.
     pub fn native_snapshot(&self) -> [u8; crate::quest_log::FLAG_BYTES] {
         let mut bytes = [0; crate::quest_log::FLAG_BYTES];
-        for &bit in self.bits.range(..0x900) {
-            bytes[usize::from(bit / 8)] |= 1 << (bit % 8);
+        for (w_idx, &w) in self.words[..36].iter().enumerate() {
+            bytes[w_idx * 8..(w_idx + 1) * 8].copy_from_slice(&w.to_le_bytes());
         }
         bytes
     }
@@ -192,13 +190,8 @@ impl FlagSet {
     /// Copy scene flags without running ClearTempFieldEventData or clearing
     /// special EWRAM flags. A subsequent map load applies its usual wipe.
     pub fn restore_native_snapshot(&mut self, bytes: &[u8; crate::quest_log::FLAG_BYTES]) {
-        self.bits.retain(|bit| *bit >= 0x900);
-        for (i, byte) in bytes.iter().enumerate() {
-            for bit in 0..8 {
-                if byte & (1 << bit) != 0 {
-                    self.bits.insert((i * 8 + bit) as u16);
-                }
-            }
+        for (w_idx, chunk) in bytes.chunks_exact(8).enumerate() {
+            self.words[w_idx] = u64::from_le_bytes(chunk.try_into().unwrap());
         }
     }
 
@@ -206,7 +199,9 @@ impl FlagSet {
     /// system flags the reference clears with it. Called from every map load.
     pub fn clear_temp(&mut self) {
         let (start, end) = Flags::shared().temp_range();
-        self.bits.retain(|n| *n < start || *n > end);
+        for n in start..=end {
+            self.clear_num(n);
+        }
         for name in Flags::shared().cleared_with_temp() {
             self.clear(name);
         }
@@ -215,11 +210,25 @@ impl FlagSet {
     /// The flags set, as names (save-side view; unknown numbers are skipped).
     pub fn saved_names(&self) -> Vec<String> {
         let table = Flags::shared();
-        let mut out: Vec<String> = self
-            .bits
-            .iter()
-            .filter_map(|n| table.by_num.get(n).map(|name| name.to_string()))
-            .collect();
+        let mut out = Vec::new();
+        for (w_idx, &mut_w) in self.words.iter().enumerate() {
+            let mut w = mut_w;
+            while w != 0 {
+                let tz = w.trailing_zeros() as u16;
+                let n = (w_idx as u16) * 64 + tz;
+                if let Some(name) = table.name_by_num(n) {
+                    out.push(name.to_string());
+                }
+                w &= w - 1;
+            }
+        }
+        if let Some(s) = &self.overflow {
+            for &n in s.iter() {
+                if let Some(name) = table.name_by_num(n) {
+                    out.push(name.to_string());
+                }
+            }
+        }
         out.sort();
         out
     }
@@ -234,17 +243,25 @@ impl FlagSet {
 
     /// How many flags are set (debug/JSON dumps).
     pub fn len(&self) -> usize {
-        self.bits.len()
+        let base: usize = self.words.iter().map(|w| w.count_ones() as usize).sum();
+        base + self.overflow.as_ref().map_or(0, |s| s.len())
     }
 
     pub fn is_empty(&self) -> bool {
-        self.bits.is_empty()
+        self.words.iter().all(|&w| w == 0) && self.overflow.as_ref().is_none_or(|s| s.is_empty())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const FLAGS_JSON: &str = include_str!("../../../assets/flags.json");
+
+    #[derive(serde::Deserialize)]
+    struct Raw {
+        flags: std::collections::BTreeMap<String, u16>,
+    }
 
     #[test]
     fn saved_names_round_trip_all_named_bits_and_skip_unknown_numbers() {

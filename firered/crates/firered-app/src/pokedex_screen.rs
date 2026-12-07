@@ -256,7 +256,7 @@ pub(crate) struct PokedexScreen {
     main_task: MainTask,
     callbacks: u64,
     effects: Vec<Effect>,
-    graphics: crate::pokedex_screen_render::DexGraphics,
+    graphics: Box<crate::pokedex_screen_render::DexGraphics>,
     palettes: Palettes,
     tasks: [bool; 16],
     load_task: Option<u8>,
@@ -264,8 +264,9 @@ pub(crate) struct PokedexScreen {
 }
 impl PokedexScreen {
     /// Allocation is separate from the next original Open callback.
+    #[inline(never)]
     pub(crate) fn new(snapshot: Snapshot) -> Self {
-        let graphics = crate::pokedex_screen_render::DexGraphics::new(&snapshot);
+        let graphics = crate::pokedex_screen_render::DexGraphics::new_boxed(&snapshot);
         Self {
             snapshot,
             screen: ScreenState::default(),

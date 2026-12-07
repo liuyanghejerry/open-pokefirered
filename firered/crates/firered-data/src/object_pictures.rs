@@ -1,65 +1,55 @@
 //! Native SpriteFrameImage mapping and geometry. A picture number is not a
 //! horizontal PNG frame number: aliases and cross-source pictures are retained.
-use serde::Deserialize;
-use std::collections::BTreeMap;
-use std::sync::{Arc,OnceLock};
 use crate::{SpriteSheet, vars::VarStore};
 
-#[derive(Deserialize)]
-struct PictureInfo { width: usize, height: usize, offset: usize, size: usize }
-#[derive(Deserialize)]
-struct Metadata { pictures: Vec<PictureInfo>, tables: BTreeMap<String, Vec<usize>>, graphics: Vec<String> }
 /// Row-major colour indices decoded from original 4bpp tile bytes. CI0 is
 /// transparent; colours come from the current real OAM paletteNum/PLTT bank.
-pub struct IndexedObjectPicture { pub width:usize,pub height:usize,pub pixels:Arc<[u8]>,pub raw_4bpp:&'static[u8] }
-pub struct ObjectPictures { tables: BTreeMap<String, Vec<usize>>, graphics: Vec<String>, pictures: Vec<SpriteSheet>, indexed:Vec<IndexedObjectPicture> }
+pub struct IndexedObjectPicture {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: &'static [u8],
+    pub raw_4bpp: &'static [u8],
+}
+
+include!(concat!(env!("OUT_DIR"), "/static_object_pictures.rs"));
+
+pub struct ObjectPictures {
+    pub(crate) indexed: &'static [IndexedObjectPicture],
+}
+
+static SHARED_OBJECT_PICTURES: ObjectPictures = ObjectPictures {
+    indexed: &STATIC_OBJECT_INDEXED_PICTURES,
+};
+
 impl ObjectPictures {
     pub fn shared() -> &'static Self {
-        static BANK: OnceLock<ObjectPictures> = OnceLock::new();
-        BANK.get_or_init(|| {
-            let meta: Metadata = serde_json::from_str(include_str!("../../../assets/object_pictures.json"))
-                .expect("native object picture mapping");
-            assert_eq!(meta.pictures.len(), crate::packed_rgba::STATIC_OBJECT_PICTURES.len());
-            let pictures = meta
-                .pictures
-                .iter()
-                .zip(crate::packed_rgba::STATIC_OBJECT_PICTURES.iter().copied())
-                .map(|(p, desc)| {
-                    assert_eq!(p.size, p.width * p.height * 4);
-                    SpriteSheet::from_packed_desc(desc, p.width, p.height)
-                })
-                .collect();
-            let raw=include_bytes!("../../../assets/object_pictures_indexed.bin");
-            let indexed=meta.pictures.iter().map(|p| {
-                assert_eq!(p.offset%8,0);assert_eq!(p.size%8,0);
-                let tiles=&raw[p.offset/8..(p.offset+p.size)/8];
-                let pixels=(0..p.width*p.height).map(|i| {
-                    let (x,y)=(i%p.width,i/p.width);
-                    let texel=((y/8)*(p.width/8)+x/8)*64+(y%8)*8+x%8;
-                    (tiles[texel/2]>>((texel%2)*4))&15
-                }).collect::<Vec<_>>().into();
-                IndexedObjectPicture{width:p.width,height:p.height,pixels,raw_4bpp:tiles}
-            }).collect();
-            Self { tables: meta.tables, graphics: meta.graphics, pictures, indexed }
-        })
+        &SHARED_OBJECT_PICTURES
     }
-    pub fn get(&self, graphics: u8, vars: &VarStore, image: u16) -> Option<&SpriteSheet> {
+    #[inline]
+    fn table_for(&self, graphics: u8, vars: &VarStore) -> &'static [u16] {
         let id = crate::object_graphics::ObjectGraphics::shared().info_id(graphics, vars);
-        let table = self.tables.get(&self.graphics[usize::from(id)])?;
-        self.pictures.get(*table.get(usize::from(image))?)
+        let tbl_idx = usize::from(STATIC_OBJECT_PICTURE_GRAPHICS_TABLE[usize::from(id)]);
+        STATIC_OBJECT_PICTURE_TABLES[tbl_idx]
     }
-    pub fn get_indexed(&self,graphics:u8,vars:&VarStore,image:u16)->Option<&IndexedObjectPicture> {
-        let id=crate::object_graphics::ObjectGraphics::shared().info_id(graphics,vars);
-        let table=self.tables.get(&self.graphics[usize::from(id)])?;
-        self.indexed.get(*table.get(usize::from(image))?)
+    pub fn get(&self, graphics: u8, vars: &VarStore, image: u16) -> Option<&'static SpriteSheet> {
+        let idx = usize::from(*self.table_for(graphics, vars).get(usize::from(image))?);
+        STATIC_OBJECT_PICTURE_SHEETS.get(idx)
+    }
+    pub fn get_indexed(
+        &self,
+        graphics: u8,
+        vars: &VarStore,
+        image: u16,
+    ) -> Option<&'static IndexedObjectPicture> {
+        let idx = usize::from(*self.table_for(graphics, vars).get(usize::from(image))?);
+        self.indexed.get(idx)
     }
     /// Exact immutable original SpriteFrameImage source, preserving aliases.
-    pub fn get_native_raw(&self,graphics:u8,vars:&VarStore,image:u16)->Option<&'static[u8]> {
-        self.get_indexed(graphics,vars,image).map(|p|p.raw_4bpp)
+    pub fn get_native_raw(&self, graphics: u8, vars: &VarStore, image: u16) -> Option<&'static [u8]> {
+        self.get_indexed(graphics, vars, image).map(|p| p.raw_4bpp)
     }
     pub fn picture_count(&self, graphics: u8, vars: &VarStore) -> usize {
-        let id = crate::object_graphics::ObjectGraphics::shared().info_id(graphics, vars);
-        self.tables[&self.graphics[usize::from(id)]].len()
+        self.table_for(graphics, vars).len()
     }
 }
 #[cfg(test)]
@@ -100,7 +90,7 @@ mod tests {
     #[test]
     fn every_native_binding_has_pictures_and_dynamic_ids_use_existing_resolution() {
         let bank = ObjectPictures::shared(); let mut vars = VarStore::new();
-        assert_eq!((bank.pictures.len(), bank.tables.len(), bank.graphics.len()), (875,155,152));
+        assert_eq!((STATIC_OBJECT_INDEXED_PICTURES.len(), STATIC_OBJECT_PICTURE_TABLES.len(), STATIC_OBJECT_PICTURE_GRAPHICS_TABLE.len()), (875,155,152));
         for gfx in 0..152 { for image in 0..bank.picture_count(gfx, &vars) {
             let picture = bank.get(gfx, &vars, image as u16).unwrap();
             let (w,h) = picture.frame_size();

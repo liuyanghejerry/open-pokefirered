@@ -83,7 +83,7 @@ impl FireRedGame {
         self.draw_half_paletted(fb, map, entries, base, ox, oy, None);
     }
 
-    fn field_tile_palette(&self, map: &GameMap, bank: u8) -> [Rgba; 16] {
+    pub(super) fn field_tile_palette(&self, map: &GameMap, bank: u8) -> [Rgba; 16] {
         let gamma=self.field_gamma_index();
         let ty=crate::field_weather::bank_type(bank,Some(12),None,false);
         let white=self.deoxys_rock_burst.as_ref().filter(|b| b.frame >= 122)
@@ -236,9 +236,7 @@ impl FireRedGame {
         if mx >= 0 && my >= 0 && mx < w && my < h {
             return (&self.map, mx, my);
         }
-        let dims = |name: &str| {
-            self.registry.find(name).map(|m| (m.map_width() as i32, m.map_height() as i32))
-        };
+        let dims = |name: &str| self.registry.dimensions_of(name);
         if let Some((name, nx, ny)) = firered_data::events::resolve_connection_view(
             &self.events, w, h, mx, my, &dims) {
             if let Some(m) = self.registry.find(name) {
@@ -255,8 +253,8 @@ impl FireRedGame {
     /// cell use", so it can be compared cell by cell with the ROM's own BG
     /// tilemaps (`tools/mgba/pond_probe.lua` dumps BG1/BG3 + the palettes).
     pub fn debug_tilemap(&self) -> String {
-        let cam_x = self.camera.position.x.round() as i32;
-        let cam_y = self.camera.position.y.round() as i32;
+        let cam_x = firered_data::platform::round_f32_i32(self.camera.position.x);
+        let cam_y = firered_data::platform::round_f32_i32(self.camera.position.y);
         let mut out = String::new();
         out.push_str(&format!(
             "map {} cam {cam_x} {cam_y}\n",
@@ -325,6 +323,35 @@ impl FireRedGame {
     /// uses and no sprites (the ROM's OBJ layer is not scrolled, but nothing
     /// is on row 0 in this state either).
     pub(super) fn slice_row0(&self, fb: &mut FrameBuffer, cam_y: i32, scroll: i32) {
+        #[cfg(target_os = "none")]
+        {
+            let mut row_fb = FrameBuffer::new(
+                dotzuki_engine::render_config::RenderConfig::new(SCREEN_W as u32, 1),
+                Rgba::BLACK,
+            );
+            let my0 = cam_y.div_euclid(MT) - 1;
+            let my1 = cam_y.div_euclid(MT) + 1;
+            let mx0 = scroll.div_euclid(MT) - 1;
+            let mx1 = (scroll + SCREEN_W).div_euclid(MT) + 1;
+            for my in my0..=my1 {
+                for mx in mx0..=mx1 {
+                    self.draw_metatile(&mut row_fb, mx, my, scroll, cam_y, false);
+                }
+            }
+            if self.overlay_top {
+                for my in my0..=my1 {
+                    for mx in mx0..=mx1 {
+                        self.draw_metatile(&mut row_fb, mx, my, scroll, cam_y, true);
+                    }
+                }
+            }
+            if let (Some(src), Some(dst)) = (row_fb.row_slice(0), fb.row_slice_mut(0)) {
+                dst.copy_from_slice(src);
+            }
+            return;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
         let mut pool = self
             .field_render_scratch
             .lock()
@@ -358,6 +385,7 @@ impl FireRedGame {
             dst.copy_from_slice(src);
         }
         *self.field_render_scratch.lock().unwrap() = Some(pool);
+        }
     }
 
     pub(super) fn draw_metatile(&self, fb: &mut FrameBuffer, mx: i32, my: i32, cam_x: i32, cam_y: i32, over: bool) {
@@ -402,6 +430,108 @@ impl FireRedGame {
     }
     pub(super) fn draw_native_field_banked(&self,fb:&mut FrameBuffer,cam_x:i32,cam_y:i32,
         bounds:(i32,i32,i32,i32),doors:&[(i32,i32)],door:Option<(i32,i32,usize,&firered_data::DoorAnim)>,mut object_pixels:Option<&mut [bool]>) {
+        #[cfg(target_os = "none")]
+        {
+            // Zero-extra-buffer 3-pass field painter on GBA (`0 B` scratch vs `525 KiB` FieldRenderScratch),
+            // precomputing the 16 palette banks ONCE per source map instead of per 8×8 quadrant!
+            fb.clear(Rgba::BLACK);
+            let cur_pals: FieldTilePalettes =
+                core::array::from_fn(|bank| self.field_tile_palette(&self.map, bank as u8));
+            let mut nb_cache: Option<(*const GameMap, FieldTilePalettes)> = None;
+            let (mx0, my0, mx1, my1) = bounds;
+            for over in [false, true] {
+                if over && !self.overlay_top {
+                    break;
+                }
+                for my in my0..=my1 {
+                    for mx in mx0..=mx1 {
+                        if doors.contains(&(mx, my)) {
+                            continue;
+                        }
+                        let (map, lx, ly) = self.tile_source(mx, my);
+                        let id = GameMap::block_metatile_id(map.block_at(lx, ly));
+                        let Some(metatile) = map.metatile(id) else {
+                            continue;
+                        };
+                        let pals: &FieldTilePalettes = if core::ptr::eq(map, &self.map) {
+                            &cur_pals
+                        } else {
+                            let mptr = map as *const GameMap;
+                            if nb_cache.as_ref().is_none_or(|(p, _)| *p != mptr) {
+                                nb_cache = Some((
+                                    mptr,
+                                    core::array::from_fn(|bank| {
+                                        self.field_tile_palette(map, bank as u8)
+                                    }),
+                                ));
+                            }
+                            &nb_cache.as_ref().unwrap().1
+                        };
+                        let ox = mx * MT - cam_x;
+                        let oy = my * MT - cam_y;
+                        if over {
+                            if metatile.layer != LayerType::Covered {
+                                self.draw_half_paletted(
+                                    fb,
+                                    map,
+                                    &metatile.entries,
+                                    4,
+                                    ox,
+                                    oy,
+                                    Some(pals),
+                                );
+                            }
+                        } else {
+                            self.draw_half_paletted(
+                                fb,
+                                map,
+                                &metatile.entries,
+                                0,
+                                ox,
+                                oy,
+                                Some(pals),
+                            );
+                            if metatile.layer == LayerType::Covered {
+                                self.draw_half_paletted(
+                                    fb,
+                                    map,
+                                    &metatile.entries,
+                                    4,
+                                    ox,
+                                    oy,
+                                    Some(pals),
+                                );
+                            }
+                        }
+                    }
+                }
+                if !over {
+                    if let Some((dx, dy, img, sheet)) = door {
+                        self.draw_door_anim(fb, cam_x, cam_y, dx, dy, img, sheet);
+                    }
+                    self.draw_field_sprite_regions_with_layer(
+                        fb, cam_x, cam_y, None, true, None, None,
+                    );
+                }
+            }
+            let (fade_target, bg_fade, _obj_fade) = self.field_palette_fade();
+            if bg_fade != 0 {
+                for px in fb.data.chunks_exact_mut(4) {
+                    let c = crate::fade::blend_rgb(
+                        Rgba::new(px[0], px[1], px[2], px[3]),
+                        fade_target,
+                        bg_fade,
+                    );
+                    px.copy_from_slice(&[c.r, c.g, c.b, c.a]);
+                }
+            }
+            if let Some(banks) = object_pixels.as_deref_mut() {
+                banks.fill(false);
+            }
+            return;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
         let mut scratch = self
             .field_render_scratch
             .lock()
@@ -542,6 +672,7 @@ impl FireRedGame {
             }
         }
         *self.field_render_scratch.lock().unwrap() = Some(scratch);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]

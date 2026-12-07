@@ -39,7 +39,7 @@ fn allocation_reflection_and_all_rgb555_tints_match_2161_original_c_snapshots() 
             15=>ram.apply_global_tint(256+usize::from(a)*16,16).unwrap(),
             17=>{s.load_sprite_palette(a,&raw,&mut ram).unwrap();s.load_sprite_palette(b,&raw,&mut ram).unwrap();},
             18=>{s.load_object(a,&mut ram).unwrap();s.load_object(b,&mut ram).unwrap();},
-            19=>ret=i32::from(tables().reflection_map[usize::from(a)]),20=>s.free_and_reserve_objects(),
+            19=>ret=i32::from(STATIC_OBJ_REFLECTION_MAP[usize::from(a)]),20=>s.free_and_reserve_objects(),
             21=>{for i in 0..512 {ram.unfaded[i]=(usize::from(a)*512+i) as u16;}
                 apply_global_tint(&mut ram.unfaded,&mut ram.faded,0,512,b as u8).unwrap();ram.copies+=1;},
             _=>panic!("unrecognized original input {op}"),

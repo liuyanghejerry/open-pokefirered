@@ -234,12 +234,22 @@ impl SmallFont {
 pub struct TextWindow {
     w: usize,
     h: usize,
+    /// Packed 4bpp (`2` pixels per byte, low nibble = even pixel index, high nibble = odd).
     idx: Vec<u8>,
 }
 
 impl TextWindow {
     pub fn new(w: usize, h: usize, fill: u8) -> Self {
-        Self { w, h, idx: vec![fill; w * h] }
+        let total = w * h;
+        let nib = fill & 0x0F;
+        let packed = nib | (nib << 4);
+        let mut idx = vec![packed; (total + 1) / 2];
+        if (total & 1) == 1 {
+            if let Some(last) = idx.last_mut() {
+                *last = nib;
+            }
+        }
+        Self { w, h, idx }
     }
 
     pub fn width(&self) -> usize {
@@ -250,21 +260,57 @@ impl TextWindow {
         self.h
     }
 
+    /// Copy pixels from `src` in-place when dimensions match, reallocating only if resized.
+    pub fn copy_from(&mut self, src: &Self) {
+        if self.w == src.w && self.h == src.h && self.idx.len() == src.idx.len() {
+            self.idx.copy_from_slice(&src.idx);
+        } else {
+            *self = src.clone();
+        }
+    }
+
     /// `FillWindowPixelBuffer(window, PIXEL_FILL(color))` (src/window.c:369).
     pub fn fill(&mut self, value: u8) {
-        self.idx.fill(value);
+        let total = self.w * self.h;
+        let nib = value & 0x0F;
+        self.idx.fill(nib | (nib << 4));
+        if (total & 1) == 1 {
+            if let Some(last) = self.idx.last_mut() {
+                *last = nib;
+            }
+        }
     }
 
     /// One pixel, bounds-checked (glyphs run off the window's edge).
+    #[inline]
     pub fn set(&mut self, x: i32, y: i32, value: u8) {
         if x < 0 || y < 0 || x as usize >= self.w || y as usize >= self.h {
             return;
         }
-        self.idx[y as usize * self.w + x as usize] = value;
+        let p = y as usize * self.w + x as usize;
+        let b = &mut self.idx[p >> 1];
+        let nib = value & 0x0F;
+        if (p & 1) == 0 {
+            *b = (*b & 0xF0) | nib;
+        } else {
+            *b = (*b & 0x0F) | (nib << 4);
+        }
     }
 
+    #[inline]
     pub fn at(&self, x: usize, y: usize) -> u8 {
-        self.idx.get(y * self.w + x).copied().unwrap_or(0)
+        if x >= self.w || y >= self.h {
+            return 0;
+        }
+        let p = y * self.w + x;
+        let Some(&b) = self.idx.get(p >> 1) else {
+            return 0;
+        };
+        if (p & 1) == 0 {
+            b & 0x0F
+        } else {
+            (b >> 4) & 0x0F
+        }
     }
 
     /// `FillWindowPixelRect` (src/window.c:349-367) — the wipe behind

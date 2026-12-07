@@ -692,7 +692,7 @@ pub(crate) fn draw_dex_area_with_catalog(dex: &Pokedex,fb: &mut FrameBuffer, pag
                 let half = 32.0 * s;
                 let x0 = cx as f32 - half;
                 let y0 = cy as f32 - half;
-                let span = (half * 2.0).ceil() as i32;
+                let span = firered_data::platform::ceil_f32_i32(half * 2.0);
                 for dy in 0..span {
                     for dx in 0..span {
                         let (px, py) = (x0 as i32 + dx, y0 as i32 + dy);

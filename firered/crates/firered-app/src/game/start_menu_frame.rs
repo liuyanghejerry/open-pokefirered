@@ -4,6 +4,7 @@ impl FireRedGame {
     /// Run the START menu and its child requests at the field callback's menu phase.
     /// The lock flags are CB1 entry snapshots; later tasks may already have unlocked.
     /// True means the menu consumed this frame, including its closing callback.
+    #[inline(never)]
     pub(super) fn update_start_menu_frame(
         &mut self,
         input: &InputState,
@@ -104,110 +105,103 @@ impl FireRedGame {
                     return true;
                 }
                 if !keep {
-                    // `CloseStartMenu` (src/start_menu.c:1003-1006).
-                    self.sfx.play(firered_data::sfx::SE_SELECT);
-                    let action = menu.pending.take();
-                    self.menu = None;
-                    if let Some(a) = action {
-                        match a {
-                            crate::battle::MenuAction::MailboxReturn => {
-                                self.native_mailbox_party_return();
-                            }
-                            // `FieldCallback_Surf` / `FieldCallback_Waterfall`
-                            // (M849): the party page's exit fade has landed and
-                            // the field's own effect takes the frame.
-                            crate::battle::MenuAction::SurfEffect => {
-                                self.surf_from_party();
-                            }
-                            crate::battle::MenuAction::DottedHoleCutEffect => {
-                                self.start_dotted_hole_cut();
-                            }
-                            crate::battle::MenuAction::CutGrassEffect => {
-                                self.start_cut_grass();
-                            }
-                            crate::battle::MenuAction::WaterfallEffect => {
-                                // `FieldCallback_Waterfall` (src/party_menu.c:
-                                // 4112-4115) starts `FLDEFF_USE_WATERFALL` —
-                                // no text at all on this path.
-                                self.start_waterfall_climb();
-                            }
-                            crate::battle::MenuAction::SafariRetire => {
-                                // StartMenuSafariZoneRetireCallback closes
-                                // the menu then runs the original prompt.
-                                self.start_script("SafariZone_EventScript_RetirePrompt", None);
-                            }
-                            crate::battle::MenuAction::Save => {
-                                // `StartMenuSaveCallback` → `Task_SaveDialog`
-                                // (src/start_menu.c:709-723): the stats window
-                                // goes up and the game asks first. The write
-                                // itself waits for the answer.
-                                self.save_dialog = Some(SaveDialog {
-                                    stage: SaveStage::Ask,
-                                    script_result: false,
-                                    timer: 0,
-                                    failed: false,
-                                });
-                                self.pending_choice = Some(ChoiceAction::SaveConfirm);
-                                self.native_enable_text_speedup(); // PrintSaveTextWithFollowupFunc
-                                self.dialogue = Some(Dialogue::with_choice(
-                                    "Would you like to save the game?",
-                                    &["YES", "NO"],
-                                ));
-                            }
-                            crate::battle::MenuAction::Load => {
-                                match self.save_slot.read() {
-                                    Some(Ok(raw)) => match SaveState::from_json(&raw) {
-                                        Ok(state) => self.load_save(&state),
-                                        Err(e) => {
-                                            self.notice = Some(format!("Load failed: {}", e));
-                                        }
-                                    },
-                                    Some(Err(e)) => {
-                                        self.notice = Some(format!("Load failed: {}", e));
-                                    }
-                                    None => {
-                                        self.notice = Some("No save".to_string());
-                                    }
-                                }
-                            }
-                            crate::battle::MenuAction::ReadMail(_)
-                            | crate::battle::MenuAction::BagUse(_)
-                            | crate::battle::MenuAction::BagUseOn(_, _)
-                            | crate::battle::MenuAction::FieldMove(_, _)
-                            | crate::battle::MenuAction::BagToss(_, _)
-                            | crate::battle::MenuAction::BagGive(_)
-                            | crate::battle::MenuAction::BagRegister(_, _)
-                            | crate::battle::MenuAction::BagGive(_)
-                            | crate::battle::MenuAction::PartyTakeItem(_)
-                            | crate::battle::MenuAction::PartyGiveItem(_, _)
-                            | crate::battle::MenuAction::PartyOpenBag(_)
-                            | crate::battle::MenuAction::MoveChosen(_, _)
-                            | crate::battle::MenuAction::LearnMove(_, _)
-                            | crate::battle::MenuAction::SkipLearn(_)
-                            | crate::battle::MenuAction::SwapMoves(_, _, _)
-                            | crate::battle::MenuAction::PartyPickChosen(_, _)
-                            | crate::battle::MenuAction::DeleteMovePick(_)
-                            | crate::battle::MenuAction::FlyTo(_) => {}
-                            crate::battle::MenuAction::MoveChoiceCancelled => {
-                                // The flow that opened the chooser decides:
-                                // the MOVE MANIAC goes back to its party page.
-                                if self.maniac_pick.is_some() {
-                                    self.menu = None;
-                                    self.pending_party_pick =
-                                        Some(crate::battle::PartyPick::MoveManiac);
-                                    self.dialogue = Some(Dialogue::new(
-                                        "Which POKéMON needs tutoring?",
-                                    ));
-                                }
-                            }
-                            crate::battle::MenuAction::PartyMove(from, to) => {
-                                self.switch_field_party_mons(from, to);
-                            }
+                    self.handle_start_menu_closed();
+                } else if let Some(req) = request {
+                    if self.handle_start_menu_request(req, input) {
+                        return true;
+                    }
+                }
+                return true;
+            }
+            if !field_actions_were_locked && !field_movement_owned_input && input.is_just_pressed(GbButton::Start) && self.dialogue.is_none() {
+                self.record_quest_log_field_trigger(0x04,Self::held_direction(input),true);
+                self.sfx.play(firered_data::sfx::SE_WIN_OPEN);
+                self.menu = Some(self.new_start_menu());
+                self.start_menu_opened = true;
+                self.set_flag("FLAG_OPENED_START_MENU");
+                return true;
+            }
+        }
+
+        false
+    }
+
+    #[inline(never)]
+    fn handle_start_menu_closed(&mut self) {
+        // `CloseStartMenu` (src/start_menu.c:1003-1006).
+        self.sfx.play(firered_data::sfx::SE_SELECT);
+        let action = self.menu.as_mut().and_then(|m| m.pending.take());
+        self.menu = None;
+        if let Some(a) = action {
+            match a {
+                crate::battle::MenuAction::MailboxReturn => {
+                    self.native_mailbox_party_return();
+                }
+                crate::battle::MenuAction::SurfEffect => {
+                    self.surf_from_party();
+                }
+                crate::battle::MenuAction::DottedHoleCutEffect => {
+                    self.start_dotted_hole_cut();
+                }
+                crate::battle::MenuAction::CutGrassEffect => {
+                    self.start_cut_grass();
+                }
+                crate::battle::MenuAction::WaterfallEffect => {
+                    self.start_waterfall_climb();
+                }
+                crate::battle::MenuAction::SafariRetire => {
+                    self.start_script("SafariZone_EventScript_RetirePrompt", None);
+                }
+                crate::battle::MenuAction::Save => {
+                    self.save_dialog = Some(SaveDialog {
+                        stage: SaveStage::Ask,
+                        script_result: false,
+                        timer: 0,
+                        failed: false,
+                    });
+                    self.pending_choice = Some(ChoiceAction::SaveConfirm);
+                    self.native_enable_text_speedup();
+                    self.dialogue = Some(Dialogue::with_choice(
+                        "Would you like to save the game?",
+                        &["YES", "NO"],
+                    ));
+                }
+                crate::battle::MenuAction::Load => {
+                    match self.save_slot.read_state() {
+                        Some(Ok(state)) => self.load_save(&state),
+                        Some(Err(e)) => {
+                            self.notice = Some(format!("Load failed: {}", e));
+                        }
+                        None => {
+                            self.notice = Some("No save".to_string());
                         }
                     }
-                } else {
-                    // In-menu one-shot actions: the result lands on the
-                    // menu's message line while the page stays open.
+                }
+                crate::battle::MenuAction::MoveChoiceCancelled => {
+                    if self.maniac_pick.is_some() {
+                        self.menu = None;
+                        self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
+                        self.dialogue = Some(Dialogue::new("Which POKéMON needs tutoring?"));
+                    }
+                }
+                crate::battle::MenuAction::PartyMove(from, to) => {
+                    self.switch_field_party_mons(from, to);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    #[inline(never)]
+    fn handle_start_menu_request(
+        &mut self,
+        req: crate::battle::MenuAction,
+        input: &InputState,
+    ) -> bool {
+        let request = Some(req);
+        if true {
+            {
+                if true {
                     let msg = match request {
                         Some(crate::battle::MenuAction::PartyMove(from, to)) => {
                             // SwitchPartyMon exchanges the complete two Mons;
@@ -492,15 +486,31 @@ impl FireRedGame {
                         Some(crate::battle::MenuAction::FlyTo(id)) => {
                             // Revalidate the live visit/region gates before the original
                             // field callback owns departure, map load and arrival.
-                            let dest = firered_data::region_map::sections()
-                                .iter()
-                                .find(|sec| menu.fly_map_from_party && sec.id == id
-                                    && menu.fly_unlocked.iter().any(|allowed| allowed==id)
-                                    && menu.native_fly_map.as_ref().is_none_or(|m|crate::fly_map::region_of(id)==Some(m.region)))
-                                .and_then(|sec| sec.fly);
+                            let dest = self.menu.as_ref().and_then(|menu| {
+                                firered_data::region_map::sections()
+                                    .iter()
+                                    .find(|sec| {
+                                        menu.fly_map_from_party
+                                            && sec.id == id
+                                            && menu.fly_unlocked.iter().any(|allowed| allowed == id)
+                                            && menu.native_fly_map.as_ref().is_none_or(|m| {
+                                                crate::fly_map::region_of(id) == Some(m.region)
+                                            })
+                                    })
+                                    .and_then(|sec| sec.fly)
+                            });
                             if let Some((map, x, y)) = dest {
-                                let slot = menu.native_fly_map.as_ref().map(|m|m.party_slot).unwrap_or(menu.party_cursor);
-                                self.begin_fly(slot,map,x,y);
+                                let slot = self
+                                    .menu
+                                    .as_ref()
+                                    .and_then(|menu| {
+                                        menu.native_fly_map
+                                            .as_ref()
+                                            .map(|m| m.party_slot)
+                                            .or(Some(menu.party_cursor))
+                                    })
+                                    .unwrap_or(0);
+                                self.begin_fly(slot, map, x, y);
                                 return true;
                             }
                             Some(format!("Can't fly to {}!", id))
@@ -511,23 +521,8 @@ impl FireRedGame {
                         m.set_message(msg);
                     }
                 }
-                return true;
-            }
-            if !field_actions_were_locked && !field_movement_owned_input && input.is_just_pressed(GbButton::Start) && self.dialogue.is_none() {
-                self.record_quest_log_field_trigger(0x04,Self::held_direction(input),true);
-                self.sfx.play(firered_data::sfx::SE_WIN_OPEN);
-                self.menu = Some(self.new_start_menu());
-                // FLAG_OPENED_START_MENU: PalletTown's OnTransition arms the
-                // sign lady's scene off this flag (PalletTown/scripts.inc:15-19),
-                // and the ROM sets it right here — the first field frame with
-                // the menu open (`FlagSet(FLAG_OPENED_START_MENU)`,
-                // src/field_control_avatar.c:287, M719).
-                self.start_menu_opened = true;
-                self.set_flag("FLAG_OPENED_START_MENU");
-                return true;
             }
         }
-
         false
     }
 }

@@ -47,7 +47,15 @@ impl FireRedGame {
 
     /// Build the wild (or safari) battle screen from a fired encounter.
     /// Called by the intro-blink completion frame (M270).
+    #[inline(never)]
     pub(super) fn start_wild_battle(&mut self, species: &str, level: u8) {
+        #[cfg(target_os = "none")]
+        {
+            self.registry.prune_except(&[]);
+            if self.native_field_message.idle_and_unmapped() {
+                let _ = self.native_retire_inactive_field_message_window();
+            }
+        }
         self.trainer_party_ot_pending=false;
         self.rematch_battle_callback = false;
         // Battle palette loading replaces the Sweet Scent field palette.
@@ -86,13 +94,17 @@ impl FireRedGame {
             let m = self.create_field_wild_mon(species, level, slot);
             (m.personality, m.ivs)
         };
+        let terrain_id = self.battle_terrain(None).id();
+        let map_weather = self.map.instance_battle_weather(self.field_weather);
+        let (animation, entry) = self.battle_intro_terrain(None);
+        #[cfg(target_os = "none")]
+        if self.encounter_intro.is_none() && self.map.can_suspend_during_battle() {
+            self.map.release_heap_buffers();
+        }
         let mut b = if self.safari_active {
-            let mut s =
-                Battle::new_safari(&self.pokedex, self.party.clone(), species, level, seed, ivs);
-            s.safari_steps_left = self.safari_steps;
-            s
+            self.alloc_safari_battle_boxed(species, level, seed, ivs)
         } else {
-            Battle::new_with_ivs(&self.pokedex, self.party.clone(), species, level, seed, ivs)
+            self.alloc_wild_battle_boxed(species, level, seed, ivs)
         };
         if let Some(mon) = event_mon { b.enemy = mon; }
         b.marowak_event=marowak_event;
@@ -152,7 +164,7 @@ impl FireRedGame {
                 .collect();
         }
         b.badges = self.badge_boosts();
-        b.terrain = self.battle_terrain(None).id();
+        b.terrain = terrain_id;
         // LEGENDARY_FRLG: CHECK_BAD_MOVE | CHECK_VIABILITY | TRY_TO_FAINT
         // (battle_ai_script_commands.c:349), retaining wild/catch identity.
         if legendary { b.ai_flags = 7; }
@@ -164,7 +176,7 @@ impl FireRedGame {
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
         self.stamp_battle_loss_context(&mut b);
-        b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
+        b.set_map_weather(map_weather);
         if self.tutorial_battle { b.enable_old_man_tutorial(); }
         let seen_flags = if self.tutorial_battle {
             firered_data::battle_seen::OLD_MAN_TUTORIAL
@@ -178,7 +190,6 @@ impl FireRedGame {
         // Persist the builder's actual flags before its local legendary
         // setup identity is lost. self.legendary_battle was consumed above.
         b.enable_native_single_sendout(seen_flags);
-        let (animation, entry) = self.battle_intro_terrain(None);
         if !b.connect_native_wild_opening(animation, entry, crate::battle_sendout::NativeFlags(seen_flags)) {
             self.native_field_tasks.reset();
             // Special controllers retain their own opening until their scripts
@@ -191,7 +202,45 @@ impl FireRedGame {
         b.set_enigma_berry(self.enigma_berry.clone());
         b.rng = self.rng.clone();
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(Box::new(b));
+        self.battle = Some(b);
+    }
+
+    #[inline(never)]
+    fn alloc_safari_battle_boxed(
+        &self,
+        species: &str,
+        level: u8,
+        seed: u32,
+        ivs: [u8; 6],
+    ) -> Box<Battle> {
+        let mut s = Battle::new_safari_boxed(
+            &self.pokedex,
+            self.party.clone(),
+            species,
+            level,
+            seed,
+            ivs,
+        );
+        s.safari_steps_left = self.safari_steps;
+        s
+    }
+
+    #[inline(never)]
+    fn alloc_wild_battle_boxed(
+        &self,
+        species: &str,
+        level: u8,
+        seed: u32,
+        ivs: [u8; 6],
+    ) -> Box<Battle> {
+        Battle::new_with_ivs_boxed(
+            &self.pokedex,
+            self.party.clone(),
+            species,
+            level,
+            seed,
+            ivs,
+        )
     }
 
     /// InitRoamer (roamer.c): spawn the roaming beast after the Network
@@ -263,6 +312,13 @@ impl FireRedGame {
 
     /// A roamer encounter fired: build the battle from the stored state.
     pub(super) fn start_roamer_battle(&mut self) {
+        #[cfg(target_os = "none")]
+        {
+            self.registry.prune_except(&[]);
+            if self.native_field_message.idle_and_unmapped() {
+                let _ = self.native_retire_inactive_field_message_window();
+            }
+        }
         self.trainer_party_ot_pending=false;
         self.rematch_battle_callback = false;
         self.pending_encounter_slot = None;
@@ -272,8 +328,15 @@ impl FireRedGame {
         // byte (pokemon.c non-BUGFIX branch). Stored ROAMER IVs stay full.
         let encounter_ivs = [r.ivs[0], r.ivs[1] & 7, 0, 0, 0, 0];
         self.fade_level = 0.0;
+        let terrain_id = self.battle_terrain(None).id();
+        let map_weather = self.map.instance_battle_weather(self.field_weather);
+        let (animation, entry) = self.battle_intro_terrain(None);
+        #[cfg(target_os = "none")]
+        if self.encounter_intro.is_none() && self.map.can_suspend_during_battle() {
+            self.map.release_heap_buffers();
+        }
         let seed = self.rng.state();
-        let mut b = Battle::new_with_ivs(
+        let mut b = Battle::new_with_ivs_boxed(
             &self.pokedex,
             self.party.clone(),
             &r.species,
@@ -298,18 +361,21 @@ impl FireRedGame {
         b.enemy_status = b.enemy.status.clone().unwrap_or(firered_data::StatusCondition::None);
         b.bag = self.bag.clone();
         b.anim_on = self.battle_anim;
-        b.terrain = self.battle_terrain(None).id();
+        b.terrain = terrain_id;
         self.roamer_battle = true;
         self.stamp_battle_loss_context(&mut b);
-        b.set_map_weather(self.map.instance_battle_weather(self.field_weather));
+        b.set_map_weather(map_weather);
         b.rng = self.rng.clone();
-        let (animation, entry) = self.battle_intro_terrain(None);
-        assert!(b.connect_native_wild_opening(animation, entry,
-            crate::battle_sendout::NativeFlags(firered_data::battle_seen::ROAMER)));
+        if !b.connect_native_wild_opening(animation, entry,
+            crate::battle_sendout::NativeFlags(firered_data::battle_seen::ROAMER))
+        {
+            self.native_field_tasks.reset();
+            self.dex_see_with_personality(&b.enemy.species, b.enemy.personality);
+        }
         Self::initialize_capture_dex(&mut b, &self.dex_seen, &self.dex_caught);
         b.set_enigma_berry(self.enigma_berry.clone());
         b.turn_actions = std::mem::take(&mut self.battle_actions);
-        self.battle = Some(Box::new(b));
+        self.battle = Some(b);
     }
 
 }

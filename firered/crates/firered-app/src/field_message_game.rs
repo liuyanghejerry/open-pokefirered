@@ -36,6 +36,7 @@ pub(super) struct FieldMessageBox {
     cpu_gfx:Option<Frame>,
     gfx_pending:bool,
     visible_gfx:Option<Frame>,
+    visible_epoch:u64,
 }
 impl Default for FieldMessageBox {
     fn default()->Self {Self{box_type:BoxType::Hidden,callback_scope:CallbackScope::Overworld,script_owner:None,source:None,yes_no_resume:None,yes_no:None,printer:None,input:InputState::new(),
@@ -43,10 +44,27 @@ impl Default for FieldMessageBox {
         #[cfg(test)] trace:false, #[cfg(test)] observations:Vec::new(),
         #[cfg(test)] printer_runs:0, #[cfg(test)] registrations:0, #[cfg(test)] expands:0,
         text_flags:Default::default(),cpu_frame:None,map_pending:false,visible_frame:None,
-        cpu_gfx:None,gfx_pending:false,visible_gfx:None}}
+        cpu_gfx:None,gfx_pending:false,visible_gfx:None,visible_epoch:1}}
 }
 impl FieldMessageBox {
     pub(super) fn hidden(&self)->bool {self.box_type==BoxType::Hidden}
+    #[cfg(target_os = "none")]
+    pub(super) fn idle_and_unmapped(&self) -> bool {
+        self.hidden() && !self.map_pending && self.visible_frame.is_none()
+    }
+    #[cfg(target_os = "none")]
+    pub(super) fn has_allocated_buffers(&self) -> bool {
+        self.printer.is_some() || self.yes_no.is_some()
+    }
+    pub(super) fn gba_static_render_key(&self) -> Option<u64> {
+        Some(0xF1E1_0000_0000_0000 ^ self.visible_epoch.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+    }
+    pub(crate) fn gba_overlay_shape(&self) -> Option<u64> {
+        let vf = self.visible_frame? as u64 + 1;
+        let vg = self.visible_gfx? as u64 + 1;
+        let yn_shown = self.yes_no.as_ref().is_some_and(|w| w.visible_shown);
+        Some(0x100 | (vf << 4) | (vg << 1) | u64::from(yn_shown))
+    }
     pub(super) fn debug(&self)->serde_json::Value {
         let mut value=serde_json::json!({"box_type":self.box_type as u8,"auto_scroll":self.text_flags.auto_scroll,
             "can_ab_speed_up":self.text_flags.can_ab_speed_up,
@@ -155,6 +173,7 @@ impl FireRedGame {
         owner.script_owner=None;owner.source=None;owner.yes_no_resume=None;
         owner.visible_frame=None;owner.map_pending=false;
         owner.cpu_gfx=None;owner.visible_gfx=None;owner.gfx_pending=false;
+        owner.visible_epoch=owner.visible_epoch.wrapping_add(1);
     }
     /// Capture the already processed native key channels before CB1 can mask
     /// movement input. Printers and menu tasks read global new/held/repeat keys.
@@ -190,8 +209,9 @@ impl FireRedGame {
         let (font,fg)=self.script_field_message_style();
         MailMessage::admit_field_raw(&raw,font,fg)
             .map_err(|e|format!("field source admission before registration: {e:?}"))?;
-        let mut printer=MailMessage::field_register(raw,font,self.text_speed,fg,
-            self.native_field_message.printer.as_ref()).map_err(|e|format!("native field printer registration: {e:?}"))?;
+        let prev = self.native_field_message.printer.take();
+        let mut printer=MailMessage::field_register_reuse(raw,font,self.text_speed,fg,prev)
+            .map_err(|e|format!("native field printer registration: {e:?}"))?;
         self.native_enable_text_speedup(); // AddTextPrinterDiffStyle(TRUE)
         printer.inherited_flags(self.native_text_flags(),self.quest_log_state()==2);
         self.native_field_message.printer=Some(printer);
@@ -222,8 +242,8 @@ impl FireRedGame {
     pub(super) fn native_item_message_draw_and_print(&mut self,raw:Vec<u8>,font:u8)->Result<(),String> {
         // GetTextSpeedSetting corrects the saved option itself, not just its lookup.
         if self.text_speed>2 {self.text_speed=1;}
-        let mut printer=MailMessage::field_register(raw,font,self.text_speed,2,
-            self.native_field_message.printer.as_ref())
+        let prev = self.native_field_message.printer.take();
+        let mut printer=MailMessage::field_register_reuse(raw,font,self.text_speed,2,prev)
             .map_err(|e|format!("native item field printer registration: {e:?}"))?;
         printer.field_draw_window();
         self.native_enable_text_speedup(); // DisplayMessageAndContinueTask
@@ -279,8 +299,9 @@ impl FireRedGame {
     /// which AddTextPrinter renders synchronously, then calls PicboxCancel.
     /// It does not enable the script or cancel the museum's separate task.
     pub(super) fn native_cancel_field_picture_printer(&mut self)->Result<(),String> {
-        let mut printer=MailMessage::field_register(vec![255],2,2,2,
-            self.native_field_message.printer.as_ref()).map_err(|e|format!("DoPicboxCancel registration: {e:?}"))?;
+        let prev = self.native_field_message.printer.take();
+        let mut printer=MailMessage::field_register_reuse(vec![255],2,2,2,prev)
+            .map_err(|e|format!("DoPicboxCancel registration: {e:?}"))?;
         printer.run(&InputState::new(),false).map_err(|e|format!("DoPicboxCancel synchronous EOS: {e:?}"))?;
         self.native_field_message.printer=Some(printer);
         #[cfg(test)] {self.native_field_message.registrations+=1;self.native_field_message.printer_runs=1;}
@@ -348,12 +369,35 @@ impl FireRedGame {
     }
     pub(super) fn native_field_message_vblank(&mut self) {
         let owner=&mut self.native_field_message;
-        if let Some(printer)=&mut owner.printer {printer.vblank();}
-        if std::mem::take(&mut owner.gfx_pending) {owner.visible_gfx=owner.cpu_gfx;}
-        if std::mem::take(&mut owner.map_pending) {owner.visible_frame=owner.cpu_frame;}
+        if let Some(printer)=&mut owner.printer {
+            if printer.vblank_changed() {
+                owner.visible_epoch=owner.visible_epoch.wrapping_add(1);
+            }
+        }
+        if std::mem::take(&mut owner.gfx_pending) {
+            owner.visible_gfx=owner.cpu_gfx;
+            owner.visible_epoch=owner.visible_epoch.wrapping_add(1);
+        }
+        if std::mem::take(&mut owner.map_pending) {
+            owner.visible_frame=owner.cpu_frame;
+            owner.visible_epoch=owner.visible_epoch.wrapping_add(1);
+        }
         if let Some(w)=&mut owner.yes_no {if std::mem::take(&mut w.pending) {
             w.visible=Some(w.cpu.clone());w.visible_shown=w.shown;
+            owner.visible_epoch=owner.visible_epoch.wrapping_add(1);
         }}
+        #[cfg(target_os = "none")]
+        if owner.box_type == BoxType::Hidden
+            && owner.visible_frame.is_none()
+            && !owner.map_pending
+            && owner.script_owner.is_none()
+            && owner.printer.as_ref().is_none_or(|p| !p.active())
+        {
+            owner.printer = None;
+            if owner.yes_no.as_ref().is_some_and(|w| !w.shown && !w.visible_shown) {
+                owner.yes_no = None;
+            }
+        }
     }
     pub(super) fn native_script_yes_no(&mut self)->Result<bool,String> {
         self.script_field_yes_no(ScriptEngine::Native)
@@ -521,7 +565,59 @@ pub(super) fn msgbox_standard_label(kind:&str)->Option<&'static str> {
     }
 }
 
-pub(super) fn standard_statements(label:&str)->Option<&'static Vec<firered_data::object_scripts::Stmt>> {
+pub(super) fn standard_statements(label:&str)->Option<&'static [firered_data::object_scripts::Stmt]> {
+    #[cfg(target_os = "none")]
+    {
+        use firered_data::object_scripts::Stmt;
+        const MSG_0: &[&str] = &["0x0"];
+        const YN_20_8: &[&str] = &["20", "8"];
+        const STD_NPC: &[Stmt] = &[
+            Stmt { cmd: "lock", args: &[] },
+            Stmt { cmd: "faceplayer", args: &[] },
+            Stmt { cmd: "message", args: MSG_0 },
+            Stmt { cmd: "waitmessage", args: &[] },
+            Stmt { cmd: "waitbuttonpress", args: &[] },
+            Stmt { cmd: "release", args: &[] },
+            Stmt { cmd: "return", args: &[] },
+        ];
+        const STD_SIGN: &[Stmt] = &[
+            Stmt { cmd: "lockall", args: &[] },
+            Stmt { cmd: "message", args: MSG_0 },
+            Stmt { cmd: "waitmessage", args: &[] },
+            Stmt { cmd: "waitbuttonpress", args: &[] },
+            Stmt { cmd: "releaseall", args: &[] },
+            Stmt { cmd: "return", args: &[] },
+        ];
+        const STD_DEFAULT: &[Stmt] = &[
+            Stmt { cmd: "message", args: MSG_0 },
+            Stmt { cmd: "waitmessage", args: &[] },
+            Stmt { cmd: "waitbuttonpress", args: &[] },
+            Stmt { cmd: "return", args: &[] },
+        ];
+        const STD_YESNO: &[Stmt] = &[
+            Stmt { cmd: "message", args: MSG_0 },
+            Stmt { cmd: "waitmessage", args: &[] },
+            Stmt { cmd: "yesnobox", args: YN_20_8 },
+            Stmt { cmd: "return", args: &[] },
+        ];
+        const STD_AUTOCLOSE: &[Stmt] = &[
+            Stmt { cmd: "message", args: MSG_0 },
+            Stmt { cmd: "waitmessage", args: &[] },
+            Stmt { cmd: "waitbuttonpress", args: &[] },
+            Stmt { cmd: "release", args: &[] },
+            Stmt { cmd: "return", args: &[] },
+        ];
+        return match label {
+            "Std_MsgboxNPC" => Some(STD_NPC),
+            "Std_MsgboxSign" => Some(STD_SIGN),
+            "Std_MsgboxDefault" => Some(STD_DEFAULT),
+            "Std_MsgboxYesNo" => Some(STD_YESNO),
+            "Std_MsgboxAutoclose" => Some(STD_AUTOCLOSE),
+            _ => None,
+        };
+    }
+    #[cfg(not(target_os = "none"))]
+    {
     use std::{collections::HashMap,sync::OnceLock};
     static SCRIPTS:OnceLock<HashMap<&'static str,Vec<firered_data::object_scripts::Stmt>>>=OnceLock::new();
     SCRIPTS.get_or_init(|| {
@@ -536,9 +632,10 @@ pub(super) fn standard_statements(label:&str)->Option<&'static Vec<firered_data:
         ] {
             let mut rows=prefix;rows.extend([("message",vec!["0x0"]),("waitmessage",vec![])]);
             rows.extend(suffix);rows.push(("return",vec![]));
-            m.insert(name,rows.into_iter().map(|(cmd,args)|firered_data::object_scripts::Stmt {cmd,args}).collect());
+            m.insert(name,rows.into_iter().map(|(cmd,args)|firered_data::object_scripts::Stmt::from_vec(cmd,args)).collect());
         }m
-    }).get(label)
+    }).get(label).map(Vec::as_slice)
+    }
 }
 impl FireRedGame {
     pub(super) fn native_field_message_keys(&self)->&InputState {&self.native_field_message.input}

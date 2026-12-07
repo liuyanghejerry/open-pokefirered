@@ -70,8 +70,8 @@ impl Battle {
         // neither cancelled Bag input nor capacity refusal reaches it.
         self.clear_player_fury_destiny_grudge();
         self.phase = BattlePhase::Resolving { t: 0 };
-        self.native_text = None;
-        self.trainer_ball = Some(TrainerBall {
+        self.clear_native_text();
+        self.trainer_ball = Some(Box::new(TrainerBall {
             ball,
             kind,
             pc: Pc::Used,
@@ -80,7 +80,7 @@ impl Battle {
             counter: 0,
             movie: false,
             last_animation: None,
-        });
+        }));
     }
 
     fn trainer_ball_exec(&self, p: &TrainerBall) -> u32 {
@@ -227,7 +227,7 @@ impl Battle {
                 anim.species = [self.player.species.clone(), self.enemy.species.clone()];
                 anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.bind_trainer_ball(p.kind);
-                self.move_anim = Some(anim);
+                self.move_anim = Some(Box::new(anim));
                 p.movie = true;
                 p.controller = Controller::Special;
             }

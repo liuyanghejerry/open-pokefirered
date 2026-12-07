@@ -62,19 +62,12 @@ pub fn compile_instructions(instructions:&[Instruction])->Result<Vec<Action>,Str
     }
     Ok(actions)
 }
-#[derive(serde::Deserialize)]
-struct Raw {
-    common:std::collections::HashMap<String,Vec<String>>,
-    maps:std::collections::HashMap<String,std::collections::HashMap<String,Vec<String>>>,
-}
 /// Immutable original movement programs retain their raw identity; unsupported
 /// bytes are errors rather than silently removed from the pointer stream.
 pub fn sequence(map:&str,label:&str)->Result<Option<Vec<Action>>,String> {
-    static RAW:std::sync::OnceLock<Raw>=std::sync::OnceLock::new();
-    let raw=RAW.get_or_init(||serde_json::from_str(crate::movement::MOVEMENTS_JSON)
-        .expect("original movement scripts parse"));
-    raw.maps.get(map).and_then(|m|m.get(label)).or_else(||raw.common.get(label))
-        .map(|names|names.iter().map(|name|Action::parse(name)).collect()).transpose()
+    crate::movement::MovementSet::raw_sequence_tokens(map, label)
+        .map(|names| names.iter().map(|name| Action::parse(name)).collect())
+        .transpose()
 }
 const ACTIONS:&[(&str,u8,Terminal)]=&[
     ("face_down",0x00,Terminal::PauseSpriteAnim),

@@ -511,6 +511,7 @@ impl FireRedGame {
         String::new()
     }
 
+    #[inline(never)]
     pub(super) fn use_bag_item_on(&mut self, index: usize, mon: usize) -> String {
         // BERRY POUCH (FieldUseFunc_BerryPouch -> `InitBerryPouchFromBag`): the
         // pouch gets its own screen over the field. It opens with an empty

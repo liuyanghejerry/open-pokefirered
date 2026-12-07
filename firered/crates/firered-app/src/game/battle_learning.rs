@@ -571,8 +571,21 @@ impl BattleLearnPage {
         ((self.arrow_frames.saturating_sub(1)/9)%4) as usize
     }
     pub(crate) fn draw_message(&self, fb: &mut FrameBuffer) {
-        use firered_data::battle_bg::{textbox_frame,textbox_color,TEXTBOX_INK,TEXTBOX_INK_SHADOW};
-        crate::battle::blit_rgba(fb,textbox_frame(),SCREEN_W as i32,SCREEN_H as i32,0,0);
+        use firered_data::battle_bg::{textbox_color,TEXTBOX_INK,TEXTBOX_INK_SHADOW};
+        #[cfg(target_os = "none")]
+        {
+            let frame = firered_data::battle_bg::textbox_frame_packed();
+            for py in 112..SCREEN_H as usize {
+                for px in 0..SCREEN_W as usize {
+                    let c_px = frame.rgba_at(py * SCREEN_W as usize + px);
+                    if c_px[3] != 0 {
+                        fb.set_pixel(px as u32, py as u32, Rgba::new(c_px[0], c_px[1], c_px[2], 255));
+                    }
+                }
+            }
+        }
+        #[cfg(not(target_os = "none"))]
+        crate::battle::blit_rgba(fb,firered_data::battle_bg::textbox_frame(),SCREEN_W as i32,SCREEN_H as i32,0,0);
         if self.selection_cleared_visible {return;}
         let ink=textbox_color(TEXTBOX_INK);let shadow=textbox_color(TEXTBOX_INK_SHADOW);
         let lines=self.lines();let top=self.dialogue.top_line();let scroll=self.dialogue.scroll_px;
