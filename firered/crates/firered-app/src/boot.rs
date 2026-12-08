@@ -11,6 +11,9 @@ use dotzuki_renderer::input::InputState;
 use firered_data::boot as art;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
+#[path = "boot_gba.rs"]
+mod boot_gba;
+
 /// `BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK)` at setup and
 /// its 0→16 twin at state 140: one unit per frame, so sixteen frames each way.
 const FADE_FRAMES: u32 = 16;
@@ -658,13 +661,68 @@ impl GameFreakScene {
     /// Draw one frame: the letterbox band with the backdrop, the window's
     /// text and logo, then the sprites.
     fn draw(&self, fb: &mut FrameBuffer) {
-        fill(fb, Rgba::BLACK);
+        self.draw_inner(fb, false);
+    }
+
+    fn draw_inner(&self, fb: &mut FrameBuffer, skip_full_letterbox_clear: bool) {
         if self.band <= 0 {
+            fill(fb, Rgba::BLACK);
             return;
         }
         let top = (GBA_SCREEN_HEIGHT as i32 / 2 - self.band).max(0);
         let bottom = (GBA_SCREEN_HEIGHT as i32 / 2 + self.band).min(GBA_SCREEN_HEIGHT as i32);
-        blit_band(fb, &art::GF_BG_RGBA, art::GF_BG_W, art::GF_BG_H, top, bottom);
+        let fb_w = fb.width as usize;
+        let fb_h = fb.height as usize;
+        let top_u = (top as usize).min(fb_h);
+        let bot_u = (bottom as usize).min(fb_h);
+        let black_w = u32::from_le_bytes([0, 0, 0, 255]);
+        if !skip_full_letterbox_clear {
+            let (pre, words, post) = unsafe { fb.data.align_to_mut::<u32>() };
+            if pre.is_empty() && post.is_empty() && words.len() >= fb_w * fb_h {
+                words[..top_u * fb_w].fill(black_w);
+                words[bot_u * fb_w..fb_h * fb_w].fill(black_w);
+            } else {
+                fill(fb, Rgba::BLACK);
+            }
+        } else if self.band < GF_BAND_HALF {
+            let (pre, words, post) = unsafe { fb.data.align_to_mut::<u32>() };
+            if pre.is_empty() && post.is_empty() && words.len() >= fb_w * fb_h {
+                let clear_t0 = top_u.saturating_sub(2);
+                let clear_b1 = (bot_u + 2).min(fb_h);
+                words[clear_t0 * fb_w..top_u * fb_w].fill(black_w);
+                words[bot_u * fb_w..clear_b1 * fb_w].fill(black_w);
+            }
+        }
+        if fb_w == art::GF_BG_W
+            && fb_h == art::GF_BG_H
+            && top_u < bot_u
+            && art::GF_BG_RGBA.blit_opaque_rows_to_fb(&mut fb.data, top_u, bot_u)
+        {
+            // Unpacked `top_u..bot_u` directly in ARM32 IWRAM (8 pixels per 32-bit ROM word).
+        } else {
+            art::GF_BG_RGBA.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                art::GF_BG_W,
+                art::GF_BG_H,
+                0,
+                0,
+                top_u,
+                bot_u,
+                0,
+                (GBA_SCREEN_WIDTH as usize).min(fb_w),
+                false,
+                false,
+                false,
+                |p| {
+                    if p[3] == 0 {
+                        black_w
+                    } else {
+                        u32::from_le_bytes([p[0], p[1], p[2], 255])
+                    }
+                },
+            );
+        }
         // The window's own layer (BG2): "GAME FREAK inc." and the logo art.
         if self.text_shown {
             let a = self.bg2_alpha.clamp(0, 16) as u8;
@@ -784,6 +842,37 @@ impl GameFreakScene {
 }
 
 #[inline]
+fn fill_letterbox_and_band(fb: &mut FrameBuffer, band_c: Rgba) {
+    fill_letterbox_and_band_opt(fb, band_c, false);
+}
+
+#[inline]
+fn fill_letterbox_and_band_opt(fb: &mut FrameBuffer, band_c: Rgba, skip_letterbox: bool) {
+    let black_w = u32::from_le_bytes([0, 0, 0, 255]);
+    let band_w = u32::from_le_bytes([band_c.r, band_c.g, band_c.b, band_c.a]);
+    let (pre, words, post) = unsafe { fb.data.align_to_mut::<u32>() };
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
+    let top = (GF_BAND_TOP.max(0) as usize).min(fb_h);
+    let bot = (GF_BAND_BOTTOM.max(0) as usize).min(fb_h);
+    if pre.is_empty() && post.is_empty() && words.len() >= fb_w * fb_h {
+        if !skip_letterbox {
+            words[..top * fb_w].fill(black_w);
+            words[bot * fb_w..fb_h * fb_w].fill(black_w);
+        }
+        words[top * fb_w..bot * fb_w].fill(band_w);
+        return;
+    }
+    if !skip_letterbox {
+        fill(fb, Rgba::BLACK);
+    }
+    for y in GF_BAND_TOP..GF_BAND_BOTTOM {
+        for x in 0..GBA_SCREEN_WIDTH as i32 {
+            fb.set_pixel(x as u32, y as u32, band_c);
+        }
+    }
+}
+
 fn fill(fb: &mut FrameBuffer, c: Rgba) {
     let word = u32::from_le_bytes([c.r, c.g, c.b, c.a]);
     let (prefix, words, suffix) = unsafe { fb.data.align_to_mut::<u32>() };
@@ -857,6 +946,40 @@ fn blit_alpha(
     if alpha == 0 {
         return;
     }
+    if alpha >= 16 {
+        let fb_w = fb.width as usize;
+        let fb_h = fb.height as usize;
+        let y0 = top.max(0).max(oy) as usize;
+        let y1 = bottom
+            .min(GBA_SCREEN_HEIGHT as i32)
+            .min(fb_h as i32)
+            .min(oy + h as i32)
+            .max(0) as usize;
+        let x0 = ox.max(0) as usize;
+        let x1 = (ox + w as i32)
+            .min(GBA_SCREEN_WIDTH as i32)
+            .min(fb_w as i32)
+            .max(0) as usize;
+        if y0 < y1 && x0 < x1 {
+            px.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                w,
+                h,
+                -ox,
+                -oy,
+                y0,
+                y1,
+                x0,
+                x1,
+                false,
+                false,
+                false,
+                |p| u32::from_le_bytes([p[0], p[1], p[2], 255]),
+            );
+        }
+        return;
+    }
     let fb_w = fb.width as usize;
     let fb_h = fb.height as usize;
     for y in 0..h {
@@ -918,6 +1041,38 @@ fn blit_frame(
     }
     let fb_w = fb.width as usize;
     let fb_h = fb.height as usize;
+    if alpha >= 16 {
+        let y0 = top.max(0).max(oy) as usize;
+        let y1 = bottom
+            .min(GBA_SCREEN_HEIGHT as i32)
+            .min(fb_h as i32)
+            .min(oy + fh as i32)
+            .max(0) as usize;
+        let x0 = ox.max(0) as usize;
+        let x1 = (ox + fw as i32)
+            .min(GBA_SCREEN_WIDTH as i32)
+            .min(fb_w as i32)
+            .max(0) as usize;
+        if y0 < y1 && x0 < x1 {
+            px.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                sheet_w,
+                sheet_h,
+                (cx * fw) as i32 - ox,
+                (cy * fh) as i32 - oy,
+                y0,
+                y1,
+                x0,
+                x1,
+                false,
+                false,
+                false,
+                |p| u32::from_le_bytes([p[0], p[1], p[2], 255]),
+            );
+        }
+        return;
+    }
     for y in 0..fh {
         let sy = oy + y as i32;
         if sy < top || sy >= bottom || sy < 0 || sy >= GBA_SCREEN_HEIGHT as i32 || sy as usize >= fb_h {
@@ -1155,71 +1310,57 @@ impl Scene1 {
     }
 
     fn draw(&self, fb: &mut FrameBuffer) {
-        fill(fb, Rgba::BLACK);
+        self.draw_inner(fb, false);
+    }
+
+    fn draw_inner(&self, fb: &mut FrameBuffer, skip_letterbox: bool) {
         if self.state < 2 {
-            // The shot's own setup: `IntroCB_Scene1`'s tile copies are still
-            // running, so the band is black (measured on the ROM's 705-707).
+            fill(fb, Rgba::BLACK);
             return;
         }
-        // The letterbox band is still the one `IntroCB_GF_OpenWindow` opened
-        // (`DISPCNT`'s WIN1 is never turned off), and behind the picture sits
-        // the same backdrop the logo scene loaded (BG palette 0, the dark
-        // blue): the layers' own gaps show it.
-        for y in GF_BAND_TOP..GF_BAND_BOTTOM {
-            for x in 0..GBA_SCREEN_WIDTH as i32 {
-                let (r, g, b) = art::backdrop_rgba();
-                fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
-            }
-        }
-        // BG1: the light (`ChangeBgY(BG_SCENE1_BACKGROUND, tFrame << 15, SET)`).
+        let (br, bg, bb) = art::backdrop_rgba();
+        let band_bg = white_blend(Rgba::new(br, bg, bb, 255), self.white);
+        fill_letterbox_and_band_opt(fb, band_bg, skip_letterbox);
         let bg_y = self.bg_frame * art::S1_FRAME_STEP;
-        blit_window(fb, &art::S1_BG_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, bg_y);
-        // BG0: the grass, over it. Both of its writes go through the same 8.8
-        // register — `ChangeBgY(…, tFrame << 15, SET)`, then the exit's
-        // `ChangeBgY(…, tScroll, BG_COORD_SUB)` — so what is shown is the
-        // register's own value, not the frame's base minus a scroll.
+        blit_window_faded(fb, &art::S1_BG_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, bg_y, self.white);
         let grass_y = self.grass_reg >> 8;
-        blit_window(fb, &art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y);
-        if self.white > 0 {
-            // The white fade lives on the scene's own palettes (`BlendPalette`'s
-            // 5-bit blend, `src/blend_palette.c:5-20`), so it wipes the *band*
-            // only — the letterbox stays black. Blend in-place with 0 heap alloc.
-            let y_coeff = self.white.min(16) as u32;
-            let row_start = (GF_BAND_TOP as usize) * (GBA_SCREEN_WIDTH as usize) * 4;
-            let row_end = (GF_BAND_BOTTOM as usize) * (GBA_SCREEN_WIDTH as usize) * 4;
-            if let Some(slice) = fb.data.get_mut(row_start..row_end) {
-                for px in slice.chunks_exact_mut(4) {
-                    for c in 0..3 {
-                        let v5 = (px[c] as u32) >> 3;
-                        let n5 = v5 + (((31 - v5) * y_coeff) >> 4);
-                        px[c] = ((n5 << 3) | (n5 >> 2)) as u8;
-                    }
-                }
-            }
-        }
+        blit_window_faded(fb, &art::S1_GRASS_RGBA, art::S1_STRIP_W, art::S1_STRIP_H, grass_y, self.white);
     }
 }
 
 /// One 240x160 window out of a strip, at `y` (clamped: the ROM's backgrounds
-/// stop at their own edges).
-fn blit_window(fb: &mut FrameBuffer, px: &firered_data::PackedRgba, w: usize, h: usize, y: i32) {
-    for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
-        let src_y = y + sy;
-        if src_y < 0 || src_y >= h as i32 {
-            continue;
-        }
-        for sx in 0..GBA_SCREEN_WIDTH as usize {
-            let c_px = px.rgba_at(src_y as usize * w + sx);
-            if c_px[3] == 0 {
-                continue;
-            }
-            fb.set_pixel(
-                sx as u32,
-                sy as u32,
-                Rgba::new(c_px[0], c_px[1], c_px[2], 255),
-            );
-        }
-    }
+/// stop at their own edges), with optional 5-bit white palette blend.
+fn blit_window_faded(
+    fb: &mut FrameBuffer,
+    px: &firered_data::PackedRgba,
+    w: usize,
+    h: usize,
+    y: i32,
+    white: i32,
+) {
+    let fb_w = fb.width as usize;
+    let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
+    let y_start = (GF_BAND_TOP as usize).min(fb.height as usize);
+    let y_end = (GF_BAND_BOTTOM as usize).min(fb.height as usize);
+    px.blit_band_with_pal_lut(
+        &mut fb.data,
+        fb_w,
+        w,
+        h,
+        0,
+        y,
+        y_start,
+        y_end,
+        0,
+        x_end,
+        false,
+        false,
+        false,
+        |c_px| {
+            let c = white_blend(Rgba::new(c_px[0], c_px[1], c_px[2], 255), white);
+            u32::from_le_bytes([c.r, c.g, c.b, 255])
+        },
+    );
 }
 
 /// `BlendPalette`'s own five-bit blend (src/blend_palette.c:5-20) for a single
@@ -1296,21 +1437,147 @@ fn blit_affine(
     black: i32,
     texel: impl Fn(i32, i32) -> Option<Rgba>,
 ) {
-    let pa = 65_536 / m;
+    let pa = (65_536 / m).max(1);
+    let max_dx = (((w / 2 + 1) << 8) + pa - 1) / pa + 1;
+    let sx_start = (cx - max_dx).max(0);
+    let sx_end = (cx + max_dx).min(GBA_SCREEN_WIDTH as i32).min(fb.width as i32);
+    if sx_start >= sx_end {
+        return;
+    }
+    let fb_w = fb.width as usize;
+    let aligned = (fb.data.as_ptr() as usize & 3) == 0 && fb.data.len() >= fb_w * (GF_BAND_BOTTOM as usize) * 4;
     for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
         let v = (((sy - cy) * pa) >> 8) + h / 2;
         if v < 0 || v >= h {
             continue;
         }
-        for sx in 0..GBA_SCREEN_WIDTH as i32 {
-            let u = (((sx - cx) * pa) >> 8) + w / 2;
-            if u < 0 || u >= w {
-                continue;
+        let mut u_acc = (sx_start - cx) * pa;
+        if aligned {
+            let row_u32 = unsafe { (fb.data.as_mut_ptr() as *mut u32).add(sy as usize * fb_w) };
+            for sx in sx_start..sx_end {
+                let u = (u_acc >> 8) + w / 2;
+                u_acc += pa;
+                if u < 0 || u >= w {
+                    continue;
+                }
+                let Some(c) = texel(u, v) else { continue };
+                let bc = black_blend(c, black);
+                unsafe {
+                    *row_u32.add(sx as usize) = u32::from_le_bytes([bc.r, bc.g, bc.b, 255]);
+                }
             }
-            let Some(c) = texel(u, v) else { continue };
-            fb.set_pixel(sx as u32, sy as u32, black_blend(c, black));
+        } else {
+            for sx in sx_start..sx_end {
+                let u = (u_acc >> 8) + w / 2;
+                u_acc += pa;
+                if u < 0 || u >= w {
+                    continue;
+                }
+                let Some(c) = texel(u, v) else { continue };
+                fb.set_pixel(sx as u32, sy as u32, black_blend(c, black));
+            }
         }
     }
+}
+
+/// Fast 4bpp LUT affine blitter for Scene 3's zoomed Nidorino & 4 Gengar back pieces:
+/// computes `black_blend` at most 16 times per sprite and samples raw 4bpp nibbles directly.
+#[allow(clippy::too_many_arguments)]
+fn blit_affine_packed_4bpp(
+    fb: &mut FrameBuffer,
+    px: &firered_data::PackedRgba,
+    cx: i32,
+    cy: i32,
+    m: i32,
+    w: i32,
+    h: i32,
+    black: i32,
+    tile_base: Option<usize>,
+    frame_y_base: usize,
+) -> bool {
+    let fb_w = fb.width as usize;
+    if (fb.data.as_ptr() as usize & 3) != 0
+        || fb.data.len() < fb_w * (GF_BAND_BOTTOM as usize) * 4
+    {
+        return false;
+    }
+    let Some((src4, pal64)) = px.mode_4bpp_raw() else {
+        return false;
+    };
+    let mut lut = [0u32; 16];
+    for i in 0..16 {
+        let p = i * 4;
+        if pal64[p + 3] != 0 {
+            let bc = black_blend(Rgba::new(pal64[p], pal64[p + 1], pal64[p + 2], 255), black);
+            lut[i] = u32::from_le_bytes([bc.r, bc.g, bc.b, 255]);
+        }
+    }
+    let pa = (65_536 / m).max(1);
+    let max_dx = (((w / 2 + 1) << 8) + pa - 1) / pa + 1;
+    let sx_start = (cx - max_dx).max(0);
+    let sx_end = (cx + max_dx).min(GBA_SCREEN_WIDTH as i32).min(fb_w as i32);
+    if sx_start >= sx_end {
+        return true;
+    }
+    let dst_u32 = fb.data.as_mut_ptr() as *mut u32;
+    let src_len = src4.len();
+    let tiles_per_row = (w as usize) >> 3;
+    for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
+        let v = (((sy - cy) * pa) >> 8) + h / 2;
+        if v < 0 || v >= h {
+            continue;
+        }
+        let vi = v as usize;
+        let row_u32 = unsafe { dst_u32.add(sy as usize * fb_w) };
+        let mut u_acc = (sx_start - cx) * pa;
+        if let Some(tile) = tile_base {
+            let tile_row_base = tile + (vi >> 3) * tiles_per_row;
+            let vy_in_tile = vi & 7;
+            for sx in sx_start..sx_end {
+                let u = (u_acc >> 8) + w / 2;
+                u_acc += pa;
+                if (u as u32) < (w as u32) {
+                    let ui = u as usize;
+                    let t = tile_row_base + (ui >> 3);
+                    let x = ((t & 7) << 3) | (ui & 7);
+                    let y = ((t >> 3) << 3) | vy_in_tile;
+                    let idx = y * SCENE3_BACK_SHEET_W + x;
+                    let b_idx = idx >> 1;
+                    if b_idx < src_len {
+                        let b = src4[b_idx];
+                        let ci = if (idx & 1) == 0 { (b >> 4) as usize } else { (b & 0xF) as usize };
+                        let c = lut[ci];
+                        if c != 0 {
+                            unsafe {
+                                *row_u32.add(sx as usize) = c;
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            let row_base = (frame_y_base + vi) * (w as usize);
+            for sx in sx_start..sx_end {
+                let u = (u_acc >> 8) + w / 2;
+                u_acc += pa;
+                if (u as u32) < (w as u32) {
+                    let idx = row_base + u as usize;
+                    let b_idx = idx >> 1;
+                    if b_idx < src_len {
+                        let b = src4[b_idx];
+                        let ci = if (idx & 1) == 0 { (b >> 4) as usize } else { (b & 0xF) as usize };
+                        let c = lut[ci];
+                        if c != 0 {
+                            unsafe {
+                                *row_u32.add(sx as usize) = c;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    true
 }
 
 /// One pixel of the fight sheet's 64x192 tile run (`gf_s3_gengar_back.bin`):
@@ -1354,18 +1621,29 @@ fn blit_wrapped(
     y0: i32,
     white: i32,
 ) {
-    for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
-        let src_y = (y0 + sy).rem_euclid(h as i32) as usize;
-        for sx in 0..GBA_SCREEN_WIDTH as usize {
-            let src_x = (x0 + sx as i32).rem_euclid(w as i32) as usize;
-            let c_px = px.rgba_at(src_y * w + src_x);
-            if c_px[3] == 0 {
-                continue;
-            }
-            let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
-            fb.set_pixel(sx as u32, sy as u32, white_blend(c, white));
-        }
-    }
+    let fb_w = fb.width as usize;
+    let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
+    let y_start = (GF_BAND_TOP as usize).min(fb.height as usize);
+    let y_end = (GF_BAND_BOTTOM as usize).min(fb.height as usize);
+    px.blit_band_with_pal_lut(
+        &mut fb.data,
+        fb_w,
+        w,
+        h,
+        x0,
+        y0,
+        y_start,
+        y_end,
+        0,
+        x_end,
+        true,
+        true,
+        false,
+        |c_px| {
+            let c = white_blend(Rgba::new(c_px[0], c_px[1], c_px[2], 255), white);
+            u32::from_le_bytes([c.r, c.g, c.b, 255])
+        },
+    );
 }
 
 /// One 64x64 object set down by its *centre* (`CreateSprite`'s convention:
@@ -1381,24 +1659,30 @@ fn blit_sprite(
 ) {
     let x0 = cx - w as i32 / 2;
     let y0 = cy - h as i32 / 2;
-    for y in 0..h as i32 {
-        let sy = y0 + y;
-        if sy < GF_BAND_TOP || sy >= GF_BAND_BOTTOM {
-            continue;
-        }
-        for x in 0..w as i32 {
-            let sx = x0 + x;
-            if sx < 0 || sx >= GBA_SCREEN_WIDTH as i32 {
-                continue;
-            }
-            let c_px = px.rgba_at((y * w as i32 + x) as usize);
-            if c_px[3] == 0 {
-                continue;
-            }
-            let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
-            fb.set_pixel(sx as u32, sy as u32, white_blend(c, white));
-        }
-    }
+    let fb_w = fb.width as usize;
+    let y_start = y0.max(GF_BAND_TOP).clamp(0, fb.height as i32) as usize;
+    let y_end = (y0 + h as i32).min(GF_BAND_BOTTOM).clamp(0, fb.height as i32) as usize;
+    let x_start = x0.max(0).min(GBA_SCREEN_WIDTH as i32) as usize;
+    let x_end = (x0 + w as i32).clamp(0, GBA_SCREEN_WIDTH as i32).min(fb_w as i32) as usize;
+    px.blit_band_with_pal_lut(
+        &mut fb.data,
+        fb_w,
+        w,
+        h,
+        -x0,
+        -y0,
+        y_start,
+        y_end,
+        x_start,
+        x_end,
+        false,
+        false,
+        false,
+        |c_px| {
+            let c = white_blend(Rgba::new(c_px[0], c_px[1], c_px[2], 255), white);
+            u32::from_le_bytes([c.r, c.g, c.b, 255])
+        },
+    );
 }
 
 /// `IntroCB_Scene2`'s own beats: the lead-in's white comes up the frame the
@@ -1562,13 +1846,12 @@ impl Scene2 {
     }
 
     fn draw(&self, fb: &mut FrameBuffer) {
-        fill(fb, Rgba::BLACK);
-        for y in GF_BAND_TOP..GF_BAND_BOTTOM {
-            for x in 0..GBA_SCREEN_WIDTH as i32 {
-                let (r, g, b) = art::backdrop_rgba();
-                fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
-            }
-        }
+        self.draw_inner(fb, false);
+    }
+
+    fn draw_inner(&self, fb: &mut FrameBuffer, skip_letterbox: bool) {
+        let (br, bg, bb) = art::backdrop_rgba();
+        fill_letterbox_and_band_opt(fb, Rgba::new(br, bg, bb, 255), skip_letterbox);
         let bg_y = self.bg_y >> 8;
         if !self.close_up {
             // The wide shot: the forest, its two objects, the plants over both.
@@ -2910,43 +3193,46 @@ impl Scene3 {
     }
 
     fn draw(&self, fb: &mut FrameBuffer) {
-        fill(fb, Rgba::BLACK);
+        self.draw_inner(fb, false);
+    }
+
+    fn draw_inner(&self, fb: &mut FrameBuffer, skip_letterbox: bool) {
         if self.white >= 16 {
-            // The wipe the second shot handed over on: the band is white.
-            for y in GF_BAND_TOP..GF_BAND_BOTTOM {
-                for x in 0..GBA_SCREEN_WIDTH as i32 {
-                    fb.set_pixel(x as u32, y as u32, Rgba::WHITE);
-                }
-            }
+            fill_letterbox_and_band_opt(fb, Rgba::WHITE, skip_letterbox);
             return;
         }
-        for y in GF_BAND_TOP..GF_BAND_BOTTOM {
-            for x in 0..GBA_SCREEN_WIDTH as i32 {
-                let (r, g, b) = art::backdrop_rgba();
-                fb.set_pixel(x as u32, y as u32, Rgba::new(r, g, b, 255));
-            }
-        }
-        // BG1: the forest (`ChangeBgX(BG_SCENE3_BACKGROUND, …)`) — under the
-        // white fade while it runs, or over the white the black fade's own
-        // `CpuFill16` left in the unfaded palette.
+        let (br, bg, bb) = art::backdrop_rgba();
+        fill_letterbox_and_band_opt(fb, Rgba::new(br, bg, bb, 255), skip_letterbox);
         let level = self.fade.level_bg;
-        for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
-            let src_y = sy.rem_euclid(art::S3_BG_H as i32) as usize;
-            for sx in 0..GBA_SCREEN_WIDTH as i32 {
-                let src_x = ((self.bg_x >> 8) + sx).rem_euclid(art::S3_BG_W as i32) as usize;
-                let c_px = art::S3_BG_RGBA.rgba_at(src_y * art::S3_BG_W + src_x);
-                if c_px[3] == 0 {
-                    continue;
-                }
+        let fade_from_white = self.fade_from_white;
+        let fb_w = fb.width as usize;
+        let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
+        let y_start = (GF_BAND_TOP as usize).min(fb.height as usize);
+        let y_end = (GF_BAND_BOTTOM as usize).min(fb.height as usize);
+        art::S3_BG_RGBA.blit_band_with_pal_lut(
+            &mut fb.data,
+            fb_w,
+            art::S3_BG_W,
+            art::S3_BG_H,
+            self.bg_x >> 8,
+            0,
+            y_start,
+            y_end,
+            0,
+            x_end,
+            true,
+            true,
+            false,
+            |c_px| {
                 let c = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
-                let c = if self.fade_from_white {
+                let out = if fade_from_white {
                     black_blend(Rgba::WHITE, level)
                 } else {
                     white_blend(c, level)
                 };
-                fb.set_pixel(sx as u32, sy as u32, c);
-            }
-        }
+                u32::from_le_bytes([out.r, out.g, out.b, 255])
+            },
+        );
         // Everything below is an OBJ: the black fade takes them two steps
         // behind the forest's own.
         let obj_fade = self.fade.level_obj;
@@ -2988,16 +3274,29 @@ impl Scene3 {
             };
             let (cx, cy) = (self.nidorino_x + x2, self.nidorino_y + y2);
             if self.zooming {
-                blit_affine(
+                if !blit_affine_packed_4bpp(
                     fb,
+                    &art::S3_NIDORINO_RGBA,
                     cx,
                     cy,
                     self.zoom,
                     art::S3_MON_W as i32,
                     art::S3_MON_H as i32,
                     obj_fade,
-                    |u, v| nidorino_texel(self.anim, u, v),
-                );
+                    None,
+                    self.anim * art::S3_MON_H,
+                ) {
+                    blit_affine(
+                        fb,
+                        cx,
+                        cy,
+                        self.zoom,
+                        art::S3_MON_W as i32,
+                        art::S3_MON_H as i32,
+                        obj_fade,
+                        |u, v| nidorino_texel(self.anim, u, v),
+                    );
+                }
             } else {
                 blit_frame(
                     fb,
@@ -3030,9 +3329,22 @@ impl Scene3 {
                     (0, 0)
                 };
                 let m = if self.zooming { self.zoom } else { SCENE3_ZOOM_START };
-                blit_affine(fb, x + x2, y + y2, m, w as i32, h as i32, obj_fade, |u, v| {
-                    back_texel(tile, w, u, v)
-                });
+                if !blit_affine_packed_4bpp(
+                    fb,
+                    &art::S3_GENGAR_BACK_RGBA,
+                    x + x2,
+                    y + y2,
+                    m,
+                    w as i32,
+                    h as i32,
+                    obj_fade,
+                    Some(tile),
+                    0,
+                ) {
+                    blit_affine(fb, x + x2, y + y2, m, w as i32, h as i32, obj_fade, |u, v| {
+                        back_texel(tile, w, u, v)
+                    });
+                }
             }
         }
         // `SpriteCB_GengarSwipe`: the two swipes' sprites are made one frame
@@ -3087,26 +3399,28 @@ impl Scene3 {
                 (self.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8,
             )
         };
-        for sy in GF_BAND_TOP..GF_BAND_BOTTOM {
-            if !self.layer_hidden {
-                let src_y = (gengar_y + sy).rem_euclid(art::S3_GENGAR_H as i32) as usize;
-                for sx in 0..GBA_SCREEN_WIDTH as usize {
-                    if self.win0 && (sx as i32) < SCENE3_WIN0_H {
-                        continue;
-                    }
-                    let src_x =
-                        (gengar_x + sx as i32).rem_euclid(art::S3_BG_W as i32) as usize;
-                    let c_px = art::S3_GENGAR_RGBA.rgba_at(src_y * art::S3_BG_W + src_x);
-                    if c_px[3] == 0 {
-                        continue;
-                    }
-                    fb.set_pixel(
-                        sx as u32,
-                        sy as u32,
-                        Rgba::new(c_px[0], c_px[1], c_px[2], 255),
-                    );
-                }
-            }
+        if !self.layer_hidden {
+            let x_start = if self.win0 {
+                (SCENE3_WIN0_H.max(0) as usize).min(x_end)
+            } else {
+                0
+            };
+            art::S3_GENGAR_RGBA.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                art::S3_BG_W,
+                art::S3_GENGAR_H,
+                gengar_x,
+                gengar_y,
+                y_start,
+                y_end,
+                x_start,
+                x_end,
+                true,
+                true,
+                false,
+                |c_px| u32::from_le_bytes([c_px[0], c_px[1], c_px[2], 255]),
+            );
         }
         // The grass clump (OBJ priority 0, in front of everything).
         if let Some(g) = &self.grass {
@@ -3358,6 +3672,121 @@ impl BootScreens {
         }
     }
 
+    pub fn gba_mode3_hw_fade(&self) -> Option<(u64, bool, u8)> {
+        if self.inherited_frame {
+            return Some((0, false, 16));
+        }
+        match &self.phase {
+            BootPhase::Bootup { .. } => Some((0, true, 16)),
+            BootPhase::Copyright { t } => {
+                let ct = t.saturating_sub(BOOTUP_FRAMES);
+                if ct <= COPYRIGHT_WHITE_FRAMES {
+                    Some((0, true, 16))
+                } else if ct >= HOLD_UNTIL - BOOTUP_FRAMES + FADE_FRAMES {
+                    Some((0, false, 16))
+                } else if ct <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
+                    let step = (ct - COPYRIGHT_WHITE_FRAMES + 1) / 2;
+                    let evy = (16 - 2 * step) as u8;
+                    (evy > 0).then_some((0xB000_0002, true, evy))
+                } else if ct >= HOLD_UNTIL - BOOTUP_FRAMES {
+                    let out = (ct - (HOLD_UNTIL - BOOTUP_FRAMES)).min(FADE_FRAMES) as u8;
+                    (out > 0).then_some((0xB000_0002, false, out))
+                } else {
+                    None
+                }
+            }
+            BootPhase::Setup { .. } | BootPhase::ExitToTitle => Some((0, false, 16)),
+            BootPhase::GameFreak(gf) if gf.band <= 0 => Some((0, false, 16)),
+            BootPhase::Scene1(s1) if s1.state < 2 => Some((0, false, 16)),
+            BootPhase::Scene3(s3)
+                if s3.fade_from_white && s3.fade.level_bg >= 16 && s3.fade.level_obj >= 16 =>
+            {
+                Some((0, false, 16))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn gba_intro_movie_view(&self) -> Option<crate::gba_ppu::GbaIntroMovieView<'_>> {
+        boot_gba::gba_intro_movie_view(self)
+    }
+
+    pub(crate) fn build_gba_intro_movie_static_vram(&self, scratch_bytes: &mut [u8]) {
+        boot_gba::build_gba_intro_movie_static_vram(self, scratch_bytes);
+    }
+
+    pub(crate) fn fill_gba_intro_movie_palettes(
+        &self,
+        bg_pltt: &mut [[u16; 16]; 16],
+        obj_pltt: &mut [[u16; 16]; 16],
+    ) {
+        boot_gba::fill_gba_intro_movie_palettes(self, bg_pltt, obj_pltt);
+    }
+
+    pub(crate) fn fill_gba_intro_movie_oam(&self, oam: &mut [u16; 512]) {
+        boot_gba::fill_gba_intro_movie_oam(self, oam);
+    }
+
+    pub fn try_draw_gba_mode3_bgr555(
+        &self,
+        fb_bytes: &mut [u8],
+        force_full_clear: bool,
+    ) -> Option<(u8, u8)> {
+        boot_gba::try_draw_boot_bgr555(self, fb_bytes, force_full_clear)
+    }
+
+    pub fn draw_gba_mode3_hw_fade_base(&self, fb: &mut FrameBuffer) {
+        if matches!(self.phase, BootPhase::Copyright { .. }) && !self.inherited_frame {
+            draw_copyright(
+                fb,
+                BOOTUP_FRAMES + COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES + 1,
+            );
+            return;
+        }
+        self.draw(fb);
+    }
+
+    pub fn mode3_underlay_key(&self) -> Option<u64> {
+        if self.inherited_frame {
+            return None;
+        }
+        match &self.phase {
+            BootPhase::GameFreak(gf) if gf.band > 0 => {
+                let top = ((GBA_SCREEN_HEIGHT as i32 / 2 - gf.band) - 2).clamp(0, 160) as u64;
+                let bot = ((GBA_SCREEN_HEIGHT as i32 / 2 + gf.band) + 2).clamp(0, 160) as u64;
+                Some(0xAA13_0000_0000_0000 | (top << 8) | bot)
+            }
+            BootPhase::Scene1(s1) if s1.state >= 2 => Some(0xAA13_0000_0000_2080),
+            BootPhase::Scene2(_) | BootPhase::Scene3(_) => Some(0xAA13_0000_0000_2080),
+            _ => None,
+        }
+    }
+
+    pub fn try_draw_mode3_incremental(
+        &self,
+        fb: &mut FrameBuffer,
+        prev_underlay_key: Option<u64>,
+    ) -> Option<u64> {
+        let ukey = self.mode3_underlay_key()?;
+        let prev_k = prev_underlay_key?;
+        if (prev_k >> 48) != 0xAA13 {
+            return None;
+        }
+        // Letterbox bars outside the active band are already pure black in `fb` and `VRAM`.
+        match &self.phase {
+            BootPhase::GameFreak(gf) => gf.draw_inner(fb, true),
+            BootPhase::Scene1(s1) => s1.draw_inner(fb, true),
+            BootPhase::Scene2(s2) => s2.draw_inner(fb, true),
+            BootPhase::Scene3(s3) => s3.draw_inner(fb, true),
+            _ => self.draw(fb),
+        }
+        let prev_top = (prev_k >> 8) & 0xFF;
+        let prev_bot = prev_k & 0xFF;
+        let cur_top = ((ukey >> 8) & 0xFF).min(prev_top);
+        let cur_bot = (ukey & 0xFF).max(prev_bot);
+        Some((ukey & !0xFFFF) | (cur_top << 8) | cur_bot)
+    }
+
     pub fn static_mode3_frame_key(&self) -> Option<u64> {
         if self.inherited_frame {
             return Some(0xB000_0003);
@@ -3370,15 +3799,123 @@ impl BootScreens {
                     Some(0xB000_0001)
                 } else if ct >= HOLD_UNTIL - BOOTUP_FRAMES + FADE_FRAMES {
                     Some(0xB000_0003)
-                } else if ct > COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES
-                    && ct < HOLD_UNTIL - BOOTUP_FRAMES
-                {
+                } else if ct <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
+                    let step = (ct - COPYRIGHT_WHITE_FRAMES + 1) / 2;
+                    Some(0xB000_0100 | u64::from(step))
+                } else if ct < HOLD_UNTIL - BOOTUP_FRAMES {
                     Some(0xB000_0002)
+                } else {
+                    let out = (ct - (HOLD_UNTIL - BOOTUP_FRAMES)).min(FADE_FRAMES);
+                    Some(0xB000_0200 | u64::from(out))
+                }
+            }
+            BootPhase::Setup { .. } | BootPhase::ExitToTitle => Some(0xB000_0003),
+            BootPhase::GameFreak(gf) => {
+                if gf.band <= 0 {
+                    Some(0xB000_0003)
+                } else if gf.sprites.is_empty() {
+                    Some(
+                        (0xB0u64 << 56)
+                            | ((gf.band.clamp(0, 127) as u64) << 24)
+                            | (u64::from(gf.text_shown) << 18)
+                            | (u64::from(gf.logo_in_window) << 17)
+                            | ((gf.bg2_alpha.clamp(0, 16) as u64) << 8)
+                            | (gf.obj_alpha.clamp(0, 16) as u64),
+                    )
                 } else {
                     None
                 }
             }
-            BootPhase::Setup { .. } | BootPhase::ExitToTitle => Some(0xB000_0003),
+            BootPhase::Scene1(s1) if s1.state < 2 => Some(0xB000_0003),
+            BootPhase::Scene1(s1) if s1.white >= 16 => Some(0xB000_2001),
+            BootPhase::Scene1(s1) => Some(
+                (0xB1u64 << 56)
+                    | ((s1.white.clamp(0, 16) as u64) << 28)
+                    | ((s1.bg_frame.clamp(0, 7) as u64) << 24)
+                    | (((s1.grass_reg >> 8) as u32 as u64) & 0xFF_FFFF),
+            ),
+            BootPhase::Scene2(s2) => {
+                let bx = ((s2.bg_x >> 8).rem_euclid(art::S2_BG_W as i32)) as u64;
+                let by = ((s2.bg_y >> 8).rem_euclid(art::S2_BG_H as i32)) as u64;
+                let l1 = if s2.close_up {
+                    ((s2.gengar_y >> 8).rem_euclid(art::S2_BG_W as i32)) as u64
+                } else {
+                    ((s2.plants_x >> 8).rem_euclid(art::S2_BG_W as i32)) as u64
+                };
+                let l2 = if s2.close_up {
+                    ((s2.nidorino_y >> 8).rem_euclid(art::S2_BG_W as i32)) as u64
+                } else {
+                    0
+                };
+                Some(
+                    (0xB2u64 << 56)
+                        | (u64::from(s2.close_up) << 55)
+                        | ((s2.white.clamp(0, 16) as u64) << 50)
+                        | ((s2.white_obj.clamp(0, 16) as u64) << 45)
+                        | (by << 24)
+                        | (bx << 16)
+                        | (l1 << 8)
+                        | l2,
+                )
+            }
+            BootPhase::Scene3(s3) if s3.white >= 16 => Some(0xB000_2001),
+            BootPhase::Scene3(s3)
+                if s3.fade_from_white && s3.fade.level_bg >= 16 && s3.fade.level_obj >= 16 =>
+            {
+                Some(0xB000_0003)
+            }
+            BootPhase::Scene3(s3) => {
+                let has_dust = s3.dust.iter().any(|d| !d.invisible);
+                let has_swipe = s3
+                    .swipe
+                    .iter()
+                    .any(|slot| slot.is_some_and(|(age, _)| age >= 3 && age % 2 != 0));
+                if s3.grass.is_some() || has_dust || has_swipe {
+                    return None;
+                }
+                let bx = ((s3.bg_x >> 8).rem_euclid(art::S3_BG_W as i32)) as u64;
+                let (x2, y2) = if s3.zooming {
+                    anchor_offset(s3.zoom, art::S3_MON_W as i32, art::S3_MON_H as i32, 0, 42)
+                } else {
+                    (s3.x2, s3.y2)
+                };
+                let ncx = ((s3.nidorino_x + x2).clamp(-64, 320) + 64) as u64;
+                let ncy = ((s3.nidorino_y + y2).clamp(-64, 255) + 64) as u64;
+                let flags = u64::from(s3.fade_from_white)
+                    | (u64::from(s3.back) << 1)
+                    | (u64::from(s3.layer_hidden) << 2)
+                    | (u64::from(s3.win0) << 3)
+                    | (u64::from(s3.zooming) << 4);
+                let zoom_step = (((s3.zoom - SCENE3_ZOOM_START) / 32).clamp(0, 15)) as u64;
+                let mut k = (0xB3u64 << 56)
+                    | (flags << 51)
+                    | ((s3.fade.level_bg.clamp(0, 16) as u64) << 46)
+                    | ((s3.fade.level_obj.clamp(0, 16) as u64) << 41)
+                    | (zoom_step << 37)
+                    | ((s3.anim.min(7) as u64) << 34)
+                    | (bx << 26)
+                    | (ncx << 17)
+                    | (ncy << 8);
+                if !s3.layer_hidden {
+                    let (gx, gy) = if s3.atk_running {
+                        let (x_sub, y_sub) = s3.gengar_arc();
+                        (
+                            (s3.atk_base_x - (x_sub << 8)) >> 8,
+                            ((s3.atk_frame << 15) + SCENE3_GENGAR_Y_BASE - (y_sub << 8)) >> 8,
+                        )
+                    } else {
+                        (
+                            s3.gengar_x >> 8,
+                            (s3.bounce_state * SCENE3_GENGAR_Y_STEP + SCENE3_GENGAR_Y_BASE) >> 8,
+                        )
+                    };
+                    let gkey = (((gx.rem_euclid(art::S3_BG_W as i32) as u64) << 9)
+                        | (gy.rem_euclid(art::S3_GENGAR_H as i32) as u64))
+                        .wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                    k ^= gkey & 0x00FF_FFFF_FFFF_FFFF;
+                }
+                Some(k)
+            }
             _ => None,
         }
     }
@@ -3418,28 +3955,48 @@ fn draw_copyright(fb: &mut FrameBuffer, t: u32) {
         fill(fb, Rgba::BLACK);
         return;
     }
-    fill(fb, Rgba::BLACK);
     let fb_w = fb.width as usize;
     let fb_h = fb.height as usize;
     let y_end = (GBA_SCREEN_HEIGHT as usize).min(fb_h);
     let x_end = (GBA_SCREEN_WIDTH as usize).min(fb_w);
-    art::COPYRIGHT_RGBA.blit_keyed_rect_to_fb(
+    let (fade_target, fade_coeff): (crate::fade::FadeColor, u8) =
+        if ct <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
+            let step = (ct - COPYRIGHT_WHITE_FRAMES + 1) / 2;
+            (crate::fade::FadeColor::White, (16 - 2 * step) as u8)
+        } else if ct >= HOLD_UNTIL - BOOTUP_FRAMES {
+            let out = (ct - (HOLD_UNTIL - BOOTUP_FRAMES)).min(FADE_FRAMES) as u8;
+            (crate::fade::FadeColor::Black, out)
+        } else {
+            (crate::fade::FadeColor::Black, 0)
+        };
+    art::COPYRIGHT_RGBA.blit_band_with_pal_lut(
         &mut fb.data,
         fb_w,
         GBA_SCREEN_WIDTH as usize,
+        GBA_SCREEN_HEIGHT as usize,
+        0,
+        0,
         0,
         y_end,
+        0,
         x_end,
+        false,
+        false,
+        false,
+        |p| {
+            let base = if p[3] == 0 {
+                Rgba::BLACK
+            } else {
+                Rgba::new(p[0], p[1], p[2], 255)
+            };
+            let c = if fade_coeff == 0 {
+                base
+            } else {
+                crate::fade::blend_rgb(base, fade_target, fade_coeff)
+            };
+            u32::from_le_bytes([c.r, c.g, c.b, 255])
+        },
     );
-    if ct <= COPYRIGHT_WHITE_FRAMES + COPYRIGHT_DESCENT_FRAMES {
-        let step = (ct - COPYRIGHT_WHITE_FRAMES + 1) / 2;
-        crate::game::apply_white_fade(fb, (16 - 2 * step) as i32);
-        return;
-    }
-    if ct >= HOLD_UNTIL - BOOTUP_FRAMES {
-        let out = (ct - (HOLD_UNTIL - BOOTUP_FRAMES)) as i32;
-        crate::game::apply_black_fade(fb, out.min(FADE_FRAMES as i32));
-    }
 }
 
 /// The windowed run's root loop: the boot chain owns the screen until it is
@@ -3510,6 +4067,13 @@ impl Root {
         }
     }
 
+    pub fn gba_field_map(&self) -> Option<&firered_data::GameMap> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.gba_field_map(),
+        }
+    }
+
     pub fn gba_field_view(&self) -> Option<crate::gba_ppu::GbaFieldView<'_>> {
         match self {
             Self::Boot(_) => None,
@@ -3517,10 +4081,52 @@ impl Root {
         }
     }
 
+    pub fn gba_battle_view(&self) -> Option<crate::gba_ppu::GbaBattleView<'_>> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.gba_battle_view(),
+        }
+    }
+
+    pub fn gba_title_view(&self) -> Option<crate::gba_ppu::GbaTitleView<'_>> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.gba_title_view(),
+        }
+    }
+
+    pub fn gba_intro_movie_view(&self) -> Option<crate::gba_ppu::GbaIntroMovieView<'_>> {
+        match self {
+            Self::Boot(b) => b.gba_intro_movie_view(),
+            Self::Title(_) => None,
+        }
+    }
+
     pub fn current_field_map(&self) -> Option<&firered_data::GameMap> {
         match self {
             Self::Boot(_) => None,
             Self::Title(t) => Some(t.current_field_map()),
+        }
+    }
+
+    pub fn gba_mode3_hw_fade(&self) -> Option<(u64, bool, u8)> {
+        match self {
+            Self::Boot(b) => b.gba_mode3_hw_fade(),
+            Self::Title(t) => t.gba_mode3_hw_fade(),
+        }
+    }
+
+    pub fn gba_mode3_hw_fade_underlay_key(&self) -> Option<u64> {
+        match self {
+            Self::Boot(_) => None,
+            Self::Title(t) => t.gba_mode3_hw_fade_underlay_key(),
+        }
+    }
+
+    pub fn draw_gba_mode3_hw_fade_base(&mut self, fb: &mut FrameBuffer) {
+        match self {
+            Self::Boot(b) => b.draw_gba_mode3_hw_fade_base(fb),
+            Self::Title(t) => t.draw_gba_mode3_hw_fade_base(fb),
         }
     }
 
@@ -3533,7 +4139,7 @@ impl Root {
 
     pub fn mode3_underlay_key(&self) -> Option<u64> {
         match self {
-            Self::Boot(_) => None,
+            Self::Boot(b) => b.mode3_underlay_key(),
             Self::Title(t) => t.mode3_underlay_key(),
         }
     }
@@ -3544,8 +4150,19 @@ impl Root {
         prev_underlay_key: Option<u64>,
     ) -> Option<u64> {
         match self {
-            Self::Boot(_) => None,
+            Self::Boot(b) => b.try_draw_mode3_incremental(fb, prev_underlay_key),
             Self::Title(t) => t.try_draw_mode3_incremental(fb, prev_underlay_key),
+        }
+    }
+
+    pub fn try_draw_gba_mode3_bgr555(
+        &self,
+        fb_bytes: &mut [u8],
+        force_full_clear: bool,
+    ) -> Option<(u8, u8)> {
+        match self {
+            Self::Boot(b) => b.try_draw_gba_mode3_bgr555(fb_bytes, force_full_clear),
+            Self::Title(_) => None,
         }
     }
 
@@ -4269,5 +4886,285 @@ mod root_owner_handoff_tests {
         assert_eq!(u64::from(bus(&mut root).frame()), frame+1);
         root.draw_frame(&mut fb);
         assert!(fb.data.chunks_exact(4).all(|p|p[..3]==[255,255,255]), "next callback starts copyright white");
+    }
+
+    #[test]
+    fn gba_direct_bgr555_boot_movie_matches_reference_rgba_frames() {
+        let game = FireRedGame::new_with_slot(
+            "PalletTown",
+            true,
+            crate::storage::SaveSlot::Memory(None),
+        )
+        .unwrap();
+        let mut root = Root::new(game);
+        let idle = InputState::new();
+        let mut ref_fb = framebuffer();
+        let mut gba_fb = framebuffer();
+        let mut prev_static_key: Option<u64> = None;
+        let mut prev_ref_bgr = vec![0u16; 240 * 160];
+        let mut direct_active = false;
+        let mut checked_direct_frames = 0usize;
+        let mut checked_mode0_frames = 0usize;
+        let mut loaded_vram_id = 0usize;
+        let mut vram_scratch = vec![0u8; 153_600];
+        let mut bg_pltt = [[0u16; 16]; 16];
+        let mut obj_pltt = [[0u16; 16]; 16];
+        let mut oam = [0u16; 512];
+        let mut last_pal_key = 0u64;
+        let mut last_oam_key = 0u64;
+
+        for f in 1..=1458usize {
+            root.tick(&idle);
+            if matches!(root, Root::Title(_)) {
+                break;
+            }
+            ref_fb.clear(Rgba::BLACK);
+            root.draw_frame(&mut ref_fb);
+            let cur_ref_bgr: Vec<u16> = ref_fb
+                .data
+                .chunks_exact(4)
+                .map(|p| crate::gba_ppu::rgba_to_bgr555(Rgba::new(p[0], p[1], p[2], 255)))
+                .collect();
+
+            if let Some(iview) = root.gba_intro_movie_view() {
+                direct_active = false;
+                checked_mode0_frames += 1;
+                if loaded_vram_id != iview.vram_identity {
+                    iview.build_static_vram(&mut vram_scratch);
+                    loaded_vram_id = iview.vram_identity;
+                    last_pal_key = 0;
+                    last_oam_key = 0;
+                }
+                if last_pal_key != iview.pal_key {
+                    iview.fill_palettes(&mut bg_pltt, &mut obj_pltt);
+                    last_pal_key = iview.pal_key;
+                }
+                if last_oam_key != iview.oam_key {
+                    iview.fill_oam(&mut oam);
+                    last_oam_key = iview.oam_key;
+                }
+
+                // Exact GBA Hardware Mode 0 PPU software simulation (`CB0` 8bpp, `CB1` 4bpp, `SB27..31`, `WIN0/WIN1`, 1D `OAM` normal & affine-double):
+                let cb0 = &vram_scratch[0..16_384];
+                let cb1 = &vram_scratch[16_384..32_768];
+                let sbs: &[u16; 5 * 1024] =
+                    unsafe { &*(vram_scratch.as_ptr().add(32_768) as *const [u16; 5 * 1024]) };
+                let obj_vram = &vram_scratch[43_008..64_512];
+                let flat_bg: &[u16; 256] =
+                    unsafe { &*(bg_pltt.as_ptr() as *const [u16; 256]) };
+
+                let win0_on = (iview.dispcnt & 0x2000) != 0;
+                let win1_on = (iview.dispcnt & 0x4000) != 0;
+                let w0_x0 = (iview.win0h >> 8) as usize;
+                let w0_x1 = (iview.win0h & 0xFF) as usize;
+                let w0_y0 = (iview.win0v >> 8) as usize;
+                let w0_y1 = (iview.win0v & 0xFF) as usize;
+                let w1_x0 = (iview.win1h >> 8) as usize;
+                let w1_x1 = (iview.win1h & 0xFF) as usize;
+                let w1_y0 = (iview.win1v >> 8) as usize;
+                let w1_y1 = (iview.win1v & 0xFF) as usize;
+
+                let sample_bg = |bg_idx: usize, cnt: u16, hofs: u16, vofs: u16, sx: usize, sy: usize| -> Option<u16> {
+                    let sb_base = ((cnt >> 8) & 31) as usize;
+                    let is_8bpp = (cnt & 0x0080) != 0;
+                    let tall_512 = (cnt >> 14) == 2;
+                    let bx = (sx + hofs as usize) & 255;
+                    let by = (sy + vofs as usize) & if tall_512 { 511 } else { 255 };
+                    let sb_num = sb_base + (by >> 8);
+                    if !(27..=31).contains(&sb_num) {
+                        return None;
+                    }
+                    let entry = sbs[(sb_num - 27) * 1024 + ((by >> 3) & 31) * 32 + (bx >> 3)];
+                    let tid = (entry & 0x03FF) as usize;
+                    let tx = bx & 7;
+                    let ty = by & 7;
+                    let _ = bg_idx;
+                    if is_8bpp {
+                        let ci = cb0[tid * 64 + ty * 8 + tx] as usize;
+                        (ci != 0).then(|| flat_bg[ci])
+                    } else {
+                        let b = cb1[tid * 32 + ty * 4 + (tx >> 1)];
+                        let nib = if (tx & 1) == 0 { b & 0xF } else { b >> 4 } as usize;
+                        let bank = ((entry >> 12) & 15) as usize;
+                        (nib != 0).then(|| bg_pltt[bank][nib])
+                    }
+                };
+
+                let pa = oam[3] as i16 as i32;
+                let pd = oam[15] as i16 as i32;
+
+                for sy in 0..160usize {
+                    for sx in 0..240usize {
+                        let mask = if win0_on && sx >= w0_x0 && sx < w0_x1 && sy >= w0_y0 && sy < w0_y1 {
+                            iview.winin & 0x1F
+                        } else if win1_on && sx >= w1_x0 && sx < w1_x1 && sy >= w1_y0 && sy < w1_y1 {
+                            (iview.winin >> 8) & 0x1F
+                        } else if win0_on || win1_on {
+                            iview.winout & 0x1F
+                        } else {
+                            0x1F
+                        };
+                        let eff_bg1 = (iview.dispcnt & 0x0200) != 0 && (mask & 0x02) != 0;
+                        let eff_bg2 = (iview.dispcnt & 0x0400) != 0 && (mask & 0x04) != 0;
+                        let eff_bg3 = (iview.dispcnt & 0x0800) != 0 && (mask & 0x08) != 0;
+                        let eff_obj = (iview.dispcnt & 0x1000) != 0 && (mask & 0x10) != 0;
+
+                        let mut best_obj: Option<(u16, u16)> = None; // (prio, color)
+                        if eff_obj {
+                            for s in 0..128usize {
+                                let a0 = oam[s * 4];
+                                let mode = (a0 >> 8) & 3;
+                                if mode == 2 {
+                                    continue;
+                                }
+                                let a1 = oam[s * 4 + 1];
+                                let a2 = oam[s * 4 + 2];
+                                let prio = (a2 >> 10) & 3;
+                                if best_obj.is_some_and(|(bp, _)| bp <= prio) {
+                                    continue;
+                                }
+                                let shape = (a0 >> 14) & 3;
+                                let size = (a1 >> 14) & 3;
+                                let (w, h): (i32, i32) = match (shape, size) {
+                                    (0, 1) => (16, 16),
+                                    (0, 3) => (64, 64),
+                                    (1, 1) => (32, 16),
+                                    (1, 3) => (64, 32),
+                                    (2, 3) => (32, 64),
+                                    _ => continue,
+                                };
+                                let mut oy = (a0 & 0xFF) as i32;
+                                if oy >= 160 {
+                                    oy -= 256;
+                                }
+                                let mut ox = (a1 & 0x1FF) as i32;
+                                if ox >= 240 {
+                                    ox -= 512;
+                                }
+                                let (bw, bh) = if mode == 3 { (w * 2, h * 2) } else { (w, h) };
+                                let lx = sx as i32 - ox;
+                                let ly = sy as i32 - oy;
+                                if lx < 0 || lx >= bw || ly < 0 || ly >= bh {
+                                    continue;
+                                }
+                                let (u, v) = if mode == 3 {
+                                    let dx = lx - w;
+                                    let dy = ly - h;
+                                    ((((dx * pa) >> 8) + w / 2), (((dy * pd) >> 8) + h / 2))
+                                } else {
+                                    (lx, ly)
+                                };
+                                if u < 0 || u >= w || v < 0 || v >= h {
+                                    continue;
+                                }
+                                let base_tile = (a2 & 0x03FF) as usize;
+                                let w_tiles = (w as usize) / 8;
+                                let tid = base_tile + ((v as usize) >> 3) * w_tiles + ((u as usize) >> 3);
+                                let b = obj_vram[tid * 32 + ((v as usize) & 7) * 4 + (((u as usize) & 7) >> 1)];
+                                let nib = if ((u as usize) & 1) == 0 { b & 0xF } else { b >> 4 } as usize;
+                                if nib != 0 {
+                                    let bank = ((a2 >> 12) & 15) as usize;
+                                    best_obj = Some((prio, obj_pltt[bank][nib]));
+                                }
+                            }
+                        }
+
+                        let mut out_c = flat_bg[0];
+                        for prio in 0..=3u16 {
+                            if let Some((op, oc)) = best_obj {
+                                if op == prio {
+                                    out_c = oc;
+                                    break;
+                                }
+                            }
+                            if prio == 1 && eff_bg1 {
+                                if let Some(c) = sample_bg(1, iview.bg1_cnt, iview.bg1_hofs, iview.bg1_vofs, sx, sy) {
+                                    out_c = c;
+                                    break;
+                                }
+                            }
+                            if prio == 2 && eff_bg2 {
+                                if let Some(c) = sample_bg(2, iview.bg2_cnt, iview.bg2_hofs, iview.bg2_vofs, sx, sy) {
+                                    out_c = c;
+                                    break;
+                                }
+                            }
+                            if prio == 3 && eff_bg3 {
+                                if let Some(c) = sample_bg(3, iview.bg3_cnt, iview.bg3_hofs, iview.bg3_vofs, sx, sy) {
+                                    out_c = c;
+                                    break;
+                                }
+                            }
+                        }
+
+                        let exp = cur_ref_bgr[sy * 240 + sx];
+                        if out_c != exp {
+                            let dr = ((out_c & 31) as i32 - (exp & 31) as i32).abs();
+                            let dg = (((out_c >> 5) & 31) as i32 - ((exp >> 5) & 31) as i32).abs();
+                            let db = (((out_c >> 10) & 31) as i32 - ((exp >> 10) & 31) as i32).abs();
+                            assert!(
+                                dr <= 1 && dg <= 1 && db <= 1,
+                                "Mode 0 Intro PPU mismatch at frame {f} ({sx}, {sy}): got=0x{out_c:04X} exp=0x{exp:04X}"
+                            );
+                        }
+                    }
+                }
+                continue;
+            }
+
+            let sk = root.static_mode3_frame_key();
+            if sk.is_some() && sk == prev_static_key {
+                if let Some(diff_i) = (0..cur_ref_bgr.len()).find(|&i| cur_ref_bgr[i] != prev_ref_bgr[i]) {
+                    panic!(
+                        "static_mode3_frame_key collision at boot frame {f} (key={sk:?}) at ({}, {}): cur=0x{:04X} prev=0x{:04X}",
+                        diff_i % 240,
+                        diff_i / 240,
+                        cur_ref_bgr[diff_i],
+                        prev_ref_bgr[diff_i]
+                    );
+                }
+            }
+            prev_static_key = sk;
+            prev_ref_bgr.copy_from_slice(&cur_ref_bgr);
+
+            if let Some((_, to_white, evy)) = root.gba_mode3_hw_fade() {
+                if evy >= 16 {
+                    let want = if to_white { 0x7FFFu16 } else { 0x0000u16 };
+                    assert!(
+                        cur_ref_bgr.iter().all(|&px| px == want),
+                        "hw_fade evy=16 mismatch at boot frame {f}"
+                    );
+                }
+                continue;
+            }
+
+            let force_clear = !direct_active;
+            if let Some((_y0, _y1)) = root.try_draw_gba_mode3_bgr555(&mut gba_fb.data, force_clear) {
+                direct_active = true;
+                checked_direct_frames += 1;
+                let bgr_slice = unsafe {
+                    std::slice::from_raw_parts(gba_fb.data.as_ptr() as *const u16, 240 * 160)
+                };
+                for i in 0..(240 * 160) {
+                    let got = bgr_slice[i];
+                    let exp = cur_ref_bgr[i];
+                    if got != exp {
+                        let dr = ((got & 31) as i32 - (exp & 31) as i32).abs();
+                        let dg = (((got >> 5) & 31) as i32 - ((exp >> 5) & 31) as i32).abs();
+                        let db = (((got >> 10) & 31) as i32 - ((exp >> 10) & 31) as i32).abs();
+                        assert!(
+                            dr <= 1 && dg <= 1 && db <= 1,
+                            "BGR555 pixel mismatch at frame {f} ({}, {}): got=0x{got:04X} exp=0x{exp:04X}",
+                            i % 240,
+                            i / 240
+                        );
+                    }
+                }
+            }
+        }
+        assert!(
+            checked_direct_frames >= 500 && checked_mode0_frames >= 690,
+            "exercised both GameFreak/Scene1 BGR555 ({checked_direct_frames}) and Scene2/Scene3 Mode 0 ({checked_mode0_frames})"
+        );
     }
 }

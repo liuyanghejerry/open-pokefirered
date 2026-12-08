@@ -4,7 +4,9 @@ impl FireRedGame {
     #[cfg(target_os = "none")]
     #[inline(never)]
     pub(super) fn restore_suspended_battle_map(&mut self) {
+        firered_data::packed_rgba::release_gba_decode_ring();
         if self.map.is_heap_released() {
+            let (saved_undo, saved_patches) = self.map.take_suspended_battle_patches();
             let back_map = self.map.name().to_string();
             let mut reloaded = self.registry.take_or_load(&back_map);
             self.registry.prune_except(&[]);
@@ -15,6 +17,7 @@ impl FireRedGame {
                 &self.flags,
                 &self.vars,
             );
+            reloaded.restore_suspended_battle_patches(saved_undo, saved_patches);
             self.map = reloaded;
         }
     }

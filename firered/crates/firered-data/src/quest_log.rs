@@ -159,7 +159,7 @@ pub fn prepare_scene_vars(
                 bits |= 1 << bit;
             }
         }
-        vars.set(&format!("VAR_0x{:04X}", 0x40aa + word), bits);
+        vars.set_code(0x40aa + word as u16, bits);
     }
     vars.set("VAR_QLBAK_MAP_LAYOUT", map_layout);
 }
@@ -173,7 +173,7 @@ pub fn restore_scene_backups(
     map_header_layout: u16,
 ) -> u16 {
     for word in 0..4 {
-        let bits = vars.get(&format!("VAR_0x{:04X}", 0x40aa + word));
+        let bits = vars.get_code(0x40aa + word as u16);
         for bit in 0..16 {
             trainer_rematches[word * 16 + bit] = if bits & (1 << bit) != 0 { 30 } else { 0 };
         }

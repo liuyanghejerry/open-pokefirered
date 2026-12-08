@@ -1,5 +1,5 @@
 //! Original RAM script bytes and a borrowed native bytecode decoder.
-use crate::mystery_gift_native::{calc_crc16, deserialize_raw, serialize_raw};
+use crate::mystery_gift_native::{calc_crc16, deserialize_raw_boxed, serialize_raw};
 
 pub const RAM_SCRIPT_BYTES: usize = 1004;
 pub const RAM_SCRIPT_DATA_BYTES: usize = 999;
@@ -8,16 +8,16 @@ pub const RAM_SCRIPT_MAGIC: u8 = 51;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[repr(transparent)]
-pub struct RamScript1004(pub [u8; RAM_SCRIPT_BYTES]);
+pub struct RamScript1004(pub Box<[u8; RAM_SCRIPT_BYTES]>);
 impl serde::Serialize for RamScript1004 {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> { serialize_raw(&self.0, serializer) }
 }
 impl<'de> serde::Deserialize<'de> for RamScript1004 {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> { deserialize_raw(deserializer).map(Self) }
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> { deserialize_raw_boxed(deserializer).map(Self) }
 }
 impl Default for RamScript1004 { fn default() -> Self { Self::cleared() } }
 impl RamScript1004 {
-    pub fn cleared() -> Self { Self([0; RAM_SCRIPT_BYTES]) }
+    pub fn cleared() -> Self { Self(Box::new([0; RAM_SCRIPT_BYTES])) }
     pub fn clear(&mut self) { self.0.fill(0); }
     pub fn checksum(&self) -> u32 { u32::from_le_bytes(self.0[..4].try_into().unwrap()) }
     pub fn calculate_checksum(&self) -> u32 { u32::from(calc_crc16(&self.0[4..1003])) }

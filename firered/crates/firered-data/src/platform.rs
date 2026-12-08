@@ -81,40 +81,105 @@ impl BuildHasher for WordBuildHasher {
     }
 }
 
-/// Exact `no_std`-compatible `(v.round() as i32)` for finite `f32` camera/actor coordinates.
-/// Uses exact Sterbenz subtraction `v - (t as f32)` to avoid the `0.49999997 + 0.5 == 1.0` trap.
+/// Exact `no_std`-compatible `(v.round() as i32)` using pure 32-bit IEEE-754 bit extraction
+/// (`0` software float `__aeabi_f*` calls on ARM7TDMI, avoiding the `0.49999997 + 0.5 == 1.0` trap).
 #[inline]
 pub const fn round_f32_i32(v: f32) -> i32 {
-    let t = v as i32;
-    let r = v - (t as f32);
-    if r >= 0.5 {
-        t + 1
-    } else if r <= -0.5 {
-        t - 1
+    let bits = v.to_bits();
+    let exp = ((bits >> 23) & 0xFF) as i32 - 127;
+    if exp < -1 {
+        return 0;
+    }
+    let sign = (bits >> 31) != 0;
+    let mant = (bits & 0x007F_FFFF) | 0x0080_0000;
+    if exp <= 22 {
+        let mag = (((mant >> (22 - exp)) + 1) >> 1) as i32;
+        return if sign { -mag } else { mag };
+    }
+    if exp < 31 {
+        let mag = (mant << (exp - 23)) as i32;
+        return if sign { -mag } else { mag };
+    }
+    if exp == 128 && (bits & 0x007F_FFFF) != 0 {
+        0
+    } else if sign {
+        i32::MIN
     } else {
-        t
+        i32::MAX
     }
 }
 
-/// Exact `no_std`-compatible `(v.floor() as i32)` for finite `f32` coordinates.
+/// Exact `no_std`-compatible `(v.floor() as i32)` using pure 32-bit IEEE-754 bit extraction.
 #[inline]
 pub const fn floor_f32_i32(v: f32) -> i32 {
-    let t = v as i32;
-    if (t as f32) > v {
-        t - 1
+    let bits = v.to_bits();
+    let abs_bits = bits & 0x7FFF_FFFF;
+    if abs_bits == 0 {
+        return 0;
+    }
+    let sign = (bits >> 31) != 0;
+    let exp = ((abs_bits >> 23) & 0xFF) as i32 - 127;
+    if exp < 0 {
+        return if sign { -1 } else { 0 };
+    }
+    let mant = (abs_bits & 0x007F_FFFF) | 0x0080_0000;
+    if exp < 23 {
+        let shift = (23 - exp) as u32;
+        let mag = (mant >> shift) as i32;
+        return if sign {
+            let has_frac = (mant & ((1u32 << shift) - 1)) != 0;
+            -mag - (has_frac as i32)
+        } else {
+            mag
+        };
+    }
+    if exp < 31 {
+        let mag = (mant << (exp - 23)) as i32;
+        return if sign { -mag } else { mag };
+    }
+    if exp == 128 && (abs_bits & 0x007F_FFFF) != 0 {
+        0
+    } else if sign {
+        i32::MIN
     } else {
-        t
+        i32::MAX
     }
 }
 
-/// Exact `no_std`-compatible `(v.ceil() as i32)` for finite `f32` coordinates.
+/// Exact `no_std`-compatible `(v.ceil() as i32)` using pure 32-bit IEEE-754 bit extraction.
 #[inline]
 pub const fn ceil_f32_i32(v: f32) -> i32 {
-    let t = v as i32;
-    if (t as f32) < v {
-        t + 1
+    let bits = v.to_bits();
+    let abs_bits = bits & 0x7FFF_FFFF;
+    if abs_bits == 0 {
+        return 0;
+    }
+    let sign = (bits >> 31) != 0;
+    let exp = ((abs_bits >> 23) & 0xFF) as i32 - 127;
+    if exp < 0 {
+        return if sign { 0 } else { 1 };
+    }
+    let mant = (abs_bits & 0x007F_FFFF) | 0x0080_0000;
+    if exp < 23 {
+        let shift = (23 - exp) as u32;
+        let mag = (mant >> shift) as i32;
+        return if sign {
+            -mag
+        } else {
+            let has_frac = (mant & ((1u32 << shift) - 1)) != 0;
+            mag + (has_frac as i32)
+        };
+    }
+    if exp < 31 {
+        let mag = (mant << (exp - 23)) as i32;
+        return if sign { -mag } else { mag };
+    }
+    if exp == 128 && (abs_bits & 0x007F_FFFF) != 0 {
+        0
+    } else if sign {
+        i32::MIN
     } else {
-        t
+        i32::MAX
     }
 }
 
@@ -1225,23 +1290,49 @@ mod tests {
 
     #[test]
     fn float_rounding_helpers_match_std_ieee754() {
-        for v in [
+        let mut samples = vec![
             0.0f32,
             -0.0,
+            f32::from_bits(1),
+            f32::from_bits(0x8000_0001),
             0.49999997,
             -0.49999997,
             0.5,
             -0.5,
+            0.50000006,
+            -0.50000006,
+            1.0,
+            -1.0,
             1.5,
             -1.5,
             128.25,
             -128.75,
             240.0,
             -160.0,
-        ] {
-            assert_eq!(round_f32_i32(v), v.round() as i32, "round({v})");
-            assert_eq!(floor_f32_i32(v), v.floor() as i32, "floor({v})");
-            assert_eq!(ceil_f32_i32(v), v.ceil() as i32, "ceil({v})");
+            8_388_607.5,
+            -8_388_607.5,
+            8_388_608.0,
+            -8_388_608.0,
+            16_777_216.0,
+            -16_777_216.0,
+            i32::MIN as f32,
+            i32::MAX as f32,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+        ];
+        for k in -512..=512 {
+            for frac in [-0.75f32, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75] {
+                let v = (k as f32) + frac;
+                samples.push(v);
+                samples.push(f32::from_bits(v.to_bits().wrapping_sub(1)));
+                samples.push(f32::from_bits(v.to_bits().wrapping_add(1)));
+            }
+        }
+        for v in samples {
+            assert_eq!(round_f32_i32(v), v.round() as i32, "round({v:?})");
+            assert_eq!(floor_f32_i32(v), v.floor() as i32, "floor({v:?})");
+            assert_eq!(ceil_f32_i32(v), v.ceil() as i32, "ceil({v:?})");
         }
     }
 

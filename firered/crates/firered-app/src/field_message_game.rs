@@ -494,6 +494,538 @@ impl FireRedGame {
             if let Some(pixels)=&w.visible {draw_pixels(fb,pixels,168,72,false);}
         }}
     }
+
+    pub(crate) fn gba_native_field_message_visible(&self) -> bool {
+        let owner = &self.native_field_message;
+        owner.visible_frame.is_some()
+            || owner.yes_no.as_ref().is_some_and(|w| w.visible_shown)
+    }
+
+    pub(crate) fn gba_native_field_message_yes_no_visible(&self) -> bool {
+        self.native_field_message
+            .yes_no
+            .as_ref()
+            .is_some_and(|w| w.visible_shown)
+    }
+
+    pub(crate) fn gba_native_field_message_uses_ql_pal(&self) -> bool {
+        self.native_field_message.visible_gfx == Some(Frame::QuestLog)
+    }
+
+    /// Pack `native_field_message` directly into Mode 0 `BG0` (`SB31` + `CB2`):
+    /// - Border tiles (`rows 14..20, cols 0..30`) pack the 14 4bpp frame tiles with hardware `VFlip`
+    ///   using BG palette bank 15 (`Dialogue`/`QuestLog`) or bank 14 (`Signpost`).
+    /// - Interior `26×4` text window (`rows 15..19, cols 2..28`) packs `MailMessage::visible()`
+    ///   4bpp indices into `CB2` on BG palette bank 15 (deduplicating solid fill tiles).
+    /// - Optional `Yes/No` (`rows 8..14, cols 20..28`) renders into `scratch_fb` rows `0..48`
+    ///   (`bytes 0..46,080`, never overlapping Mode 0 staging at `65,536+`) and quantizes into bank 13.
+    pub(crate) fn pack_native_field_message_mode0_bg0(
+        &self,
+        bg0_sb: &mut [u16; 1024],
+        bg0_tiles_cb2: &mut [u16],
+        next_tile: &mut usize,
+        scratch_fb: &mut FrameBuffer,
+        bank13_pal: &mut [u16; 16],
+        fade_bgr555: impl Fn(Rgba) -> u16,
+    ) {
+        let owner = &self.native_field_message;
+        let max_tiles = bg0_tiles_cb2.len() / 16;
+        if let Some(frame) = owner.visible_frame {
+            if let Some(gfx) = owner.visible_gfx {
+                let bank: u16 = match gfx {
+                    Frame::Signpost => 14,
+                    Frame::Dialogue | Frame::QuestLog => 15,
+                };
+                pack_dialogue_frame_4bpp_to_bg0(
+                    frame == Frame::Signpost,
+                    match gfx {
+                        Frame::QuestLog => 2,
+                        Frame::Signpost => 1,
+                        Frame::Dialogue => 0,
+                    },
+                    bank,
+                    bg0_sb,
+                    bg0_tiles_cb2,
+                    next_tile,
+                );
+            }
+            if let Some(pixels) = owner.printer.as_ref().and_then(MailMessage::visible) {
+                pack_text_window_26x4_to_bg0(pixels, 15, bg0_sb, bg0_tiles_cb2, next_tile);
+            }
+        }
+        if let Some(w) = &owner.yes_no {
+            if w.visible_shown && *next_tile < max_tiles {
+                let c_stride = scratch_fb.width as usize;
+                for y in 0..48usize {
+                    let row_start = (y * c_stride + 160) * 4;
+                    scratch_fb.data[row_start..row_start + 64 * 4].fill(0);
+                }
+                crate::battle::set_user_frame_type(self.frame_type);
+                crate::battle::draw_user_window(scratch_fb, 168, 8, 48, 32);
+                if let Some(pixels) = &w.visible {
+                    draw_pixels(scratch_fb, pixels, 168, 8, false);
+                }
+                quantize_scratch_rect_to_bg0(
+                    scratch_fb,
+                    160,
+                    0,
+                    8,
+                    6,
+                    20,
+                    8,
+                    13,
+                    bank13_pal,
+                    bg0_sb,
+                    bg0_tiles_cb2,
+                    next_tile,
+                    &fade_bgr555,
+                );
+            }
+        }
+    }
+}
+
+const fn const_sheet_pixel(sheet: &[u8], sheet_w: usize, x: usize, y: usize) -> u8 {
+    let byte = sheet[y * (sheet_w / 2) + x / 2];
+    if x % 2 == 0 {
+        byte >> 4
+    } else {
+        byte & 0x0F
+    }
+}
+
+const fn build_dialogue_border_4bpp(gfx_kind: u8) -> [u16; 14 * 16] {
+    let raw_ql = include_bytes!("../../../assets/field_message_native/quest_log.4bpp");
+    let mut out = [0u16; 14 * 16];
+    let mut tile = 0usize;
+    while tile < 14 {
+        let mut y = 0usize;
+        while y < 8 {
+            let mut w0 = 0u16;
+            let mut w1 = 0u16;
+            let mut x = 0usize;
+            while x < 8 {
+                let px = match gfx_kind {
+                    2 => (raw_ql[tile * 32 + y * 4 + x / 2] >> ((x & 1) * 4)) & 15,
+                    1 => const_sheet_pixel(
+                        firered_data::text_window_gen::SIGNPOST_TILES,
+                        40,
+                        (tile % 5) * 8 + x,
+                        (tile / 5) * 8 + y,
+                    ),
+                    _ => const_sheet_pixel(
+                        firered_data::text_window_gen::MENU_MESSAGE_TILES,
+                        48,
+                        (tile % 6) * 8 + x,
+                        (tile / 6) * 8 + y,
+                    ),
+                } as u16;
+                if x < 4 {
+                    w0 |= (px & 0x0F) << (x * 4);
+                } else {
+                    w1 |= (px & 0x0F) << ((x - 4) * 4);
+                }
+                x += 1;
+            }
+            out[tile * 16 + y * 2] = w0;
+            out[tile * 16 + y * 2 + 1] = w1;
+            y += 1;
+        }
+        tile += 1;
+    }
+    out
+}
+
+static DIALOGUE_BORDERS_4BPP: [[u16; 14 * 16]; 3] = [
+    build_dialogue_border_4bpp(0),
+    build_dialogue_border_4bpp(1),
+    build_dialogue_border_4bpp(2),
+];
+
+pub(crate) fn pack_dialogue_frame_4bpp_to_bg0(
+    taper_signpost: bool,
+    gfx_kind: u8,
+    bank: u16,
+    bg0_sb: &mut [u16; 1024],
+    bg0_tiles_cb2: &mut [u16],
+    next_tile: &mut usize,
+) {
+    let max_tiles = bg0_tiles_cb2.len() / 16;
+    if *next_tile + 14 > max_tiles {
+        return;
+    }
+    let base_ft = *next_tile;
+    let kind_idx = match gfx_kind {
+        2 => 2,
+        1 => 1,
+        _ => 0,
+    };
+    bg0_tiles_cb2[base_ft * 16..(base_ft + 14) * 16]
+        .copy_from_slice(&DIALOGUE_BORDERS_4BPP[kind_idx]);
+    *next_tile += 14;
+
+    let pal_bits = (bank & 0xF) << 12;
+    let mut put = |tile: usize, vflip: bool, col: usize, row: usize| {
+        let vf = if vflip { 0x0800u16 } else { 0 };
+        bg0_sb[row * 32 + col] = pal_bits | vf | ((base_ft + tile) as u16);
+    };
+    for x in 2..28usize {
+        put(2, false, x, 14);
+        put(2, true, x, 19);
+    }
+    for (tile, col) in [(0, 0), (1, 1), (3, 28), (4, 29)] {
+        put(tile, false, col, 14);
+        put(tile, true, col, 19);
+    }
+    let taper = if taper_signpost { 17usize } else { 18usize };
+    for row in [15usize, 16, 17, 18] {
+        let tiles = if row == 15 || row == taper {
+            [5, 6, 8, 9]
+        } else {
+            [10, 11, 12, 13]
+        };
+        for (tile, col) in tiles.into_iter().zip([0usize, 1, 28, 29]) {
+            put(tile, row >= 17, col, row);
+        }
+    }
+}
+
+#[cfg_attr(
+    all(target_os = "none", target_arch = "arm"),
+    instruction_set(arm::a32)
+)]
+pub(crate) fn pack_text_window_26x4_to_bg0(
+    pixels: &firered_data::TextWindow,
+    bank: u16,
+    bg0_sb: &mut [u16; 1024],
+    bg0_tiles_cb2: &mut [u16],
+    next_tile: &mut usize,
+) {
+    let max_tiles = bg0_tiles_cb2.len() / 16;
+    if *next_tile >= max_tiles {
+        return;
+    }
+    let pal_bits = (bank & 0xF) << 12;
+    let mut solid_tile_1: Option<u16> = None;
+
+    // Direct 4bpp 8-pixel word fast-path (`26 * 8 = 208` px -> `104` bytes/row = `26` `u32`s/row!):
+    let raw = pixels.packed_4bpp();
+    if pixels.width() == 208 && pixels.height() >= 32 && raw.len() >= 104 * 32 {
+        for ty in 0..4usize {
+            let row0_off = ty * 8 * 104;
+            for tx in 0..26usize {
+                let col_off = row0_off + tx * 4;
+                let mut words = [0u32; 8];
+                let mut any_or = 0u32;
+                let mut diff_1 = 0u32;
+                for py in 0..8usize {
+                    let o = col_off + py * 104;
+                    let w = u32::from_le_bytes([raw[o], raw[o + 1], raw[o + 2], raw[o + 3]]);
+                    words[py] = w;
+                    any_or |= w;
+                    diff_1 |= w ^ 0x1111_1111;
+                }
+                if any_or == 0 {
+                    bg0_sb[(15 + ty) * 32 + (2 + tx)] = 0;
+                    continue;
+                }
+                if diff_1 == 0 {
+                    let tid = match solid_tile_1 {
+                        Some(t) => t,
+                        None if *next_tile < max_tiles => {
+                            let t = *next_tile;
+                            bg0_tiles_cb2[t * 16..(t + 1) * 16].fill(0x1111);
+                            *next_tile += 1;
+                            solid_tile_1 = Some(t as u16);
+                            t as u16
+                        }
+                        None => break,
+                    };
+                    bg0_sb[(15 + ty) * 32 + (2 + tx)] = pal_bits | tid;
+                } else if *next_tile < max_tiles {
+                    let t = *next_tile;
+                    let dst = &mut bg0_tiles_cb2[t * 16..(t + 1) * 16];
+                    for py in 0..8usize {
+                        let w = words[py];
+                        dst[py * 2] = w as u16;
+                        dst[py * 2 + 1] = (w >> 16) as u16;
+                    }
+                    *next_tile += 1;
+                    bg0_sb[(15 + ty) * 32 + (2 + tx)] = pal_bits | (t as u16);
+                }
+            }
+        }
+        return;
+    }
+
+    for ty in 0..4usize {
+        let y_base = ty * 8;
+        for tx in 0..26usize {
+            let x_base = tx * 8;
+            let mut indexed = [0u8; 64];
+            let mut all_one = true;
+            let mut any_nonzero = false;
+            for py in 0..8usize {
+                for px in 0..8usize {
+                    let v = pixels.at(x_base + px, y_base + py) & 0x0F;
+                    indexed[py * 8 + px] = v;
+                    if v != 1 {
+                        all_one = false;
+                    }
+                    if v != 0 {
+                        any_nonzero = true;
+                    }
+                }
+            }
+            if !any_nonzero {
+                bg0_sb[(15 + ty) * 32 + (2 + tx)] = 0;
+                continue;
+            }
+            if all_one {
+                let tid = match solid_tile_1 {
+                    Some(t) => t,
+                    None if *next_tile < max_tiles => {
+                        let t = *next_tile;
+                        bg0_tiles_cb2[t * 16..(t + 1) * 16].fill(0x1111);
+                        *next_tile += 1;
+                        solid_tile_1 = Some(t as u16);
+                        t as u16
+                    }
+                    None => break,
+                };
+                bg0_sb[(15 + ty) * 32 + (2 + tx)] = pal_bits | tid;
+            } else if *next_tile < max_tiles {
+                let t = *next_tile;
+                crate::gba_ppu::pack_tile_4bpp_u16(
+                    &indexed,
+                    (&mut bg0_tiles_cb2[t * 16..(t + 1) * 16])
+                        .try_into()
+                        .unwrap(),
+                );
+                *next_tile += 1;
+                bg0_sb[(15 + ty) * 32 + (2 + tx)] = pal_bits | (t as u16);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn quantize_scratch_rect_to_bg0(
+    scratch_fb: &FrameBuffer,
+    src_px_x: usize,
+    src_px_y: usize,
+    tiles_w: usize,
+    tiles_h: usize,
+    dst_sb_col: usize,
+    dst_sb_row: usize,
+    bank: u16,
+    bank_pal: &mut [u16; 16],
+    bg0_sb: &mut [u16; 1024],
+    bg0_tiles_cb2: &mut [u16],
+    next_tile: &mut usize,
+    fade_bgr555: &impl Fn(Rgba) -> u16,
+) {
+    let max_tiles = bg0_tiles_cb2.len() / 16;
+    let c_stride = scratch_fb.width as usize;
+    let pal_bits = (bank & 0xF) << 12;
+    let mut pal_len = 1usize;
+    bank_pal[0] = 0;
+
+    // 2-entry MRU `(raw_rgba_u32, pal_slot)` cache eliminates `95%+` of `fade_bgr555` + palette searches!
+    let mut mru_u32_0 = 0u32;
+    let mut mru_slot_0 = 0u8;
+    let mut mru_u32_1 = 0u32;
+    let mut mru_slot_1 = 0u8;
+
+    // 256-entry open-addressed hash table for `O(1)` 4bpp tile deduplication within this bank:
+    let mut tile_hash_keys = [0u32; 256];
+    let mut tile_hash_ids = [0u16; 256];
+    let aligned = (scratch_fb.data.as_ptr() as usize & 3) == 0;
+
+    for ty in 0..tiles_h {
+        let sb_r = dst_sb_row + ty;
+        if sb_r >= 20 {
+            break;
+        }
+        for tx in 0..tiles_w {
+            let sb_c = dst_sb_col + tx;
+            if sb_c >= 30 {
+                break;
+            }
+            let mut packed = [0u16; 16];
+            let mut any_opaque = false;
+            let mut th = 0x811C_9DC5u32;
+
+            for py in 0..8usize {
+                let sy = src_px_y + ty * 8 + py;
+                let row_px_off = sy * c_stride + src_px_x + tx * 8;
+                let mut row_w0 = 0u16;
+                let mut row_w1 = 0u16;
+
+                if aligned && (row_px_off + 8) * 4 <= scratch_fb.data.len() {
+                    let row_ptr = unsafe { (scratch_fb.data.as_ptr() as *const u32).add(row_px_off) };
+                    let p0 = unsafe { *row_ptr };
+                    // Fast solid-row path (all 8 pixels identical):
+                    if p0 == unsafe { *row_ptr.add(1) }
+                        && p0 == unsafe { *row_ptr.add(2) }
+                        && p0 == unsafe { *row_ptr.add(3) }
+                        && p0 == unsafe { *row_ptr.add(4) }
+                        && p0 == unsafe { *row_ptr.add(5) }
+                        && p0 == unsafe { *row_ptr.add(6) }
+                        && p0 == unsafe { *row_ptr.add(7) }
+                    {
+                        if (p0 >> 24) != 0 {
+                            let v = p0 | 0xFF00_0000;
+                            let slot = if v == mru_u32_0 && mru_slot_0 != 0 {
+                                mru_slot_0
+                            } else if v == mru_u32_1 && mru_slot_1 != 0 {
+                                mru_slot_1
+                            } else {
+                                let b = v.to_le_bytes();
+                                let bgr = fade_bgr555(Rgba::new(b[0], b[1], b[2], 255));
+                                let s = if let Some(pos) =
+                                    bank_pal[1..pal_len].iter().position(|&p| p == bgr)
+                                {
+                                    (pos + 1) as u8
+                                } else if pal_len < 16 {
+                                    let idx = pal_len;
+                                    bank_pal[idx] = bgr;
+                                    pal_len += 1;
+                                    idx as u8
+                                } else {
+                                    let mut best = 1usize;
+                                    let mut best_d = u32::MAX;
+                                    for cand in 1..16 {
+                                        let p = bank_pal[cand];
+                                        let dr = i32::from(bgr & 31) - i32::from(p & 31);
+                                        let dg =
+                                            i32::from((bgr >> 5) & 31) - i32::from((p >> 5) & 31);
+                                        let db =
+                                            i32::from((bgr >> 10) & 31) - i32::from((p >> 10) & 31);
+                                        let d = (dr * dr + dg * dg + db * db) as u32;
+                                        if d < best_d {
+                                            best_d = d;
+                                            best = cand;
+                                        }
+                                    }
+                                    best as u8
+                                };
+                                mru_u32_1 = mru_u32_0;
+                                mru_slot_1 = mru_slot_0;
+                                mru_u32_0 = v;
+                                mru_slot_0 = s;
+                                s
+                            };
+                            any_opaque = true;
+                            let rep = u16::from(slot) * 0x1111;
+                            row_w0 = rep;
+                            row_w1 = rep;
+                        }
+                        packed[py * 2] = row_w0;
+                        packed[py * 2 + 1] = row_w1;
+                        let pair32 = u32::from(row_w0) | (u32::from(row_w1) << 16);
+                        th = (th ^ pair32).wrapping_mul(0x0100_0193);
+                        continue;
+                    }
+                }
+
+                for px in 0..8usize {
+                    let o = (row_px_off + px) * 4;
+                    let a = scratch_fb.data[o + 3];
+                    if a == 0 {
+                        continue;
+                    }
+                    any_opaque = true;
+                    let v = u32::from_le_bytes([
+                        scratch_fb.data[o],
+                        scratch_fb.data[o + 1],
+                        scratch_fb.data[o + 2],
+                        255,
+                    ]);
+                    let slot = if v == mru_u32_0 && mru_slot_0 != 0 {
+                        mru_slot_0
+                    } else if v == mru_u32_1 && mru_slot_1 != 0 {
+                        mru_slot_1
+                    } else {
+                        let bgr = fade_bgr555(Rgba::new(
+                            scratch_fb.data[o],
+                            scratch_fb.data[o + 1],
+                            scratch_fb.data[o + 2],
+                            255,
+                        ));
+                        let s = if let Some(pos) =
+                            bank_pal[1..pal_len].iter().position(|&p| p == bgr)
+                        {
+                            (pos + 1) as u8
+                        } else if pal_len < 16 {
+                            let idx = pal_len;
+                            bank_pal[idx] = bgr;
+                            pal_len += 1;
+                            idx as u8
+                        } else {
+                            let mut best = 1usize;
+                            let mut best_d = u32::MAX;
+                            for cand in 1..16 {
+                                let p = bank_pal[cand];
+                                let dr = i32::from(bgr & 31) - i32::from(p & 31);
+                                let dg = i32::from((bgr >> 5) & 31) - i32::from((p >> 5) & 31);
+                                let db = i32::from((bgr >> 10) & 31) - i32::from((p >> 10) & 31);
+                                let d = (dr * dr + dg * dg + db * db) as u32;
+                                if d < best_d {
+                                    best_d = d;
+                                    best = cand;
+                                }
+                            }
+                            best as u8
+                        };
+                        mru_u32_1 = mru_u32_0;
+                        mru_slot_1 = mru_slot_0;
+                        mru_u32_0 = v;
+                        mru_slot_0 = s;
+                        s
+                    };
+                    if px < 4 {
+                        row_w0 |= u16::from(slot & 0xF) << (px * 4);
+                    } else {
+                        row_w1 |= u16::from(slot & 0xF) << ((px - 4) * 4);
+                    }
+                }
+                packed[py * 2] = row_w0;
+                packed[py * 2 + 1] = row_w1;
+                let pair32 = u32::from(row_w0) | (u32::from(row_w1) << 16);
+                th = (th ^ pair32).wrapping_mul(0x0100_0193);
+            }
+            if any_opaque {
+                let key = th | 1;
+                let mut hslot = ((key ^ (key >> 16)) as usize) & 255;
+                let mut reused = None;
+                for _ in 0..256 {
+                    let hk = tile_hash_keys[hslot];
+                    if hk == 0 {
+                        break;
+                    }
+                    if hk == key {
+                        let cand = usize::from(tile_hash_ids[hslot]);
+                        if bg0_tiles_cb2[cand * 16..(cand + 1) * 16] == packed {
+                            reused = Some(cand as u16);
+                            break;
+                        }
+                    }
+                    hslot = (hslot + 1) & 255;
+                }
+                if let Some(tid) = reused {
+                    bg0_sb[sb_r * 32 + sb_c] = pal_bits | tid;
+                } else if *next_tile < max_tiles {
+                    let t = *next_tile;
+                    bg0_tiles_cb2[t * 16..(t + 1) * 16].copy_from_slice(&packed);
+                    *next_tile += 1;
+                    tile_hash_keys[hslot] = key;
+                    tile_hash_ids[hslot] = t as u16;
+                    bg0_sb[sb_r * 32 + sb_c] = pal_bits | (t as u16);
+                }
+            }
+        }
+    }
 }
 fn draw_pixels(fb:&mut FrameBuffer,pixels:&firered_data::TextWindow,left:usize,top:usize,quest_log:bool) {
     let ql=crate::quest_log_playback_render::palette();

@@ -1167,6 +1167,15 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
         ("BOOT_S3_GENGAR_BACK_RGBA", "boot/gf_s3_gengar_back.bin"),
         ("BOOT_S3_SWIPE_RGBA", "boot/gf_s3_swipe.bin"),
         ("BOOT_S3_RECOIL_RGBA", "boot/gf_s3_recoil.bin"),
+        ("INTRO_OAK_BG_RGBA", "intro/oak_bg.bin"),
+        ("INTRO_CONTROLS_GUIDE_1_RGBA", "intro/controls_guide_1.bin"),
+        ("INTRO_CONTROLS_GUIDE_2_RGBA", "intro/controls_guide_2.bin"),
+        ("INTRO_CONTROLS_GUIDE_3_RGBA", "intro/controls_guide_3.bin"),
+        ("INTRO_PIKA_BG_RGBA", "intro/pika_bg.bin"),
+        ("NAMING_BACKGROUND_RGBA", "naming/background.bin"),
+        ("NAMING_KEYBOARD_1_RGBA", "naming/keyboard_1.bin"),
+        ("NAMING_KEYBOARD_2_RGBA", "naming/keyboard_2.bin"),
+        ("NAMING_KEYBOARD_3_RGBA", "naming/keyboard_3.bin"),
     ] {
         let bytes = read_asset(assets_dir, rel);
         let expr = packer.pack_rgba_expr(&bytes);

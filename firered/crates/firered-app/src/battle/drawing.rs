@@ -23,10 +23,113 @@ pub(crate) fn mix_silhouette(px: &[u8], a: u32) -> Rgba {
     )
 }
 
+#[cfg(all(target_os = "none", target_arch = "arm"))]
+#[instruction_set(arm::a32)]
+#[link_section = ".iwram"]
+#[inline(never)]
+unsafe fn blit_rgba_span_iwram(mut src: *const u8, mut dst: *mut u32, mut count: usize) {
+    if (src as usize & 3) == 0 {
+        let mut s32 = src as *const u32;
+        while count >= 4 {
+            unsafe {
+                let w0 = *s32;
+                if (w0 >> 24) != 0 { *dst = w0 | 0xFF00_0000; }
+                let w1 = *s32.add(1);
+                if (w1 >> 24) != 0 { *dst.add(1) = w1 | 0xFF00_0000; }
+                let w2 = *s32.add(2);
+                if (w2 >> 24) != 0 { *dst.add(2) = w2 | 0xFF00_0000; }
+                let w3 = *s32.add(3);
+                if (w3 >> 24) != 0 { *dst.add(3) = w3 | 0xFF00_0000; }
+                s32 = s32.add(4);
+                dst = dst.add(4);
+            }
+            count -= 4;
+        }
+        while count > 0 {
+            unsafe {
+                let w0 = *s32;
+                if (w0 >> 24) != 0 { *dst = w0 | 0xFF00_0000; }
+                s32 = s32.add(1);
+                dst = dst.add(1);
+            }
+            count -= 1;
+        }
+    } else {
+        while count > 0 {
+            unsafe {
+                if *src.add(3) != 0 {
+                    *dst = (*src as u32)
+                        | ((*src.add(1) as u32) << 8)
+                        | ((*src.add(2) as u32) << 16)
+                        | 0xFF00_0000;
+                }
+                src = src.add(4);
+                dst = dst.add(1);
+            }
+            count -= 1;
+        }
+    }
+}
+
+/// Fast zero-closure opaque RGBA blitter with vertical clip `y_limit` (`alpha != 0` writes `rgb | 0xFF00_0000`).
+pub(crate) fn blit_rgba_opaque_clipped(
+    fb: &mut FrameBuffer,
+    pixels: &[u8],
+    w: i32,
+    h: i32,
+    x: i32,
+    y: i32,
+    y_limit: i32,
+) {
+    let fb_w = fb.width as i32;
+    let fb_h = (fb.height as i32).min(SCREEN_H).min(y_limit);
+    let py_min = 0.max(-y);
+    let py_max = h.min(fb_h - y);
+    let px_min = 0.max(-x);
+    let px_max = w.min(fb_w.min(SCREEN_W) - x);
+    if py_min >= py_max || px_min >= px_max || w <= 0 || h <= 0 {
+        return;
+    }
+    let need_src = ((py_max - 1) * w + px_max) as usize * 4;
+    if pixels.len() < need_src {
+        return;
+    }
+    let fb_wu = fb_w as usize;
+    let wu = w as usize;
+    let span = (px_max - px_min) as usize;
+    if (fb.data.as_ptr() as usize & 3) == 0 && fb.data.len() >= (y + py_max) as usize * fb_wu * 4 {
+        #[cfg(all(target_os = "none", target_arch = "arm"))]
+        unsafe {
+            let dst_u32 = fb.data.as_mut_ptr() as *mut u32;
+            for py in py_min..py_max {
+                let src_off = ((py as usize) * wu + (px_min as usize)) * 4;
+                let dst_off = ((y + py) as usize) * fb_wu + ((x + px_min) as usize);
+                blit_rgba_span_iwram(pixels.as_ptr().add(src_off), dst_u32.add(dst_off), span);
+            }
+            return;
+        }
+    }
+    for py in py_min..py_max {
+        let src_row = (py as usize) * wu;
+        let dst_row = ((y + py) as usize) * fb_wu;
+        for px in px_min..px_max {
+            let i = (src_row + px as usize) * 4;
+            if pixels[i + 3] == 0 {
+                continue;
+            }
+            let d = (dst_row + (x + px) as usize) * 4;
+            fb.data[d] = pixels[i];
+            fb.data[d + 1] = pixels[i + 1];
+            fb.data[d + 2] = pixels[i + 2];
+            fb.data[d + 3] = 255;
+        }
+    }
+}
+
 /// Blit an RGBA sheet (transparent pixels skipped) at (x, y), clipped to the
 /// screen.
 pub(crate) fn blit_rgba(fb: &mut FrameBuffer, pixels: &[u8], w: i32, h: i32, x: i32, y: i32) {
-    blit_rgba_tinted(fb, pixels, w, h, x, y, None, |c| c)
+    blit_rgba_opaque_clipped(fb, pixels, w, h, x, y, SCREEN_H);
 }
 
 /// `blit_rgba` under a palette fade (M862): every pixel goes through `mix`,
@@ -42,7 +145,7 @@ pub(crate) fn blit_rgba_faded(
     y: i32,
     mix: impl Fn(Rgba) -> Rgba,
 ) {
-    blit_rgba_tinted(fb, pixels, w, h, x, y, None, mix)
+    blit_rgba_tinted_clipped(fb, pixels, w, h, x, y, SCREEN_H, None, mix)
 }
 
 /// `blit_rgba` with the level-up flash's recolour: every pixel whose colour is
@@ -60,25 +163,90 @@ pub(crate) fn blit_rgba_tinted(
     flash: Option<u8>,
     mix: impl Fn(Rgba) -> Rgba,
 ) {
-    for py in 0..h {
-        for px in 0..w {
-            let i = ((py * w + px) as usize) * 4;
+    blit_rgba_tinted_clipped(fb, pixels, w, h, x, y, SCREEN_H, flash, mix);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn blit_rgba_tinted_clipped(
+    fb: &mut FrameBuffer,
+    pixels: &[u8],
+    w: i32,
+    h: i32,
+    x: i32,
+    y: i32,
+    y_limit: i32,
+    flash: Option<u8>,
+    mix: impl Fn(Rgba) -> Rgba,
+) {
+    let fb_w = fb.width as i32;
+    let fb_h = (fb.height as i32).min(SCREEN_H).min(y_limit);
+    let py_min = 0.max(-y);
+    let py_max = h.min(fb_h - y);
+    let px_min = 0.max(-x);
+    let px_max = w.min(fb_w.min(SCREEN_W) - x);
+    if py_min >= py_max || px_min >= px_max || w <= 0 || h <= 0 {
+        return;
+    }
+    let fb_wu = fb_w as usize;
+    let wu = w as usize;
+    let flash_color = flash.map(|coeff| [
+        blend5(LEVEL_FLASH_BASE[0], LevelFlash::TARGET[0], coeff),
+        blend5(LEVEL_FLASH_BASE[1], LevelFlash::TARGET[1], coeff),
+        blend5(LEVEL_FLASH_BASE[2], LevelFlash::TARGET[2], coeff),
+    ]);
+    let aligned_fb = (fb.data.as_ptr() as usize & 3) == 0
+        && fb.data.len() >= (y + py_max) as usize * fb_wu * 4;
+    let aligned_src = (pixels.as_ptr() as usize & 3) == 0
+        && pixels.len() >= py_max as usize * wu * 4;
+    if aligned_fb && aligned_src {
+        let dst_base = fb.data.as_mut_ptr() as *mut u32;
+        let src_base = pixels.as_ptr() as *const u32;
+        let px_min_u = px_min as usize;
+        let px_max_u = px_max as usize;
+        for py in py_min..py_max {
+            let src_row = unsafe { src_base.add((py as usize) * wu) };
+            let dst_row = unsafe { dst_base.add(((y + py) as usize) * fb_wu) };
+            for px in px_min_u..px_max_u {
+                let raw = unsafe { *src_row.add(px) };
+                if (raw & 0xFF00_0000) == 0 {
+                    continue;
+                }
+                let sb = raw.to_le_bytes();
+                let mut c = [sb[0], sb[1], sb[2]];
+                if let Some(fc) = flash_color {
+                    if c == LEVEL_FLASH_BASE {
+                        c = fc;
+                    }
+                }
+                let out = mix(Rgba::new(c[0], c[1], c[2], 255));
+                unsafe {
+                    *dst_row.add((x as usize).wrapping_add(px)) =
+                        u32::from_le_bytes([out.r, out.g, out.b, out.a]);
+                }
+            }
+        }
+        return;
+    }
+    for py in py_min..py_max {
+        let src_row = (py as usize) * wu;
+        let dst_row = ((y + py) as usize) * fb_wu;
+        for px in px_min..px_max {
+            let i = (src_row + px as usize) * 4;
             if pixels[i + 3] == 0 {
                 continue;
             }
-            let (dx, dy) = (x + px, y + py);
-            if !(0..SCREEN_W).contains(&dx) || !(0..SCREEN_H).contains(&dy) {
-                continue;
-            }
             let mut c = [pixels[i], pixels[i + 1], pixels[i + 2]];
-            if let Some(coeff) = flash {
+            if let Some(fc) = flash_color {
                 if c == LEVEL_FLASH_BASE {
-                    for k in 0..3 {
-                        c[k] = blend5(c[k], LevelFlash::TARGET[k], coeff);
-                    }
+                    c = fc;
                 }
             }
-            fb.set_pixel(dx as u32, dy as u32, mix(Rgba::new(c[0], c[1], c[2], 255)));
+            let out = mix(Rgba::new(c[0], c[1], c[2], 255));
+            let d = (dst_row + (x + px) as usize) * 4;
+            fb.data[d] = out.r;
+            fb.data[d + 1] = out.g;
+            fb.data[d + 2] = out.b;
+            fb.data[d + 3] = out.a;
         }
     }
 }
@@ -218,9 +386,52 @@ pub(crate) fn draw_glyph_small(
     shadow: Rgba,
 ) {
     use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    let Some(glyph) = SmallFont::glyph_bytes(code) else {
+        return;
+    };
+    let fb_w = fb.width as usize;
+    if x >= 0
+        && x + SMALL_GLYPH_W as i32 <= SCREEN_W
+        && y >= 0
+        && y + SMALL_GLYPH_H as i32 <= SCREEN_H
+        && (fb.data.as_ptr() as usize & 3) == 0
+        && fb.data.len() >= SCREEN_H as usize * fb_w * 4
+    {
+        let ink_w = u32::from_le_bytes([ink.r, ink.g, ink.b, ink.a]);
+        let sh_w = u32::from_le_bytes([shadow.r, shadow.g, shadow.b, shadow.a]);
+        let dst_u32 = fb.data.as_mut_ptr() as *mut u32;
+        for gy in 0..SMALL_GLYPH_H {
+            let b0 = glyph[gy * 2];
+            let b1 = glyph[gy * 2 + 1];
+            if ((b0 | b1) == 0) || ((b0 & b1) == 0xFF) {
+                continue;
+            }
+            let row_ptr = unsafe { dst_u32.add((y as usize + gy) * fb_w + x as usize) };
+            for (bi, b) in [(0usize, b0), (4usize, b1)] {
+                if b == 0 || b == 0xFF {
+                    continue;
+                }
+                for sub in 0..4usize {
+                    let s = (b >> ((3 - sub) * 2)) & 3;
+                    if s == 1 {
+                        unsafe { *row_ptr.add(bi + sub) = ink_w; }
+                    } else if s == 2 {
+                        unsafe { *row_ptr.add(bi + sub) = sh_w; }
+                    }
+                }
+            }
+        }
+        return;
+    }
     for gy in 0..SMALL_GLYPH_H {
+        let b0 = glyph[gy * 2];
+        let b1 = glyph[gy * 2 + 1];
+        if ((b0 | b1) == 0) || ((b0 & b1) == 0xFF) {
+            continue;
+        }
         for gx in 0..SMALL_GLYPH_W {
-            let c = match SmallFont::shade(code, gx, gy) {
+            let b = if gx < 4 { b0 } else { b1 };
+            let c = match (b >> ((3 - (gx & 3)) * 2)) & 3 {
                 1 => ink,
                 2 => shadow,
                 _ => continue,
@@ -333,20 +544,7 @@ pub(crate) fn draw_text_small_min_ls(
 /// One small-font glyph by raw code — the `{NO}`/`{LV}`/`{PP}` ligatures have
 /// no character of their own, so the string-drawing helpers cannot reach them.
 pub(crate) fn draw_small_glyph(fb: &mut FrameBuffer, x: i32, y: i32, code: u16, ink: Rgba, shadow: Rgba) {
-    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
-    for gy in 0..SMALL_GLYPH_H {
-        for gx in 0..SMALL_GLYPH_W {
-            let colour = match SmallFont::shade(code, gx, gy) {
-                1 => ink,
-                2 => shadow,
-                _ => continue,
-            };
-            let (px, py) = (x + gx as i32, y + gy as i32);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                fb.set_pixel(px as u32, py as u32, colour);
-            }
-        }
-    }
+    draw_glyph_small(fb, x, y, code, ink, shadow);
 }
 
 /// One 32x12 type chip by `TYPE_*` id (`BlitMenuInfoIcon(type + 1, ...)`).
@@ -429,27 +627,14 @@ pub(crate) fn draw_text_small(
     ink: Rgba,
     shadow: Rgba,
 ) {
-    use firered_data::{SmallFont, SMALL_GLYPH_H, SMALL_GLYPH_W};
+    use firered_data::SmallFont;
     let mut pen_x = x;
     for ch in s.chars() {
         let Some(code) = SmallFont::code_char(ch) else {
             pen_x += 6;
             continue;
         };
-        for gy in 0..SMALL_GLYPH_H {
-            for gx in 0..SMALL_GLYPH_W {
-                let c = match SmallFont::shade(code, gx, gy) {
-                    1 => ink,
-                    2 => shadow,
-                    _ => continue,
-                };
-                let px = pen_x + gx as i32;
-                let py = y + gy as i32;
-                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                    fb.set_pixel(px as u32, py as u32, c);
-                }
-            }
-        }
+        draw_glyph_small(fb, pen_x, y, code, ink, shadow);
         // The battle windows print with letterSpacing 0 (text_window.c
         // AddTextPrinterParameterized4's letterSpacing argument), so the
         // advance is the glyph's own width.
@@ -515,6 +700,67 @@ pub(crate) fn draw_text_filled(
     let _ = (GH, GW);
 }
 
+#[cfg(all(target_os = "none", target_arch = "arm"))]
+#[instruction_set(arm::a32)]
+#[link_section = ".iwram"]
+#[optimize(size)]
+#[inline(never)]
+unsafe fn draw_latin_glyph_no_fill_iwram(
+    mut glyph: *const u8,
+    mut row_ptr: *mut u32,
+    fb_w: usize,
+    ink_w: u32,
+    sh_w: u32,
+) {
+    const GH: usize = firered_data::font::GLYPH_H;
+    let mut gy = 0usize;
+    while gy < GH {
+        unsafe {
+            let b0 = *glyph;
+            let b1 = *glyph.add(1);
+            let b2 = *glyph.add(2);
+            let b3 = *glyph.add(3);
+            if ((b0 | b1 | b2 | b3) != 0) && ((b0 & b1 & b2 & b3) != 0xFF) {
+                let mut bi = 0usize;
+                while bi < 4 {
+                    let b = *glyph.add(bi);
+                    if b != 0 && b != 0xFF {
+                        let p = row_ptr.add(bi << 2);
+                        let s0 = b >> 6;
+                        if s0 == 1 {
+                            *p = ink_w;
+                        } else if s0 == 2 {
+                            *p = sh_w;
+                        }
+                        let s1 = (b >> 4) & 3;
+                        if s1 == 1 {
+                            *p.add(1) = ink_w;
+                        } else if s1 == 2 {
+                            *p.add(1) = sh_w;
+                        }
+                        let s2 = (b >> 2) & 3;
+                        if s2 == 1 {
+                            *p.add(2) = ink_w;
+                        } else if s2 == 2 {
+                            *p.add(2) = sh_w;
+                        }
+                        let s3 = b & 3;
+                        if s3 == 1 {
+                            *p.add(3) = ink_w;
+                        } else if s3 == 2 {
+                            *p.add(3) = sh_w;
+                        }
+                    }
+                    bi += 1;
+                }
+            }
+            glyph = glyph.add(4);
+            row_ptr = row_ptr.add(fb_w);
+        }
+        gy += 1;
+    }
+}
+
 #[inline]
 fn draw_single_latin_glyph(
     fb: &mut FrameBuffer,
@@ -527,37 +773,85 @@ fn draw_single_latin_glyph(
 ) {
     const GH: usize = firered_data::font::GLYPH_H;
     const GW: usize = firered_data::font::GLYPH_W;
+    let Some(glyph) = LatinFont::glyph_bytes(code) else {
+        return;
+    };
     let fb_w = fb.width() as usize;
     if pen_x >= 0
         && pen_x + GW as i32 <= SCREEN_W
         && y >= 0
         && y + GH as i32 <= SCREEN_H
+        && (fb.data.as_ptr() as usize & 3) == 0
         && fb.data.len() >= SCREEN_H as usize * fb_w * 4
     {
-        let ink_b = [ink.r, ink.g, ink.b, ink.a];
-        let sh_b = [shadow.r, shadow.g, shadow.b, shadow.a];
-        let fill_b = fill.map(|c| [c.r, c.g, c.b, c.a]);
-        for gy in 0..GH {
-            let row_base = ((y as usize + gy) * fb_w + pen_x as usize) * 4;
-            for gx in 0..GW {
-                let c = match LatinFont::shade(code, gx, gy) {
-                    1 => ink_b,
-                    2 => sh_b,
-                    3 => match fill_b {
-                        Some(fb_c) => fb_c,
-                        None => continue,
-                    },
-                    _ => continue,
-                };
-                let idx = row_base + gx * 4;
-                fb.data[idx..idx + 4].copy_from_slice(&c);
+        let ink_w = u32::from_le_bytes([ink.r, ink.g, ink.b, ink.a]);
+        let sh_w = u32::from_le_bytes([shadow.r, shadow.g, shadow.b, shadow.a]);
+        let dst_u32 = fb.data.as_mut_ptr() as *mut u32;
+        if let Some(fc) = fill {
+            let fill_w = u32::from_le_bytes([fc.r, fc.g, fc.b, fc.a]);
+            for gy in 0..GH {
+                let row_ptr = unsafe { dst_u32.add((y as usize + gy) * fb_w + pen_x as usize) };
+                let row_bytes = &glyph[gy * 4..gy * 4 + 4];
+                for (bi, &b) in row_bytes.iter().enumerate() {
+                    if b == 0 {
+                        continue;
+                    }
+                    let base = bi * 4;
+                    for sub in 0..4usize {
+                        match (b >> ((3 - sub) * 2)) & 3 {
+                            1 => unsafe { *row_ptr.add(base + sub) = ink_w; },
+                            2 => unsafe { *row_ptr.add(base + sub) = sh_w; },
+                            3 => unsafe { *row_ptr.add(base + sub) = fill_w; },
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        } else {
+            #[cfg(all(target_os = "none", target_arch = "arm"))]
+            unsafe {
+                draw_latin_glyph_no_fill_iwram(
+                    glyph.as_ptr(),
+                    dst_u32.add(y as usize * fb_w + pen_x as usize),
+                    fb_w,
+                    ink_w,
+                    sh_w,
+                );
+                return;
+            }
+            #[cfg(not(all(target_os = "none", target_arch = "arm")))]
+            for gy in 0..GH {
+                let r = gy * 4;
+                let b0 = glyph[r];
+                let b1 = glyph[r + 1];
+                let b2 = glyph[r + 2];
+                let b3 = glyph[r + 3];
+                if ((b0 | b1 | b2 | b3) == 0) || ((b0 & b1 & b2 & b3) == 0xFF) {
+                    continue;
+                }
+                let row_ptr = unsafe { dst_u32.add((y as usize + gy) * fb_w + pen_x as usize) };
+                for (base, b) in [(0usize, b0), (4, b1), (8, b2), (12, b3)] {
+                    if b == 0 || b == 0xFF {
+                        continue;
+                    }
+                    for sub in 0..4usize {
+                        let s = (b >> ((3 - sub) * 2)) & 3;
+                        if s == 1 {
+                            unsafe { *row_ptr.add(base + sub) = ink_w; }
+                        } else if s == 2 {
+                            unsafe { *row_ptr.add(base + sub) = sh_w; }
+                        }
+                    }
+                }
             }
         }
         return;
     }
     for gy in 0..GH {
+        let r = gy * 4;
         for gx in 0..GW {
-            let shade = LatinFont::shade(code, gx, gy);
+            let b = glyph[r + (gx >> 2)];
+            let shade = (b >> ((3 - (gx & 3)) * 2)) & 3;
             let c = match shade {
                 1 => ink,
                 2 => shadow,
@@ -606,33 +900,9 @@ pub(crate) fn draw_glyph_run(
     letter_spacing: i32,
     fill: Option<Rgba>,
 ) {
-    const GH: usize = firered_data::font::GLYPH_H;
-    const GW: usize = firered_data::font::GLYPH_W;
     let mut pen_x = x;
     for &code in codes {
-        for gy in 0..GH {
-            for gx in 0..GW {
-                let shade = LatinFont::shade(code, gx, gy);
-                // Latin glyphs are 2bpp: 1 is the text body, 2 the drop
-                // shadow. 0 and 3 are background — 3 is the white cell fill
-                // of the source art, which the game's own half-row lookup
-                // (sFontHalfRowOffsets) maps to bg.
-                let c = match shade {
-                    1 => ink,
-                    2 => shadow,
-                    3 => match fill {
-                        Some(c) => c,
-                        None => continue,
-                    },
-                    _ => continue,
-                };
-                let px = pen_x + gx as i32;
-                let py = y + gy as i32;
-                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                    fb.set_pixel(px as u32, py as u32, c);
-                }
-            }
-        }
+        draw_single_latin_glyph(fb, pen_x, y, code, ink, shadow, fill);
         pen_x += LatinFont::width(code) as i32 + letter_spacing;
     }
 }

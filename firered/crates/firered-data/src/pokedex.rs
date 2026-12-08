@@ -625,8 +625,12 @@ impl Pokedex {
         self.preview_cries=std::sync::Arc::new(catalog);Ok(())
     }
     pub fn preview_cries(&self)->std::sync::Arc<crate::studio_audio::PreviewCries>{self.preview_cries.clone()}
+    #[inline]
+    pub fn preview_cries_ref(&self)->&std::sync::Arc<crate::studio_audio::PreviewCries>{&self.preview_cries}
     pub fn cry_clip(&self,name:&str)->Option<crate::cries::CryView<'_>>{self.preview_cries.clip(self.cry_source(name))}
     pub fn cry_sources(&self)->std::sync::Arc<std::collections::BTreeMap<String,String>>{self.cry_sources.clone()}
+    #[inline]
+    pub fn cry_sources_ref(&self)->&std::sync::Arc<std::collections::BTreeMap<String,String>>{&self.cry_sources}
     pub fn cry_source<'a>(&'a self,name:&'a str)->&'a str{self.cry_sources.get(name).map(String::as_str).unwrap_or(name)}
     pub fn preview_icons(&self)->Option<std::sync::Arc<crate::IconDb>>{self.preview_icons.clone()}
     pub fn set_preview_dex_entries(&mut self,entries:Vec<(String,crate::DexEntryText)>)->Result<(),String>{
@@ -1344,6 +1348,7 @@ impl Mon {
     }
 
     /// Build a mon with explicit IVs (stats via the Gen III formula).
+    #[inline(never)]
     pub fn new_with_ivs(
         dex: &Pokedex,
         species: &str,

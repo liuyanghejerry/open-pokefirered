@@ -97,17 +97,33 @@ impl BallKind {
 
     /// The particle's sheet frame at `age` frames into its life (the cycle
     /// loops, `ANIMCMD_JUMP(0)`), with its mirror flag.
+    #[inline]
     pub fn particle_at(self, age: u32) -> (usize, bool) {
-        let cycle = self.particle_cycle();
-        let total: u32 = cycle.iter().map(|(_, hold, _)| *hold).sum();
-        let mut a = if total == 0 { 0 } else { age % total };
-        for (frame, hold, mirrored) in cycle {
-            if a < *hold {
-                return (*frame, *mirrored);
+        match self {
+            BallKind::Master => (3, false),
+            BallKind::Net | BallKind::Dive => (4, false),
+            BallKind::Nest => (5, false),
+            BallKind::Luxury | BallKind::Premier => (if ((age >> 2) & 1) == 0 { 6 } else { 7 }, false),
+            BallKind::Ultra | BallKind::Repeat | BallKind::Timer => (7, false),
+            _ => {
+                const REG: [(usize, bool); 6] = [
+                    (0, false),
+                    (1, false),
+                    (2, false),
+                    (0, true),
+                    (2, false),
+                    (1, false),
+                ];
+                let mut a = age;
+                while a >= 24 {
+                    a -= 24;
+                }
+                while a >= 6 {
+                    a -= 6;
+                }
+                REG[a as usize]
             }
-            a -= hold;
         }
-        (0, false)
     }
 
     /// Item name → ball kind (the POKE_BALLS pocket rows).
@@ -612,6 +628,26 @@ pub fn draw_ball_open_particles(
     draw_ball_open_particles_mixed(fb, cx, cy, kind, t, release, 0)
 }
 
+pub fn draw_ball_open_particles_clipped(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    kind: BallKind,
+    t: u32,
+    release: u32,
+    y_limit: i32,
+) {
+    let Some(since) = t.checked_sub(release) else { return };
+    for i in 0..16u32 {
+        if i > since { break; }
+        if since - i >= 25 { continue; }
+        let age = t - (release + i);
+        let (px, py) = particle_centre(cx, cy, i, t, release);
+        let (frame, mirrored) = kind.particle_at(age);
+        draw_particle_clipped(fb, px, py, frame, mirrored, 0, y_limit);
+    }
+}
+
 /// The same burst mixed `mix` sixteenths of the way toward white (M910: the
 /// intro's release runs under `LaunchBallFadeMonTask`'s white fade, and the
 /// particles are OBJ sprites under it).
@@ -648,10 +684,26 @@ pub fn ball_open_particle_order(
     t: u32,
     release: u32,
 ) -> Vec<(i32, u32)> {
+    let mut buf = [(0i32, 0u32); 16];
+    let len = ball_open_particle_layers(cx, cy, t, release, &mut buf);
+    let mut out = buf[..len].to_vec();
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+    out
+}
+
+/// Zero-heap variant collecting active burst particles `(oam_y, index)` into `out[..len]`.
+#[inline]
+pub fn ball_open_particle_layers(
+    cx: i32,
+    cy: i32,
+    t: u32,
+    release: u32,
+    out: &mut [(i32, u32); 16],
+) -> usize {
     let Some(since) = t.checked_sub(release) else {
-        return Vec::new();
+        return 0;
     };
-    let mut out = Vec::new();
+    let mut len = 0usize;
     for i in 0..16u32 {
         if i > since {
             break;
@@ -660,22 +712,23 @@ pub fn ball_open_particle_order(
             // The radius has reached 50: this sprite is gone.
             continue;
         }
-        out.push((particle_centre(cx, cy, i, t, release).1 - 4, i));
+        out[len] = (particle_centre(cx, cy, i, t, release).1 - 4, i);
+        len += 1;
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-    out
+    len
 }
 
 /// One burst particle's sprite centre at frame `t` (`Sin`/`Cos` of its own
 /// direction against the radius its age has reached).
-fn particle_centre(cx: i32, cy: i32, i: u32, t: u32, release: u32) -> (i32, i32) {
+#[inline]
+pub(crate) fn particle_centre(cx: i32, cy: i32, i: u32, t: u32, release: u32) -> (i32, i32) {
     let age = t - (release + i);
     // `PokeBallOpenParticleAnimation_Step1` 在精灵建出来的那一帧只把回调换成
     // Step2（`data[1]` 就是 0，不减），Step2 的**头一帧**才 `Sin/Cos(data[0],
     // data[1])` 给半径 0、之后每帧 `data[1] += 2` —— 所以同一个 `age` 上真机
     // 比 `2 * age` 少一格（= 建出来之后头两帧都贴在球口上）。
     let radius = 2 * age.saturating_sub(1) as i32;
-    let angle = ((i % 8) * 32) as u8;
+    let angle = ((i & 7) << 5) as u8;
     (
         cx + crate::battle::sin_scaled(angle, radius),
         cy + crate::battle::cos_scaled(angle, radius),
@@ -708,25 +761,79 @@ fn draw_particle(
     mirrored: bool,
     mix: u8,
 ) {
+    draw_particle_clipped(fb, cx, cy, frame, mirrored, mix, 160);
+}
+
+fn draw_particle_clipped(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    frame: usize,
+    mirrored: bool,
+    mix: u8,
+    y_limit: i32,
+) {
     use dotzuki_engine::render::Rgba;
     let art = firered_data::battle_balls::particle_frame(frame);
     let (x0, y0) = (cx - 4, cy - 4);
-    for y in 0..8i32 {
-        for x in 0..8i32 {
+    let y_lim = y_limit.clamp(0, 160);
+    let fb_w = fb.width as usize;
+    let aligned = fb.width == 240
+        && fb.height >= y_lim as u32
+        && (fb.data.as_ptr() as usize & 3) == 0
+        && fb.data.len() >= 240 * y_lim as usize * 4;
+    let lut: [u8; 32] = if mix == 0 {
+        [0u8; 32]
+    } else {
+        std::array::from_fn(|v5| crate::fade::blend5((v5 as u8) << 3, 31, mix))
+    };
+    let y_min = 0.max(-y0);
+    let y_max = 8.min(y_lim - y0);
+    let x_min = 0.max(-x0);
+    let x_max = 8.min(240 - x0);
+    if y_min >= y_max || x_min >= x_max {
+        return;
+    }
+    if aligned {
+        let dst_base = fb.data.as_mut_ptr() as *mut u32;
+        for y in y_min..y_max {
+            let dst_row = unsafe { dst_base.add((y0 + y) as usize * fb_w) };
+            for x in x_min..x_max {
+                let sx = if mirrored { 7 - x } else { x };
+                let i = ((y * 8 + sx) as usize) * 4;
+                if art[i + 3] == 0 {
+                    continue;
+                }
+                let out = if mix == 0 {
+                    u32::from_le_bytes([art[i], art[i + 1], art[i + 2], 255])
+                } else {
+                    u32::from_le_bytes([
+                        lut[(art[i] >> 3) as usize],
+                        lut[(art[i + 1] >> 3) as usize],
+                        lut[(art[i + 2] >> 3) as usize],
+                        255,
+                    ])
+                };
+                unsafe {
+                    *dst_row.add((x0 + x) as usize) = out;
+                }
+            }
+        }
+        return;
+    }
+    for y in y_min..y_max {
+        for x in x_min..x_max {
             let sx = if mirrored { 7 - x } else { x };
             let i = ((y * 8 + sx) as usize) * 4;
             if art[i + 3] == 0 {
                 continue;
             }
-            let (dx, dy) = (x0 + x, y0 + y);
-            if (0..240).contains(&dx) && (0..160).contains(&dy) {
-                let c = Rgba::new(art[i], art[i + 1], art[i + 2], 255);
-                fb.set_pixel(
-                    dx as u32,
-                    dy as u32,
-                    crate::fade::blend_rgb(c, crate::fade::FadeColor::White, mix),
-                );
-            }
+            let c = Rgba::new(art[i], art[i + 1], art[i + 2], 255);
+            fb.set_pixel(
+                (x0 + x) as u32,
+                (y0 + y) as u32,
+                crate::fade::blend_rgb(c, crate::fade::FadeColor::White, mix),
+            );
         }
     }
 }
@@ -764,6 +871,48 @@ pub fn draw_ball_frame_mixed(
     // 16x16 sheet is drawn centred on the sprite's x/y).
     let x0 = cx - w / 2;
     let y0 = cy - h / 2;
+    if mix == 0 && fb.height == 160 {
+        crate::battle::blit_rgba(fb, art, w, h, x0, y0);
+        return;
+    }
+    let lut: [u8; 32] = if mix == 0 {
+        [0u8; 32]
+    } else {
+        std::array::from_fn(|v5| crate::fade::blend5((v5 as u8) << 3, 31, mix))
+    };
+    let fb_w = fb.width as usize;
+    let aligned = fb.width == 240
+        && fb.height >= 160
+        && (fb.data.as_ptr() as usize & 3) == 0
+        && fb.data.len() >= 240 * 160 * 4;
+    let y_min = 0.max(-y0);
+    let y_max = h.min(160 - y0);
+    let x_min = 0.max(-x0);
+    let x_max = w.min(240 - x0);
+    if y_min >= y_max || x_min >= x_max {
+        return;
+    }
+    if aligned {
+        let dst_base = fb.data.as_mut_ptr() as *mut u32;
+        for y in y_min..y_max {
+            let dst_row = unsafe { dst_base.add((y0 + y) as usize * fb_w) };
+            for x in x_min..x_max {
+                let i = ((y * w + x) as usize) * 4;
+                if art[i + 3] == 0 {
+                    continue;
+                }
+                unsafe {
+                    *dst_row.add((x0 + x) as usize) = u32::from_le_bytes([
+                        lut[(art[i] >> 3) as usize],
+                        lut[(art[i + 1] >> 3) as usize],
+                        lut[(art[i + 2] >> 3) as usize],
+                        255,
+                    ]);
+                }
+            }
+        }
+        return;
+    }
     for y in 0..h {
         for x in 0..w {
             let i = ((y * w + x) as usize) * 4;

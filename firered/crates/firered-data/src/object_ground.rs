@@ -80,6 +80,13 @@ impl GroundState {
             effects
         }
     }
+    #[inline]
+    pub fn will_pass(&self, phase: Phase) -> bool {
+        match phase {
+            Phase::Spawn | Phase::Begin => self.on_move,
+            Phase::Finish => self.on_stop,
+        }
+    }
     /// Cached behavior is sampled only inside a requested native ground pass.
     /// `effects` contains selections made by other ground detectors; this
     /// method adds only the covering family and applies the native filters.
@@ -90,10 +97,7 @@ impl GroundState {
         previous: u8,
         effects: u32,
     ) -> Option<GroundPass> {
-        if !match phase {
-            Phase::Spawn | Phase::Begin => self.on_move,
-            Phase::Finish => self.on_stop,
-        } {
+        if !self.will_pass(phase) {
             return None;
         }
         self.current_behavior = current;

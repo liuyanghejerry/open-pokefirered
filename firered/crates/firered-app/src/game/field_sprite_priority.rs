@@ -357,19 +357,22 @@ impl FireRedGame {
         rank & 255
     }
 
+    #[cfg_attr(all(target_os = "none", target_arch = "arm"), instruction_set(arm::a32))]
     pub(super) fn fill_field_sprite_order(
         &self,
         cam_y: i32,
         items: &mut Vec<(u8, i32, i32, usize, FieldSprite)>,
     ) {
         items.clear();
-        let sprite_index = |owner| self.object_sprite_id(owner).map_or(64, usize::from);
         let py = firered_data::platform::round_f32_i32(self.actor.py()) + i32::from(self.player_sprite_y_offset);
         items.push((
             self.object_priority(ObjectSlotOwner::Player),
             self.object_subpriority(ObjectSlotOwner::Player, py, cam_y),
             py + self.player_jump_z - MT - cam_y,
-            sprite_index(ObjectSlotOwner::Player),
+            match self.object_sprite_id(ObjectSlotOwner::Player) {
+                Some(id) => usize::from(id),
+                None => 64,
+            },
             FieldSprite::Player,
         ));
         for (i, npc) in self.npcs.iter().enumerate() {
@@ -383,7 +386,10 @@ impl FireRedGame {
                 self.object_priority(owner),
                 self.object_subpriority(owner, ny, cam_y),
                 ny + 16 - h + npc.jump_z - cam_y,
-                sprite_index(owner),
+                match self.object_sprite_id(owner) {
+                    Some(id) => usize::from(id),
+                    None => 64,
+                },
                 FieldSprite::Npc(i),
             ));
         }
@@ -436,25 +442,41 @@ impl FireRedGame {
                 FieldSprite::SsAnne(i),
             ));
         }
-        if let Some(bird) = self.fly_flow.as_ref().and_then(|f| f.visible_bird.as_ref()) {
-            items.push((
-                1,
-                1,
-                i32::from(bird.y + bird.y2) - if bird.affine.is_some() { 64 } else { 32 },
-                usize::from(
-                    self.fly_flow
-                        .as_ref()
-                        .and_then(|f| f.bird_sprite_id)
-                        .unwrap_or(64),
-                ),
-                FieldSprite::FlyBird,
-            ));
+        if let Some(flow) = &self.fly_flow {
+            if let Some(bird) = &flow.visible_bird {
+                items.push((
+                    1,
+                    1,
+                    i32::from(bird.y + bird.y2) - if bird.affine.is_some() { 64 } else { 32 },
+                    usize::from(match flow.bird_sprite_id {
+                        Some(id) => id,
+                        None => 64,
+                    }),
+                    FieldSprite::FlyBird,
+                ));
+            }
         }
-        let oam_y = |top: i32| {
-            let y = top & 255;
-            if y >= 160 { y - 256 } else { y }
-        };
-        items.sort_by_key(|(priority, sub, top, index, _)| (*priority, *sub & 255, -oam_y(*top), *index));
+        // Stable, zero-heap, zero-closure insertion sort (typically 1..14 items):
+        let len = items.len();
+        for i in 1..len {
+            let cur = items[i];
+            let cy = cur.2 & 255;
+            let cur_neg_y = -(if cy >= 160 { cy - 256 } else { cy });
+            let cur_key = (cur.0, cur.1 & 255, cur_neg_y, cur.3);
+            let mut j = i;
+            while j > 0 {
+                let prev = items[j - 1];
+                let py2 = prev.2 & 255;
+                let prev_neg_y = -(if py2 >= 160 { py2 - 256 } else { py2 });
+                let prev_key = (prev.0, prev.1 & 255, prev_neg_y, prev.3);
+                if prev_key <= cur_key {
+                    break;
+                }
+                items[j] = prev;
+                j -= 1;
+            }
+            items[j] = cur;
+        }
     }
 
     pub(super) fn field_sprite_order(&self, cam_y: i32) -> Vec<FieldSprite> {

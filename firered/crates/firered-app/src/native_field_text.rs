@@ -7,6 +7,65 @@ const FEMALE:&[u8]=asset!("latin_female.fwlatfont");const FEMALE_WIDTH:&[u8]=ass
 const JP_SMALL:&[u8]=asset!("japanese_small.fwjpnfont");const JP_TALL:&[u8]=asset!("japanese_tall.fwjpnfont");
 const JP_MALE:&[u8]=asset!("japanese_male.fwjpnfont");const JP_MALE_WIDTH:&[u8]=asset!("japanese_male.widths");
 const JP_FEMALE:&[u8]=asset!("japanese_female.fwjpnfont");const JP_FEMALE_WIDTH:&[u8]=asset!("japanese_female.widths");
+pub(crate) fn check_glyph(font: u8, code: u16, japanese: bool) -> Result<(), FontError> {
+    if font == 2 || (font == 1 && !japanese) || font == 3 {
+        return crate::mailbox_render::check_normal_glyph(code, japanese);
+    }
+    let c = usize::from(code);
+    let (source, max_end): (&[u8], usize) = match (font, japanese) {
+        (0, false) => {
+            if c >= SMALL_WIDTH.len() {
+                return Err(FontError::GlyphOutOfRange(code, false));
+            }
+            (SMALL, c * 32 + 32)
+        }
+        (0, true) => (JP_SMALL, 2 * (0x100 * (c >> 4) + 8 * (c & 15)) + 272),
+        (1, true) => (JP_TALL, 2 * (0x100 * (c >> 4) + 8 * (c & 15)) + 272),
+        (4, false) => {
+            if c >= MALE_WIDTH.len() {
+                return Err(FontError::GlyphOutOfRange(code, false));
+            }
+            if c == 0 {
+                return Ok(());
+            }
+            (MALE, c * 64 + 64)
+        }
+        (5, false) => {
+            if c >= FEMALE_WIDTH.len() {
+                return Err(FontError::GlyphOutOfRange(code, false));
+            }
+            if c == 0 {
+                return Ok(());
+            }
+            (FEMALE, c * 64 + 64)
+        }
+        (4, true) => {
+            if c != 0 && c >= JP_MALE_WIDTH.len() {
+                return Err(FontError::GlyphOutOfRange(code, true));
+            }
+            if c == 0 {
+                return Ok(());
+            }
+            (JP_MALE, 2 * (0x100 * (c >> 3) + 16 * (c & 7)) + 288)
+        }
+        (5, true) => {
+            if c != 0 && c >= JP_FEMALE_WIDTH.len() {
+                return Err(FontError::GlyphOutOfRange(code, true));
+            }
+            if c == 0 {
+                return Ok(());
+            }
+            (JP_FEMALE, 2 * (0x100 * (c >> 3) + 16 * (c & 7)) + 288)
+        }
+        _ => return Err(FontError::UnsupportedFont(font)),
+    };
+    if max_end <= source.len() {
+        Ok(())
+    } else {
+        Err(FontError::GlyphOutOfRange(code, japanese))
+    }
+}
+
 pub(crate) fn glyph(font:u8,code:u16,japanese:bool,colors:[u8;3])->Result<NormalGlyph,FontError> {
     if font==2 || (font==1&&!japanese) || font==3 {
         let mut glyph=crate::mailbox_render::normal_glyph(code,japanese,colors)?;

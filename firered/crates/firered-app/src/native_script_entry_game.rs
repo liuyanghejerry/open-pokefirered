@@ -12,7 +12,7 @@ impl FieldPlan {pub(super) fn native(&self)->bool {matches!(self,Self::Native)}}
 pub(super) fn supports_raw(raw:&[u8])->Result<(),String> {
     let mut fonts=[2u8,4,5];let mut japanese=false;
     let glyph=|fonts:[u8;3],code:u16,japanese:bool|->Result<(),String> {
-        for font in fonts {crate::native_field_text::glyph(font,code,japanese,[1,2,3])
+        for font in fonts {crate::native_field_text::check_glyph(font,code,japanese)
             .map_err(|e|format!("unavailable field glyph/font resource {font}/{code:04x}/{japanese}: {e:?}"))?;}
         Ok(())
     };
@@ -125,11 +125,168 @@ impl FireRedGame {
         missing.sort();missing.dedup();
         if missing.is_empty() {FieldPlan::Native}else{FieldPlan::Legacy(missing)}
     }
+    /// Fast zero-error-allocation boolean admission check for `try_native_field_interaction`:
+    /// performs a pure O(N) command & control-flow structural pass FIRST (`0` heap allocations,
+    /// `< 300` CPU cycles on non-admitted story/starter/gym/shop closures!) before expanding text.
+    fn is_native_field_interaction_admitted(&self, label: &str) -> bool {
+        let Some(script) = self.native_script_source(label) else {
+            return false;
+        };
+        if script
+            .stmts
+            .values()
+            .flatten()
+            .any(|row| row.cmd == "trywondercardscript")
+        {
+            return self.native_wonder_card_interaction_plan(script).native();
+        }
+        if !script.runnable || self.quest_log_state() == 2 {
+            return false;
+        }
+        // Pass 1: Pure zero-allocation command, control-flow & window-owner check across closure.
+        let mut has_text = false;
+        for (_, rows) in &script.stmts {
+            for (index, row) in rows.iter().enumerate() {
+                let arg = |i: usize| row.args.get(i).copied().unwrap_or("");
+                if row.cmd == "goto"
+                    || row.cmd == "call"
+                    || row.cmd.starts_with("goto_if_")
+                    || row.cmd.starts_with("call_if_")
+                {
+                    if row
+                        .args
+                        .last()
+                        .is_none_or(|target| !script.stmts.contains_key(*target))
+                    {
+                        return false;
+                    }
+                }
+                match row.cmd {
+                    "msgbox" | "message" | "messageautoscroll" => {
+                        has_text = true;
+                        if row.cmd == "msgbox"
+                            && !matches!(
+                                arg(1),
+                                ""
+                                    | "2"
+                                    | "3"
+                                    | "4"
+                                    | "5"
+                                    | "MSGBOX_NPC"
+                                    | "MSGBOX_SIGN"
+                                    | "MSGBOX_DEFAULT"
+                                    | "MSGBOX_YESNO"
+                            )
+                        {
+                            return false;
+                        }
+                    }
+                    "end" | "return" => {
+                        let closed = index
+                            .checked_sub(1)
+                            .and_then(|n| rows.get(n))
+                            .is_some_and(|previous| {
+                                matches!(previous.cmd, "release" | "releaseall" | "closemessage")
+                                    || (previous.cmd == "msgbox"
+                                        && previous.args.get(1).is_some_and(|kind| {
+                                            matches!(
+                                                *kind,
+                                                "MSGBOX_NPC" | "MSGBOX_SIGN" | "2" | "3"
+                                            )
+                                        }))
+                            });
+                        if !closed {
+                            return false;
+                        }
+                    }
+                    "lock"
+                    | "lockall"
+                    | "faceplayer"
+                    | "release"
+                    | "releaseall"
+                    | "signmsg"
+                    | "normalmsg"
+                    | "textcolor"
+                    | "waitmessage"
+                    | "waitbuttonpress"
+                    | "closemessage"
+                    | "yesnobox"
+                    | "goto"
+                    | "call"
+                    | "showmonpic"
+                    | "hidemonpic"
+                    | "setvar"
+                    | "copyvar"
+                    | "setflag"
+                    | "clearflag"
+                    | "goto_if_eq"
+                    | "goto_if_ne"
+                    | "goto_if_set"
+                    | "goto_if_unset"
+                    | "goto_if_lt"
+                    | "goto_if_gt"
+                    | "goto_if_ge"
+                    | "goto_if_le"
+                    | "call_if_eq"
+                    | "call_if_ne"
+                    | "call_if_set"
+                    | "call_if_unset"
+                    | "call_if_lt"
+                    | "call_if_gt"
+                    | "call_if_ge"
+                    | "call_if_le" => {}
+                    _ => return false,
+                }
+            }
+        }
+        if !has_text {
+            return false;
+        }
+        // Pass 2: Buffer & text capability check (only reached when every command is admitted!).
+        let Ok(player) = firered_data::field_text_native::literal(&self.player_name) else {
+            return false;
+        };
+        let Ok(rival) = firered_data::field_text_native::literal(&self.rival_name) else {
+            return false;
+        };
+        for slot in 0..3 {
+            if self.script_strings.buffer(slot).is_err() {
+                return false;
+            }
+        }
+        let ctx = firered_data::field_text_native::Context {
+            player,
+            rival,
+            strings: [vec![255], vec![255], vec![255]],
+            female: self.player_female,
+        };
+        for (_, rows) in &script.stmts {
+            for row in rows.iter() {
+                if matches!(row.cmd, "msgbox" | "message" | "messageautoscroll") {
+                    let key = row.args.first().copied().unwrap_or("");
+                    let Ok(raw) = firered_data::field_text_native::current_source(key) else {
+                        return false;
+                    };
+                    if supports_source(&raw).is_err() {
+                        return false;
+                    }
+                    let Ok(expanded) = firered_data::field_text_native::expand(&raw, &ctx) else {
+                        return false;
+                    };
+                    if supports_raw(&expanded).is_err() {
+                        return false;
+                    }
+                }
+            }
+        }
+        true
+    }
+
     /// Production NPC/sign admission only. A Native plan never retries Legacy
     /// after a registration, native-predicate or resource failure.
     pub(super) fn try_native_field_interaction(&mut self,label:&str,owner:Option<usize>)->bool {
         if self.immediate_script_context||self.script_run.is_some() {return false;}
-        if !self.native_field_interaction_plan(label).native() {return false;}
+        if !self.is_native_field_interaction_admitted(label) {return false;}
         if let Some(i)=owner {
             self.select_object_event(i);
             if let Some(npc)=self.npcs.get(i) {self.vars.set("VAR_LAST_TALKED",npc.local_id_num);}

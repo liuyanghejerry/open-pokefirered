@@ -67,14 +67,14 @@ fn original_c_received_card_and_ram_banks_match_both_preserved_us_cards() {
     for (packet, card_crc, ram_crc, gift_expected, ram_expected) in cases {
         let receipt = Wc3Receipt::parse(packet).unwrap();
         assert_eq!(calc_crc16(receipt.card), card_crc);
-        let donor = RamScript1004(*receipt.donor_ram);
+        let donor = RamScript1004(Box::new(*receipt.donor_ram));
         assert!(!donor.validate(), "donor tool CRC must not redefine original C");
         assert_eq!(donor.calculate_checksum(), ram_crc);
         let mut gift = MysteryGiftSave876::cleared();
         let mut ram = RamScript1004::cleared();
         assert!(receipt.receive(&mut gift, &mut ram));
-        assert_eq!(&gift.0, gift_expected, "native card, metadata, IDs and questionnaire byte layout");
-        assert_eq!(&ram.0, ram_expected, "frozen original C emitted these 1004 bytes");
+        assert_eq!(&*gift.0, gift_expected, "native card, metadata, IDs and questionnaire byte layout");
+        assert_eq!(&*ram.0, ram_expected, "frozen original C emitted these 1004 bytes");
         assert!(gift.validate_saved_wonder_card(&ram));
         assert_eq!(gift.saved_ram_script_if_valid(&ram).unwrap(), receipt.script);
     }
@@ -100,8 +100,8 @@ fn original_validator_keeps_full_u32_crc_and_does_not_validate_icon_or_metadata_
 #[test]
 fn native_field_limits_are_exact_and_invalid_save_never_clears_previous_banks() {
     let receipt = Wc3Receipt::parse(AURORA).unwrap();
-    let mut gift = MysteryGiftSave876(std::array::from_fn(|i| (i * 13 + 7) as u8));
-    let mut ram = RamScript1004(std::array::from_fn(|i| (i * 17 + 9) as u8));
+    let mut gift = MysteryGiftSave876(Box::new(std::array::from_fn(|i| (i * 13 + 7) as u8)));
+    let mut ram = RamScript1004(Box::new(std::array::from_fn(|i| (i * 17 + 9) as u8)));
     for (offset, value) in [(0, 0), (8, 3), (8, 8 << 2), (8, 3 << 6), (9, 8)] {
         let mut card = *receipt.card;
         if offset == 0 { card[..2].fill(0); } else { card[offset] = value; }
@@ -121,9 +121,9 @@ fn native_field_limits_are_exact_and_invalid_save_never_clears_previous_banks() 
 #[test]
 fn receive_and_discard_clear_only_card_related_regions_and_keep_questionnaire_news_padding() {
     let receipt = Wc3Receipt::parse(MYSTIC).unwrap();
-    let mut gift = MysteryGiftSave876(std::array::from_fn(|i| (i * 19 + 23) as u8));
+    let mut gift = MysteryGiftSave876(Box::new(std::array::from_fn(|i| (i * 19 + 23) as u8)));
     let original = gift.clone();
-    let mut ram = RamScript1004([0xaa; 1004]);
+    let mut ram = RamScript1004(Box::new([0xaa; 1004]));
     assert!(receipt.receive(&mut gift, &mut ram));
     assert_eq!(&gift.0[..0x1c0], &original.0[..0x1c0]);
     assert_eq!(&gift.0[0x338..0x344], &original.0[0x338..0x344]);
@@ -149,7 +149,7 @@ fn clear_initializes_four_ffff_words_and_word_edits_preserve_all_other_bytes() {
     assert_eq!(fresh.questionnaire_words(), [0xffff; 4]);
     assert!(fresh.0[..0x338].iter().all(|b| *b == 0));
     assert!(fresh.0[0x340..].iter().all(|b| *b == 0));
-    let mut opaque = MysteryGiftSave876(std::array::from_fn(|i| i as u8));
+    let mut opaque = MysteryGiftSave876(Box::new(std::array::from_fn(|i| i as u8)));
     let before = opaque.clone();
     opaque.set_questionnaire_words([0, 0xffff, 0xabcd, 1]);
     assert_eq!(opaque.questionnaire_words(), [0, 0xffff, 0xabcd, 1]);
@@ -183,8 +183,8 @@ fn receive_envelope_rejects_wrong_width_card_crc_and_fields_before_mutation() {
 
 #[test]
 fn raw_banks_serialize_every_byte_without_repair_and_enforce_exact_width() {
-    let gift = MysteryGiftSave876(std::array::from_fn(|i| (i * 37) as u8));
-    let ram = RamScript1004(std::array::from_fn(|i| (i * 43) as u8));
+    let gift = MysteryGiftSave876(Box::new(std::array::from_fn(|i| (i * 37) as u8)));
+    let ram = RamScript1004(Box::new(std::array::from_fn(|i| (i * 43) as u8)));
     let gift_json = serde_json::to_string(&gift).unwrap();
     let ram_json = serde_json::to_string(&ram).unwrap();
     assert_eq!(serde_json::from_str::<MysteryGiftSave876>(&gift_json).unwrap(), gift);

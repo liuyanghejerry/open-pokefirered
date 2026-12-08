@@ -267,7 +267,10 @@ impl Battle {
     }
     pub(super) fn native_sendout_draw_scene(&self,fb:&mut FrameBuffer,
         bg_mix:impl Fn(Rgba)->Rgba,obj_mix:impl Fn(Rgba)->Rgba) {
-        let n=self.native_sendout.as_ref().unwrap();n.owner.draw_terrain(fb);
+        let n=self.native_sendout.as_ref().unwrap();
+        if !n.owner.state.backgrounds.plane_enabled(3) {
+            n.owner.draw_terrain(fb);
+        }
         n.owner.sprites.draw_composited_with_mix(fb,&n.owner.palettes,&n.owner.state.backgrounds,bg_mix,obj_mix);
     }
     pub(super) fn native_sendout_completed(&self)->bool {self.native_sendout.as_ref().is_some_and(|n|n.stage==Stage::Done)}

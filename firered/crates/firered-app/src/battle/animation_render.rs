@@ -67,13 +67,28 @@ pub(crate) fn draw_anim_sprite_blended(
     y: i32,
     blend: Option<(u8, u8)>,
 ) -> bool {
-    draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,blend,None,|color|color)
+    draw_anim_sprite_blended_with_mix_clipped(fb, gfx, sp, x, y, blend, None, SCREEN_H, |color| color)
 }
 
 pub(super) fn draw_anim_sprite_blended_with_mix(
+    fb: &mut FrameBuffer,
+    gfx: &firered_data::move_anim_gfx::MoveAnimGfx,
+    sp: &crate::move_anim::AnimSprite,
+    x: i32,
+    y: i32,
+    blend: Option<(u8, u8)>,
+    background: Option<&FrameBuffer>,
+    mix: impl Fn(Rgba) -> Rgba,
+) -> bool {
+    draw_anim_sprite_blended_with_mix_clipped(fb, gfx, sp, x, y, blend, background, SCREEN_H, mix)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn draw_anim_sprite_blended_with_mix_clipped(
     fb:&mut FrameBuffer,gfx:&firered_data::move_anim_gfx::MoveAnimGfx,
     sp:&crate::move_anim::AnimSprite,x:i32,y:i32,blend:Option<(u8,u8)>,
     background:Option<&FrameBuffer>,
+    y_limit: i32,
     mix:impl Fn(Rgba)->Rgba,
 )->bool {
     if sp.template.starts_with("StudioSprite:"){return draw_studio_particle(fb,sp,x,y,None);}
@@ -111,9 +126,23 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
             acc += f.dur.max(0);
         }
     }
-    let Some(pal) = gfx.palette(tg.tag) else {
+    let Some((tag_gfx, gfx_bin)) = gfx.tag_sheet(tg.tag) else {
         return false;
     };
+    let pal = tag_gfx.pal;
+    let is_gust = tg.tag == "ANIM_TAG_GUST";
+    let gust_rot = usize::from(sp.gust_palette_rotation);
+    let mut mixed_pal = [Rgba::TRANSPARENT; 16];
+    let mut expanded_pal = [Rgba::TRANSPARENT; 16];
+    let mut mixed_u32 = [0u32; 16];
+    let pal_len = pal.len().min(16);
+    for i in 1..pal_len {
+        let c = pal[i];
+        let mc = mix(Rgba::rgb(c[0], c[1], c[2]));
+        mixed_pal[i] = mc;
+        expanded_pal[i] = expand5(mc);
+        mixed_u32[i] = u32::from_le_bytes([mc.r, mc.g, mc.b, mc.a]);
+    }
     let (w, h, tile_offset) = crate::move_anim::MoveAnim::sprite_tile_layout(sp)
         .unwrap_or((tg.w as i32, tg.h as i32, 0));
     let tw = w / 8;
@@ -131,82 +160,155 @@ pub(super) fn draw_anim_sprite_blended_with_mix(
         (w * 2, h * 2)
     } else { (w, h) };
     let (left, top) = (x - draw_w / 2, y - draw_h / 2);
-    // AnimTranslateStinger rotates its needle onto the flight path with
-    // `TrySetSpriteRotScale`: the OAM's affine matrix makes every pixel of the
-    // sprite's own box sample the sheet at `((a*dx + b*dy) >> 8) + w/2` with
-    // dx/dy taken from the box's centre — which is the pivot `CalcCenterToCornerVec`
-    // gives the sprite (battle_anim_mons.c:1244-1267 + the hardware's own
-    // sampling).  Every other ported template carries no rotation.
-    // The sprite's OAM matrix: its affine animation's own per-frame scales and
-    // rotation (M866), or the fixed rotation a callback set.
-    for ry in 0..draw_h {
-        for rx in 0..draw_w {
-            let (bx, by) = match matrix {
-                Some((a, b, c, d)) => {
-                    let (dx, dy) = (rx - draw_w / 2, ry - draw_h / 2);
-                    let sx = ((a * dx + b * dy) >> 8) + w / 2;
-                    let sy = ((c * dx + d * dy) >> 8) + h / 2;
-                    if !(0..w).contains(&sx) || !(0..h).contains(&sy) {
+    let y_lim = y_limit.min(SCREEN_H).min(fb.height as i32);
+    let ry_min = 0.max(-top);
+    let ry_max = draw_h.min(y_lim - top);
+    let rx_min = 0.max(-left);
+    let rx_max = draw_w.min(SCREEN_W.min(fb.width as i32) - left);
+    if ry_min >= ry_max || rx_min >= rx_max {
+        return true;
+    }
+    let hf = frame.hf ^ sp.flip.0;
+    let vf = frame.vf ^ sp.flip.1;
+    let base_tile_off = frame.off + tile_offset;
+    let fb_w = fb.width as usize;
+    let aligned_fb = (fb.data.as_ptr() as usize & 3) == 0
+        && fb.data.len() >= (top + ry_max) as usize * fb_w * 4;
+
+    if let Some((a, b, c, d)) = matrix {
+        if b == 0 && c == 0 {
+            let dx0 = rx_min - draw_w / 2;
+            for ry in ry_min..ry_max {
+                let dy = ry - draw_h / 2;
+                let by = ((d * dy) >> 8) + h / 2;
+                if by < 0 || by >= h {
+                    continue;
+                }
+                let py = top + ry;
+                let sy = if vf { h - 1 - by } else { by };
+                let row_tile_base = base_tile_off + (sy >> 3) * tw;
+                let in_tile_y = ((sy & 7) << 3) as usize;
+                let mut sx_acc = a * dx0;
+                for rx in rx_min..rx_max {
+                    let bx = (sx_acc >> 8) + w / 2;
+                    sx_acc += a;
+                    if bx < 0 || bx >= w {
                         continue;
                     }
-                    (sx, sy)
+                    let sx = if hf { w - 1 - bx } else { bx };
+                    let tile = (row_tile_base + (sx >> 3)) as usize;
+                    if tile >= tag_gfx.tiles {
+                        continue;
+                    }
+                    let idx = gfx_bin[tag_gfx.off + (tile << 6) + in_tile_y + (sx & 7) as usize] as usize;
+                    if idx == 0 {
+                        continue;
+                    }
+                    let color_index = if is_gust && (1..=8).contains(&idx) {
+                        1 + (idx + 7 - (gust_rot & 7)) % 8
+                    } else {
+                        idx
+                    };
+                    if color_index >= pal_len {
+                        continue;
+                    }
+                    let px = left + rx;
+                    match blend {
+                        None if aligned_fb => unsafe {
+                            *(fb.data.as_mut_ptr() as *mut u32)
+                                .add(py as usize * fb_w + px as usize) = mixed_u32[color_index];
+                        },
+                        None => {
+                            let _ = fb.set_pixel(px as u32, py as u32, mixed_pal[color_index]);
+                        }
+                        Some((eva, evb)) => {
+                            let (ea, eb) = (eva.min(16) as u32, evb.min(16) as u32);
+                            let src = expanded_pal[color_index];
+                            let c_out = match background.unwrap_or(fb).get_pixel(px as u32, py as u32) {
+                                Some(dst) => {
+                                    let dst = expand5(dst);
+                                    Rgba::new(
+                                        blend_alpha(src.r, dst.r, ea, eb),
+                                        blend_alpha(src.g, dst.g, ea, eb),
+                                        blend_alpha(src.b, dst.b, ea, eb),
+                                        255,
+                                    )
+                                }
+                                None => src,
+                            };
+                            let _ = fb.set_pixel(px as u32, py as u32, c_out);
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+    }
+
+    let dx0 = rx_min - draw_w / 2;
+    for ry in ry_min..ry_max {
+        let py = top + ry;
+        let dy = ry - draw_h / 2;
+        let mut sx_acc = matrix.map_or(0, |(a, b, _, _)| a * dx0 + b * dy);
+        let mut sy_acc = matrix.map_or(0, |(_, _, c, d)| c * dx0 + d * dy);
+        for rx in rx_min..rx_max {
+            let (bx, by) = match matrix {
+                Some((a, _, c, _)) => {
+                    let bx = (sx_acc >> 8) + w / 2;
+                    let by = (sy_acc >> 8) + h / 2;
+                    sx_acc += a;
+                    sy_acc += c;
+                    if bx < 0 || bx >= w || by < 0 || by >= h {
+                        continue;
+                    }
+                    (bx, by)
                 }
                 None => (rx, ry),
             };
-            // The sprite's own `hFlip`/`vFlip` compose with the frame's.
-            let sx = if frame.hf ^ sp.flip.0 { w - 1 - bx } else { bx };
-            let sy = if frame.vf ^ sp.flip.1 { h - 1 - by } else { by };
-            let tile = (frame.off + tile_offset + (sy / 8) * tw + sx / 8) as usize;
-            let Some(tdata) = gfx.tile(&tg.tag, tile) else {
+            let sx = if hf { w - 1 - bx } else { bx };
+            let sy = if vf { h - 1 - by } else { by };
+            let tile = (base_tile_off + (sy >> 3) * tw + (sx >> 3)) as usize;
+            if tile >= tag_gfx.tiles {
                 continue;
-            };
-            let idx = tdata[((sy % 8) * 8 + (sx % 8)) as usize] as usize;
+            }
+            let idx = gfx_bin[tag_gfx.off + (tile << 6) + (((sy & 7) << 3) | (sx & 7)) as usize] as usize;
             if idx == 0 {
                 continue;
             }
-            let color_index = if tg.tag == "ANIM_TAG_GUST" && (1..=8).contains(&idx) {
-                1 + (idx - 1 + 8 - usize::from(sp.gust_palette_rotation)) % 8
-            } else { idx };
-            let Some(c) = pal.get(color_index) else {
-                continue;
+            let color_index = if is_gust && (1..=8).contains(&idx) {
+                1 + (idx + 7 - (gust_rot & 7)) % 8
+            } else {
+                idx
             };
-            let (px, py) = (left + rx, top + ry);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                let src = mix(Rgba::rgb(c[0], c[1], c[2]));
-                let c = match blend {
-                    Some((eva, evb)) => {
-                        // BLDALPHA: `(src * EVA + dst * EVB) / 16`, each
-                        // channel saturating at 31 in the hardware's 5-bit
-                        // space (so an EVA+EVB over 16 clamps, it does not
-                        // wrap).
-                        let (a, b) = (eva.min(16) as u32, evb.min(16) as u32);
-                        // Both operands are re-expanded from their 5-bit
-                        // channels the way mGBA — the oracle's own reference
-                        // renderer — expands a palette: `(v << 3) | (v >> 2)`.
-                        // The port's art carries gbagfx's `v * 255 / 31`, one
-                        // 8-bit unit lower for most values, which the oracle's
-                        // 5-bit quantization absorbs everywhere except where
-                        // this truncating divide lands on a bucket edge: M866's
-                        // droplet is 8 px red without the re-expansion and 0 px
-                        // with it (docs/regression-m866/notes.md has the
-                        // arithmetic, and every one of the 8 pixels solves).
-                        let src = expand5(src);
-                        match background.unwrap_or(fb).get_pixel(px as u32, py as u32) {
-                            Some(dst) => {
-                                let dst = expand5(dst);
-                                Rgba::new(
-                                    blend_alpha(src.r, dst.r, a, b),
-                                    blend_alpha(src.g, dst.g, a, b),
-                                    blend_alpha(src.b, dst.b, a, b),
-                                    255,
-                                )
-                            }
-                            None => src,
+            if color_index >= pal_len {
+                continue;
+            }
+            let px = left + rx;
+            match blend {
+                None if aligned_fb => unsafe {
+                    *(fb.data.as_mut_ptr() as *mut u32)
+                        .add(py as usize * fb_w + px as usize) = mixed_u32[color_index];
+                },
+                None => {
+                    let _ = fb.set_pixel(px as u32, py as u32, mixed_pal[color_index]);
+                }
+                Some((eva, evb)) => {
+                    let (ea, eb) = (eva.min(16) as u32, evb.min(16) as u32);
+                    let src = expanded_pal[color_index];
+                    let c_out = match background.unwrap_or(fb).get_pixel(px as u32, py as u32) {
+                        Some(dst) => {
+                            let dst = expand5(dst);
+                            Rgba::new(
+                                blend_alpha(src.r, dst.r, ea, eb),
+                                blend_alpha(src.g, dst.g, ea, eb),
+                                blend_alpha(src.b, dst.b, ea, eb),
+                                255,
+                            )
                         }
-                    }
-                    None => src,
-                };
-                fb.set_pixel(px as u32, py as u32, c);
+                        None => src,
+                    };
+                    let _ = fb.set_pixel(px as u32, py as u32, c_out);
+                }
             }
         }
     }
@@ -225,11 +327,15 @@ pub(super) fn blend_alpha(src: u8, dst: u8, eva: u32, evb: u32) -> u8 {
 /// holds and expanded again the way mGBA does it, `(v << 3) | (v >> 2)` — the
 /// convention the oracle's ROM screenshots carry through a blend, where the
 /// port's own art carries gbagfx's `v * 255 / 31` (M866).
+#[inline(always)]
 pub(crate) fn expand5(c: Rgba) -> Rgba {
-    let e = |v: u8| -> u8 {
-        let v5 = ((v as u32 * 31 + 127) / 255) & 0x1F;
+    #[inline(always)]
+    fn e(v: u8) -> u8 {
+        // Exact division by 255 without software `__aeabi_uidiv`:
+        // `((v * 31 + 127) * 0x8081) >> 23 == (v * 31 + 127) / 255` for all `v in 0..=255`.
+        let v5 = (((v as u32 * 31 + 127) * 0x8081) >> 23) & 0x1F;
         ((v5 << 3) | (v5 >> 2)) as u8
-    };
+    }
     Rgba::new(e(c.r), e(c.g), e(c.b), c.a)
 }
 
@@ -450,7 +556,11 @@ pub(crate) fn draw_role_play_silhouette(fb: &mut FrameBuffer, alpha_blend: Optio
 }
 
 pub(crate) fn draw_mon_bg_copy(fb: &mut FrameBuffer,anim: &crate::move_anim::MoveAnim<'_>,copy:&crate::move_anim::MonBgCopy,art:&[u8]) {
-    draw_mon_bg_copy_src(fb, anim, copy, MonArt::Rgba(art));
+    draw_mon_bg_copy_src_clipped(fb, anim, copy, MonArt::Rgba(art), SCREEN_H);
+}
+
+pub(crate) fn draw_mon_bg_copy_clipped(fb: &mut FrameBuffer,anim: &crate::move_anim::MoveAnim<'_>,copy:&crate::move_anim::MonBgCopy,art:&[u8], y_limit: i32) {
+    draw_mon_bg_copy_src_clipped(fb, anim, copy, MonArt::Rgba(art), y_limit);
 }
 
 pub(crate) fn draw_mon_bg_copy_src(
@@ -459,13 +569,24 @@ pub(crate) fn draw_mon_bg_copy_src(
     copy: &crate::move_anim::MonBgCopy,
     art: MonArt<'_>,
 ) {
+    draw_mon_bg_copy_src_clipped(fb, anim, copy, art, SCREEN_H);
+}
+
+pub(crate) fn draw_mon_bg_copy_src_clipped(
+    fb: &mut FrameBuffer,
+    anim: &crate::move_anim::MoveAnim<'_>,
+    copy: &crate::move_anim::MonBgCopy,
+    art: MonArt<'_>,
+    y_limit: i32,
+) {
+    let y_lim = y_limit.min(SCREEN_H);
     let [dx,dy]=copy.offset;
     if let Some(view)=anim.drawn_castform().filter(|v|v.actor==copy.id && v.mosaic>0) {
         let size=i32::from(view.mosaic)+1;
         let (ox,oy)=(copy.x+dx-32,copy.y+dy-32);
         // BG mosaic samples on screen-space multiples, including transparent
         // pixels and blocks which extend past the original 64x64 picture.
-        for y in 0..160i32 {for x in 0..240i32 {
+        for y in 0..y_lim {for x in 0..240i32 {
             let sx=x-x.rem_euclid(size)-ox;let sy=y-y.rem_euclid(size)-oy;
             if !(0..64).contains(&sx) || !(0..64).contains(&sy) {continue;}
             let p=art.pixel_at(sx as usize, sy as usize);
@@ -475,7 +596,7 @@ pub(crate) fn draw_mon_bg_copy_src(
     }
     if anim.has_extrasensory_scanline() {
         let (ox, oy) = (copy.x + dx - 32, copy.y + dy - 32);
-        for y in 0..112i32 {
+        for y in 0..112i32.min(y_lim) {
             let sdx = anim.extrasensory_scanline_dx(y);
             let sy = y - oy;
             if !(0..64).contains(&sy) { continue; }
@@ -494,7 +615,7 @@ pub(crate) fn draw_mon_bg_copy_src(
     let oy = copy.y + dy - 32;
     for sy in 0..64usize {
         let py = oy + sy as i32;
-        if !(0..SCREEN_H).contains(&py) {
+        if !(0..y_lim).contains(&py) {
             continue;
         }
         for sx in 0..64usize {

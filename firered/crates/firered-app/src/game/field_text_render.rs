@@ -105,28 +105,12 @@ impl FireRedGame {
         self.draw_dialogue_styled(fb, d, self.msg_signpost, self.speaker_color.color());
     }
 
-    pub(super) fn draw_dialogue_styled(&self, fb: &mut FrameBuffer, d: &Dialogue, signpost: bool, ink: u8) {
-        // The field message box: `sStandardTextBox_WindowTemplates[0]`
-        // (src/new_menu_helpers.c:34) puts a 26x4-tile text window at tilemap
-        // (2,15) — 208x32 px at (16,120) — and `DrawDialogueFrame` builds the
-        // 6-tile-tall frame around it (`draw_field_message_frame`), as a grey
-        // signpost plaque when the message came off a sign.
-        let style=crate::studio_ui::dialogue(signpost);
-        let palette=style.map(|s|s.palette()).unwrap_or(firered_data::text_codes::WINDOW_PALETTE);
-        let origin_y=style.map_or(112,|s|s.y);
-        if !style.is_some_and(|s|s.draw_frame(fb)) {
-            draw_field_message_frame_at(fb,signpost,origin_y,style.map(|_|&palette));
-        }
-
-        // The colours an NPC line opens with (`AddTextPrinterDiffStyle`,
-        // new_menu_helpers.c:422-437): the speaker's colour, a WHITE
-        // background and a LIGHT_GRAY shadow.
+    pub(super) fn render_dialogue_text_window(&self, d: &Dialogue, ink: u8) -> (TextWindow, Option<(i32, i32)>) {
         let (base_ink, base_bg, base_shadow) = (
             ink,
             firered_data::text_codes::color::WHITE,
             firered_data::text_codes::color::LIGHT_GRAY,
         );
-        let (win_x, win_y) = (16i32, origin_y+8);
         let win_w = 26 * 8;
         let win_h = 4 * 8;
         let mut win = TextWindow::new(win_w, win_h, base_bg);
@@ -136,34 +120,18 @@ impl FireRedGame {
         let mut bgc = base_bg;
         let mut shadow = base_shadow;
         let mut events = page.events.iter().peekable();
-        // The pen has run to the page's end only once it has been revealed;
-        // the printer replays everything up to there every frame, which is
-        // what a real window buffer makes cheap and idempotent.
-        let mut pen_y = 1 - d.scroll_px;
+        let mut pen_y;
         let mut min_spacing = 0i32;
-        // `{ESCAPE n}`: the *next* glyph is 0x100 + n rather than a character
-        // (src/text.c:736-739).
         let mut escaped: Option<u16> = None;
-        // `{FONT id}` switches the glyph set mid-text (`subStruct->glyphId`,
-        // src/text.c:702-705). The printer opens on the window's own font —
-        // the dialogue box's is FONT_NORMAL — and the small font is the one
-        // set that really differs here: 8x16 cells, harsher advance, no letter
-        // spacing (`gFonts[FONT_SMALL]`, new_menu_helpers.c:63-71).
         let mut small_font = false;
-        // Where the printer's pen sits once the row is printed — the waiting
-        // cursor is blitted there (`TextPrinterDrawDownArrow`).
         let mut arrow_pen: Option<(i32, i32)> = None;
         for row in 0..2usize {
             let Some(line) = page.lines.get(top + row) else { continue };
             let before = page.chars_before(top + row);
             let shown = d.revealed.saturating_sub(before).min(line.chars().count());
-            // Rows are `maxLetterHeight + lineSpacing` apart — 15 px for
-            // FONT_NORMAL on the ROM (measured off the field oracle: the
-            // `\l` scroll lifts the window by exactly this much).
             pen_y = 1 - d.scroll_px + row as i32 * if d.braille { 18 } else { FIELD_LINE_PX };
             let mut pen_x = 0i32;
             for (i, ch) in line.chars().take(shown).enumerate() {
-                // Every control the printer has passed by now (src/text.c:638-800).
                 while let Some((at, control)) = events.peek() {
                     if *at > before + i {
                         break;
@@ -224,33 +192,28 @@ impl FireRedGame {
                     win.put_glyph(pen_x, pen_y, 16, 16, fg, bgc, shadow,
                         |gx, gy| firered_data::font::BrailleFont::shade(code, gx, gy));
                 } else if small_font {
-                    win.put_glyph(
+                    win.put_small_glyph_clipped(
                         pen_x,
                         pen_y,
                         firered_data::font::SMALL_GLYPH_W,
                         firered_data::font::SMALL_GLYPH_H,
+                        code,
                         fg,
                         bgc,
                         shadow,
-                        |gx, gy| SmallFont::shade(code, gx, gy),
                     );
                 } else {
-                    win.put_glyph(
+                    win.put_latin_glyph_clipped(
                         pen_x,
                         pen_y,
                         firered_data::font::GLYPH_W,
                         firered_data::font::GLYPH_H,
+                        code,
                         fg,
                         bgc,
                         shadow,
-                        |gx, gy| LatinFont::shade(code, gx, gy),
                     );
                 }
-                // The advance is the glyph's own width: `RenderText` adds the
-                // font's letterSpacing only for Japanese text
-                // (src/text.c:840-856), so an English box moves by `width`
-                // alone — the ROM's own pen says so (the TV's 33-character
-                // second line ends on window x 184, exactly the widths' sum).
                 let advance = if d.braille {
                     16
                 } else if small_font {
@@ -259,8 +222,6 @@ impl FireRedGame {
                     LatinFont::width(code) as i32
                 };
                 if min_spacing > 0 {
-                    // `EXT_CTRL_CODE_MIN_LETTER_SPACING` (`src/text.c:841-850`):
-                    // the glyph takes `minSpacing` pixels, the padding wiped.
                     pen_x += advance;
                     let pad = min_spacing - advance;
                     if pad > 0 {
@@ -275,6 +236,26 @@ impl FireRedGame {
                 arrow_pen = Some((pen_x, pen_y));
             }
         }
+        (win, arrow_pen)
+    }
+
+    pub(super) fn draw_dialogue_styled(&self, fb: &mut FrameBuffer, d: &Dialogue, signpost: bool, ink: u8) {
+        // The field message box: `sStandardTextBox_WindowTemplates[0]`
+        // (src/new_menu_helpers.c:34) puts a 26x4-tile text window at tilemap
+        // (2,15) — 208x32 px at (16,120) — and `DrawDialogueFrame` builds the
+        // 6-tile-tall frame around it (`draw_field_message_frame`), as a grey
+        // signpost plaque when the message came off a sign.
+        let style=crate::studio_ui::dialogue(signpost);
+        let palette=style.map(|s|s.palette()).unwrap_or(firered_data::text_codes::WINDOW_PALETTE);
+        let origin_y=style.map_or(112,|s|s.y);
+        if !style.is_some_and(|s|s.draw_frame(fb)) {
+            draw_field_message_frame_at(fb,signpost,origin_y,style.map(|_|&palette));
+        }
+
+        let (win_x, win_y) = (16i32, origin_y+8);
+        let win_w = 26 * 8;
+        let win_h = 4 * 8;
+        let (win, arrow_pen) = self.render_dialogue_text_window(d, ink);
 
         // `CopyWindowToVram`: the buffer goes to the screen through the
         // window's own palette (`stdpal_0.pal`, `WINDOW_PALETTE`).

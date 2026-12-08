@@ -434,6 +434,19 @@ pub fn shiny_species_dir(species: &str) -> Option<&'static str> {
     find_shiny_row(species).map(|(dir, _)| dir)
 }
 
+/// Zero-heap per-colour shiny remap (`normal.pal` -> `shiny.pal`), returning `rgb` unchanged if unmapped.
+#[inline]
+pub fn remap_shiny_rgb(species: &str, rgb: [u8; 3]) -> [u8; 3] {
+    if let Some((_, map)) = find_shiny_row(species) {
+        for &(from, to) in map {
+            if rgb == from {
+                return to;
+            }
+        }
+    }
+    rgb
+}
+
 /// Recolour an RGBA battle sprite through the species' shiny palette: the
 /// original art is 4bpp indices baked with the normal palette, so each pixel
 /// colour maps back through `normal.pal` -> `shiny.pal` (both from the
@@ -1479,13 +1492,19 @@ pub fn surf_wave_color(opponent: bool, muddy: bool, rotations: u8, x: i32, y: i3
     bg4_color(&palettes[usize::from(muddy) * 32..], index)
 }
 
-#[derive(serde::Deserialize)]
-struct StatMaskPalettes {palettes:[[u16;16];8]}
+const STAT_MASK_PALETTES: [[u16; 16]; 8] = [
+    [0, 32767, 26619, 21495, 16371, 12142, 7945, 3748, 576, 0, 0, 0, 0, 0, 0, 0],
+    [0, 32767, 24575, 16383, 8191, 5887, 4639, 2335, 1087, 0, 0, 0, 0, 0, 0, 0],
+    [0, 32767, 31613, 31483, 31353, 31224, 31224, 26996, 22768, 18541, 0, 0, 0, 0, 0, 0],
+    [0, 32767, 32759, 32751, 32743, 30503, 29287, 27047, 25832, 0, 0, 0, 0, 0, 0, 0],
+    [0, 32767, 29596, 26425, 24278, 21140, 18993, 15822, 13708, 0, 0, 0, 0, 0, 0, 0],
+    [0, 32767, 29657, 27603, 25549, 23495, 19268, 16066, 12864, 0, 0, 0, 0, 0, 0, 0],
+    [0, 1087, 2335, 4639, 5887, 8191, 16383, 24575, 32767, 0, 0, 0, 0, 0, 0, 0],
+    [0, 576, 3748, 7945, 12142, 16371, 21495, 26619, 32767, 0, 0, 0, 0, 0, 0, 0],
+];
 pub fn stat_change_mask_index(down:bool,x:usize,y:usize)->u8 {
     STAT_MASK[usize::from(down)*65536+(y&255)*256+(x&255)]
 }
 pub fn stat_change_mask_palette(stat:u8)->[u16;16] {
-    static PAL:std::sync::OnceLock<StatMaskPalettes>=std::sync::OnceLock::new();
-    let p=PAL.get_or_init(||serde_json::from_str(include_str!("../../../assets/stat_change_mask.json")).expect("stat mask palettes"));
-    p.palettes[match stat {0=>1,1=>0,2=>2,3=>3,4=>5,5=>6,6=>7,_=>4}]
+    STAT_MASK_PALETTES[match stat {0=>1,1=>0,2=>2,3=>3,4=>5,5=>6,6=>7,_=>4}]
 }
