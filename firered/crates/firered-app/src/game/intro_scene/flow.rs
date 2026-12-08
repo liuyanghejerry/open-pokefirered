@@ -131,7 +131,22 @@ impl IntroScene {
             printer_finish: None,
             nidoran_stopped: None,
             nidoran_gate: None,
+            cached_dialogue: std::cell::RefCell::new(None),
         }
+    }
+
+    pub(in crate::game) fn intro_parked_pages(
+        pages: &[Page],
+        revealed: usize,
+        sub: usize,
+        sub_len: usize,
+    ) -> bool {
+        if revealed < sub_len {
+            return false;
+        }
+        pages.get(sub + 1).is_some()
+            || pages.get(sub).map(|p| p.ends_with_prompt).unwrap_or(false)
+            || (sub > 0 && pages.get(sub).map(|p| p.char_len()).unwrap_or(0) == 0)
     }
 
     /// Whether the intro's printer is parked at a `\p` with more text to come
@@ -141,22 +156,74 @@ impl IntroScene {
     /// at a boundary short of the last one.
     pub(in crate::game) fn intro_parked(text: &str, revealed: usize, sub: usize, sub_len: usize) -> bool {
         let pages = Dialogue::new(text).pages;
-        if revealed < sub_len {
-            return false; // still printing
+        Self::intro_parked_pages(&pages, revealed, sub, sub_len)
+    }
+
+    #[inline]
+    pub(in crate::game) fn page_text_static(idx: usize) -> Option<&'static str> {
+        INTRO_PAGES.iter().copied().filter(|t| !t.is_empty()).nth(idx)
+    }
+
+    pub(in crate::game) fn format_current_text(&self, player_name: &str, rival_name: &str) -> String {
+        let n = Self::page_texts_len();
+        if self.page < n {
+            return Self::page_text_static(self.page).unwrap_or("").to_string();
         }
-        // A `\p` parks the printer — the last one too (`"…\p$"`), which is the
-        // empty tail sub-page: the cursor stays up on the paragraph just read
-        // until the player presses A.
-        pages.get(sub + 1).is_some()
-            || pages.get(sub).map(|p| p.ends_with_prompt).unwrap_or(false)
-            // The empty tail a trailing `\p` leaves is a park of its own.
-            || (sub > 0 && pages.get(sub).map(|p| p.char_len()).unwrap_or(0) == 0)
+        match self.page {
+            p if p == n => "Right…\\nSo your name is {P}.$".replace("{P}", player_name),
+            p if p == n + 1 && self.rival_repeat_question => {
+                "Your rival's name, what was it now?$".into()
+            }
+            p if p == n + 1 => {
+                "This is my grandson.\\pHe's been your rival since you both\\nwere babies.\\p…Erm, what was his name now?$"
+                    .into()
+            }
+            p if p == n + 2 => format!("…Er, was it {rival_name}?$"),
+            p if p == n + 3 => format!("That's right! I remember now!\\nHis name is {rival_name}!\\p$"),
+            _ => format!(
+                "{player_name}!\\pYour very own POKéMON legend is\\nabout to unfold!\\pA world of dreams and adventures\\nwith POKéMON awaits! Let's go!$"
+            ),
+        }
+    }
+
+    pub(in crate::game) fn with_current_dialogue<R>(
+        &self,
+        player_name: &str,
+        rival_name: &str,
+        f: impl FnOnce(&str, &[Page]) -> R,
+    ) -> R {
+        let mut guard = self.cached_dialogue.borrow_mut();
+        let hit = guard.as_ref().is_some_and(|(p, pn, rn, rep, _, _)| {
+            *p == self.page
+                && pn == player_name
+                && rn == rival_name
+                && *rep == self.rival_repeat_question
+        });
+        if !hit {
+            let text = self.format_current_text(player_name, rival_name);
+            let pages = Dialogue::new(&text).pages;
+            *guard = Some((
+                self.page,
+                player_name.to_string(),
+                rival_name.to_string(),
+                self.rival_repeat_question,
+                text,
+                pages,
+            ));
+        }
+        let (_, _, _, _, text, pages) = guard.as_ref().unwrap();
+        f(text.as_str(), pages.as_slice())
     }
 
     /// The screens in play order: the guide's 3, the Pikachu intro's 3, then the
     /// Oak speech's own pages.
     pub(in crate::game) fn page_texts() -> Vec<String> {
         INTRO_PAGES.iter().filter(|t| !t.is_empty()).map(|t| t.to_string()).collect()
+    }
+
+    #[inline]
+    pub(in crate::game) fn page_texts_len() -> usize {
+        INTRO_PAGES.iter().filter(|t| !t.is_empty()).count()
     }
 
     /// The page the Oak speech begins on: the controls guide's own screens
@@ -349,7 +416,7 @@ impl IntroScene {
             if *frame >= 114 {
                 self.rival_player_transition = None;
                 self.rival_shift = 0;
-                self.print_oak_message(Self::page_texts().len() + 4);
+                self.print_oak_message(Self::page_texts_len() + 4);
             }
             return None;
         }
@@ -359,7 +426,7 @@ impl IntroScene {
             self.oak_box = false;
             if *frame >= 116 {
                 self.player_rival_transition = None;
-                self.print_oak_message(Self::page_texts().len() + 1);
+                self.print_oak_message(Self::page_texts_len() + 1);
             }
             return None;
         }
@@ -400,8 +467,7 @@ impl IntroScene {
                 self.guide_entry = self.guide_entry.saturating_sub(2);
             }
         }
-        let texts = Self::page_texts();
-        let n = texts.len();
+        let n = Self::page_texts_len();
         let pika_first = Self::oak_speech_start() - 3;
         // A guide page turn owns the clock until the screen is back: the ROM's
         // `Task_ControlsGuide_HandleInput` only looks at the keys once
@@ -479,10 +545,9 @@ impl IntroScene {
                 // 只有皮卡丘那三页会起 `Flip`（第 3 页按下 A 是离场链
                 // [`PikaExit`]，M901），而它们整页同帧上屏（`speed = 0`）——
                 // 所以落点永远是全页，没有打字机跟在后面。
-                self.revealed = self
-                    .current_text(&texts, player_name, rival_name)
-                    .map(|t| Self::page_len(&t))
-                    .unwrap_or(0);
+                self.revealed = self.with_current_dialogue(player_name, rival_name, |t, _| {
+                    Self::page_len(t)
+                });
             }
             self.flip = if f.frame >= Flip::IN_END { None } else { Some(f) };
             return None;
@@ -540,10 +605,9 @@ impl IntroScene {
                 self.cursor_frames = 0;
                 self.pika_fade = 0;
                 self.pika_fade_acc = 0;
-                self.revealed = self
-                    .current_text(&texts, player_name, rival_name)
-                    .map(|t| Self::page_len(&t))
-                    .unwrap_or(0);
+                self.revealed = self.with_current_dialogue(player_name, rival_name, |t, _| {
+                    Self::page_len(t)
+                });
             }
             if alive {
                 self.guide_exit = Some(ex);
@@ -618,13 +682,13 @@ impl IntroScene {
                 // window, but EOS does not copy it to VRAM. Keep the last
                 // visible paragraph until the next task prints This world.
                 if self.page == Self::oak_speech_start() || self.page == Self::this_world_page() + 3 || self.page == Self::gender_page_index() + 1 || self.page == n + 3 {
-                    if let Some(text) = self.current_text(&texts, player_name, rival_name) {
-                        let pages = Dialogue::new(&text).pages;
-                        if self.sub + 2 == pages.len() && pages.last().unwrap().char_len() == 0 {
-                            self.turn_pending = false;
-                            self.printer_finish = Some(0);
-                            return None;
-                        }
+                    let empty_tail = self.with_current_dialogue(player_name, rival_name, |_, pages| {
+                        self.sub + 2 == pages.len() && pages.last().unwrap().char_len() == 0
+                    });
+                    if empty_tail {
+                        self.turn_pending = false;
+                        self.printer_finish = Some(0);
+                        return None;
                     }
                 }
                 self.sub += 1;
@@ -684,56 +748,50 @@ impl IntroScene {
             self.name_entry = Some(entry);
             return None;
         }
-        let Some(text) = self.current_text(&texts, player_name, rival_name) else {
-            return None;
-        };
         // The message is read one `\p` paragraph at a time: `sub` picks the
         // paragraph, `revealed` counts within it.
-        let pages = Dialogue::new(&text).pages;
-        if self.sub >= pages.len() {
-            self.sub = pages.len().saturating_sub(1);
-        }
-        let sub_len = pages.get(self.sub).map(|p| p.char_len()).unwrap_or(0);
+        let (pages_len, clamped_sub, sub_len) =
+            self.with_current_dialogue(player_name, rival_name, |_, pages| {
+                let s = self.sub.min(pages.len().saturating_sub(1));
+                let sl = pages.get(s).map(|p| p.char_len()).unwrap_or(0);
+                (pages.len(), s, sl)
+            });
+        self.sub = clamped_sub;
         let instant = self.page < Self::oak_speech_start();
-        // The controls guide and the Pikachu pages print with `speed = 0`
-        // (`AddTextPrinterParameterized4(…, 0, …)`, src/oak_speech.c:803/967) —
-        // the whole message is rendered in the frame the printer is created, so
-        // there is no typewriter on them (measured: the text is complete two
-        // frames after the print frame, docs/regression-m608). The Oak speech
-        // passes the OPTIONS text speed instead and types.
         if instant {
             self.revealed = sub_len;
         }
-        if Self::intro_parked(&text, self.revealed, self.sub, sub_len) {
+        let parked = self.with_current_dialogue(player_name, rival_name, |_, pages| {
+            Self::intro_parked_pages(pages, self.revealed, self.sub, sub_len)
+        });
+        if parked {
             self.arrow_frames += 1;
         } else {
             self.arrow_frames = 0;
         }
         if self.revealed < sub_len {
-            // The printer's own beat (`RenderText`'s counter — the field box's
-            // and the battle box's yardstick, M898/M899), at the OPTIONS text
-            // speed the Oak speech's pages print with (a page that prints
-            // whole, the guide's and the Pikachu ones, never reaches this
-            // branch: `instant` sets `revealed = sub_len` above).
             if self.page >= Self::oak_speech_start() {
                 let held = input.is_held(GbButton::A) || input.is_held(GbButton::B);
                 let accelerated = held && self.printer_sped_up;
-                // RenderText only arms acceleration on a new A/B while a
-                // delay is pending. That callback clears the delay and
-                // returns; subsequent held callbacks print one glyph each.
-                if !accelerated && (input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B))
-                    && (self.break_wait > 0 || self.type_acc + 1 < per) {
+                if !accelerated
+                    && (input.is_just_pressed(GbButton::A) || input.is_just_pressed(GbButton::B))
+                    && (self.break_wait > 0 || self.type_acc + 1 < per)
+                {
                     self.printer_sped_up = true;
                     self.type_acc = per - 1;
                     self.break_wait = 0;
                     return None;
                 }
-                if accelerated { self.break_wait = 0; }
+                if accelerated {
+                    self.break_wait = 0;
+                }
                 let printer_per = if accelerated { 1 } else { per };
                 self.arrow_delay = printer_per + 1;
+                let pages = self.with_current_dialogue(player_name, rival_name, |_, p| p.to_vec());
                 self.tick_printer(&pages, printer_per);
                 return None;
             }
+            let pages = self.with_current_dialogue(player_name, rival_name, |_, p| p.to_vec());
             self.tick_printer(&pages, per);
             return None;
         }
@@ -851,7 +909,7 @@ impl IntroScene {
             }
             return None; // B does nothing in the five-row original menu.
         }
-        if self.page == n + 1 && self.sub + 1 == pages.len() {
+        if self.page == n + 1 && self.sub + 1 == pages_len {
             if self.rival_shift < 60 {
                 self.rival_shift += 2;
                 return None;
@@ -859,7 +917,7 @@ impl IntroScene {
             self.rival_choices = Some(0);
             return None;
         }
-        if self.page == n + 4 && self.sub + 1 == pages.len() {
+        if self.page == n + 4 && self.sub + 1 == pages_len {
             // LetsGo ends in EOS, not a wait-for-button control. Read EOS,
             // let FadeOutBGM spend its 30 callbacks, then the next task
             // starts the concurrent exit animation. A/B cannot skip it.
@@ -929,7 +987,7 @@ impl IntroScene {
             // field box's page turn measures the same thing, docs/regression
             // -m897). `revealed = 0` keeps that: `tick_printer` needs `per`
             // frames for the next glyph.
-            if self.sub + 1 < pages.len() {
+            if self.sub + 1 < pages_len {
                 // The press asks for the turn; it reaches the screen `per + 1`
                 // frames later (the field box's own chain, M897): the parked
                 // page's pixels stay up meanwhile — nothing is copied — and
@@ -1094,7 +1152,7 @@ impl IntroScene {
     /// 返回 `true` = 这一帧已经打印了（调用方 `return None`）。
     pub(in crate::game) fn advance_oak_chain(&mut self, per: u32) -> bool {
         let page7 = Self::this_world_page();
-        if self.page == Self::page_texts().len() + 3 && self.printer_finish == Some(0) {
+        if self.page == Self::page_texts_len() + 3 && self.printer_finish == Some(0) {
             // FadeOutRivalPic runs only after RememberRivalsName's trailing
             // prompt releases the printer; no second button press is needed.
             self.printer_finish = None;
@@ -1197,7 +1255,7 @@ impl IntroScene {
     /// 脚本页的 `\p` 分段（页面 6..12 都是脚本里那几条静态消息；再往后的动态页
     /// 要名字，不在这里用）。
     pub(in crate::game) fn page_dialogue(page: usize) -> Option<Vec<Page>> {
-        Self::page_texts().get(page).map(|t| Dialogue::new(t).pages)
+        Self::page_text_static(page).map(|t| Dialogue::new(t).pages)
     }
 
     /// 「This world…$」那一页（`gOakSpeech_Text_ThisWorld`，M910 那条链的入口）。

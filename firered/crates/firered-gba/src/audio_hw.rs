@@ -129,6 +129,8 @@ pub struct GbaAudioDriver {
     /// Next hardware VBlank number to synthesize into `ring[write_vbl & 7]`.
     write_vbl: u32,
     synced_once: bool,
+    /// Exponential moving average of `M4aEngine::step_frame` cost in Timer 2 `/64` ticks.
+    last_step_ticks: u32,
     pending_cgb: CgbFrameUpdates,
     wave_bank_sel: u16,
     mixed_frames: u32,
@@ -149,6 +151,7 @@ impl GbaAudioDriver {
             ring_left,
             write_vbl: 0,
             synced_once: false,
+            last_step_ticks: 1350,
             pending_cgb: CgbFrameUpdates {
                 soundcnt_l: 0x0077,
                 ch1_sweep: None,
@@ -163,6 +166,7 @@ impl GbaAudioDriver {
                 ch4_len_env: None,
                 ch4_poly_ctrl: None,
                 stereo: true,
+                has_pcm: false,
             },
             wave_bank_sel: 0,
             mixed_frames: 0,
@@ -204,34 +208,101 @@ impl GbaAudioDriver {
     }
 
     /// Drain accepted `SfxBus` commands and keep the 8-VBlank hardware DMA ring buffer
-    /// filled 2 VBlanks ahead of `vbl_now` (`SoundMain`).
-    pub fn pump_to_vblank(&mut self, vbl_now: u32, bus: &mut SfxBus) {
+    /// filled up to `4` VBlanks ahead of `vblank_count()` (`SoundMain`) using live hardware
+    /// `Timer 2/3` VBlank deadlines:
+    /// - Never underruns (`ahead == 0` always synthesizes immediately).
+    /// - Protects VBlank #1 (`59.73 FPS`, `4,389` ticks) when `ahead >= 1` so borderline `60 FPS`
+    ///   frames never spill across `4,389` into `2` VBlanks (`29.86 FPS`).
+    /// - Harvests free dead spin-wait time during `2`-VBlank frames (`4,280..8,520` ticks) to
+    ///   pre-bank up to `ahead = 4` slots into the 8-VBlank DMA ring without spilling into VBlank #3!
+    pub fn pump_to_vblank(&mut self, frame_vbl_start_tick: u32, bus: &mut SfxBus) {
         self.engine.set_stereo(bus.sound_stereo());
-        for cmd in bus.take_audio_commands() {
+        bus.drain_audio_commands(|cmd| {
             self.apply_command(cmd);
-        }
+        });
 
-        let target = vbl_now.wrapping_add(2);
+        let vbl_now = vblank_count();
+        let behind = vbl_now.wrapping_sub(self.write_vbl);
         if !self.synced_once
             || NEED_DMA_SYNC.load(Ordering::Relaxed)
-            || target.wrapping_sub(self.write_vbl) > (RING_VBLANKS as u32 - 1)
+            || (behind > 0 && behind < 0x8000_0000 && behind > 4)
         {
             self.ring_right.0 = [[0; SAMPLES_PER_VBLANK]; RING_VBLANKS];
             self.ring_left.0 = [[0; SAMPLES_PER_VBLANK]; RING_VBLANKS];
             self.write_vbl = vbl_now;
             self.synced_once = true;
+        } else if behind > 0 && behind < 0x8000_0000 {
+            // Transient multi-VBlank scene/map load: advance write cursor without
+            // triggering an audio catch-up snowball on the first gameplay frame.
+            while self.write_vbl != vbl_now {
+                let slot = (self.write_vbl as usize) & (RING_VBLANKS - 1);
+                self.ring_right.0[slot] = [0; SAMPLES_PER_VBLANK];
+                self.ring_left.0[slot] = [0; SAMPLES_PER_VBLANK];
+                self.write_vbl = self.write_vbl.wrapping_add(1);
+            }
         }
 
+        const MAX_STEPS_PER_FRAME: u32 = 2;
+        // Leave >=300 ticks before VBlank #1 (`~4,280` ticks after post-ISR `t_vbl0`) and
+        // >=520 ticks before VBlank #2 (`~8,670` ticks) so speculative pre-banking NEVER
+        // pushes a 1-VBlank (`59.7 FPS`) or 2-VBlank (`29.9 FPS`) frame across the boundary!
+        const VBL1_DEADLINE: u32 = 4080;
+        const VBL2_DEADLINE: u32 = 7650;
+
         let mut steps = 0u32;
-        while self.write_vbl != target && steps < 4 {
+        while steps < MAX_STEPS_PER_FRAME {
+            let vbl_live = vblank_count();
+            let live_behind = vbl_live.wrapping_sub(self.write_vbl);
+            if live_behind > 0 && live_behind < 0x8000_0000 {
+                while self.write_vbl != vbl_live {
+                    let slot = (self.write_vbl as usize) & (RING_VBLANKS - 1);
+                    self.ring_right.0[slot] = [0; SAMPLES_PER_VBLANK];
+                    self.ring_left.0[slot] = [0; SAMPLES_PER_VBLANK];
+                    self.write_vbl = self.write_vbl.wrapping_add(1);
+                }
+            }
+            let ahead = self.write_vbl.wrapping_sub(vbl_live);
+            let t0 = crate::profile_now32();
+            let elapsed = t0.wrapping_sub(frame_vbl_start_tick);
+            let goal_ahead = if elapsed >= 4450 && elapsed < VBL2_DEADLINE {
+                3
+            } else {
+                2
+            };
+            if ahead >= goal_ahead {
+                break;
+            }
+            let est = self.last_step_ticks.saturating_add(120);
+
+            let should_step = if ahead == 0 {
+                true
+            } else if elapsed < 4250 {
+                // Still inside VBlank #1 window: only pre-bank `ahead 1 -> 2` if safely below VBlank #1!
+                elapsed.saturating_add(est) < VBL1_DEADLINE
+            } else if elapsed >= 4450 && elapsed < VBL2_DEADLINE {
+                // Inside VBlank #2 dead spin-wait window: pre-bank up to `3` slots without crossing VBlank #2!
+                elapsed.saturating_add(est) < VBL2_DEADLINE
+            } else {
+                false
+            };
+            if !should_step {
+                break;
+            }
+
             let slot = (self.write_vbl as usize) & (RING_VBLANKS - 1);
             let cgb = self.engine.step_frame(
                 &mut self.ring_right.0[slot],
                 &mut self.ring_left.0[slot],
             );
-            let has_pcm = self.ring_right.0[slot].iter().any(|&s| s != 0)
-                || self.ring_left.0[slot].iter().any(|&s| s != 0)
-                || (cgb.soundcnt_l >> 8) != 0;
+            let t1 = crate::profile_now32();
+            let step_dt = t1.wrapping_sub(t0);
+            self.last_step_ticks = if step_dt < self.last_step_ticks {
+                ((self.last_step_ticks + step_dt) >> 1).clamp(250, 2200)
+            } else {
+                ((self.last_step_ticks * 3 + step_dt) >> 2).clamp(250, 2200)
+            };
+
+            let has_pcm = cgb.has_pcm || (cgb.soundcnt_l >> 8) != 0;
             self.pending_cgb = cgb;
             self.commit_cgb_registers();
             self.mixed_frames = self.mixed_frames.wrapping_add(1);

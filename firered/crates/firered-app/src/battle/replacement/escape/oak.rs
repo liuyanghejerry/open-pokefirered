@@ -177,6 +177,10 @@ impl Battle {
         self.single_replacement.escape.voice = None;
     }
 
+    pub(in crate::battle) fn has_oak_run_warning(&self) -> bool {
+        self.single_replacement.escape.voice.is_some()
+    }
+
     pub(in crate::battle) fn draw_oak_run_warning(&self, fb: &mut FrameBuffer) {
         if !self
             .single_replacement

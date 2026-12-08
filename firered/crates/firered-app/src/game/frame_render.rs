@@ -1073,10 +1073,13 @@ impl FireRedGame {
             firered_data::platform::round_f32_i32(fg * 31.0),
             firered_data::platform::round_f32_i32(fbv * 31.0),
         ];
-        for px in fb.data.chunks_exact_mut(4) {
-            for c in 0..3 {
-                px[c] = crate::fade::blend5(px[c], target5[c], coeff);
-            }
-        }
+        let lut_r: [u8; 32] =
+            std::array::from_fn(|v5| crate::fade::blend5(((v5 << 3) | (v5 >> 2)) as u8, target5[0], coeff));
+        let lut_g: [u8; 32] =
+            std::array::from_fn(|v5| crate::fade::blend5(((v5 << 3) | (v5 >> 2)) as u8, target5[1], coeff));
+        let lut_b: [u8; 32] =
+            std::array::from_fn(|v5| crate::fade::blend5(((v5 << 3) | (v5 >> 2)) as u8, target5[2], coeff));
+        let total_px = fb.data.len() / 4;
+        super::palette_fade::apply_rgb5_3lut_range_to_fb(fb, 0, total_px, &lut_r, &lut_g, &lut_b);
     }
 }

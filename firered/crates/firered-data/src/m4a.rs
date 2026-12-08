@@ -21,6 +21,9 @@ const REVERB_RING_FRAMES: usize = 7;
 const DIV_FREQ_13379: u32 = 627;
 
 pub const MAX_DIRECTSOUND_CHANNELS: usize = 12;
+#[cfg(target_os = "none")]
+pub const DEFAULT_ACTIVE_DS_CHANNELS: u8 = 7;
+#[cfg(not(target_os = "none"))]
 pub const DEFAULT_ACTIVE_DS_CHANNELS: u8 = 8;
 pub const NUM_MPLAY_PLAYERS: usize = 4;
 pub const MAX_TRACKS_PER_PLAYER: usize = 10;
@@ -537,7 +540,13 @@ pub struct CgbFrameUpdates {
     pub ch4_len_env: Option<u16>,
     pub ch4_poly_ctrl: Option<u16>,
     pub stereo: bool,
+    /// True if any output DirectSound PCM sample in this VBlank is non-zero.
+    pub has_pcm: bool,
 }
+
+#[derive(Clone, Copy)]
+#[repr(align(4))]
+struct AlignedReverbFrame([i8; SAMPLES_PER_VBLANK]);
 
 /// Complete fixed-point Sappy (`m4a`) engine instance.
 pub struct M4aEngine<'a> {
@@ -557,8 +566,8 @@ pub struct M4aEngine<'a> {
     cgb12_prev_duty: [u8; 2],
     cgb3_wave_ram: [u8; 16],
     reverb_cursor: usize,
-    reverb_right: [[i8; SAMPLES_PER_VBLANK]; REVERB_RING_FRAMES],
-    reverb_left: [[i8; SAMPLES_PER_VBLANK]; REVERB_RING_FRAMES],
+    reverb_right: [AlignedReverbFrame; REVERB_RING_FRAMES],
+    reverb_left: [AlignedReverbFrame; REVERB_RING_FRAMES],
 }
 
 impl<'a> M4aEngine<'a> {
@@ -589,8 +598,8 @@ impl<'a> M4aEngine<'a> {
             cgb12_prev_duty: [0; 2],
             cgb3_wave_ram: [0; 16],
             reverb_cursor: 0,
-            reverb_right: [[0; SAMPLES_PER_VBLANK]; REVERB_RING_FRAMES],
-            reverb_left: [[0; SAMPLES_PER_VBLANK]; REVERB_RING_FRAMES],
+            reverb_right: [AlignedReverbFrame([0; SAMPLES_PER_VBLANK]); REVERB_RING_FRAMES],
+            reverb_left: [AlignedReverbFrame([0; SAMPLES_PER_VBLANK]); REVERB_RING_FRAMES],
         };
         for slot in 0..MAX_CRY_PLAYERS {
             engine.write_cry_song_template(slot, 0, 120, 0, 15360, 140, 0, 0, 0, 255);
@@ -1313,6 +1322,10 @@ impl<'a> M4aEngine<'a> {
 
     // ── `MPlayMain` per player ──────────────────────────────────────────────
 
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
     fn step_player(&mut self, player_group: u8) {
         let is_cry = usize::from(player_group) >= NUM_MPLAY_PLAYERS;
         let p_status = if is_cry {
@@ -1403,8 +1416,9 @@ impl<'a> M4aEngine<'a> {
                     track: t as u8,
                 };
 
-                // Decrement gate_time on all channels owned by this track:
-                for ch in &mut self.chans {
+                // Decrement gate_time on all active DirectSound channels owned by this track:
+                let max_ch = usize::from(self.max_chans);
+                for ch in &mut self.chans[..max_ch] {
                     if ch.owner == Some(tref) {
                         if (ch.status_flags & SOUND_CHANNEL_SF_ON) != 0 {
                             if ch.gate_time != 0 {
@@ -2151,15 +2165,142 @@ impl<'a> M4aEngine<'a> {
 
     // ── `SoundMainRAM` DirectSound Mixer (`224` samples @ `13,379 Hz`) ──────
 
-    /// ARM32 IWRAM fast-path for standard forward uncompressed PCM voices (`wav_type == 0`, `!is_rev`):
-    /// resolves `SoundBank` slice once per frame, keeps `(pos, fw, count)` in 32-bit registers,
-    /// and avoids per-sample `SoundBank` binary search and software division.
+    /// ARM32 IWRAM dual-lane SWAR (`(Left_biased << 16) | Right_biased`, `0x4000_4000` bias)
+    /// DirectSound mixer for GBA hardware (`target_os = "none"`).
+    /// Cuts IWRAM stack accumulator footprint from `2,688 B` (`3 × 224 × i32`) down to `896 B`
+    /// (`1 × 224 × u32`), mixes stereo L+R in a single 32-bit `ADD` instruction per sample,
+    /// and caches 32-bit aligned ROM words across consecutive PCM samples.
+    #[cfg(any(target_os = "none", test))]
+    const SWAR_BIAS_LANE: i32 = 0x4000;
+    #[cfg(any(target_os = "none", test))]
+    const SWAR_BIAS_PACKED: u32 = 0x4000_4000;
+
+    #[cfg(any(target_os = "none", test))]
+    #[cfg_attr(target_os = "none", instruction_set(arm::a32))]
+    #[cfg_attr(target_os = "none", link_section = ".iwram")]
+    #[cfg_attr(target_os = "none", optimize(size))]
+    #[inline(never)]
+    unsafe fn init_reverb_acc_swar_fast(
+        reverb: u8,
+        cur_r: *const u32,
+        cur_l: *const u32,
+        next_r: *const u32,
+        next_l: *const u32,
+        acc_lr: *mut u32,
+    ) {
+        if reverb == 0 {
+            let bias = Self::SWAR_BIAS_PACKED;
+            let mut i = 0usize;
+            while i < SAMPLES_PER_VBLANK {
+                unsafe {
+                    *acc_lr.add(i) = bias;
+                    *acc_lr.add(i + 1) = bias;
+                    *acc_lr.add(i + 2) = bias;
+                    *acc_lr.add(i + 3) = bias;
+                }
+                i += 4;
+            }
+            return;
+        }
+        let rev = i32::from(reverb);
+        let mut w = 0usize;
+        while w < SAMPLES_PER_VBLANK / 4 {
+            let cr = unsafe { *cur_r.add(w) } as i32;
+            let cl = unsafe { *cur_l.add(w) } as i32;
+            let nr = unsafe { *next_r.add(w) } as i32;
+            let nl = unsafe { *next_l.add(w) } as i32;
+            let base = w * 4;
+            let mut k = 0usize;
+            while k < 4 {
+                let shift = 24 - (k * 8);
+                let s = ((cr << shift) >> 24)
+                    + ((cl << shift) >> 24)
+                    + ((nr << shift) >> 24)
+                    + ((nl << shift) >> 24);
+                let mut v = (s * rev) >> 9;
+                if (v & 0x80) != 0 {
+                    v += 1;
+                }
+                let lane = (Self::SWAR_BIAS_LANE + v) as u32;
+                unsafe {
+                    *acc_lr.add(base + k) = (lane << 16) | lane;
+                }
+                k += 1;
+            }
+            w += 1;
+        }
+    }
+
+    #[cfg(any(target_os = "none", test))]
+    #[cfg_attr(target_os = "none", instruction_set(arm::a32))]
+    #[cfg_attr(target_os = "none", link_section = ".iwram")]
+    #[cfg_attr(target_os = "none", optimize(size))]
+    #[inline(never)]
+    unsafe fn clamp_and_store_reverb_swar_fast(
+        acc_lr: *const u32,
+        out_r: *mut i8,
+        out_l: *mut i8,
+        rev_r: *mut u32,
+        rev_l: *mut u32,
+    ) -> bool {
+        let out_aligned = ((out_r as usize | out_l as usize) & 3) == 0;
+        let mut nonzero = 0u32;
+        let mut w = 0usize;
+        while w < SAMPLES_PER_VBLANK / 4 {
+            let base = w * 4;
+            let mut pack_r = 0u32;
+            let mut pack_l = 0u32;
+            let mut k = 0usize;
+            while k < 4 {
+                let packed = unsafe { *acc_lr.add(base + k) };
+                let mut r = ((packed & 0xFFFF) as i32) - Self::SWAR_BIAS_LANE;
+                if r > 127 {
+                    r = 127;
+                } else if r < -128 {
+                    r = -128;
+                }
+                let mut l = ((packed >> 16) as i32) - Self::SWAR_BIAS_LANE;
+                if l > 127 {
+                    l = 127;
+                } else if l < -128 {
+                    l = -128;
+                }
+                pack_r |= ((r as i8 as u8) as u32) << (k * 8);
+                pack_l |= ((l as i8 as u8) as u32) << (k * 8);
+                k += 1;
+            }
+            nonzero |= pack_r | pack_l;
+            unsafe {
+                *rev_r.add(w) = pack_r;
+                *rev_l.add(w) = pack_l;
+                if out_aligned {
+                    *(out_r as *mut u32).add(w) = pack_r;
+                    *(out_l as *mut u32).add(w) = pack_l;
+                } else {
+                    let br = pack_r.to_le_bytes();
+                    let bl = pack_l.to_le_bytes();
+                    *out_r.add(base) = br[0] as i8;
+                    *out_r.add(base + 1) = br[1] as i8;
+                    *out_r.add(base + 2) = br[2] as i8;
+                    *out_r.add(base + 3) = br[3] as i8;
+                    *out_l.add(base) = bl[0] as i8;
+                    *out_l.add(base + 1) = bl[1] as i8;
+                    *out_l.add(base + 2) = bl[2] as i8;
+                    *out_l.add(base + 3) = bl[3] as i8;
+                }
+            }
+            w += 1;
+        }
+        nonzero != 0
+    }
+
+    #[cfg(any(target_os = "none", test))]
     #[cfg_attr(target_os = "none", instruction_set(arm::a32))]
     #[cfg_attr(target_os = "none", link_section = ".iwram")]
     #[inline(never)]
     #[allow(clippy::too_many_arguments)]
-    fn mix_pcm_voice_uncompressed_fast(
-        pcm: &[u8],
+    fn mix_pcm_voice_uncompressed_swar_fast(
+        ptr: *const u8,
         wav_size: u32,
         wav_loop_start: u32,
         loops: bool,
@@ -2170,58 +2311,111 @@ impl<'a> M4aEngine<'a> {
         pos_io: &mut u32,
         fw_io: &mut u32,
         count_io: &mut u32,
-        acc_right: &mut [i32; SAMPLES_PER_VBLANK],
-        acc_left: &mut [i32; SAMPLES_PER_VBLANK],
+        acc_lr: *mut u32,
     ) -> bool {
         let mut pos = *pos_io;
         let mut fw = *fw_io;
         let mut count = *count_io;
-        let ptr = pcm.as_ptr();
         let last_idx = wav_size.saturating_sub(1);
 
-        // Fixed-rate (`step == 1 << 23`, `fw == 0`) fast-path: zero interpolation math!
-        if step == (1u32 << 23) && fw == 0 {
-            let mut i = 0usize;
-            while i < SAMPLES_PER_VBLANK {
-                let s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
-                acc_right[i] += (s0 * ev_r) >> 8;
-                acc_left[i] += (s0 * ev_l) >> 8;
-                if count > 1 {
-                    count -= 1;
-                    pos += 1;
-                } else if loops {
-                    pos = wav_loop_start;
-                    count = wav_size - pos;
-                } else {
-                    *pos_io = pos;
-                    *fw_io = 0;
-                    *count_io = 0;
-                    return false;
-                }
-                i += 1;
-            }
-            *pos_io = pos;
-            *fw_io = 0;
-            *count_io = count;
+        let total_fw = u64::from(fw) + u64::from(step) * (SAMPLES_PER_VBLANK as u64);
+        let total_adv = (total_fw >> 23) as u32;
+
+        if ev_r == 0 && ev_l == 0 && total_adv < count {
+            *pos_io = pos + total_adv;
+            *fw_io = (total_fw as u32) & 0x007F_FFFF;
+            *count_io = count - total_adv;
             return true;
         }
 
+        #[inline(always)]
+        fn pack_delta(s0: i32, ev_r: i32, ev_l: i32) -> u32 {
+            let vr = (s0 * ev_r) >> 8;
+            let vl = (s0 * ev_l) >> 8;
+            ((vl << 16) + vr) as u32
+        }
+
+        // Fixed-rate (`step == 1 << 23`, `fw == 0`) 32-bit ROM burst fast-path:
+        if step == (1u32 << 23) && fw == 0 && count > SAMPLES_PER_VBLANK as u32 {
+            let mut i = 0usize;
+            let mut p = unsafe { ptr.add(pos as usize) };
+            while i < SAMPLES_PER_VBLANK && ((p as usize) & 3) != 0 {
+                let s0 = i32::from(unsafe { *p as i8 });
+                unsafe {
+                    *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(pack_delta(s0, ev_r, ev_l));
+                    p = p.add(1);
+                }
+                i += 1;
+            }
+            while i + 4 <= SAMPLES_PER_VBLANK {
+                let w = unsafe { *(p as *const u32) } as i32;
+                let d0 = pack_delta((w << 24) >> 24, ev_r, ev_l);
+                let d1 = pack_delta((w << 16) >> 24, ev_r, ev_l);
+                let d2 = pack_delta((w << 8) >> 24, ev_r, ev_l);
+                let d3 = pack_delta(w >> 24, ev_r, ev_l);
+                unsafe {
+                    *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(d0);
+                    *acc_lr.add(i + 1) = (*acc_lr.add(i + 1)).wrapping_add(d1);
+                    *acc_lr.add(i + 2) = (*acc_lr.add(i + 2)).wrapping_add(d2);
+                    *acc_lr.add(i + 3) = (*acc_lr.add(i + 3)).wrapping_add(d3);
+                    p = p.add(4);
+                }
+                i += 4;
+            }
+            while i < SAMPLES_PER_VBLANK {
+                let s0 = i32::from(unsafe { *p as i8 });
+                unsafe {
+                    *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(pack_delta(s0, ev_r, ev_l));
+                    p = p.add(1);
+                }
+                i += 1;
+            }
+            *pos_io = pos + SAMPLES_PER_VBLANK as u32;
+            *fw_io = 0;
+            *count_io = count - SAMPLES_PER_VBLANK as u32;
+            return true;
+        }
+
+        // Branchless pitched interior fast-path using 32-bit aligned ROM word caching:
+        if total_adv.saturating_add(1) < count && pos.saturating_add(total_adv) < last_idx {
+            let mut p_addr = unsafe { ptr.add(pos as usize) } as usize;
+            let mut aligned_addr = p_addr & !3usize;
+            let mut rom_word = unsafe { *(aligned_addr as *const u32) };
+            let s0 = ((rom_word >> ((p_addr & 3) * 8)) as u8 as i8) as i32;
+            let mut delta_lr = pack_delta(s0, ev_r, ev_l);
+            let mut i = 0usize;
+            while i < SAMPLES_PER_VBLANK {
+                unsafe {
+                    *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(delta_lr);
+                }
+                let fw_next = fw.wrapping_add(step);
+                let adv = fw_next >> 23;
+                fw = fw_next & 0x007F_FFFF;
+                if adv != 0 {
+                    p_addr = p_addr.wrapping_add(adv as usize);
+                    let next_aligned = p_addr & !3usize;
+                    if next_aligned != aligned_addr {
+                        aligned_addr = next_aligned;
+                        rom_word = unsafe { *(aligned_addr as *const u32) };
+                    }
+                    let sn = ((rom_word >> ((p_addr & 3) * 8)) as u8 as i8) as i32;
+                    delta_lr = pack_delta(sn, ev_r, ev_l);
+                }
+                i += 1;
+            }
+            *pos_io = pos + total_adv;
+            *fw_io = fw;
+            *count_io = count - total_adv;
+            return true;
+        }
+
+        let mut s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
+        let mut delta_lr = pack_delta(s0, ev_r, ev_l);
         let mut i = 0usize;
         while i < SAMPLES_PER_VBLANK {
-            let s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
-            let next_pos = if pos < last_idx {
-                pos + 1
-            } else if loops {
-                wav_loop_start
-            } else {
-                pos
-            };
-            let s1 = i32::from(unsafe { *ptr.add(next_pos as usize) as i8 });
-            let interp = s0 + (((s1 - s0) * (fw as i32)) >> 23);
-
-            acc_right[i] += (interp * ev_r) >> 8;
-            acc_left[i] += (interp * ev_l) >> 8;
-
+            unsafe {
+                *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(delta_lr);
+            }
             let fw_next = fw.wrapping_add(step);
             let adv = fw_next >> 23;
             fw = fw_next & 0x007F_FFFF;
@@ -2242,12 +2436,1022 @@ impl<'a> M4aEngine<'a> {
                     *count_io = 0;
                     return false;
                 }
+                s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
+                delta_lr = pack_delta(s0, ev_r, ev_l);
             }
             i += 1;
         }
         *pos_io = pos;
         *fw_io = fw;
         *count_io = count;
+        true
+    }
+
+    #[cfg(any(target_os = "none", test))]
+    #[cfg_attr(target_os = "none", instruction_set(arm::a32))]
+    #[cfg_attr(target_os = "none", link_section = ".iwram")]
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn mix_pcm_voice_dpcm_swar_fast(
+        raw_blocks: *const u8,
+        num_blocks: u32,
+        wav_size: u32,
+        wav_loop_start: u32,
+        loops: bool,
+        is_rev: bool,
+        loop_len: u32,
+        step: u32,
+        ev_r: i32,
+        ev_l: i32,
+        pos_io: &mut u32,
+        fw_io: &mut u32,
+        count_io: &mut u32,
+        cached_block_io: &mut u32,
+        decoded_ptr: *mut i8,
+        acc_lr: *mut u32,
+    ) -> bool {
+        let mut pos = *pos_io;
+        let mut fw = *fw_io;
+        let mut count = *count_io;
+        let cached_blk = *cached_block_io;
+        let last_idx = wav_size.saturating_sub(1);
+
+        if !is_rev && ev_r == 0 && ev_l == 0 {
+            let total_fw = u64::from(fw) + u64::from(step) * (SAMPLES_PER_VBLANK as u64);
+            let total_adv = (total_fw >> 23) as u32;
+            if total_adv < count {
+                *pos_io = pos + total_adv;
+                *fw_io = (total_fw as u32) & 0x007F_FFFF;
+                *count_io = count - total_adv;
+                return true;
+            }
+        }
+
+        #[inline(always)]
+        fn pack_delta(s0: i32, ev_r: i32, ev_l: i32) -> u32 {
+            let vr = (s0 * ev_r) >> 8;
+            let vl = (s0 * ev_l) >> 8;
+            ((vl << 16) + vr) as u32
+        }
+
+        let mut blk_iwram = [[0i8; 64]; 2];
+        let mut blk_tags = [u32::MAX; 2];
+        let mut blk_hand = 0usize;
+        let mut last_slot = 0usize;
+        let mut last_dirty = false;
+        if (pos >> 6) == cached_blk && cached_blk < num_blocks {
+            unsafe {
+                core::ptr::copy_nonoverlapping(decoded_ptr, blk_iwram[0].as_mut_ptr(), 64);
+            }
+            blk_tags[0] = cached_blk;
+            blk_hand = 1;
+        }
+
+        let max_adv = (step >> 23) + 1;
+        let mut i = 0usize;
+        while i < SAMPLES_PER_VBLANK {
+            let blk0 = pos >> 6;
+            let slot = if blk_tags[0] == blk0 {
+                0usize
+            } else if blk_tags[1] == blk0 {
+                1usize
+            } else {
+                let s = blk_hand & 1;
+                blk_hand = s ^ 1;
+                blk_tags[s] = blk0;
+                unsafe {
+                    Self::decode_dpcm_block_a32(
+                        raw_blocks,
+                        num_blocks,
+                        blk0,
+                        blk_iwram[s].as_mut_ptr(),
+                    );
+                }
+                last_dirty = true;
+                s
+            };
+            if last_slot != slot {
+                last_dirty = true;
+                last_slot = slot;
+            }
+            let blk_ptr = blk_iwram[slot].as_ptr();
+            let mut in_blk = (pos & 63) as usize;
+            if !is_rev && in_blk < 64 && pos < last_idx && count > max_adv {
+                let s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                let mut delta_lr = pack_delta(s0, ev_r, ev_l);
+                loop {
+                    unsafe {
+                        *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(delta_lr);
+                    }
+                    let fw_next = fw.wrapping_add(step);
+                    let adv = fw_next >> 23;
+                    fw = fw_next & 0x007F_FFFF;
+                    i += 1;
+                    if adv != 0 {
+                        pos += adv;
+                        count -= adv;
+                        in_blk += adv as usize;
+                        if i >= SAMPLES_PER_VBLANK
+                            || in_blk >= 64
+                            || pos >= last_idx
+                            || count <= max_adv
+                        {
+                            break;
+                        }
+                        let sn = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                        delta_lr = pack_delta(sn, ev_r, ev_l);
+                    } else if i >= SAMPLES_PER_VBLANK {
+                        break;
+                    }
+                }
+                if i >= SAMPLES_PER_VBLANK {
+                    break;
+                }
+                if (pos >> 6) != blk0 {
+                    continue;
+                }
+            }
+
+            let s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+            unsafe {
+                *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(pack_delta(s0, ev_r, ev_l));
+            }
+            let fw_next = fw.wrapping_add(step);
+            let adv = fw_next >> 23;
+            fw = fw_next & 0x007F_FFFF;
+            if adv > 0 {
+                if adv < count {
+                    count -= adv;
+                    if is_rev {
+                        pos = pos.saturating_sub(adv);
+                    } else {
+                        pos += adv;
+                    }
+                } else if loops {
+                    let mut over = adv - count;
+                    while over >= loop_len {
+                        over -= loop_len;
+                    }
+                    pos = wav_loop_start + over;
+                    count = wav_size - pos;
+                } else {
+                    if last_dirty {
+                        unsafe {
+                            core::ptr::copy_nonoverlapping(
+                                blk_iwram[last_slot].as_ptr(),
+                                decoded_ptr,
+                                64,
+                            );
+                        }
+                    }
+                    *pos_io = pos;
+                    *fw_io = fw;
+                    *count_io = 0;
+                    *cached_block_io = blk_tags[last_slot];
+                    return false;
+                }
+            }
+            i += 1;
+        }
+
+        if last_dirty {
+            unsafe {
+                core::ptr::copy_nonoverlapping(blk_iwram[last_slot].as_ptr(), decoded_ptr, 64);
+            }
+        }
+        *pos_io = pos;
+        *fw_io = fw;
+        *count_io = count;
+        *cached_block_io = blk_tags[last_slot];
+        true
+    }
+
+    #[cfg(not(target_os = "none"))]
+    unsafe fn init_reverb_acc_fast(
+        reverb: u8,
+        cur_r: *const u32,
+        cur_l: *const u32,
+        next_r: *const u32,
+        next_l: *const u32,
+        acc_m: *mut i32,
+    ) {
+        let n_words = core::hint::black_box(SAMPLES_PER_VBLANK / 4);
+        if reverb == 0 {
+            let mut w = 0usize;
+            while w < n_words {
+                let base = w * 4;
+                unsafe {
+                    *acc_m.add(base) = 0;
+                    *acc_m.add(base + 1) = 0;
+                    *acc_m.add(base + 2) = 0;
+                    *acc_m.add(base + 3) = 0;
+                }
+                w += 1;
+            }
+            return;
+        }
+        let rev = i32::from(reverb);
+        let mut w = 0usize;
+        while w < n_words {
+            let cr = unsafe { *cur_r.add(w) } as i32;
+            let cl = unsafe { *cur_l.add(w) } as i32;
+            let nr = unsafe { *next_r.add(w) } as i32;
+            let nl = unsafe { *next_l.add(w) } as i32;
+            let base = w * 4;
+            let mut k = 0usize;
+            while k < 4 {
+                let shift = 24 - (k * 8);
+                let s = ((cr << shift) >> 24)
+                    + ((cl << shift) >> 24)
+                    + ((nr << shift) >> 24)
+                    + ((nl << shift) >> 24);
+                let mut v = (s * rev) >> 9;
+                if (v & 0x80) != 0 {
+                    v += 1;
+                }
+                unsafe {
+                    *acc_m.add(base + k) = v;
+                }
+                k += 1;
+            }
+            w += 1;
+        }
+    }
+
+    #[cfg(not(target_os = "none"))]
+    unsafe fn zero_stereo_acc_fast(acc_r: *mut i32, acc_l: *mut i32) {
+        let n_samples = core::hint::black_box(SAMPLES_PER_VBLANK);
+        let mut i = 0usize;
+        while i < n_samples {
+            unsafe {
+                *acc_r.add(i) = 0;
+                *acc_r.add(i + 1) = 0;
+                *acc_r.add(i + 2) = 0;
+                *acc_r.add(i + 3) = 0;
+                *acc_l.add(i) = 0;
+                *acc_l.add(i + 1) = 0;
+                *acc_l.add(i + 2) = 0;
+                *acc_l.add(i + 3) = 0;
+            }
+            i += 4;
+        }
+    }
+
+    /// Host fast-path to fold `acc_mono` + optional stereo `(acc_r, acc_l)`, clamp `224`
+    /// samples to `-128..=127`, write `out_right`/`out_left` + reverb ring, and report non-silence.
+    #[cfg(not(target_os = "none"))]
+    unsafe fn clamp_and_store_reverb_fast(
+        acc_m: *const i32,
+        acc_r: *const i32,
+        acc_l: *const i32,
+        has_stereo: bool,
+        out_r: *mut i8,
+        out_l: *mut i8,
+        rev_r: *mut u32,
+        rev_l: *mut u32,
+    ) -> bool {
+        let n_words = core::hint::black_box(SAMPLES_PER_VBLANK / 4);
+        let out_aligned = ((out_r as usize | out_l as usize) & 3) == 0;
+        let mut nonzero = 0u32;
+        if !has_stereo {
+            let mut w = 0usize;
+            while w < n_words {
+                let base = w * 4;
+                let mut pack = 0u32;
+                let mut k = 0usize;
+                while k < 4 {
+                    let mut m = unsafe { *acc_m.add(base + k) };
+                    if m > 127 {
+                        m = 127;
+                    } else if m < -128 {
+                        m = -128;
+                    }
+                    pack |= ((m as i8 as u8) as u32) << (k * 8);
+                    k += 1;
+                }
+                nonzero |= pack;
+                unsafe {
+                    *rev_r.add(w) = pack;
+                    *rev_l.add(w) = pack;
+                    if out_aligned {
+                        *(out_r as *mut u32).add(w) = pack;
+                        *(out_l as *mut u32).add(w) = pack;
+                    } else {
+                        let bytes = pack.to_le_bytes();
+                        *out_r.add(base) = bytes[0] as i8;
+                        *out_r.add(base + 1) = bytes[1] as i8;
+                        *out_r.add(base + 2) = bytes[2] as i8;
+                        *out_r.add(base + 3) = bytes[3] as i8;
+                        *out_l.add(base) = bytes[0] as i8;
+                        *out_l.add(base + 1) = bytes[1] as i8;
+                        *out_l.add(base + 2) = bytes[2] as i8;
+                        *out_l.add(base + 3) = bytes[3] as i8;
+                    }
+                }
+                w += 1;
+            }
+            return nonzero != 0;
+        }
+        let mut w = 0usize;
+        while w < n_words {
+            let base = w * 4;
+            let mut pack_r = 0u32;
+            let mut pack_l = 0u32;
+            let mut k = 0usize;
+            while k < 4 {
+                let m = unsafe { *acc_m.add(base + k) };
+                let mut r = m + unsafe { *acc_r.add(base + k) };
+                if r > 127 {
+                    r = 127;
+                } else if r < -128 {
+                    r = -128;
+                }
+                let mut l = m + unsafe { *acc_l.add(base + k) };
+                if l > 127 {
+                    l = 127;
+                } else if l < -128 {
+                    l = -128;
+                }
+                pack_r |= ((r as i8 as u8) as u32) << (k * 8);
+                pack_l |= ((l as i8 as u8) as u32) << (k * 8);
+                k += 1;
+            }
+            nonzero |= pack_r | pack_l;
+            unsafe {
+                *rev_r.add(w) = pack_r;
+                *rev_l.add(w) = pack_l;
+                if out_aligned {
+                    *(out_r as *mut u32).add(w) = pack_r;
+                    *(out_l as *mut u32).add(w) = pack_l;
+                } else {
+                    let br = pack_r.to_le_bytes();
+                    let bl = pack_l.to_le_bytes();
+                    *out_r.add(base) = br[0] as i8;
+                    *out_r.add(base + 1) = br[1] as i8;
+                    *out_r.add(base + 2) = br[2] as i8;
+                    *out_r.add(base + 3) = br[3] as i8;
+                    *out_l.add(base) = bl[0] as i8;
+                    *out_l.add(base + 1) = bl[1] as i8;
+                    *out_l.add(base + 2) = bl[2] as i8;
+                    *out_l.add(base + 3) = bl[3] as i8;
+                }
+            }
+            w += 1;
+        }
+        nonzero != 0
+    }
+
+    #[cfg(not(target_os = "none"))]
+    #[allow(clippy::too_many_arguments)]
+    fn mix_pcm_voice_uncompressed_fast(
+        ptr: *const u8,
+        wav_size: u32,
+        wav_loop_start: u32,
+        loops: bool,
+        loop_len: u32,
+        step: u32,
+        ev_r: i32,
+        ev_l: i32,
+        pos_io: &mut u32,
+        fw_io: &mut u32,
+        count_io: &mut u32,
+        acc_r: *mut i32,
+        acc_l: *mut i32,
+    ) -> bool {
+        let n_samples = core::hint::black_box(SAMPLES_PER_VBLANK);
+        let mut pos = *pos_io;
+        let mut fw = *fw_io;
+        let mut count = *count_io;
+        let last_idx = wav_size.saturating_sub(1);
+        let mono = acc_l.is_null();
+
+        let total_fw = u64::from(fw) + u64::from(step) * (SAMPLES_PER_VBLANK as u64);
+        let total_adv = (total_fw >> 23) as u32;
+
+        // Silent envelope fast-skip (exact phase & count advance in O(1), zero ROM reads):
+        if ev_r == 0 && ev_l == 0 && total_adv < count {
+            *pos_io = pos + total_adv;
+            *fw_io = (total_fw as u32) & 0x007F_FFFF;
+            *count_io = count - total_adv;
+            return true;
+        }
+
+        // Fixed-rate (`step == 1 << 23`, `fw == 0`) fast-path: zero interpolation math!
+        if step == (1u32 << 23) && fw == 0 {
+            if count > SAMPLES_PER_VBLANK as u32 {
+                let mut i = 0usize;
+                let mut p = unsafe { ptr.add(pos as usize) };
+                while i < n_samples && ((p as usize) & 3) != 0 {
+                    let s0 = i32::from(unsafe { *p as i8 });
+                    unsafe {
+                        *acc_r.add(i) += (s0 * ev_r) >> 8;
+                        if !mono {
+                            *acc_l.add(i) += (s0 * ev_l) >> 8;
+                        }
+                        p = p.add(1);
+                    }
+                    i += 1;
+                }
+                while i + 4 <= n_samples {
+                    let w = unsafe { *(p as *const u32) } as i32;
+                    let s0 = (w << 24) >> 24;
+                    let s1 = (w << 16) >> 24;
+                    let s2 = (w << 8) >> 24;
+                    let s3 = w >> 24;
+                    unsafe {
+                        *acc_r.add(i) += (s0 * ev_r) >> 8;
+                        *acc_r.add(i + 1) += (s1 * ev_r) >> 8;
+                        *acc_r.add(i + 2) += (s2 * ev_r) >> 8;
+                        *acc_r.add(i + 3) += (s3 * ev_r) >> 8;
+                        if !mono {
+                            *acc_l.add(i) += (s0 * ev_l) >> 8;
+                            *acc_l.add(i + 1) += (s1 * ev_l) >> 8;
+                            *acc_l.add(i + 2) += (s2 * ev_l) >> 8;
+                            *acc_l.add(i + 3) += (s3 * ev_l) >> 8;
+                        }
+                        p = p.add(4);
+                    }
+                    i += 4;
+                }
+                while i < n_samples {
+                    let s0 = i32::from(unsafe { *p as i8 });
+                    unsafe {
+                        *acc_r.add(i) += (s0 * ev_r) >> 8;
+                        if !mono {
+                            *acc_l.add(i) += (s0 * ev_l) >> 8;
+                        }
+                        p = p.add(1);
+                    }
+                    i += 1;
+                }
+                *pos_io = pos + SAMPLES_PER_VBLANK as u32;
+                *fw_io = 0;
+                *count_io = count - SAMPLES_PER_VBLANK as u32;
+                return true;
+            }
+
+            let mut i = 0usize;
+            while i < n_samples {
+                let s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
+                unsafe {
+                    *acc_r.add(i) += (s0 * ev_r) >> 8;
+                    if !mono {
+                        *acc_l.add(i) += (s0 * ev_l) >> 8;
+                    }
+                }
+                if count > 1 {
+                    count -= 1;
+                    pos += 1;
+                } else if loops {
+                    pos = wav_loop_start;
+                    count = wav_size - pos;
+                } else {
+                    *pos_io = pos;
+                    *fw_io = 0;
+                    *count_io = 0;
+                    return false;
+                }
+                i += 1;
+            }
+            *pos_io = pos;
+            *fw_io = 0;
+            *count_io = count;
+            return true;
+        }
+
+        // Branchless pitched interior fast-path (no loop wrap or end within 224 samples):
+        if total_adv.saturating_add(1) < count && pos.saturating_add(total_adv) < last_idx {
+            let mut p = unsafe { ptr.add(pos as usize) };
+            #[cfg(target_os = "none")]
+            {
+                let mut s0 = i32::from(unsafe { *p as i8 });
+                let mut val_r = (s0 * ev_r) >> 8;
+                let mut val_l = if mono { 0 } else { (s0 * ev_l) >> 8 };
+                let mut i = 0usize;
+                if mono {
+                    while i < n_samples {
+                        unsafe {
+                            *acc_r.add(i) += val_r;
+                        }
+                        let fw_next = fw.wrapping_add(step);
+                        let adv = fw_next >> 23;
+                        fw = fw_next & 0x007F_FFFF;
+                        if adv != 0 {
+                            p = unsafe { p.add(adv as usize) };
+                            s0 = i32::from(unsafe { *p as i8 });
+                            val_r = (s0 * ev_r) >> 8;
+                        }
+                        i += 1;
+                    }
+                } else {
+                    while i < n_samples {
+                        unsafe {
+                            *acc_r.add(i) += val_r;
+                            *acc_l.add(i) += val_l;
+                        }
+                        let fw_next = fw.wrapping_add(step);
+                        let adv = fw_next >> 23;
+                        fw = fw_next & 0x007F_FFFF;
+                        if adv != 0 {
+                            p = unsafe { p.add(adv as usize) };
+                            s0 = i32::from(unsafe { *p as i8 });
+                            val_r = (s0 * ev_r) >> 8;
+                            val_l = (s0 * ev_l) >> 8;
+                        }
+                        i += 1;
+                    }
+                }
+            }
+            #[cfg(not(target_os = "none"))]
+            {
+                let mut s0 = i32::from(unsafe { *p as i8 });
+                let mut s1 = i32::from(unsafe { *p.add(1) as i8 });
+                let mut delta = s1 - s0;
+                let mut i = 0usize;
+                if mono {
+                    while i < n_samples {
+                        let interp = s0 + ((delta * (fw as i32)) >> 23);
+                        unsafe {
+                            *acc_r.add(i) += (interp * ev_r) >> 8;
+                        }
+                        let fw_next = fw.wrapping_add(step);
+                        let adv = fw_next >> 23;
+                        fw = fw_next & 0x007F_FFFF;
+                        if adv != 0 {
+                            if adv == 1 {
+                                s0 = s1;
+                                p = unsafe { p.add(1) };
+                                s1 = i32::from(unsafe { *p.add(1) as i8 });
+                            } else {
+                                p = unsafe { p.add(adv as usize) };
+                                s0 = i32::from(unsafe { *p as i8 });
+                                s1 = i32::from(unsafe { *p.add(1) as i8 });
+                            }
+                            delta = s1 - s0;
+                        }
+                        i += 1;
+                    }
+                } else {
+                    while i < n_samples {
+                        let interp = s0 + ((delta * (fw as i32)) >> 23);
+                        unsafe {
+                            *acc_r.add(i) += (interp * ev_r) >> 8;
+                            *acc_l.add(i) += (interp * ev_l) >> 8;
+                        }
+                        let fw_next = fw.wrapping_add(step);
+                        let adv = fw_next >> 23;
+                        fw = fw_next & 0x007F_FFFF;
+                        if adv != 0 {
+                            if adv == 1 {
+                                s0 = s1;
+                                p = unsafe { p.add(1) };
+                                s1 = i32::from(unsafe { *p.add(1) as i8 });
+                            } else {
+                                p = unsafe { p.add(adv as usize) };
+                                s0 = i32::from(unsafe { *p as i8 });
+                                s1 = i32::from(unsafe { *p.add(1) as i8 });
+                            }
+                            delta = s1 - s0;
+                        }
+                        i += 1;
+                    }
+                }
+            }
+            *pos_io = pos + total_adv;
+            *fw_io = fw;
+            *count_io = count - total_adv;
+            return true;
+        }
+
+        #[cfg(target_os = "none")]
+        {
+            let mut s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
+            let mut val_r = (s0 * ev_r) >> 8;
+            let mut val_l = if mono { 0 } else { (s0 * ev_l) >> 8 };
+            let mut i = 0usize;
+            while i < n_samples {
+                unsafe {
+                    *acc_r.add(i) += val_r;
+                    if !mono {
+                        *acc_l.add(i) += val_l;
+                    }
+                }
+                let fw_next = fw.wrapping_add(step);
+                let adv = fw_next >> 23;
+                fw = fw_next & 0x007F_FFFF;
+                if adv > 0 {
+                    if adv < count {
+                        count -= adv;
+                        pos += adv;
+                    } else if loops {
+                        let mut over = adv - count;
+                        if over >= loop_len {
+                            over -= loop_len;
+                            while over >= loop_len {
+                                over -= core::hint::black_box(loop_len);
+                            }
+                        }
+                        pos = wav_loop_start + over;
+                        count = wav_size - pos;
+                    } else {
+                        *pos_io = pos;
+                        *fw_io = fw;
+                        *count_io = 0;
+                        return false;
+                    }
+                    s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
+                    val_r = (s0 * ev_r) >> 8;
+                    if !mono {
+                        val_l = (s0 * ev_l) >> 8;
+                    }
+                }
+                i += 1;
+            }
+            *pos_io = pos;
+            *fw_io = fw;
+            *count_io = count;
+            return true;
+        }
+
+        #[cfg(not(target_os = "none"))]
+        {
+            let mut i = 0usize;
+            while i < n_samples {
+                let s0 = i32::from(unsafe { *ptr.add(pos as usize) as i8 });
+                let next_pos = if pos < last_idx {
+                    pos + 1
+                } else if loops {
+                    wav_loop_start
+                } else {
+                    pos
+                };
+                let s1 = i32::from(unsafe { *ptr.add(next_pos as usize) as i8 });
+                let interp = s0 + (((s1 - s0) * (fw as i32)) >> 23);
+
+                unsafe {
+                    *acc_r.add(i) += (interp * ev_r) >> 8;
+                    if !mono {
+                        *acc_l.add(i) += (interp * ev_l) >> 8;
+                    }
+                }
+
+                let fw_next = fw.wrapping_add(step);
+                let adv = fw_next >> 23;
+                fw = fw_next & 0x007F_FFFF;
+                if adv > 0 {
+                    if adv < count {
+                        count -= adv;
+                        pos += adv;
+                    } else if loops {
+                        let mut over = adv - count;
+                        if over >= loop_len {
+                            over -= loop_len;
+                            while over >= loop_len {
+                                over -= core::hint::black_box(loop_len);
+                            }
+                        }
+                        pos = wav_loop_start + over;
+                        count = wav_size - pos;
+                    } else {
+                        *pos_io = pos;
+                        *fw_io = fw;
+                        *count_io = 0;
+                        return false;
+                    }
+                }
+                i += 1;
+            }
+            *pos_io = pos;
+            *fw_io = fw;
+            *count_io = count;
+            true
+        }
+    }
+
+    /// Decode one 33-byte Sappy DPCM block (`64` samples) in IWRAM A32 using stack-resident LUT.
+    #[cfg_attr(target_os = "none", instruction_set(arm::a32))]
+    #[cfg_attr(target_os = "none", link_section = ".iwram")]
+    #[inline(never)]
+    unsafe fn decode_dpcm_block_a32(raw_blocks: *const u8, num_blocks: u32, block_idx: u32, dst: *mut i8) {
+        if block_idx >= num_blocks {
+            let mut k = 0usize;
+            while k < 64 {
+                unsafe {
+                    *dst.add(k) = 0;
+                }
+                k += 1;
+            }
+            return;
+        }
+        let lut: [i8; 16] = [
+            0, 1, 4, 9, 16, 25, 36, 49, -64, -49, -36, -25, -16, -9, -4, -1,
+        ];
+        let lut_ptr = lut.as_ptr();
+        let raw = unsafe { raw_blocks.add((block_idx as usize) * 33) };
+        let mut pcm = unsafe { *raw as i8 };
+        unsafe {
+            *dst = pcm;
+            let b1 = *raw.add(1);
+            pcm = pcm.wrapping_add(*lut_ptr.add((b1 & 0x0F) as usize));
+            *dst.add(1) = pcm;
+        }
+        let mut bi = 2usize;
+        let mut out_i = 2usize;
+        while bi < 33 {
+            unsafe {
+                let b = *raw.add(bi);
+                pcm = pcm.wrapping_add(*lut_ptr.add((b >> 4) as usize));
+                *dst.add(out_i) = pcm;
+                pcm = pcm.wrapping_add(*lut_ptr.add((b & 0x0F) as usize));
+                *dst.add(out_i + 1) = pcm;
+            }
+            bi += 1;
+            out_i += 2;
+        }
+    }
+
+    #[cfg(not(target_os = "none"))]
+    #[allow(clippy::too_many_arguments)]
+    unsafe fn mix_pcm_voice_dpcm_fast(
+        raw_blocks: *const u8,
+        num_blocks: u32,
+        wav_size: u32,
+        wav_loop_start: u32,
+        loops: bool,
+        is_rev: bool,
+        loop_len: u32,
+        step: u32,
+        ev_r: i32,
+        ev_l: i32,
+        pos_io: &mut u32,
+        fw_io: &mut u32,
+        count_io: &mut u32,
+        cached_block_io: &mut u32,
+        decoded_ptr: *mut i8,
+        acc_r: *mut i32,
+        acc_l: *mut i32,
+    ) -> bool {
+        let mut pos = *pos_io;
+        let mut fw = *fw_io;
+        let mut count = *count_io;
+        let mut cached_blk = *cached_block_io;
+        let last_idx = wav_size.saturating_sub(1);
+        let mono = acc_l.is_null();
+
+        if !is_rev && ev_r == 0 && ev_l == 0 {
+            let total_fw = u64::from(fw) + u64::from(step) * (SAMPLES_PER_VBLANK as u64);
+            let total_adv = (total_fw >> 23) as u32;
+            if total_adv < count {
+                *pos_io = pos + total_adv;
+                *fw_io = (total_fw as u32) & 0x007F_FFFF;
+                *count_io = count - total_adv;
+                return true;
+            }
+        }
+
+        let mut blk_iwram = [0i8; 64];
+        let blk_ptr = blk_iwram.as_mut_ptr();
+        let mut blk_dirty = false;
+        if (pos >> 6) == cached_blk && cached_blk < num_blocks {
+            let mut k = 0usize;
+            while k < 64 {
+                unsafe {
+                    *blk_ptr.add(k) = *decoded_ptr.add(k);
+                    *blk_ptr.add(k + 1) = *decoded_ptr.add(k + 1);
+                    *blk_ptr.add(k + 2) = *decoded_ptr.add(k + 2);
+                    *blk_ptr.add(k + 3) = *decoded_ptr.add(k + 3);
+                }
+                k += 4;
+            }
+        } else {
+            cached_blk = u32::MAX;
+        }
+
+        let n_samples = core::hint::black_box(SAMPLES_PER_VBLANK);
+        let max_adv = (step >> 23) + 1;
+        let mut i = 0usize;
+        while i < n_samples {
+            let blk0 = pos >> 6;
+            if blk0 != cached_blk {
+                cached_blk = blk0;
+                blk_dirty = true;
+                unsafe {
+                    Self::decode_dpcm_block_a32(raw_blocks, num_blocks, blk0, blk_ptr);
+                }
+            }
+            let mut in_blk = (pos & 63) as usize;
+
+            // Tight zero-branch forward DPCM inner burst within the IWRAM-resident 64-sample block:
+            let blk_limit = if cfg!(target_os = "none") { 64 } else { 63 };
+            if !is_rev && in_blk < blk_limit && pos < last_idx && count > max_adv {
+                #[cfg(target_os = "none")]
+                {
+                    let mut s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                    let mut val_r = (s0 * ev_r) >> 8;
+                    if mono {
+                        loop {
+                            unsafe {
+                                *acc_r.add(i) += val_r;
+                            }
+                            let fw_next = fw.wrapping_add(step);
+                            let adv = fw_next >> 23;
+                            fw = fw_next & 0x007F_FFFF;
+                            i += 1;
+                            if adv != 0 {
+                                pos += adv;
+                                count -= adv;
+                                in_blk += adv as usize;
+                                if i >= n_samples
+                                    || in_blk >= 64
+                                    || pos >= last_idx
+                                    || count <= max_adv
+                                {
+                                    break;
+                                }
+                                s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                                val_r = (s0 * ev_r) >> 8;
+                            } else if i >= n_samples {
+                                break;
+                            }
+                        }
+                    } else {
+                        let mut val_l = (s0 * ev_l) >> 8;
+                        loop {
+                            unsafe {
+                                *acc_r.add(i) += val_r;
+                                *acc_l.add(i) += val_l;
+                            }
+                            let fw_next = fw.wrapping_add(step);
+                            let adv = fw_next >> 23;
+                            fw = fw_next & 0x007F_FFFF;
+                            i += 1;
+                            if adv != 0 {
+                                pos += adv;
+                                count -= adv;
+                                in_blk += adv as usize;
+                                if i >= n_samples
+                                    || in_blk >= 64
+                                    || pos >= last_idx
+                                    || count <= max_adv
+                                {
+                                    break;
+                                }
+                                s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                                val_r = (s0 * ev_r) >> 8;
+                                val_l = (s0 * ev_l) >> 8;
+                            } else if i >= n_samples {
+                                break;
+                            }
+                        }
+                    }
+                }
+                #[cfg(not(target_os = "none"))]
+                {
+                    let mut s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                    let mut s1 = i32::from(unsafe { *blk_ptr.add(in_blk + 1) });
+                    let mut delta = s1 - s0;
+                    loop {
+                        let interp = s0 + ((delta * (fw as i32)) >> 23);
+                        unsafe {
+                            *acc_r.add(i) += (interp * ev_r) >> 8;
+                            if !mono {
+                                *acc_l.add(i) += (interp * ev_l) >> 8;
+                            }
+                        }
+                        let fw_next = fw.wrapping_add(step);
+                        let adv = fw_next >> 23;
+                        fw = fw_next & 0x007F_FFFF;
+                        i += 1;
+                        if adv != 0 {
+                            pos += adv;
+                            count -= adv;
+                            in_blk += adv as usize;
+                            if i >= n_samples
+                                || in_blk >= 63
+                                || pos >= last_idx
+                                || count <= max_adv
+                            {
+                                break;
+                            }
+                            if adv == 1 {
+                                s0 = s1;
+                                s1 = i32::from(unsafe { *blk_ptr.add(in_blk + 1) });
+                            } else {
+                                s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+                                s1 = i32::from(unsafe { *blk_ptr.add(in_blk + 1) });
+                            }
+                            delta = s1 - s0;
+                        } else if i >= n_samples {
+                            break;
+                        }
+                    }
+                }
+                if i >= n_samples {
+                    break;
+                }
+                if (pos >> 6) != cached_blk {
+                    continue;
+                }
+            }
+
+            let s0 = i32::from(unsafe { *blk_ptr.add(in_blk) });
+
+            #[cfg(target_os = "none")]
+            let interp = s0;
+            #[cfg(not(target_os = "none"))]
+            let interp = {
+                // 63/64 forward samples take the zero-branch same-block `s1` load!
+                let s1 = if !is_rev && in_blk < 63 && pos < last_idx {
+                    i32::from(unsafe { *blk_ptr.add(in_blk + 1) })
+                } else {
+                    let next_pos = if is_rev {
+                        pos.saturating_sub(1)
+                    } else if pos < last_idx {
+                        pos + 1
+                    } else if loops {
+                        wav_loop_start
+                    } else {
+                        pos
+                    };
+                    let blk1 = next_pos >> 6;
+                    if blk1 != cached_blk {
+                        cached_blk = blk1;
+                        blk_dirty = true;
+                        unsafe {
+                            Self::decode_dpcm_block_a32(raw_blocks, num_blocks, blk1, blk_ptr);
+                        }
+                    }
+                    i32::from(unsafe { *blk_ptr.add((next_pos & 63) as usize) })
+                };
+                s0 + (((s1 - s0) * (fw as i32)) >> 23)
+            };
+            unsafe {
+                *acc_r.add(i) += (interp * ev_r) >> 8;
+                if !mono {
+                    *acc_l.add(i) += (interp * ev_l) >> 8;
+                }
+            }
+
+            let fw_next = fw.wrapping_add(step);
+            let adv = fw_next >> 23;
+            fw = fw_next & 0x007F_FFFF;
+            if adv > 0 {
+                if adv < count {
+                    count -= adv;
+                    if is_rev {
+                        pos = pos.saturating_sub(adv);
+                    } else {
+                        pos += adv;
+                    }
+                } else if loops {
+                    let mut over = adv - count;
+                    if over >= loop_len {
+                        over -= loop_len;
+                        while over >= loop_len {
+                            over -= core::hint::black_box(loop_len);
+                        }
+                    }
+                    pos = wav_loop_start + over;
+                    count = wav_size - pos;
+                } else {
+                    if blk_dirty {
+                        let mut k = 0usize;
+                        while k < 64 {
+                            unsafe {
+                                *decoded_ptr.add(k) = *blk_ptr.add(k);
+                                *decoded_ptr.add(k + 1) = *blk_ptr.add(k + 1);
+                                *decoded_ptr.add(k + 2) = *blk_ptr.add(k + 2);
+                                *decoded_ptr.add(k + 3) = *blk_ptr.add(k + 3);
+                            }
+                            k += 4;
+                        }
+                    }
+                    *pos_io = pos;
+                    *fw_io = fw;
+                    *count_io = 0;
+                    *cached_block_io = cached_blk;
+                    return false;
+                }
+            }
+            i += 1;
+        }
+
+        if blk_dirty {
+            let mut k = 0usize;
+            while k < 64 {
+                unsafe {
+                    *decoded_ptr.add(k) = *blk_ptr.add(k);
+                    *decoded_ptr.add(k + 1) = *blk_ptr.add(k + 1);
+                    *decoded_ptr.add(k + 2) = *blk_ptr.add(k + 2);
+                    *decoded_ptr.add(k + 3) = *blk_ptr.add(k + 3);
+                }
+                k += 4;
+            }
+        }
+        *pos_io = pos;
+        *fw_io = fw;
+        *count_io = count;
+        *cached_block_io = cached_blk;
         true
     }
 
@@ -2281,26 +3485,23 @@ impl<'a> M4aEngine<'a> {
         ch.decoded_dpcm[usize::from((pos & 63) as u8)]
     }
 
-    fn mix_directsound(&mut self, acc_right: &mut [i32; SAMPLES_PER_VBLANK], acc_left: &mut [i32; SAMPLES_PER_VBLANK]) {
+    #[cfg(any(target_os = "none", test))]
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
+    fn mix_directsound_swar(&mut self, acc_lr: *mut u32) {
         let cur = self.reverb_cursor;
-        if self.reverb != 0 {
-            let next = (cur + 1) % REVERB_RING_FRAMES;
-            let rev = i32::from(self.reverb);
-            for i in 0..SAMPLES_PER_VBLANK {
-                let s = i32::from(self.reverb_right[cur][i])
-                    + i32::from(self.reverb_left[cur][i])
-                    + i32::from(self.reverb_right[next][i])
-                    + i32::from(self.reverb_left[next][i]);
-                let mut v = (s * rev) >> 9;
-                if (v & 0x80) != 0 {
-                    v += 1;
-                }
-                acc_right[i] = v;
-                acc_left[i] = v;
-            }
-        } else {
-            acc_right.fill(0);
-            acc_left.fill(0);
+        let next = (cur + 1) % REVERB_RING_FRAMES;
+        unsafe {
+            Self::init_reverb_acc_swar_fast(
+                self.reverb,
+                self.reverb_right[cur].0.as_ptr() as *const u32,
+                self.reverb_left[cur].0.as_ptr() as *const u32,
+                self.reverb_right[next].0.as_ptr() as *const u32,
+                self.reverb_left[next].0.as_ptr() as *const u32,
+                acc_lr,
+            );
         }
 
         let master_scale = u32::from(self.master_volume) + 1;
@@ -2419,8 +3620,8 @@ impl<'a> M4aEngine<'a> {
                     let mut pos = ch.sample_pos.min(wav_size.saturating_sub(1));
                     let mut fw = ch.fw;
                     let mut count = ch.count;
-                    let alive = Self::mix_pcm_voice_uncompressed_fast(
-                        pcm_slice,
+                    let alive = Self::mix_pcm_voice_uncompressed_swar_fast(
+                        pcm_slice.as_ptr(),
                         wav_size,
                         wav_loop_start,
                         loops,
@@ -2431,8 +3632,7 @@ impl<'a> M4aEngine<'a> {
                         &mut pos,
                         &mut fw,
                         &mut count,
-                        acc_right,
-                        acc_left,
+                        acc_lr,
                     );
                     ch.sample_pos = pos;
                     ch.fw = fw;
@@ -2443,25 +3643,55 @@ impl<'a> M4aEngine<'a> {
                     }
                     continue;
                 }
+            } else if wav_type != 0 {
+                let num_blocks = (wav_size.saturating_add(63)) >> 6;
+                if let Some(raw_slice) =
+                    self.bank.slice_at(ch.wav.wrapping_add(16), (num_blocks as usize) * 33)
+                {
+                    let mut pos = ch.sample_pos.min(wav_size.saturating_sub(1));
+                    let mut fw = ch.fw;
+                    let mut count = ch.count;
+                    let mut cached_blk = ch.cached_dpcm_block;
+                    let alive = unsafe {
+                        Self::mix_pcm_voice_dpcm_swar_fast(
+                            raw_slice.as_ptr(),
+                            num_blocks,
+                            wav_size,
+                            wav_loop_start,
+                            loops,
+                            is_rev,
+                            loop_len,
+                            step,
+                            ev_r,
+                            ev_l,
+                            &mut pos,
+                            &mut fw,
+                            &mut count,
+                            &mut cached_blk,
+                            ch.decoded_dpcm.as_mut_ptr(),
+                            acc_lr,
+                        )
+                    };
+                    ch.sample_pos = pos;
+                    ch.fw = fw;
+                    ch.count = count;
+                    ch.cached_dpcm_block = cached_blk;
+                    if !alive {
+                        ch.status_flags = 0;
+                        ch.owner = None;
+                    }
+                    continue;
+                }
             }
 
             for i in 0..SAMPLES_PER_VBLANK {
                 let s0 = i32::from(Self::sample_at_wave(&self.bank, ch, wav_type, ch.sample_pos));
-                let next_pos = if is_rev {
-                    ch.sample_pos.saturating_sub(1)
-                } else if ch.sample_pos + 1 < wav_size {
-                    ch.sample_pos + 1
-                } else if loops {
-                    wav_loop_start
-                } else {
-                    ch.sample_pos
-                };
-                let s1 = i32::from(Self::sample_at_wave(&self.bank, ch, wav_type, next_pos));
-                let interp = s0 + (((s1 - s0) * (ch.fw as i32)) >> 23);
-
-                acc_right[i] += (interp * ev_r) >> 8;
-                acc_left[i] += (interp * ev_l) >> 8;
-
+                let vr = (s0 * ev_r) >> 8;
+                let vl = (s0 * ev_l) >> 8;
+                let delta_lr = ((vl << 16) + vr) as u32;
+                unsafe {
+                    *acc_lr.add(i) = (*acc_lr.add(i)).wrapping_add(delta_lr);
+                }
                 let fw_next = ch.fw.wrapping_add(step);
                 let adv = fw_next >> 23;
                 ch.fw = fw_next & 0x007F_FFFF;
@@ -2487,8 +3717,275 @@ impl<'a> M4aEngine<'a> {
         }
     }
 
+    #[cfg(not(target_os = "none"))]
+    fn mix_directsound(
+        &mut self,
+        acc_mono: *mut i32,
+        acc_right: *mut i32,
+        acc_left: *mut i32,
+    ) -> bool {
+        let cur = self.reverb_cursor;
+        let next = (cur + 1) % REVERB_RING_FRAMES;
+        unsafe {
+            Self::init_reverb_acc_fast(
+                self.reverb,
+                self.reverb_right[cur].0.as_ptr() as *const u32,
+                self.reverb_left[cur].0.as_ptr() as *const u32,
+                self.reverb_right[next].0.as_ptr() as *const u32,
+                self.reverb_left[next].0.as_ptr() as *const u32,
+                acc_mono,
+            );
+        }
+
+        let mut has_stereo = false;
+        let master_scale = u32::from(self.master_volume) + 1;
+        let max_ch = usize::from(self.max_chans);
+
+        for ch_idx in 0..max_ch {
+            let ch = &mut self.chans[ch_idx];
+            let mut sf = ch.status_flags;
+            if (sf & SOUND_CHANNEL_SF_ON) == 0 {
+                continue;
+            }
+            let wav_size = self.bank.u32_at(ch.wav + 12);
+            if wav_size == 0 {
+                ch.status_flags = 0;
+                ch.owner = None;
+                continue;
+            }
+            let wav_flags = self.bank.u8_at(ch.wav + 3);
+            let wav_loop_start = self.bank.u32_at(ch.wav + 8).min(wav_size.saturating_sub(1));
+            let wav_type = self.bank.u16_at(ch.wav);
+            let is_rev = (ch.ty & TONEDATA_TYPE_REV) != 0;
+
+            let mut env: u32;
+            if (sf & SOUND_CHANNEL_SF_START) != 0 {
+                if (sf & SOUND_CHANNEL_SF_STOP) != 0 {
+                    ch.status_flags = 0;
+                    ch.owner = None;
+                    continue;
+                }
+                sf = SOUND_CHANNEL_SF_ENV_ATTACK;
+                if (wav_flags & WAVE_DATA_FLAG_LOOP) != 0 && !is_rev {
+                    sf |= SOUND_CHANNEL_SF_LOOP;
+                }
+                let init_off = ch.count.min(wav_size.saturating_sub(1));
+                ch.sample_pos = if is_rev {
+                    wav_size - 1 - init_off
+                } else {
+                    init_off
+                };
+                ch.count = wav_size - init_off;
+                ch.fw = 0;
+                ch.cached_dpcm_block = u32::MAX;
+                env = u32::from(ch.attack);
+                if env >= 0xFF {
+                    env = 0xFF;
+                    sf -= 1; // DECAY
+                }
+            } else {
+                env = u32::from(ch.envelope_volume);
+                if (sf & SOUND_CHANNEL_SF_IEC) != 0 {
+                    if ch.pseudo_echo_length <= 1 {
+                        ch.status_flags = 0;
+                        ch.owner = None;
+                        continue;
+                    }
+                    ch.pseudo_echo_length -= 1;
+                } else if (sf & SOUND_CHANNEL_SF_STOP) != 0 {
+                    env = (env * u32::from(ch.release)) >> 8;
+                    if env <= u32::from(ch.pseudo_echo_volume) {
+                        env = u32::from(ch.pseudo_echo_volume);
+                        if env == 0 {
+                            ch.status_flags = 0;
+                            ch.owner = None;
+                            continue;
+                        }
+                        sf |= SOUND_CHANNEL_SF_IEC;
+                    }
+                } else {
+                    let phase = sf & SOUND_CHANNEL_SF_ENV;
+                    if phase == SOUND_CHANNEL_SF_ENV_DECAY {
+                        env = (env * u32::from(ch.decay)) >> 8;
+                        if env <= u32::from(ch.sustain) {
+                            env = u32::from(ch.sustain);
+                            if env == 0 {
+                                env = u32::from(ch.pseudo_echo_volume);
+                                if env == 0 {
+                                    ch.status_flags = 0;
+                                    ch.owner = None;
+                                    continue;
+                                }
+                                sf |= SOUND_CHANNEL_SF_IEC;
+                            } else {
+                                sf -= 1; // SUSTAIN
+                            }
+                        }
+                    } else if phase == SOUND_CHANNEL_SF_ENV_ATTACK {
+                        env += u32::from(ch.attack);
+                        if env >= 0xFF {
+                            env = 0xFF;
+                            sf -= 1; // DECAY
+                        }
+                    }
+                }
+            }
+
+            ch.status_flags = sf;
+            ch.envelope_volume = env as u8;
+            let scaled_env = (master_scale * env) >> 4;
+            let ev_r = ((u32::from(ch.right_volume) * scaled_env) >> 8) as i32;
+            let ev_l = ((u32::from(ch.left_volume) * scaled_env) >> 8) as i32;
+            ch.envelope_volume_right = ev_r as u8;
+            ch.envelope_volume_left = ev_l as u8;
+
+            let is_center = ev_r == ev_l;
+            let (dst_r, dst_l): (*mut i32, *mut i32) = if is_center {
+                (acc_mono, core::ptr::null_mut())
+            } else {
+                if !has_stereo {
+                    unsafe {
+                        Self::zero_stereo_acc_fast(acc_right, acc_left);
+                    }
+                    has_stereo = true;
+                }
+                (acc_right, acc_left)
+            };
+
+            let step = if (ch.ty & TONEDATA_TYPE_FIX) != 0 && wav_type == 0 && !is_rev {
+                1u32 << 23
+            } else {
+                DIV_FREQ_13379.saturating_mul(ch.frequency)
+            };
+            let loops = (sf & SOUND_CHANNEL_SF_LOOP) != 0;
+            let loop_len = wav_size.saturating_sub(wav_loop_start).max(1);
+
+            if wav_type == 0 && !is_rev {
+                if let Some(pcm_slice) =
+                    self.bank.slice_at(ch.wav.wrapping_add(16), wav_size as usize)
+                {
+                    let mut pos = ch.sample_pos.min(wav_size.saturating_sub(1));
+                    let mut fw = ch.fw;
+                    let mut count = ch.count;
+                    let alive = Self::mix_pcm_voice_uncompressed_fast(
+                        pcm_slice.as_ptr(),
+                        wav_size,
+                        wav_loop_start,
+                        loops,
+                        loop_len,
+                        step,
+                        ev_r,
+                        ev_l,
+                        &mut pos,
+                        &mut fw,
+                        &mut count,
+                        dst_r,
+                        dst_l,
+                    );
+                    ch.sample_pos = pos;
+                    ch.fw = fw;
+                    ch.count = count;
+                    if !alive {
+                        ch.status_flags = 0;
+                        ch.owner = None;
+                    }
+                    continue;
+                }
+            } else if wav_type != 0 {
+                let num_blocks = (wav_size.saturating_add(63)) >> 6;
+                if let Some(raw_slice) =
+                    self.bank.slice_at(ch.wav.wrapping_add(16), (num_blocks as usize) * 33)
+                {
+                    let mut pos = ch.sample_pos.min(wav_size.saturating_sub(1));
+                    let mut fw = ch.fw;
+                    let mut count = ch.count;
+                    let mut cached_blk = ch.cached_dpcm_block;
+                    let alive = unsafe {
+                        Self::mix_pcm_voice_dpcm_fast(
+                            raw_slice.as_ptr(),
+                            num_blocks,
+                            wav_size,
+                            wav_loop_start,
+                            loops,
+                            is_rev,
+                            loop_len,
+                            step,
+                            ev_r,
+                            ev_l,
+                            &mut pos,
+                            &mut fw,
+                            &mut count,
+                            &mut cached_blk,
+                            ch.decoded_dpcm.as_mut_ptr(),
+                            dst_r,
+                            dst_l,
+                        )
+                    };
+                    ch.sample_pos = pos;
+                    ch.fw = fw;
+                    ch.count = count;
+                    ch.cached_dpcm_block = cached_blk;
+                    if !alive {
+                        ch.status_flags = 0;
+                        ch.owner = None;
+                    }
+                    continue;
+                }
+            }
+
+            for i in 0..SAMPLES_PER_VBLANK {
+                let s0 = i32::from(Self::sample_at_wave(&self.bank, ch, wav_type, ch.sample_pos));
+                let next_pos = if is_rev {
+                    ch.sample_pos.saturating_sub(1)
+                } else if ch.sample_pos + 1 < wav_size {
+                    ch.sample_pos + 1
+                } else if loops {
+                    wav_loop_start
+                } else {
+                    ch.sample_pos
+                };
+                let s1 = i32::from(Self::sample_at_wave(&self.bank, ch, wav_type, next_pos));
+                let interp = s0 + (((s1 - s0) * (ch.fw as i32)) >> 23);
+
+                unsafe {
+                    *dst_r.add(i) += (interp * ev_r) >> 8;
+                    if !dst_l.is_null() {
+                        *dst_l.add(i) += (interp * ev_l) >> 8;
+                    }
+                }
+
+                let fw_next = ch.fw.wrapping_add(step);
+                let adv = fw_next >> 23;
+                ch.fw = fw_next & 0x007F_FFFF;
+                if adv > 0 {
+                    if adv < ch.count {
+                        ch.count -= adv;
+                        if is_rev {
+                            ch.sample_pos = ch.sample_pos.saturating_sub(adv);
+                        } else {
+                            ch.sample_pos += adv;
+                        }
+                    } else if loops {
+                        let over = (adv - ch.count) % loop_len;
+                        ch.sample_pos = wav_loop_start + over;
+                        ch.count = wav_size - ch.sample_pos;
+                    } else {
+                        ch.status_flags = 0;
+                        ch.owner = None;
+                        break;
+                    }
+                }
+            }
+        }
+        has_stereo
+    }
+
     // ── `CgbSound` (`src/m4a.c:925-1208`) ───────────────────────────────────
 
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
     fn step_cgb_sound(&mut self) -> CgbFrameUpdates {
         let mut out = CgbFrameUpdates {
             soundcnt_l: 0x0077,
@@ -2802,6 +4299,7 @@ impl<'a> M4aEngine<'a> {
     /// Optional software CGB PSG mixer (used in host unit tests so CGB-only SEs like `SE_SELECT`
     /// and `SE_PIN` also appear in `out_right` / `out_left`!). On GBA hardware, CGB channels are
     /// mixed directly by the GBA's hardware PSG registers (`CgbFrameUpdates`).
+    #[cfg(not(target_os = "none"))]
     fn mix_cgb_software(&mut self, acc_right: &mut [i32; SAMPLES_PER_VBLANK], acc_left: &mut [i32; SAMPLES_PER_VBLANK]) {
         const DUTY_PATTERNS: [u8; 4] = [0b0000_0001, 0b1000_0001, 0b1000_0111, 0b0111_1110];
         for i in 0..4 {
@@ -2893,11 +4391,56 @@ impl<'a> M4aEngine<'a> {
         out_right: &mut [i8; SAMPLES_PER_VBLANK],
         out_left: &mut [i8; SAMPLES_PER_VBLANK],
     ) -> CgbFrameUpdates {
-        self.step_frame_inner(out_right, out_left, false)
+        #[cfg(target_os = "none")]
+        {
+            self.step_frame_swar_gba(out_right, out_left)
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.step_frame_inner(out_right, out_left, false)
+        }
+    }
+
+    #[cfg(any(target_os = "none", test))]
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
+    fn step_frame_swar_gba(
+        &mut self,
+        out_right: &mut [i8; SAMPLES_PER_VBLANK],
+        out_left: &mut [i8; SAMPLES_PER_VBLANK],
+    ) -> CgbFrameUpdates {
+        let mut acc_lr = core::mem::MaybeUninit::<[u32; SAMPLES_PER_VBLANK]>::uninit();
+        let acc_lr_ptr = acc_lr.as_mut_ptr() as *mut u32;
+
+        self.mix_directsound_swar(acc_lr_ptr);
+
+        for p in 0..NUM_MPLAY_PLAYERS {
+            self.step_player(p as u8);
+        }
+        for cp in 0..MAX_CRY_PLAYERS {
+            self.step_player((NUM_MPLAY_PLAYERS + cp) as u8);
+        }
+
+        let mut cgb_updates = self.step_cgb_sound();
+        let cur = self.reverb_cursor;
+        cgb_updates.has_pcm = unsafe {
+            Self::clamp_and_store_reverb_swar_fast(
+                acc_lr_ptr,
+                out_right.as_mut_ptr(),
+                out_left.as_mut_ptr(),
+                self.reverb_right[cur].0.as_mut_ptr() as *mut u32,
+                self.reverb_left[cur].0.as_mut_ptr() as *mut u32,
+            )
+        };
+        self.reverb_cursor = (cur + 1) % REVERB_RING_FRAMES;
+        cgb_updates
     }
 
     /// Same as [`Self::step_frame`], additionally folding software-synthesized CGB channels
     /// into `out_right` / `out_left` (for headless/host PCM inspection).
+    #[cfg(not(target_os = "none"))]
     pub fn step_frame_with_software_cgb(
         &mut self,
         out_right: &mut [i8; SAMPLES_PER_VBLANK],
@@ -2906,17 +4449,22 @@ impl<'a> M4aEngine<'a> {
         self.step_frame_inner(out_right, out_left, true)
     }
 
+    #[cfg(not(target_os = "none"))]
     fn step_frame_inner(
         &mut self,
         out_right: &mut [i8; SAMPLES_PER_VBLANK],
         out_left: &mut [i8; SAMPLES_PER_VBLANK],
         include_software_cgb: bool,
     ) -> CgbFrameUpdates {
-        let mut acc_r = [0i32; SAMPLES_PER_VBLANK];
-        let mut acc_l = [0i32; SAMPLES_PER_VBLANK];
+        let mut acc_m = core::mem::MaybeUninit::<[i32; SAMPLES_PER_VBLANK]>::uninit();
+        let mut acc_r = core::mem::MaybeUninit::<[i32; SAMPLES_PER_VBLANK]>::uninit();
+        let mut acc_l = core::mem::MaybeUninit::<[i32; SAMPLES_PER_VBLANK]>::uninit();
+        let acc_m_ptr = acc_m.as_mut_ptr() as *mut i32;
+        let acc_r_ptr = acc_r.as_mut_ptr() as *mut i32;
+        let acc_l_ptr = acc_l.as_mut_ptr() as *mut i32;
 
         // 1. DirectSound mix of currently active notes (`SoundMainRAM`):
-        self.mix_directsound(&mut acc_r, &mut acc_l);
+        let mut has_stereo = self.mix_directsound(acc_m_ptr, acc_r_ptr, acc_l_ptr);
 
         // 2. Advance all 4 `gMPlayTable` players + 2 `PokemonCry` players (`MPlayMain`):
         for p in 0..NUM_MPLAY_PLAYERS {
@@ -2927,21 +4475,32 @@ impl<'a> M4aEngine<'a> {
         }
 
         // 3. Advance CGB 4-channel envelope & register state (`CgbSound`):
-        let cgb_updates = self.step_cgb_sound();
+        let mut cgb_updates = self.step_cgb_sound();
         if include_software_cgb {
-            self.mix_cgb_software(&mut acc_r, &mut acc_l);
+            if !has_stereo {
+                unsafe {
+                    Self::zero_stereo_acc_fast(acc_r_ptr, acc_l_ptr);
+                }
+                has_stereo = true;
+            }
+            let (ar, al) = unsafe { (acc_r.assume_init_mut(), acc_l.assume_init_mut()) };
+            self.mix_cgb_software(ar, al);
         }
 
         // 4. Clamp to signed 8-bit DirectSound FIFO range (`-128..=127`) and update reverb ring:
         let cur = self.reverb_cursor;
-        for i in 0..SAMPLES_PER_VBLANK {
-            let r = acc_r[i].clamp(-128, 127) as i8;
-            let l = acc_l[i].clamp(-128, 127) as i8;
-            out_right[i] = r;
-            out_left[i] = l;
-            self.reverb_right[cur][i] = r;
-            self.reverb_left[cur][i] = l;
-        }
+        cgb_updates.has_pcm = unsafe {
+            Self::clamp_and_store_reverb_fast(
+                acc_m_ptr,
+                acc_r_ptr,
+                acc_l_ptr,
+                has_stereo,
+                out_right.as_mut_ptr(),
+                out_left.as_mut_ptr(),
+                self.reverb_right[cur].0.as_mut_ptr() as *mut u32,
+                self.reverb_left[cur].0.as_mut_ptr() as *mut u32,
+            )
+        };
         self.reverb_cursor = (cur + 1) % REVERB_RING_FRAMES;
         cgb_updates
     }
@@ -3022,5 +4581,30 @@ mod tests {
                 "cry {cry_id} ({mode:?}) should render audible DPCM waveform, got peak={peak}, energy={energy}"
             );
         }
+    }
+
+    #[test]
+    fn swar_dual_lane_mixer_renders_bgm_and_cries_without_lane_overflow() {
+        let mut engine = M4aEngine::new(embedded_soundbank());
+        assert!(engine.start_song(sfx::MUS_VS_TRAINER));
+        assert!(engine.play_cry(5, -48, CryMode::Encounter, 255));
+        let mut right = [0i8; SAMPLES_PER_VBLANK];
+        let mut left = [0i8; SAMPLES_PER_VBLANK];
+        let mut energy_r = 0u64;
+        let mut energy_l = 0u64;
+        let mut diff_lr = 0u64;
+        for _ in 0..180 {
+            let cgb = engine.step_frame_swar_gba(&mut right, &mut left);
+            let _ = cgb.soundcnt_l;
+            for (&r, &l) in right.iter().zip(left.iter()) {
+                let ir = i32::from(r);
+                let il = i32::from(l);
+                energy_r += (ir * ir) as u64;
+                energy_l += (il * il) as u64;
+                diff_lr += (ir - il).unsigned_abs() as u64;
+            }
+        }
+        assert!(energy_r > 50_000 && energy_l > 50_000);
+        assert!(diff_lr > 1_000, "panned stereo voices must keep distinct L/R lanes");
     }
 }

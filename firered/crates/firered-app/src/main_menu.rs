@@ -471,11 +471,11 @@ impl MainMenu {
     fn add_text(&mut self, win: usize, x: i32, y: i32, color: [u8; 3], s: &str) {
         let (bg, fg, shadow) = (color[0], color[1], color[2]);
         let mut pen = x;
-        for code in LatinFont::expand_codes(s) {
-            let buf = self.window_mut(win);
-            buf.put_glyph(pen, y, 16, 16, fg, bg, shadow, |gx, gy| LatinFont::shade(code, gx, gy));
+        let buf = self.window_mut(win);
+        LatinFont::for_each_code(s, |code| {
+            buf.put_latin_glyph_clipped(pen, y, 16, 16, code, fg, bg, shadow);
             pen += LatinFont::width(code) as i32 + NORMAL_LETTER_SPACING;
-        }
+        });
     }
 
     /// `PrintContinueStats`（:610-616）。
@@ -830,6 +830,44 @@ impl MainMenu {
         })
     }
 
+    pub(crate) fn unblended_static_key(&self) -> u64 {
+        let v = &self.shown;
+        let mut h = 0x4D4D_0000_0000_0001u64;
+        let mix = |acc: u64, x: u64| {
+            acc.rotate_left(9)
+                .wrapping_add(x)
+                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        };
+        h = mix(
+            h,
+            u64::from(v.bg0_on) | (u64::from(v.win0_on) << 1) | (1u64 << 2),
+        );
+        h = mix(h, (v.win0_h.0 as u16 as u64) | ((v.win0_h.1 as u16 as u64) << 16));
+        h = mix(h, (v.win0_v.0 as u16 as u64) | ((v.win0_v.1 as u16 as u64) << 16));
+        h = mix(
+            h,
+            u64::from(v.winin)
+                | (u64::from(v.winout) << 16)
+                | (u64::from(v.bldcnt) << 32)
+                | ((v.bldy as u64) << 48),
+        );
+        h = mix(h, 0);
+        h = mix(h, u64::from(self.menu_type) | (u64::from(self.cursor) << 8));
+        h = mix(
+            h,
+            v.tilemap
+                .as_ref()
+                .map_or(0, |rc| std::rc::Rc::as_ptr(rc) as usize as u64),
+        );
+        h = mix(
+            h,
+            v.chars
+                .as_ref()
+                .map_or(0, |rc| std::rc::Rc::as_ptr(rc) as usize as u64),
+        );
+        h.max(1)
+    }
+
     /// Returns a deterministic visual state key when `shown` cannot change until
     /// another `dirty` write or register transition occurs, allowing GBA Mode 3
     /// to skip redundant software framebuffer fills on idle frames.
@@ -838,6 +876,9 @@ impl MainMenu {
             return None;
         }
         let v = &self.shown;
+        if v.pal_live && v.fade_y == 0 && v.fade_color == RGB_BLACK {
+            return Some(self.unblended_static_key());
+        }
         let mut h = 0x4D4D_0000_0000_0001u64;
         let mix = |acc: u64, x: u64| acc.rotate_left(9).wrapping_add(x).wrapping_mul(0x9E37_79B9_7F4A_7C15);
         h = mix(h, u64::from(v.bg0_on) | (u64::from(v.win0_on) << 1) | (u64::from(v.pal_live) << 2));
@@ -848,19 +889,48 @@ impl MainMenu {
         h = mix(h, u64::from(self.menu_type) | (u64::from(self.cursor) << 8));
         h = mix(h, v.tilemap.as_ref().map_or(0, |rc| std::rc::Rc::as_ptr(rc) as usize as u64));
         h = mix(h, v.chars.as_ref().map_or(0, |rc| std::rc::Rc::as_ptr(rc) as usize as u64));
-        Some(h)
+        Some(h.max(1))
+    }
+
+    pub(crate) fn gba_mode3_hw_fade(&self) -> Option<(u64, bool, u8)> {
+        if self.dirty {
+            return None;
+        }
+        let v = &self.shown;
+        if !v.pal_live {
+            return Some((0, true, 16));
+        }
+        let is_black = v.fade_color == RGB_BLACK;
+        let is_white = v.fade_color == crate::title::RGB_WHITE;
+        if v.fade_y >= 16 && (is_black || is_white) {
+            return Some((0, is_white, 16));
+        }
+        if v.fade_y > 0 && (is_black || is_white) {
+            return Some((self.unblended_static_key(), is_white, v.fade_y.min(16) as u8));
+        }
+        None
+    }
+
+    pub(crate) fn draw_unblended(&self, fb: &mut FrameBuffer) {
+        self.draw_inner(fb, true);
     }
 
     /// 画出这一帧：唯一一条 BG0 + `WIN0` 的横带 + 带外的 `BLDY 7` 压暗。
     pub fn draw(&self, fb: &mut FrameBuffer) {
+        self.draw_inner(fb, false);
+    }
+
+    fn draw_inner(&self, fb: &mut FrameBuffer, force_unblended: bool) {
         let v = &self.shown;
+        let fade_y = if force_unblended { 0 } else { v.fade_y };
+        let pal_live = force_unblended || v.pal_live;
         let darken_on = (v.bldcnt >> 6) == 3 && (v.bldcnt & (1 << 5)) != 0;
         let eval_pal = |pal: &[u16; 16], do_darken: bool| -> [u32; 16] {
             std::array::from_fn(|i| {
-                let c = if !v.pal_live {
+                let c = if !pal_live {
                     Rgba::WHITE
                 } else {
-                    expand_5bit(blend_entry(pal[i], v.fade_color, v.fade_y))
+                    expand_5bit(blend_entry(pal[i], v.fade_color, fade_y))
                 };
                 let c = if do_darken { darken(c, v.bldy) } else { c };
                 u32::from_le_bytes([c.r, c.g, c.b, 255])
@@ -872,10 +942,10 @@ impl MainMenu {
         let frame_dim = eval_pal(&v.frame_pal, darken_on);
         let text_lit = eval_pal(&v.text_pal, false);
         let text_dim = eval_pal(&v.text_pal, darken_on);
-        let zero_lit_rgba = if !v.pal_live {
+        let zero_lit_rgba = if !pal_live {
             Rgba::WHITE
         } else {
-            expand_5bit(blend_entry(0, v.fade_color, v.fade_y))
+            expand_5bit(blend_entry(0, v.fade_color, fade_y))
         };
         let zero_lit = u32::from_le_bytes([zero_lit_rgba.r, zero_lit_rgba.g, zero_lit_rgba.b, 255]);
         let zero_dim_rgba = if darken_on {
@@ -896,6 +966,15 @@ impl MainMenu {
             for y in 0..y_end {
                 let in_band_y = (y as i32) >= v.win0_v.0 && (y as i32) < v.win0_v.1;
                 let row_bytes = &mut fb.data[y * fb_w * 4..(y * fb_w + x_end) * 4];
+                if !v.win0_on || !in_band_y {
+                    let mask = v.winout;
+                    let px = if (mask & 0x0020) != 0 { bg_dim[0] } else { bg_lit[0] };
+                    let (pre, words, post) = unsafe { row_bytes.align_to_mut::<u32>() };
+                    if pre.is_empty() && post.is_empty() {
+                        words.fill(px);
+                        continue;
+                    }
+                }
                 for (x, dst) in row_bytes.chunks_exact_mut(4).enumerate() {
                     let inside = v.win0_on
                         && in_band_y
@@ -909,16 +988,119 @@ impl MainMenu {
             return;
         }
 
+        let zero_pal_lit = [zero_lit; 16];
+        let zero_pal_dim = [zero_dim; 16];
+
         for y in 0..y_end {
             let ty = y >> 3;
             let row_in_tile = (y & 7) << 2;
-            let in_band_y = (y as i32) >= v.win0_v.0 && (y as i32) < v.win0_v.1;
+            let in_band_y = v.win0_on && (y as i32) >= v.win0_v.0 && (y as i32) < v.win0_v.1;
             let out_row = &mut fb.data[y * fb_w * 4..(y * fb_w + x_end) * 4];
             let out_ptr = out_row.as_mut_ptr();
             let aligned = (out_ptr as usize & 3) == 0;
+
+            if aligned && x_end == 240 {
+                let dst_row = out_ptr as *mut u32;
+                let tm_row = ty * MAP_W;
+                for tx in 0..30usize {
+                    let x0 = (tx * 8) as i32;
+                    let x1 = x0 + 8;
+                    let uniform_win = !in_band_y
+                        || x1 <= v.win0_h.0
+                        || x0 >= v.win0_h.1
+                        || (x0 >= v.win0_h.0 && x1 <= v.win0_h.1);
+                    let entry = tilemap_slice[tm_row + tx];
+                    let tile = (entry & 0x03FF) as usize;
+                    let pal = ((entry >> 12) & 0xF) as usize;
+                    let nibbles: u32 = if (0x1B1..=0x1B9).contains(&tile) {
+                        let t = &v.frame_chars[tile - 0x1B1];
+                        u32::from_le_bytes([
+                            t[row_in_tile],
+                            t[row_in_tile + 1],
+                            t[row_in_tile + 2],
+                            t[row_in_tile + 3],
+                        ])
+                    } else if let Some(t) = chars_slice.get(tile) {
+                        u32::from_le_bytes([
+                            t[row_in_tile],
+                            t[row_in_tile + 1],
+                            t[row_in_tile + 2],
+                            t[row_in_tile + 3],
+                        ])
+                    } else {
+                        0
+                    };
+
+                    if uniform_win {
+                        let inside = in_band_y && x0 >= v.win0_h.0 && x0 < v.win0_h.1;
+                        let mask = if inside { v.winin } else { v.winout };
+                        let dim = (mask & 0x0020) != 0;
+                        let base_px = if dim { bg_dim[0] } else { bg_lit[0] };
+                        let dst = unsafe { dst_row.add(tx * 8) };
+                        if (mask & 0x0001) == 0 || nibbles == 0 {
+                            unsafe {
+                                *dst = base_px;
+                                *dst.add(1) = base_px;
+                                *dst.add(2) = base_px;
+                                *dst.add(3) = base_px;
+                                *dst.add(4) = base_px;
+                                *dst.add(5) = base_px;
+                                *dst.add(6) = base_px;
+                                *dst.add(7) = base_px;
+                            }
+                        } else {
+                            let pal_lut: &[u32; 16] = match (pal, dim) {
+                                (0, false) => &bg_lit,
+                                (0, true) => &bg_dim,
+                                (2, false) => &frame_lit,
+                                (2, true) => &frame_dim,
+                                (15, false) => &text_lit,
+                                (15, true) => &text_dim,
+                                (_, false) => &zero_pal_lit,
+                                (_, true) => &zero_pal_dim,
+                            };
+                            let mut n = nibbles;
+                            for k in 0..8usize {
+                                let idx = (n & 0xF) as usize;
+                                n >>= 4;
+                                unsafe {
+                                    *dst.add(k) = if idx == 0 { base_px } else { pal_lut[idx] };
+                                }
+                            }
+                        }
+                    } else {
+                        let mut n = nibbles;
+                        for k in 0..8usize {
+                            let idx = (n & 0xF) as usize;
+                            n >>= 4;
+                            let x = x0 + k as i32;
+                            let inside = in_band_y && x >= v.win0_h.0 && x < v.win0_h.1;
+                            let mask = if inside { v.winin } else { v.winout };
+                            let dim = (mask & 0x0020) != 0;
+                            let mut px = if dim { bg_dim[0] } else { bg_lit[0] };
+                            if (mask & 0x0001) != 0 && idx != 0 {
+                                px = match (pal, dim) {
+                                    (0, false) => bg_lit[idx],
+                                    (0, true) => bg_dim[idx],
+                                    (2, false) => frame_lit[idx],
+                                    (2, true) => frame_dim[idx],
+                                    (15, false) => text_lit[idx],
+                                    (15, true) => text_dim[idx],
+                                    (_, false) => zero_lit,
+                                    (_, true) => zero_dim,
+                                };
+                            }
+                            unsafe {
+                                *dst_row.add(tx * 8 + k) = px;
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+
             for x in 0..x_end {
-                let inside = v.win0_on
-                    && in_band_y
+                let inside = in_band_y
                     && (x as i32) >= v.win0_h.0
                     && (x as i32) < v.win0_h.1;
                 let mask = if inside { v.winin } else { v.winout };

@@ -107,7 +107,34 @@ const SUBSTRUCT_ORDER: [[usize; 4]; 24] = [
 const EOS: u8 = 0xFF;
 
 /// `CalculateChecksum` (`src/save.c`): wrapping 32-bit word sum folded to 16 bits.
+#[cfg_attr(target_os = "none", instruction_set(arm::a32))]
+#[inline(never)]
+unsafe fn sector_checksum_aligned_u32(ptr: *const u32, words: usize) -> u16 {
+    let mut sum = 0u32;
+    let mut i = 0usize;
+    while i + 4 <= words {
+        let w0 = unsafe { *ptr.add(i) };
+        let w1 = unsafe { *ptr.add(i + 1) };
+        let w2 = unsafe { *ptr.add(i + 2) };
+        let w3 = unsafe { *ptr.add(i + 3) };
+        sum = sum
+            .wrapping_add(w0)
+            .wrapping_add(w1)
+            .wrapping_add(w2)
+            .wrapping_add(w3);
+        i += 4;
+    }
+    while i < words {
+        sum = sum.wrapping_add(unsafe { *ptr.add(i) });
+        i += 1;
+    }
+    ((sum >> 16).wrapping_add(sum & 0xFFFF)) as u16
+}
+
 pub fn sector_checksum(data: &[u8]) -> u16 {
+    if (data.as_ptr() as usize & 3) == 0 {
+        return unsafe { sector_checksum_aligned_u32(data.as_ptr() as *const u32, data.len() / 4) };
+    }
     let mut sum = 0u32;
     for chunk in data.chunks_exact(4) {
         sum = sum.wrapping_add(u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
@@ -1209,10 +1236,10 @@ pub fn serialize_sb2_sb1_into(
         sb1[0x30EC..0x30EC + ENIGMA_BERRY_BYTES].copy_from_slice(&eb.to_bytes());
     }
     if let Some(ref mg) = s.mystery_gift {
-        sb1[0x3120..0x3120 + MYSTERY_GIFT_BYTES].copy_from_slice(&mg.0);
+        sb1[0x3120..0x3120 + MYSTERY_GIFT_BYTES].copy_from_slice(&*mg.0);
     }
     if let Some(ref rs) = s.ram_script {
-        sb1[0x361C..0x361C + RAM_SCRIPT_BYTES].copy_from_slice(&rs.0);
+        sb1[0x361C..0x361C + RAM_SCRIPT_BYTES].copy_from_slice(&*rs.0);
     }
 
     sb1[0x3A18..0x3A4C].copy_from_slice(&seen_bits);
@@ -1771,127 +1798,251 @@ fn read_hof_sectors<M: FlashMedia>(
 }
 
 #[inline(never)]
-fn alloc_empty_save_state_shell() -> Box<SaveState> {
-    Box::new(empty_save_state_shell())
-}
-
-fn empty_save_state_shell() -> SaveState {
-    SaveState {
-        ereader_trainer: None,
-        ereader_trainer_tower: None,
-        tower_unk9: [0; 4],
-        enigma_berry: None,
-        map: String::new(),
-        location_warp_id: None,
-        x: 0,
-        y: 0,
-        facing: FACING_DOWN,
-        party: Vec::new(),
-        native_mail: None,
-        fame_checker: None,
-        mystery_gift: None,
-        ram_script: None,
-        bag: Bag::starter(),
-        registered_item: None,
-        defeated_trainers: Vec::new(),
-        badge_flags_independent: true,
-        two_island_customers_scripted: true,
-        picked_items: Vec::new(),
-        ledges_hopped: 0,
-        money: 0,
-        berry_powder: 0,
-        berry_pressing_speeds: [0; 4],
-        berry_picking_best: 0,
-        pokemon_jump_best: 0,
-        game_corner_scores: crate::save::GameCornerScores::default(),
-        player_name: String::new(),
-        easy_chat_profile: Vec::new(),
-        easy_chat_profile_native_hints: None,
-        player_female: false,
-        rival_name: String::new(),
-        trainer_id: 0,
-        got_bike: false,
-        safari_active: false,
-        safari_steps: 0,
-        coins: 0,
-        daycare: None,
-        daycare_four_island: None,
-        daycare2: None,
-        daycare_egg: None,
-        daycare_breeding: crate::daycare::BreedingState::default(),
-        hall_of_fame: Vec::new(),
-        trainer_card_photo: None,
-        hall_of_fame_records: Vec::new(),
-        dex_seen: Vec::new(),
-        dex_caught: Vec::new(),
-        dex_personalities: crate::save::DexPersonalities::default(),
-        national_dex_magic: None,
-        story_flags: Vec::new(),
-        game_stats: Vec::new(),
-        flags: Vec::new(),
-        vars: Vec::new(),
-        selphy_request_is_native: true,
-        repel_steps: 0,
-        running_shoes: false,
-        start_menu_opened: false,
-        flash_active: false,
-        flash_level: None,
-        text_speed: 1,
-        battle_anim: true,
-        battle_style_set: false,
-        sound_stereo: false,
-        button_mode: 0,
-        frame_type: 0,
-        dynamic_warp_origin: None,
-        dynamic_warp_origin_id: None,
-        dynamic_warp_dest: None,
-        dynamic_warp_dest_id: None,
-        boulder_moves: Vec::new(),
-        object_template_writes: Vec::new(),
-        object_templates: None,
-        saved_bgm: None,
-        saved_weather: None,
-        map_view: None,
-        map_layout_id: None,
-        field_objects: None,
-        auxiliary_objects: None,
-        object_copyable_movements: None,
-        quest_log_object_components: None,
-        object_animation_pause_backups: None,
-        object_jump_landing_disabled: None,
-        object_offscreen: None,
-        object_invisible: None,
-        object_ground: None,
-        object_animation_control: None,
-        object_coordinates: None,
-        quest_log: None,
-        smashed_rocks: Vec::new(),
-        cut_trees: Vec::new(),
-        pc_mons: Vec::new(),
-        pc_boxes: Vec::new(),
-        pc_current_box: 0,
-        pc_items: Bag::pc(),
-        last_heal: None,
-        last_heal_id: None,
-        last_heal_warp: None,
-        continue_game_warp: None,
-        continue_game_warp_status: false,
-        total_steps: 0,
-        play_frames: 0,
-        roamer: None,
-        vs_seeker_steps: 0,
-        trainer_rematches: crate::rematches::TrainerRematches::default(),
-        vs_seeker_ready_steps: 0,
-        rematch_wins: Vec::new(),
-        escape_warp: None,
-        escape_warp_data: None,
-        tower_records: Vec::new(),
-        tower_prize_modes: Vec::new(),
-        tower_challenge: None,
-        link_battle_records: Vec::new(),
-        union_room_registered_texts: None,
-        native_flags_snapshot: None,
+pub fn alloc_empty_save_state_shell() -> Box<SaveState> {
+    let layout = core::alloc::Layout::new::<SaveState>();
+    let p = unsafe { alloc::alloc::alloc(layout) as *mut SaveState };
+    if p.is_null() {
+        alloc::alloc::handle_alloc_error(layout);
     }
+    macro_rules! init {
+        ($field:ident, $val:expr) => {
+            unsafe { core::ptr::addr_of_mut!((*p).$field).write($val) }
+        };
+    }
+    init!(ereader_trainer, None);
+    init!(ereader_trainer_tower, None);
+    init!(tower_unk9, [0; 4]);
+    init!(enigma_berry, None);
+    init!(map, String::new());
+    init!(location_warp_id, None);
+    init!(x, 0);
+    init!(y, 0);
+    init!(facing, FACING_DOWN);
+    init!(party, Vec::new());
+    init!(native_mail, None);
+    init!(fame_checker, None);
+    init!(mystery_gift, None);
+    init!(ram_script, None);
+    init!(bag, Bag::starter());
+    init!(registered_item, None);
+    init!(defeated_trainers, Vec::new());
+    init!(badge_flags_independent, true);
+    init!(two_island_customers_scripted, true);
+    init!(picked_items, Vec::new());
+    init!(ledges_hopped, 0);
+    init!(money, 0);
+    init!(berry_powder, 0);
+    init!(berry_pressing_speeds, [0; 4]);
+    init!(berry_picking_best, 0);
+    init!(pokemon_jump_best, 0);
+    init!(game_corner_scores, crate::save::GameCornerScores::default());
+    init!(player_name, String::new());
+    init!(easy_chat_profile, Vec::new());
+    init!(easy_chat_profile_native_hints, None);
+    init!(player_female, false);
+    init!(rival_name, String::new());
+    init!(trainer_id, 0);
+    init!(got_bike, false);
+    init!(safari_active, false);
+    init!(safari_steps, 0);
+    init!(coins, 0);
+    init!(daycare, None);
+    init!(daycare_four_island, None);
+    init!(daycare2, None);
+    init!(daycare_egg, None);
+    init!(daycare_breeding, crate::daycare::BreedingState::default());
+    init!(hall_of_fame, Vec::new());
+    init!(trainer_card_photo, None);
+    init!(hall_of_fame_records, Vec::new());
+    init!(dex_seen, Vec::new());
+    init!(dex_caught, Vec::new());
+    init!(dex_personalities, crate::save::DexPersonalities::default());
+    init!(national_dex_magic, None);
+    init!(story_flags, Vec::new());
+    init!(game_stats, Vec::new());
+    init!(flags, Vec::new());
+    init!(vars, Vec::new());
+    init!(selphy_request_is_native, true);
+    init!(repel_steps, 0);
+    init!(running_shoes, false);
+    init!(start_menu_opened, false);
+    init!(flash_active, false);
+    init!(flash_level, None);
+    init!(text_speed, 1);
+    init!(battle_anim, true);
+    init!(battle_style_set, false);
+    init!(sound_stereo, false);
+    init!(button_mode, 0);
+    init!(frame_type, 0);
+    init!(dynamic_warp_origin, None);
+    init!(dynamic_warp_origin_id, None);
+    init!(dynamic_warp_dest, None);
+    init!(dynamic_warp_dest_id, None);
+    init!(boulder_moves, Vec::new());
+    init!(object_template_writes, Vec::new());
+    init!(object_templates, None);
+    init!(saved_bgm, None);
+    init!(saved_weather, None);
+    init!(map_view, None);
+    init!(map_layout_id, None);
+    init!(field_objects, None);
+    init!(auxiliary_objects, None);
+    init!(object_copyable_movements, None);
+    init!(quest_log_object_components, None);
+    init!(object_animation_pause_backups, None);
+    init!(object_jump_landing_disabled, None);
+    init!(object_offscreen, None);
+    init!(object_invisible, None);
+    init!(object_ground, None);
+    init!(object_animation_control, None);
+    init!(object_coordinates, None);
+    init!(quest_log, None);
+    init!(smashed_rocks, Vec::new());
+    init!(cut_trees, Vec::new());
+    init!(pc_mons, Vec::new());
+    init!(pc_boxes, Vec::new());
+    init!(pc_current_box, 0);
+    init!(pc_items, Bag::pc());
+    init!(last_heal, None);
+    init!(last_heal_id, None);
+    init!(last_heal_warp, None);
+    init!(continue_game_warp, None);
+    init!(continue_game_warp_status, false);
+    init!(total_steps, 0);
+    init!(play_frames, 0);
+    init!(roamer, None);
+    init!(vs_seeker_steps, 0);
+    init!(trainer_rematches, crate::rematches::TrainerRematches::default());
+    init!(vs_seeker_ready_steps, 0);
+    init!(rematch_wins, Vec::new());
+    init!(escape_warp, None);
+    init!(escape_warp_data, None);
+    init!(tower_records, Vec::new());
+    init!(tower_prize_modes, Vec::new());
+    init!(tower_challenge, None);
+    init!(link_battle_records, Vec::new());
+    init!(union_room_registered_texts, None);
+    init!(native_flags_snapshot, None);
+    // Zero-stack compile-time exhaustiveness guard:
+    fn _assert_exhaustive(s: &SaveState) {
+        let SaveState {
+            ereader_trainer: _,
+            ereader_trainer_tower: _,
+            tower_unk9: _,
+            enigma_berry: _,
+            map: _,
+            location_warp_id: _,
+            x: _,
+            y: _,
+            facing: _,
+            party: _,
+            native_mail: _,
+            fame_checker: _,
+            mystery_gift: _,
+            ram_script: _,
+            bag: _,
+            registered_item: _,
+            defeated_trainers: _,
+            badge_flags_independent: _,
+            two_island_customers_scripted: _,
+            picked_items: _,
+            ledges_hopped: _,
+            money: _,
+            berry_powder: _,
+            berry_pressing_speeds: _,
+            berry_picking_best: _,
+            pokemon_jump_best: _,
+            game_corner_scores: _,
+            player_name: _,
+            easy_chat_profile: _,
+            easy_chat_profile_native_hints: _,
+            player_female: _,
+            rival_name: _,
+            trainer_id: _,
+            got_bike: _,
+            safari_active: _,
+            safari_steps: _,
+            coins: _,
+            daycare: _,
+            daycare_four_island: _,
+            daycare2: _,
+            daycare_egg: _,
+            daycare_breeding: _,
+            hall_of_fame: _,
+            trainer_card_photo: _,
+            hall_of_fame_records: _,
+            dex_seen: _,
+            dex_caught: _,
+            dex_personalities: _,
+            national_dex_magic: _,
+            story_flags: _,
+            game_stats: _,
+            flags: _,
+            vars: _,
+            selphy_request_is_native: _,
+            repel_steps: _,
+            running_shoes: _,
+            start_menu_opened: _,
+            flash_active: _,
+            flash_level: _,
+            text_speed: _,
+            battle_anim: _,
+            battle_style_set: _,
+            sound_stereo: _,
+            button_mode: _,
+            frame_type: _,
+            dynamic_warp_origin: _,
+            dynamic_warp_origin_id: _,
+            dynamic_warp_dest: _,
+            dynamic_warp_dest_id: _,
+            boulder_moves: _,
+            object_template_writes: _,
+            object_templates: _,
+            saved_bgm: _,
+            saved_weather: _,
+            map_view: _,
+            map_layout_id: _,
+            field_objects: _,
+            auxiliary_objects: _,
+            object_copyable_movements: _,
+            quest_log_object_components: _,
+            object_animation_pause_backups: _,
+            object_jump_landing_disabled: _,
+            object_offscreen: _,
+            object_invisible: _,
+            object_ground: _,
+            object_animation_control: _,
+            object_coordinates: _,
+            quest_log: _,
+            smashed_rocks: _,
+            cut_trees: _,
+            pc_mons: _,
+            pc_boxes: _,
+            pc_current_box: _,
+            pc_items: _,
+            last_heal: _,
+            last_heal_id: _,
+            last_heal_warp: _,
+            continue_game_warp: _,
+            continue_game_warp_status: _,
+            total_steps: _,
+            play_frames: _,
+            roamer: _,
+            vs_seeker_steps: _,
+            trainer_rematches: _,
+            vs_seeker_ready_steps: _,
+            rematch_wins: _,
+            escape_warp: _,
+            escape_warp_data: _,
+            tower_records: _,
+            tower_prize_modes: _,
+            tower_challenge: _,
+            link_battle_records: _,
+            union_room_registered_texts: _,
+            native_flags_snapshot: _,
+        } = s;
+    }
+    unsafe { Box::from_raw(p) }
 }
 
 /// Read ONLY the Hall of Fame sectors (`28..30`) from 128 KiB Flash (`< 10 KiB` peak RAM).
@@ -2094,6 +2245,53 @@ pub fn read_gba_sav_streaming_boxed_with_scratch<M: FlashMedia>(
 }
 
 #[inline(never)]
+fn fill_decoded_heavy_fields(st: &mut SaveState, sb2: &[u8], sb1: &[u8]) {
+    #[inline(never)]
+    fn fill_map_view(st: &mut SaveState, sb2: &[u8]) {
+        if sb2[0x898..0xA98].iter().any(|&b| b != 0) {
+            st.map_view = SavedMapView::from_bytes(&sb2[0x898..0xA98]);
+        }
+    }
+    #[inline(never)]
+    fn fill_obj_templates(st: &mut SaveState, sb1: &[u8]) {
+        let ot_slice = &sb1[0x08E0..0x08E0 + OBJ_TEMPLATES_BYTES];
+        if ot_slice.iter().any(|&b| b != 0) {
+            st.object_templates = ObjectTemplates::from_bytes(ot_slice).ok();
+        }
+    }
+    #[inline(never)]
+    fn fill_quest_log(st: &mut SaveState, sb1: &[u8]) {
+        let ql_slice = &sb1[0x1300..0x2CA0];
+        if ql_slice.iter().any(|&b| b != 0) {
+            st.quest_log = SavedScenes::from_bytes(ql_slice).ok();
+        }
+    }
+    #[inline(never)]
+    fn fill_mystery_gift(st: &mut SaveState, sb1: &[u8]) {
+        let slice = &sb1[0x3120..0x3120 + MYSTERY_GIFT_BYTES];
+        if slice.iter().any(|&b| b != 0) {
+            let mut bank = MysteryGiftSave876::cleared();
+            bank.0.copy_from_slice(slice);
+            st.mystery_gift = Some(bank);
+        }
+    }
+    #[inline(never)]
+    fn fill_ram_script(st: &mut SaveState, sb1: &[u8]) {
+        let slice = &sb1[0x361C..0x361C + RAM_SCRIPT_BYTES];
+        if slice.iter().any(|&b| b != 0) {
+            let mut bank = RamScript1004::cleared();
+            bank.0.copy_from_slice(slice);
+            st.ram_script = Some(bank);
+        }
+    }
+    fill_map_view(st, sb2);
+    fill_obj_templates(st, sb1);
+    fill_quest_log(st, sb1);
+    fill_mystery_gift(st, sb1);
+    fill_ram_script(st, sb1);
+}
+
+#[inline(never)]
 fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, String> {
     let dex = Pokedex::shared();
     let items = ItemDb::shared();
@@ -2149,11 +2347,6 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
     let ereader_slice: [u8; 188] = sb2[0x4A0..0x55C].try_into().unwrap();
     let ereader_trainer = if ereader_slice.iter().any(|&b| b != 0) {
         Some(EReaderTrainer::from_bytes(ereader_slice))
-    } else {
-        None
-    };
-    let map_view = if sb2[0x898..0xA98].iter().any(|&b| b != 0) {
-        SavedMapView::from_bytes(&sb2[0x898..0xA98])
     } else {
         None
     };
@@ -2327,13 +2520,6 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
     let rem_bytes: [u8; 100] = sb1[0x063A..0x069E].try_into().unwrap();
     let trainer_rematches = TrainerRematches::from_bytes(rem_bytes);
 
-    let ot_slice = &sb1[0x08E0..0x08E0 + OBJ_TEMPLATES_BYTES];
-    let object_templates = if ot_slice.iter().any(|&b| b != 0) {
-        ObjectTemplates::from_bytes(ot_slice).ok()
-    } else {
-        None
-    };
-
     let flag_snap: [u8; 288] = sb1[0x0EE0..0x1000].try_into().unwrap();
     let mut flag_set = FlagSet::new();
     flag_set.restore_native_snapshot(&flag_snap);
@@ -2392,14 +2578,6 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
     let total_steps = stats.get("GAME_STAT_STEPS");
     let ledges_hopped = stats.get("GAME_STAT_JUMPED_DOWN_LEDGES");
     let game_stats_pairs = stats.saved_pairs();
-
-    // Quest Log (`0x1300..0x2CA0`, 6560 B):
-    let ql_slice = &sb1[0x1300..0x2CA0];
-    let quest_log = if ql_slice.iter().any(|&b| b != 0) {
-        SavedScenes::from_bytes(ql_slice).ok()
-    } else {
-        None
-    };
 
     let ec_words = [
         read_u16(&sb1, 0x2CA0),
@@ -2488,22 +2666,6 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
         .any(|&b| b != 0)
         .then(|| EnigmaBerry::from_bytes(&eb_bytes));
 
-    let mg_bytes: [u8; MYSTERY_GIFT_BYTES] = sb1[0x3120..0x3120 + MYSTERY_GIFT_BYTES]
-        .try_into()
-        .unwrap();
-    let mystery_gift = mg_bytes
-        .iter()
-        .any(|&b| b != 0)
-        .then_some(MysteryGiftSave876(mg_bytes));
-
-    let rs_bytes: [u8; RAM_SCRIPT_BYTES] = sb1[0x361C..0x361C + RAM_SCRIPT_BYTES]
-        .try_into()
-        .unwrap();
-    let ram_script = rs_bytes
-        .iter()
-        .any(|&b| b != 0)
-        .then_some(RamScript1004(rs_bytes));
-
     let rival_name = decode_gen3_text(&sb1[0x3A4C..0x3A54]);
     let mut fc_words = [0u16; 16];
     for (i, w) in fc_words.iter_mut().enumerate() {
@@ -2549,6 +2711,7 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
     }
 
     let mut st = alloc_empty_save_state_shell();
+    fill_decoded_heavy_fields(&mut st, sb2, sb1);
     st.ereader_trainer = ereader_trainer;
     st.tower_unk9 = tower_unk9;
     st.enigma_berry = enigma_berry;
@@ -2560,8 +2723,6 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
     st.party = party;
     st.native_mail = native_mail;
     st.fame_checker = fame_checker;
-    st.mystery_gift = mystery_gift;
-    st.ram_script = ram_script;
     st.bag = bag;
     st.registered_item = registered_item;
     st.defeated_trainers = defeated_trainers;
@@ -2607,12 +2768,9 @@ fn decode_blocks_without_pc(sb2: &[u8], sb1: &[u8]) -> Result<Box<SaveState>, St
     st.frame_type = frame_type;
     st.dynamic_warp_origin = dynamic_warp_origin;
     st.dynamic_warp_origin_id = dynamic_warp_origin_id;
-    st.object_templates = object_templates;
     st.saved_bgm = saved_bgm;
     st.saved_weather = saved_weather;
-    st.map_view = map_view;
     st.map_layout_id = map_layout_id;
-    st.quest_log = quest_log;
     st.pc_items = pc_items;
     st.last_heal = last_heal;
     st.last_heal_warp = last_heal_warp;

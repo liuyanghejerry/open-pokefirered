@@ -808,151 +808,209 @@ impl FireRedGame {
 
     #[inline(never)]
     pub fn to_save(&self) -> SaveState {
+        *self.to_save_boxed()
+    }
+
+    #[inline(never)]
+    pub fn to_save_boxed(&self) -> Box<SaveState> {
+        let mut s = firered_data::gba_sav::alloc_empty_save_state_shell();
+        self.fill_save_state_core(&mut s);
+        self.fill_save_state_objects(&mut s);
+        self.fill_save_state_tail(&mut s);
+        s
+    }
+
+    #[inline(never)]
+    fn fill_save_state_core(&self, s: &mut SaveState) {
         let (x, y) = self.saved_player_position();
-        SaveState {
-            map: self.map.name().to_string(),
-            location_warp_id: Some(self.location_warp_id),
-            trainer_id: self.trainer_id,
-            x,
-            y,
-            facing: match self.actor.facing() {
-                Direction::Down => firered_data::FACING_DOWN,
-                Direction::Up => firered_data::FACING_UP,
-                Direction::Left => firered_data::FACING_LEFT,
-                Direction::Right => firered_data::FACING_RIGHT,
-            },
-            party: self.party.clone(),
-            bag: self.bag.clone(),
-            registered_item: self.registered_item.clone(),
-            native_mail: self.native_mail.clone(),
-            fame_checker: Some((*self.fame_checker_bank).clone()),
-            mystery_gift: self.mystery_gift.clone(),
-            ereader_trainer: self.ereader_trainer.clone(),
-            ereader_trainer_tower: self.ereader_trainer_tower.clone(),
-            tower_unk9: self.tower_unk9,
-            enigma_berry: self.enigma_berry.clone(),
-            ram_script: self.ram_script.clone(),
-            defeated_trainers: self.defeated_trainers.clone(),
-            badge_flags_independent: true,
-            two_island_customers_scripted: true,
-            picked_items: self.picked_items.clone(),
-            // The cut-tree / smashed-rock lists are legacy: obstacles are the
-            // template's own saved `FLAG_TEMP_1x` now; ordinary map entry
-            // clears that block while Continue retains it.
-            cut_trees: Vec::new(),
-            smashed_rocks: Vec::new(),
-            money: self.money,
-            berry_powder: self.berry_powder,
-            berry_pressing_speeds: self.berry_speeds,
-            berry_picking_best: self.berry_picking_best,
-            pokemon_jump_best: self.pokemon_jump_best,
-            game_corner_scores: self.game_corner_scores,
-            safari_active: self.safari_active,
-            safari_steps: self.safari_steps,
-            coins: self.coins,
-            daycare: self.daycare.clone(),
-            daycare_four_island: self.daycare_four_island.clone(),
-            daycare2: self.daycare2.clone(),
-            daycare_egg: self.daycare_egg.clone(),
-            daycare_breeding: self.daycare_breeding,
-            tower_records: self.tower_records.clone(),
-            tower_prize_modes: self.tower_prize_modes.clone(),
-            tower_challenge: self.tower.clone(),
-            link_battle_records: self
-                .link_battle_records
-                .iter()
-                .filter(|r| !r.is_empty() && !r.name.is_empty())
-                .cloned()
-                .collect(),
-            union_room_registered_texts: if *self.union_room_registered_texts
-                == firered_data::save::default_union_room_registered_texts()
-            {
-                None
-            } else {
-                Some((*self.union_room_registered_texts).clone())
-            },
-            #[cfg(target_os = "none")]
-            native_flags_snapshot: Some(Box::new(self.flags.native_snapshot())),
-            #[cfg(not(target_os = "none"))]
-            native_flags_snapshot: None,
-            last_heal: self.last_heal.clone(),
-            last_heal_id: self.last_heal_id.clone(),
-            last_heal_warp: Some(self.last_heal_warp),
-            continue_game_warp: self.continue_game_warp,
-            continue_game_warp_status: self.continue_game_warp_status,
-            total_steps: self.total_steps,
-            play_frames: self.play_frames,
-            hall_of_fame: self.hall_of_fame.clone(),
-            hall_of_fame_records: self.hall_of_fame_records.clone(),
-            trainer_card_photo: self.trainer_card_photo.clone(),
-            dex_seen: self.dex_seen.clone(),
-            dex_caught: self.dex_caught.clone(),
-            dex_personalities: self.dex_personalities,
-            national_dex_magic: Some(self.national_dex_magic),
-            story_flags: self.story_flags.clone(),
-            #[cfg(target_os = "none")]
-            flags: Vec::new(),
-            #[cfg(not(target_os = "none"))]
-            flags: self.flags.saved_names(),
-            game_stats: self.game_stats.saved_pairs(),
-            vars: self.vars.saved_pairs(),
-            selphy_request_is_native: (277..=411).contains(&self.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON")),
-            repel_steps: self.repel_steps,
-            running_shoes: self.running_shoes,
-            start_menu_opened: self.start_menu_opened,
-            flash_active: self.flash_active,
-            flash_level: Some(self.flash_screen.level),
-            text_speed: self.text_speed,
-            battle_anim: self.battle_anim,
-            battle_style_set: self.battle_style_set,
-            sound_stereo: self.sfx.sound_stereo(),
-            frame_type: self.frame_type,
-            button_mode: self.button_mode,
-            dynamic_warp_origin: self.dynamic_warp_origin.clone(),
-            dynamic_warp_origin_id: self.dynamic_warp_origin_id,
-            dynamic_warp_dest: self.dynamic_warp_dest.clone(), dynamic_warp_dest_id: self.dynamic_warp_dest_id,
-            boulder_moves: self.boulder_moves.clone(),
-            object_template_writes: self.object_template_writes.clone(),
-            object_templates: Some((*self.object_templates).clone()),
-            saved_bgm: self.saved_bgm.filter(|&song| song != 0),
-            saved_weather: self.saved_weather,
-            map_view: (!self.map.is_heap_released()).then(|| self.snapshot_map_view_at((x, y))),
-            map_layout_id: Some(self.map.layout_id()),
-            field_objects: Some(self.snapshot_field_objects()),
-            auxiliary_objects: Some(self.snapshot_auxiliary_objects()),
-            object_copyable_movements: self.object_copyable_movements.iter().any(|&v|v!=0)
-                .then_some(self.object_copyable_movements),
-            quest_log_object_components: Some(std::array::from_fn(|slot| self.quest_log_object_component(slot))),
-            object_animation_pause_backups: self.object_animation_pause_backups.iter()
-                .any(|v|v.anim||v.affine).then_some(self.object_animation_pause_backups),
-            object_jump_landing_disabled: self.object_jump_landing_disabled.iter().any(|&v|v)
-                .then_some(self.object_jump_landing_disabled),
-            object_offscreen: self.object_offscreen.iter().any(|&v|v).then_some(self.object_offscreen),
-            object_invisible: Some(self.object_invisible),
-            object_ground: self.object_ground.iter().any(|g|*g!=Default::default()).then_some(self.object_ground),
-            object_animation_control: self.object_animation_control.iter().any(|g|*g!=Default::default()).then_some(self.object_animation_control),
-            object_coordinates: self.object_coordinates.iter().any(|c|*c!=Default::default()).then_some(self.object_coordinates),
-            quest_log: self.quest_log.scenes().iter().any(|s|s.start_type()!=0)
-                .then(||firered_data::quest_log::SavedScenes::from_bank(&self.quest_log)),
-            player_name: self.player_name.clone(),
-            easy_chat_profile: self.easy_chat_profile.clone(),
-            easy_chat_profile_native_hints: self.easy_chat_profile_native_hints,
-            player_female: self.player_female,
-            rival_name: self.rival_name.clone(),
-            got_bike: self.got_bike,
-            pc_mons: Vec::new(),
-            pc_boxes: self.pc_boxes.clone(),
-            pc_current_box: self.pc_box_cursor as u8,
-            pc_items: self.pc_items.clone(),
-            roamer: self.roamer.clone(),
-            vs_seeker_steps: self.vs_seeker_steps,
-            trainer_rematches: self.trainer_rematches.clone(),
-            vs_seeker_ready_steps: self.vs_seeker_ready_steps,
-            rematch_wins: self.rematch_wins.clone(),
-            escape_warp: self.escape_warp.clone(),
-            escape_warp_data: Some(self.escape_warp_data),
-            ledges_hopped: self.ledges_hopped,
+        s.map = self.map.name().to_string();
+        s.location_warp_id = Some(self.location_warp_id);
+        s.trainer_id = self.trainer_id;
+        s.x = x;
+        s.y = y;
+        s.facing = match self.actor.facing() {
+            Direction::Down => firered_data::FACING_DOWN,
+            Direction::Up => firered_data::FACING_UP,
+            Direction::Left => firered_data::FACING_LEFT,
+            Direction::Right => firered_data::FACING_RIGHT,
+        };
+        s.party = self.party.clone();
+        s.bag = self.bag.clone();
+        s.registered_item = self.registered_item.clone();
+        s.native_mail = self.native_mail.clone();
+        s.fame_checker = Some((*self.fame_checker_bank).clone());
+        s.mystery_gift = self.mystery_gift.clone();
+        s.ereader_trainer = self.ereader_trainer.clone();
+        s.ereader_trainer_tower = self.ereader_trainer_tower.clone();
+        s.tower_unk9 = self.tower_unk9;
+        s.enigma_berry = self.enigma_berry.clone();
+        s.ram_script = self.ram_script.clone();
+        s.defeated_trainers = self.defeated_trainers.clone();
+        s.badge_flags_independent = true;
+        s.two_island_customers_scripted = true;
+        s.picked_items = self.picked_items.clone();
+        s.cut_trees = Vec::new();
+        s.smashed_rocks = Vec::new();
+        s.money = self.money;
+        s.berry_powder = self.berry_powder;
+        s.berry_pressing_speeds = self.berry_speeds;
+        s.berry_picking_best = self.berry_picking_best;
+        s.pokemon_jump_best = self.pokemon_jump_best;
+        s.game_corner_scores = self.game_corner_scores;
+        s.safari_active = self.safari_active;
+        s.safari_steps = self.safari_steps;
+        s.coins = self.coins;
+        s.daycare = self.daycare.clone();
+        s.daycare_four_island = self.daycare_four_island.clone();
+        s.daycare2 = self.daycare2.clone();
+        s.daycare_egg = self.daycare_egg.clone();
+        s.daycare_breeding = self.daycare_breeding;
+        s.tower_records = self.tower_records.clone();
+        s.tower_prize_modes = self.tower_prize_modes.clone();
+        s.tower_challenge = self.tower.clone();
+        s.link_battle_records = self
+            .link_battle_records
+            .iter()
+            .filter(|r| !r.is_empty() && !r.name.is_empty())
+            .cloned()
+            .collect();
+        s.union_room_registered_texts = if *self.union_room_registered_texts
+            == firered_data::save::default_union_room_registered_texts()
+        {
+            None
+        } else {
+            Some((*self.union_room_registered_texts).clone())
+        };
+        #[cfg(target_os = "none")]
+        {
+            s.native_flags_snapshot = Some(Box::new(self.flags.native_snapshot()));
         }
+        #[cfg(not(target_os = "none"))]
+        {
+            s.native_flags_snapshot = None;
+        }
+        s.last_heal = self.last_heal.clone();
+        s.last_heal_id = self.last_heal_id.clone();
+        s.last_heal_warp = Some(self.last_heal_warp);
+        s.continue_game_warp = self.continue_game_warp;
+        s.continue_game_warp_status = self.continue_game_warp_status;
+        s.total_steps = self.total_steps;
+        s.play_frames = self.play_frames;
+        s.hall_of_fame = self.hall_of_fame.clone();
+        s.hall_of_fame_records = self.hall_of_fame_records.clone();
+        s.trainer_card_photo = self.trainer_card_photo.clone();
+        s.dex_seen = self.dex_seen.clone();
+        s.dex_caught = self.dex_caught.clone();
+        s.dex_personalities = self.dex_personalities;
+        s.national_dex_magic = Some(self.national_dex_magic);
+        s.story_flags = self.story_flags.clone();
+        #[cfg(target_os = "none")]
+        {
+            s.flags = Vec::new();
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            s.flags = self.flags.saved_names();
+        }
+        s.game_stats = self.game_stats.saved_pairs();
+        s.vars = self.vars.saved_pairs();
+        s.selphy_request_is_native =
+            (277..=411).contains(&self.vars.get("VAR_RESORT_GORGEOUS_REQUESTED_MON"));
+        s.repel_steps = self.repel_steps;
+        s.running_shoes = self.running_shoes;
+        s.start_menu_opened = self.start_menu_opened;
+        s.flash_active = self.flash_active;
+        s.flash_level = Some(self.flash_screen.level);
+        s.text_speed = self.text_speed;
+        s.battle_anim = self.battle_anim;
+        s.battle_style_set = self.battle_style_set;
+        s.sound_stereo = self.sfx.sound_stereo();
+        s.frame_type = self.frame_type;
+        s.button_mode = self.button_mode;
+    }
+
+    #[inline(never)]
+    fn fill_save_state_objects(&self, s: &mut SaveState) {
+        let (x, y) = (s.x, s.y);
+        s.dynamic_warp_origin = self.dynamic_warp_origin.clone();
+        s.dynamic_warp_origin_id = self.dynamic_warp_origin_id;
+        s.dynamic_warp_dest = self.dynamic_warp_dest.clone();
+        s.dynamic_warp_dest_id = self.dynamic_warp_dest_id;
+        s.boulder_moves = self.boulder_moves.clone();
+        s.object_template_writes = self.object_template_writes.clone();
+        s.object_templates = Some((*self.object_templates).clone());
+        s.saved_bgm = self.saved_bgm.filter(|&song| song != 0);
+        s.saved_weather = self.saved_weather;
+        s.map_view = (!self.map.is_heap_released()).then(|| self.snapshot_map_view_at((x, y)));
+        s.map_layout_id = Some(self.map.layout_id());
+        s.field_objects = Some(self.snapshot_field_objects());
+        s.auxiliary_objects = Some(self.snapshot_auxiliary_objects());
+        s.object_copyable_movements = self
+            .object_copyable_movements
+            .iter()
+            .any(|&v| v != 0)
+            .then_some(self.object_copyable_movements);
+        s.quest_log_object_components =
+            Some(std::array::from_fn(|slot| self.quest_log_object_component(slot)));
+        s.object_animation_pause_backups = self
+            .object_animation_pause_backups
+            .iter()
+            .any(|v| v.anim || v.affine)
+            .then_some(self.object_animation_pause_backups);
+        s.object_jump_landing_disabled = self
+            .object_jump_landing_disabled
+            .iter()
+            .any(|&v| v)
+            .then_some(self.object_jump_landing_disabled);
+        s.object_offscreen = self
+            .object_offscreen
+            .iter()
+            .any(|&v| v)
+            .then_some(self.object_offscreen);
+        s.object_invisible = Some(self.object_invisible);
+        s.object_ground = self
+            .object_ground
+            .iter()
+            .any(|g| *g != Default::default())
+            .then_some(self.object_ground);
+        s.object_animation_control = self
+            .object_animation_control
+            .iter()
+            .any(|g| *g != Default::default())
+            .then_some(self.object_animation_control);
+        s.object_coordinates = self
+            .object_coordinates
+            .iter()
+            .any(|c| *c != Default::default())
+            .then_some(self.object_coordinates);
+    }
+
+    #[inline(never)]
+    fn fill_save_state_tail(&self, s: &mut SaveState) {
+        s.quest_log = self
+            .quest_log
+            .scenes()
+            .iter()
+            .any(|sc| sc.start_type() != 0)
+            .then(|| firered_data::quest_log::SavedScenes::from_bank(&self.quest_log));
+        s.player_name = self.player_name.clone();
+        s.easy_chat_profile = self.easy_chat_profile.clone();
+        s.easy_chat_profile_native_hints = self.easy_chat_profile_native_hints;
+        s.player_female = self.player_female;
+        s.rival_name = self.rival_name.clone();
+        s.got_bike = self.got_bike;
+        s.pc_mons = Vec::new();
+        s.pc_boxes = self.pc_boxes.clone();
+        s.pc_current_box = self.pc_box_cursor as u8;
+        s.pc_items = self.pc_items.clone();
+        s.roamer = self.roamer.clone();
+        s.vs_seeker_steps = self.vs_seeker_steps;
+        s.trainer_rematches = self.trainer_rematches.clone();
+        s.vs_seeker_ready_steps = self.vs_seeker_ready_steps;
+        s.rematch_wins = self.rematch_wins.clone();
+        s.escape_warp = self.escape_warp.clone();
+        s.escape_warp_data = Some(self.escape_warp_data);
+        s.ledges_hopped = self.ledges_hopped;
     }
 
     pub(super) fn restore_save_components(&mut self, s: &SaveState) {

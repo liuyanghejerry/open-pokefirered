@@ -13,9 +13,11 @@ fn put_codes(window: &mut TextWindow, x: i32, y: i32, codes: &[u16], small: bool
     let mut pen = x;
     for &code in codes {
         let width = if small { SmallFont::width(code) } else { LatinFont::width(code) };
-        window.put_glyph(pen, y, width, if small { 13 } else { 14 }, 2, 1, 3,
-                         |gx, gy| if small { SmallFont::shade(code, gx, gy) }
-                                  else { LatinFont::shade(code, gx, gy) });
+        if small {
+            window.put_small_glyph_clipped(pen, y, width, 13, code, 2, 1, 3);
+        } else {
+            window.put_latin_glyph_clipped(pen, y, width, 14, code, 2, 1, 3);
+        }
         // RenderText's English branch ignores Japanese letter spacing.
         pen += width as i32;
     }

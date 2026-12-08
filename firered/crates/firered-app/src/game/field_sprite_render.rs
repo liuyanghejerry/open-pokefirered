@@ -81,30 +81,42 @@ impl FireRedGame {
             .map_or(0,|slot|self.object_subsprite_tables[slot]);
         let parts=firered_data::object_subsprites::ObjectSubsprites::shared().parts(id,&self.vars,table)?;
         let (_,height)=firered_data::object_graphics::ObjectGraphics::shared().dimensions(id,&self.vars);
-        Some((parts, firered_data::platform::round_f32_i32(npc.px + f32::from(npc.sprite_x2)) + 8,
-            firered_data::platform::round_f32_i32(npc.py + npc.jump_z as f32) + 16 - i32::from(height) / 2))
+        let rx = firered_data::platform::round_f32_i32(npc.px) + i32::from(npc.sprite_x2);
+        let ry = firered_data::platform::round_f32_i32(npc.py) + npc.jump_z;
+        Some((parts, rx + 8, ry + 16 - i32::from(height) / 2))
     }
 
     pub(super) fn npc_primary_geometry(&self,i:usize)->Option<(firered_data::object_subsprites::Part,i32,i32)> {
         let npc=&self.npcs[i];let id=npc.graphics_id?;
         let part=firered_data::object_subsprites::ObjectSubsprites::shared().primary(id,&self.vars);
         let (_,height)=firered_data::object_graphics::ObjectGraphics::shared().dimensions(id,&self.vars);
-        Some((part, firered_data::platform::round_f32_i32(npc.px + f32::from(npc.sprite_x2)) + 8,
-            firered_data::platform::round_f32_i32(npc.py + npc.jump_z as f32) + 16 - i32::from(height) / 2))
+        let rx = firered_data::platform::round_f32_i32(npc.px) + i32::from(npc.sprite_x2);
+        let ry = firered_data::platform::round_f32_i32(npc.py) + npc.jump_z;
+        Some((part, rx + 8, ry + 16 - i32::from(height) / 2))
     }
 
-    pub(super) fn field_sprite_draw_bounds(&self, sprite:FieldSprite, cam_x:i32, cam_y:i32)->(u32,u32,u32,u32) {
-        let (x,y,w,h)=match sprite {
+    #[cfg_attr(all(target_os = "none", target_arch = "arm"), instruction_set(arm::a32))]
+    pub(super) fn field_sprite_unclamped_rect(&self, sprite:FieldSprite, cam_x:i32, cam_y:i32)->(i32,i32,i32,i32) {
+        match sprite {
             FieldSprite::Player => {
+                let fly_visible = match &self.fly_flow {
+                    Some(f) => f.visible_player.is_some(),
+                    None => false,
+                };
+                let show_mon_toss = match &self.show_mon {
+                    Some(e) => e.toss > 0,
+                    None => false,
+                };
                 if self.player_riding
                     || self.surf_blob.is_some()
-                    || self.fly_flow.as_ref().and_then(|f| f.visible_player).is_some()
-                    || self.show_mon.as_ref().is_some_and(|e| e.toss > 0)
+                    || fly_visible
+                    || show_mon_toss
                 {
                     (0, 0, SCREEN_W, SCREEN_H)
-                } else if self
-                    .object_slot_for(ObjectSlotOwner::Player)
-                    .is_some_and(|s| self.object_sprite_offscreen[s])
+                } else if match self.object_slot_for(ObjectSlotOwner::Player) {
+                    Some(s) => self.object_sprite_offscreen[s],
+                    None => false,
+                }
                 {
                     (0, 0, 0, 0)
                 } else {
@@ -114,30 +126,34 @@ impl FireRedGame {
                         .get(id, &self.vars, picture as u16)
                     {
                         let (fw, fh) = sheet.frame_size();
-                        let wx = self.actor.px()
-                            + (MT as f32 - fw as f32) / 2.0
-                            + f32::from(
+                        let half_mt = (MT - fw as i32) / 2;
+                        let dx = half_mt
+                            + i32::from(
                                 self.quest_log_field.sprite_offset.0 + self.player_fishing_offset.0,
                             );
-                        let wy = self.actor.py()
-                            + (self.player_jump_z
-                                + i32::from(self.player_sprite_y_offset)
-                                + i32::from(
-                                    self.quest_log_field.sprite_offset.1
-                                        + self.player_fishing_offset.1,
-                                )) as f32;
-                        let sx = firered_data::platform::round_f32_i32(wx) - cam_x + (MT - fw as i32) / 2;
-                        let sy = firered_data::platform::round_f32_i32(wy) - cam_y - sheet.lift();
+                        let dy = self.player_jump_z
+                            + i32::from(self.player_sprite_y_offset)
+                            + i32::from(
+                                self.quest_log_field.sprite_offset.1 + self.player_fishing_offset.1,
+                            );
+                        let sx = firered_data::platform::round_f32_i32(self.actor.px()) + dx - cam_x + half_mt;
+                        let sy = firered_data::platform::round_f32_i32(self.actor.py()) + dy - cam_y - sheet.lift();
                         (sx, sy, fw as i32, fh as i32)
                     } else {
                         (0, 0, 0, 0)
                     }
                 }
             }
-            FieldSprite::FlyBird => self.fly_flow.as_ref().and_then(|f|f.visible_bird.as_ref()).map_or((0,0,0,0),|b| {
-                let radius=if b.affine.is_some(){64}else{32};
-                (i32::from(b.x+b.x2)-radius,i32::from(b.y+b.y2)-radius,radius*2,radius*2)
-            }),
+            FieldSprite::FlyBird => match &self.fly_flow {
+                Some(f) => match &f.visible_bird {
+                    Some(b) => {
+                        let radius = if b.affine.is_some() { 64 } else { 32 };
+                        (i32::from(b.x + b.x2) - radius, i32::from(b.y + b.y2) - radius, radius * 2, radius * 2)
+                    }
+                    None => (0, 0, 0, 0),
+                },
+                None => (0, 0, 0, 0),
+            },
             FieldSprite::SsAnne(i) => self.ss_anne_sprites[i].bounds(),
             FieldSprite::Npc(i) => {
                 let n=&self.npcs[i];
@@ -161,10 +177,19 @@ impl FireRedGame {
                         // its pixels, not its rectangle around the parent.
                         (bx+dx-cam_x,by+dy-cam_y,i32::from(part.width),i32::from(part.height))
                     }else{(0,0,0,0)}
-                } else if let Some((_,sheet))=self.sprites.iter().find(|(name,_)| *name==n.sprite_name) {
-                    let (w,h)=sheet.frame_size();
-                    (firered_data::platform::round_f32_i32(n.px + f32::from(n.sprite_x2)) - cam_x, firered_data::platform::round_f32_i32(n.py + n.jump_z as f32) - cam_y - sheet.lift(), w as i32, h as i32)
-                } else {(0,0,0,0)}
+                } else {
+                    let mut found = None;
+                    for (name, sheet) in &self.sprites {
+                        if *name == n.sprite_name {
+                            found = Some(sheet);
+                            break;
+                        }
+                    }
+                    if let Some(sheet) = found {
+                        let (w,h)=sheet.frame_size();
+                        (firered_data::platform::round_f32_i32(n.px + f32::from(n.sprite_x2)) - cam_x, firered_data::platform::round_f32_i32(n.py + n.jump_z as f32) - cam_y - sheet.lift(), w as i32, h as i32)
+                    } else {(0,0,0,0)}
+                }
             }
             FieldSprite::Rustle(i) => {let r=&self.grass_rustles[i];(r.tx*MT-cam_x,r.ty*MT-cam_y,16,16)}
             FieldSprite::Dust(i) => {let d=&self.dust[i];
@@ -172,7 +197,11 @@ impl FireRedGame {
             FieldSprite::Ground(i) => {let (x,y,w,h)=self.ground_sprite_geometry(self.ground_sprites.sprites[i]);(x-cam_x,y-cam_y,w,h)}
             FieldSprite::Shadow(i) => {let s=&self.field_shadows[i];let (w,h,_)=firered_data::field_shadows::mask(s.info.size);
                 (s.position.0-w as i32/2-cam_x,s.position.1-h as i32/2-cam_y,w as i32,h as i32)}
-        };
+        }
+    }
+
+    pub(super) fn field_sprite_draw_bounds(&self, sprite:FieldSprite, cam_x:i32, cam_y:i32)->(u32,u32,u32,u32) {
+        let (x,y,w,h)=self.field_sprite_unclamped_rect(sprite, cam_x, cam_y);
         (x.clamp(0,SCREEN_W) as u32,y.clamp(0,SCREEN_H) as u32,
             (x+w).clamp(0,SCREEN_W) as u32,(y+h).clamp(0,SCREEN_H) as u32)
     }
@@ -868,11 +897,20 @@ impl FireRedGame {
     /// player's (`draw_actor`). The caller picks the order — see
     /// [`FireRedGame::field_sprite_order`].
     pub(super) fn custom_npc_sheet(&self, npc: &Npc) -> Option<&SpriteSheet> {
-        let custom = self.studio_npc_assets.as_ref().map_or_else(
-            || firered_data::studio_graphics::has_npc(&npc.sprite_name),
-            |assets| assets.npc_is_custom(&npc.sprite_name));
+        if self.sprites.is_empty() {
+            return None;
+        }
+        let custom = match &self.studio_npc_assets {
+            Some(assets) => assets.npc_is_custom(&npc.sprite_name),
+            None => firered_data::studio_graphics::has_npc(&npc.sprite_name),
+        };
         if !custom { return None; }
-        self.sprites.iter().find(|(name, _)| *name == npc.sprite_name).map(|(_, sheet)| sheet)
+        for (name, sheet) in &self.sprites {
+            if *name == npc.sprite_name {
+                return Some(sheet);
+            }
+        }
+        None
     }
 
     pub(super) fn draw_npc(&self, fb: &mut FrameBuffer, i: usize, cam_x: i32, cam_y: i32) {

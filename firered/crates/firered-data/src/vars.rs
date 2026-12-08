@@ -70,18 +70,11 @@ impl Vars {
     }
 }
 
-fn canonical(name: &str) -> &str {
-    let table = Vars::shared();
-    table
-        .num(name)
-        .and_then(|id| table.name(id))
-        .unwrap_or(name)
-}
-
 /// `SPECIAL_VARS_START` (`include/constants/vars.h:313`; the block runs to
 /// `SPECIAL_VARS_END` 0x8014 at `:337`): ids at or above it are the scratch
 /// `gSpecialVars` array.
 pub const SPECIAL_VARS_START: u16 = 0x8000;
+const SPECIAL_VARS_COUNT: usize = (SPECIAL_VARS_END - SPECIAL_VARS_START + 1) as usize;
 
 /// Whether a var lives in the temp block — zeroed by `ClearTempFieldEventData`
 /// on ordinary map transitions. That is the `VAR_TEMP_*` family alone; the `VAR_0x8xxx`
@@ -89,10 +82,6 @@ pub const SPECIAL_VARS_START: u16 = 0x8000;
 pub fn is_temp(name: &str) -> bool {
     is_native_temp(name)
         || name.starts_with("VAR_TEMP_")
-        // The temp *flag* block shares the loader's wipe
-        // (`ClearTempFieldEventData` memsets `flags + TEMP_FLAGS_START/8` right
-        // next to the temp vars, src/event_data.c:49-56), so `FLAG_TEMP_*`
-        // entries are kept here and cleared with them.
         || name.starts_with("FLAG_TEMP_")
 }
 
@@ -102,14 +91,6 @@ fn is_native_temp(name: &str) -> bool {
         .is_some_and(|id| (0x4000..=0x400f).contains(&id))
 }
 
-/// Whether a var lives in `gSpecialVars` (`SPECIAL_VARS_START` 0x8000 up to
-/// `SPECIAL_VARS_END` 0x8014): `VAR_0x8004..`, `VAR_FACING`, `VAR_RESULT`,
-/// `VAR_LAST_TALKED`… `GetVarPointer` hands those back as
-/// `gSpecialVars[idx - SPECIAL_VARS_START]` (`src/event_data.c:185-214`), a
-/// separate EWRAM array that `ClearTempFieldEventData` **never touches** — so
-/// they are not saved, but they *do* survive a map load (M576: the Seagallop
-/// crossing reads `VAR_0x8006` back after the warp, which only works if the
-/// block outlives the map).
 pub fn is_scratch(name: &str) -> bool {
     Vars::shared()
         .num(name)
@@ -118,13 +99,105 @@ pub fn is_scratch(name: &str) -> bool {
         || name.starts_with("VAR_FACING")
 }
 
-/// The `VAR_*` store: save-block vars plus the temp block the map loader wipes.
-#[derive(Debug, Clone, Default, PartialEq)]
+enum ResolvedVar<'a> {
+    Native(usize),
+    Special(usize),
+    ExtraTemp(&'a str),
+    ExtraScratch(&'a str),
+    ExtraSaved(&'a str),
+}
+
+#[inline]
+fn parse_hex4(bytes: &[u8]) -> Option<u16> {
+    if bytes.len() != 4 {
+        return None;
+    }
+    let mut out = 0u16;
+    for &b in bytes {
+        let d = match b {
+            b'0'..=b'9' => b - b'0',
+            b'a'..=b'f' => b - b'a' + 10,
+            b'A'..=b'F' => b - b'A' + 10,
+            _ => return None,
+        };
+        out = (out << 4) | u16::from(d);
+    }
+    Some(out)
+}
+
+#[inline]
+fn resolve_var_slot(name: &str) -> ResolvedVar<'_> {
+    let bytes = name.as_bytes();
+    // O(1) zero-search fast-path for `VAR_0xNNNN` and `0xNNNN`:
+    let hex_id = if bytes.len() == 10 && (&bytes[..6] == b"VAR_0x" || &bytes[..6] == b"VAR_0X") {
+        parse_hex4(&bytes[6..10])
+    } else if bytes.len() == 6 && (&bytes[..2] == b"0x" || &bytes[..2] == b"0X") {
+        parse_hex4(&bytes[2..6])
+    } else {
+        None
+    };
+    if let Some(id) = hex_id {
+        if (VARS_START..VARS_START + VARS_COUNT as u16).contains(&id) {
+            return ResolvedVar::Native((id - VARS_START) as usize);
+        }
+        if (SPECIAL_VARS_START..=SPECIAL_VARS_END).contains(&id) {
+            return ResolvedVar::Special((id - SPECIAL_VARS_START) as usize);
+        }
+    }
+    if let Some(id) = Vars::shared().num(name) {
+        if (VARS_START..VARS_START + VARS_COUNT as u16).contains(&id) {
+            return ResolvedVar::Native((id - VARS_START) as usize);
+        }
+        if (SPECIAL_VARS_START..=SPECIAL_VARS_END).contains(&id) {
+            return ResolvedVar::Special((id - SPECIAL_VARS_START) as usize);
+        }
+    }
+    if name.starts_with("VAR_TEMP_") || name.starts_with("FLAG_TEMP_") {
+        ResolvedVar::ExtraTemp(name)
+    } else if name.starts_with("VAR_0x8") || name.starts_with("VAR_FACING") {
+        ResolvedVar::ExtraScratch(name)
+    } else {
+        ResolvedVar::ExtraSaved(name)
+    }
+}
+
+/// The `VAR_*` store: inline fixed-size native arrays (`0x4000..=0x40FF` + `0x8000..=0x8014`,
+/// `0 B` heap allocation on retail vars!) plus fallback maps for port-only symbolic keys.
+#[derive(Debug, Clone)]
 pub struct VarStore {
-    saved: BTreeMap<String, u16>,
-    temp: BTreeMap<String, u16>,
-    /// `gSpecialVars` (0x8000+): scratch — not saved, not wiped by a map load.
-    scratch: BTreeMap<String, u16>,
+    native: [u16; VARS_COUNT],
+    native_present: [u64; 4],
+    special: [u16; SPECIAL_VARS_COUNT],
+    special_present: u32,
+    extra_saved: BTreeMap<String, u16>,
+    extra_temp: BTreeMap<String, u16>,
+    extra_scratch: BTreeMap<String, u16>,
+}
+
+impl Default for VarStore {
+    fn default() -> Self {
+        Self {
+            native: [0; VARS_COUNT],
+            native_present: [0; 4],
+            special: [0; SPECIAL_VARS_COUNT],
+            special_present: 0,
+            extra_saved: BTreeMap::new(),
+            extra_temp: BTreeMap::new(),
+            extra_scratch: BTreeMap::new(),
+        }
+    }
+}
+
+impl PartialEq for VarStore {
+    fn eq(&self, other: &Self) -> bool {
+        self.native == other.native
+            && self.native_present == other.native_present
+            && self.special == other.special
+            && self.special_present == other.special_present
+            && self.extra_saved == other.extra_saved
+            && self.extra_temp == other.extra_temp
+            && self.extra_scratch == other.extra_scratch
+    }
 }
 
 impl VarStore {
@@ -132,65 +205,138 @@ impl VarStore {
         Self::default()
     }
 
-    /// `VarGet` (`src/event_data.c:216-224`): unset vars read 0.
-    pub fn get(&self, name: &str) -> u16 {
-        let name = canonical(name);
-        if is_temp(name) {
-            self.temp.get(name).copied().unwrap_or(0)
-        } else if is_scratch(name) {
-            self.scratch.get(name).copied().unwrap_or(0)
+    /// Zero-allocation numeric variable read (`0x4000..=0x40FF` native, `0x8000..=0x8014` special).
+    #[inline]
+    pub fn get_code(&self, code: u16) -> u16 {
+        if (VARS_START..VARS_START + VARS_COUNT as u16).contains(&code) {
+            self.native[(code - VARS_START) as usize]
+        } else if (SPECIAL_VARS_START..=SPECIAL_VARS_END).contains(&code) {
+            self.special[(code - SPECIAL_VARS_START) as usize]
         } else {
-            self.saved.get(name).copied().unwrap_or(0)
+            0
+        }
+    }
+
+    /// Zero-allocation numeric variable write (`0x4000..=0x40FF` native, `0x8000..=0x8014` special).
+    #[inline]
+    pub fn set_code(&mut self, code: u16, value: u16) {
+        if (VARS_START..VARS_START + VARS_COUNT as u16).contains(&code) {
+            let idx = (code - VARS_START) as usize;
+            self.native[idx] = value;
+            self.native_present[idx >> 6] |= 1u64 << (idx & 63);
+        } else if (SPECIAL_VARS_START..=SPECIAL_VARS_END).contains(&code) {
+            let idx = (code - SPECIAL_VARS_START) as usize;
+            self.special[idx] = value;
+            self.special_present |= 1u32 << idx;
+        }
+    }
+
+    /// `VarGet` (`src/event_data.c:216-224`): unset vars read 0.
+    #[inline]
+    pub fn get(&self, name: &str) -> u16 {
+        match resolve_var_slot(name) {
+            ResolvedVar::Native(idx) => self.native[idx],
+            ResolvedVar::Special(idx) => self.special[idx],
+            ResolvedVar::ExtraTemp(k) => self.extra_temp.get(k).copied().unwrap_or(0),
+            ResolvedVar::ExtraScratch(k) => self.extra_scratch.get(k).copied().unwrap_or(0),
+            ResolvedVar::ExtraSaved(k) => self.extra_saved.get(k).copied().unwrap_or(0),
         }
     }
 
     /// `VarSet` (`src/event_data.c:226-234`) — `setvar`.
+    #[inline]
     pub fn set(&mut self, name: &str, value: u16) {
-        let name = canonical(name);
-        let map = if is_temp(name) {
-            &mut self.temp
-        } else if is_scratch(name) {
-            &mut self.scratch
-        } else {
-            &mut self.saved
-        };
-        if let Some(slot) = map.get_mut(name) {
-            *slot = value;
-        } else {
-            map.insert(name.to_string(), value);
+        match resolve_var_slot(name) {
+            ResolvedVar::Native(idx) => {
+                self.native[idx] = value;
+                self.native_present[idx >> 6] |= 1u64 << (idx & 63);
+            }
+            ResolvedVar::Special(idx) => {
+                self.special[idx] = value;
+                self.special_present |= 1u32 << idx;
+            }
+            ResolvedVar::ExtraTemp(k) => {
+                if let Some(slot) = self.extra_temp.get_mut(k) {
+                    *slot = value;
+                } else {
+                    self.extra_temp.insert(k.to_string(), value);
+                }
+            }
+            ResolvedVar::ExtraScratch(k) => {
+                if let Some(slot) = self.extra_scratch.get_mut(k) {
+                    *slot = value;
+                } else {
+                    self.extra_scratch.insert(k.to_string(), value);
+                }
+            }
+            ResolvedVar::ExtraSaved(k) => {
+                if let Some(slot) = self.extra_saved.get_mut(k) {
+                    *slot = value;
+                } else {
+                    self.extra_saved.insert(k.to_string(), value);
+                }
+            }
         }
     }
 
     /// ResetSpecialVars clears the separate gSpecialVars EWRAM bank.
-    pub fn reset_specials(&mut self) { self.scratch.clear(); }
+    pub fn reset_specials(&mut self) {
+        self.special = [0; SPECIAL_VARS_COUNT];
+        self.special_present = 0;
+        self.extra_scratch.clear();
+    }
 
     /// `ClearTempFieldEventData`'s var half: called from every map loader
     /// (`src/overworld.c:762`, `:797`).
     pub fn clear_temp(&mut self) {
-        self.temp.clear();
+        self.native[..16].fill(0);
+        self.native_present[0] &= !0xFFFFu64;
+        self.extra_temp.clear();
     }
 
     /// `clearflag`-style reset of a single var to 0.
     pub fn clear(&mut self, name: &str) {
-        let name = canonical(name);
-        if is_temp(name) {
-            self.temp.remove(name);
-        } else if is_scratch(name) {
-            self.scratch.remove(name);
-        } else {
-            self.saved.remove(name);
+        match resolve_var_slot(name) {
+            ResolvedVar::Native(idx) => {
+                self.native[idx] = 0;
+                self.native_present[idx >> 6] &= !(1u64 << (idx & 63));
+            }
+            ResolvedVar::Special(idx) => {
+                self.special[idx] = 0;
+                self.special_present &= !(1u32 << idx);
+            }
+            ResolvedVar::ExtraTemp(k) => {
+                self.extra_temp.remove(k);
+            }
+            ResolvedVar::ExtraScratch(k) => {
+                self.extra_scratch.remove(k);
+            }
+            ResolvedVar::ExtraSaved(k) => {
+                self.extra_saved.remove(k);
+            }
         }
     }
 
     /// SaveBlock1 includes TEMP_VARS_START..END. Only gSpecialVars is EWRAM
     /// scratch. Legacy FLAG_TEMP keys belong to the separate flag store.
     pub fn saved_pairs(&self) -> Vec<(String, u16)> {
-        let mut pairs: Vec<_> = self
-            .saved
-            .iter()
-            .chain(self.temp.iter().filter(|(name, _)| is_native_temp(name)))
-            .map(|(k, v)| (k.clone(), *v))
-            .collect();
+        let table = Vars::shared();
+        let mut pairs: Vec<(String, u16)> =
+            Vec::with_capacity(self.saved_len());
+        for word_i in 0..4 {
+            let mut m = self.native_present[word_i];
+            while m != 0 {
+                let bit = m.trailing_zeros() as usize;
+                m &= m - 1;
+                let idx = word_i * 64 + bit;
+                if let Some(name) = table.name(VARS_START + idx as u16) {
+                    pairs.push((name.to_string(), self.native[idx]));
+                }
+            }
+        }
+        for (k, &v) in &self.extra_saved {
+            pairs.push((k.clone(), v));
+        }
         pairs.sort_by(|a, b| a.0.cmp(&b.0));
         pairs
     }
@@ -198,8 +344,6 @@ impl VarStore {
     pub fn from_saved_pairs(pairs: &[(String, u16)]) -> Self {
         let mut store = Self::new();
         for (k, v) in pairs {
-            // Older JSON saves may have persisted named special vars. They
-            // are EWRAM, so loading a battery save must not restore them.
             if !is_scratch(k) && (!is_temp(k) || is_native_temp(k)) {
                 store.set(k, *v);
             }
@@ -210,27 +354,30 @@ impl VarStore {
     /// Quest Log copies all save-block vars, including the map-temp block;
     /// special EWRAM vars and port-only symbolic values are excluded.
     pub fn native_snapshot(&self) -> [u16; VARS_COUNT] {
-        let table = Vars::shared();
-        std::array::from_fn(|i| self.get(table.name(VARS_START + i as u16).unwrap()))
+        self.native
     }
 
     /// Restore the native save-block array without clearing gSpecialVars or
     /// treating this as a map transition. Unknown port values stay untouched.
     pub fn restore_native_snapshot(&mut self, values: &[u16; VARS_COUNT]) {
-        let table = Vars::shared();
-        for (i, value) in values.iter().enumerate() {
-            let name = table.name(VARS_START + i as u16).unwrap();
-            if *value == 0 {
-                self.clear(name);
+        for (idx, &value) in values.iter().enumerate() {
+            self.native[idx] = value;
+            if value == 0 {
+                self.native_present[idx >> 6] &= !(1u64 << (idx & 63));
             } else {
-                self.set(name, *value);
+                self.native_present[idx >> 6] |= 1u64 << (idx & 63);
             }
         }
     }
 
     /// Number of live saved vars (debug/JSON dumps).
     pub fn saved_len(&self) -> usize {
-        self.saved.len() + self.temp.keys().filter(|name| is_native_temp(name)).count()
+        let native_cnt: usize = self
+            .native_present
+            .iter()
+            .map(|w| w.count_ones() as usize)
+            .sum();
+        native_cnt + self.extra_saved.len()
     }
 }
 

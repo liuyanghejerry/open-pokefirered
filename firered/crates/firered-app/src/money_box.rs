@@ -27,9 +27,11 @@ fn print(window: &mut TextWindow, x: i32, y: i32, text: &str, small: bool) {
         // CopyGlyphToWindow clips by native advance and glyph height. Latin
         // text advances by glyph width; FONT_NORMAL's Japanese spacing is
         // not applied to this English string.
-        window.put_glyph(pen, y, width, if small { 13 } else { 14 }, 2, 1, 3,
-                         |gx, gy| if small { SmallFont::shade(code, gx, gy) }
-                                  else { LatinFont::shade(code, gx, gy) });
+        if small {
+            window.put_small_glyph_clipped(pen, y, width, 13, code, 2, 1, 3);
+        } else {
+            window.put_latin_glyph_clipped(pen, y, width, 14, code, 2, 1, 3);
+        }
         pen += width as i32;
     }
 }

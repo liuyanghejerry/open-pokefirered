@@ -3,7 +3,7 @@ use crate::mystery_gift_native::Wc3Receipt;
 
 #[test]
 fn init_clears_before_oversize_failure_and_no_object_clamps_like_original_c() {
-    let mut ram = RamScript1004([0xa5; 1004]);
+    let mut ram = RamScript1004(Box::new([0xa5; 1004]));
     assert!(!ram.init(&[0x02; 996], 1, 2, 3));
     assert_eq!(ram, RamScript1004::cleared());
     assert!(ram.init(&[0x02, 0x99], 1, 2, 3));

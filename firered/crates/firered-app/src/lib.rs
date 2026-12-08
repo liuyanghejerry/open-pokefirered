@@ -10,6 +10,7 @@
 // macro recursion limit (128) is one field short of what the protocol carries.
 #![cfg_attr(target_os = "none", no_std)]
 #![cfg_attr(target_os = "none", feature(prelude_import))]
+#![cfg_attr(target_os = "none", feature(optimize_attribute))]
 #![cfg_attr(target_os = "none", allow(internal_features))]
 #![recursion_limit = "256"]
 
