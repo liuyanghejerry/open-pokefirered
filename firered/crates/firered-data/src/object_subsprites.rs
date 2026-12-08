@@ -23,6 +23,41 @@ impl Part {
         sheet.pixel(0,(tile%columns)*8+x%8,(tile/columns)*8+y%8)
     }
 }
+const fn str_eq_const(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < ab.len() {
+        if ab[i] != bb[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+const STATIC_SUBSPRITE_GFX_TABLE_IDX: [u8; 152] = {
+    let mut out = [0xFFu8; 152];
+    let mut i = 0;
+    while i < 152 && i < STATIC_SUBSPRITE_GFX.len() {
+        if let Some(name) = STATIC_SUBSPRITE_GFX[i] {
+            let mut t = 0;
+            while t < STATIC_SUBSPRITE_TABLES.len() {
+                if str_eq_const(STATIC_SUBSPRITE_TABLES[t].0, name) {
+                    out[i] = t as u8;
+                    break;
+                }
+                t += 1;
+            }
+        }
+        i += 1;
+    }
+    out
+};
+
 pub struct ObjectSubsprites {
     graphics: &'static [Option<&'static str>],
     tables: &'static [(&'static str, &'static [&'static [Part]])],
@@ -43,10 +78,12 @@ impl ObjectSubsprites {
         if mode==2 {parent}else{child}
     }
     pub fn parts(&self,graphics:u8,vars:&VarStore,number:u8)->Option<&[Part]> {
-        let id=ObjectGraphics::shared().info_id(graphics,vars);
-        let name=self.graphics[usize::from(id)]?;
-        let idx=self.tables.binary_search_by_key(&name, |&(k, _)| k).ok()?;
-        let parts=*self.tables[idx].1.get(usize::from(number))?;
+        let id=usize::from(ObjectGraphics::shared().info_id(graphics,vars));
+        let idx = *STATIC_SUBSPRITE_GFX_TABLE_IDX.get(id)?;
+        if idx == 0xFF {
+            return None;
+        }
+        let parts=*self.tables.get(usize::from(idx))?.1.get(usize::from(number))?;
         if parts.is_empty(){None}else{Some(parts)}
     }
     /// Primary OAM geometry is independent of the pic-table storage rectangle.

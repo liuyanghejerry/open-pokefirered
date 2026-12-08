@@ -272,10 +272,20 @@ impl FireRedGame {
         }
     }
 
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
     pub(super) fn tick_npcs(&mut self) {
         if self.quest_log_state() == 2 { return; }
         let quest_log_locked = self.field_controls_locked();
-        for i in 0..self.npcs.len() {if self.npcs[i].active {self.ensure_object_ground_spawn(ObjectSlotOwner::Npc(i));}}
+        if self.object_ground_spawn_pending != [false; 16] {
+            for i in 0..self.npcs.len() {
+                if self.npcs[i].active {
+                    self.ensure_object_ground_spawn(ObjectSlotOwner::Npc(i));
+                }
+            }
+        }
         let (ptx, pty) = self.actor.tile();
         // `TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_DASH)`, this frame's
         // (src/event_object_movement.c:2783; `set_running` above).
@@ -312,16 +322,20 @@ impl FireRedGame {
         };
         // MovementType_Invisible Step0 runs only on the unfrozen normal
         // movement branch. Held visibility overrides cannot consume it.
-        for i in 0..self.npcs.len() {
-            let n=&self.npcs[i];
-            if !n.active || n.frozen_frame.is_some() || is_held(i) {continue;}
-            if let Some(slot)=self.object_slot_for(ObjectSlotOwner::Npc(i)) {
-                if n.movement_type != "MOVEMENT_TYPE_INVISIBLE" {self.object_invisible_type_started[slot]=false;}
-                else if !self.object_invisible_type_started[slot] {
-                    self.object_invisible_type_started[slot]=true;
-                    self.object_invisible[slot]=true;
-                    self.object_coordinates[slot].still();
-                    if let Some(e)=&mut self.npcs[i].elevation {e.previous_coords=firered_data::object_coordinates::ObjectCoordinates::port(self.object_coordinates[slot].current);}
+        for slot in 0..16 {
+            let Some(ObjectSlotOwner::Npc(i)) = self.object_slots[slot] else { continue; };
+            let n = &self.npcs[i];
+            if !n.active || n.frozen_frame.is_some() || is_held(i) { continue; }
+            if n.movement_type != "MOVEMENT_TYPE_INVISIBLE" {
+                self.object_invisible_type_started[slot] = false;
+            } else if !self.object_invisible_type_started[slot] {
+                self.object_invisible_type_started[slot] = true;
+                self.object_invisible[slot] = true;
+                self.object_coordinates[slot].still();
+                if let Some(e) = &mut self.npcs[i].elevation {
+                    e.previous_coords = firered_data::object_coordinates::ObjectCoordinates::port(
+                        self.object_coordinates[slot].current,
+                    );
                 }
             }
         }
@@ -333,13 +347,12 @@ impl FireRedGame {
                     + firered_data::movement::NURSE_BOW_DOWN_FRAMES;
                 npc.bow = (t + 1 < done).then_some(t + 1);
             }
-
         }
         let mut moves: Vec<(usize, f32, f32, Direction)> = Vec::new();
         // NPC steps that began on tall grass this frame (M995): the rustle is
         // spawned after the loop, where `self` is free again.
         let mut rustles: Vec<(usize, i32, i32, (i32, i32))> = Vec::new();
-        let mut objects = self.object_collision_samples();
+        let mut objects: Option<[Option<ObjectCollisionSample>; 16]> = None;
 
         // AnimateSprites runs allocated Sprite slots in ascending order.
         // ObjectEvent order and the template vector can differ after holes,
@@ -405,15 +418,17 @@ impl FireRedGame {
                     npc.animation.paused = true;
                     npc.walking_to = None;
                     let slower=npc.slow_walk_elapsed.take().is_some();
-                    if let Some(slot) = self.object_slots.iter().position(|o| *o == Some(ObjectSlotOwner::Npc(i))) {
+                    if self.object_slots[slot] == Some(ObjectSlotOwner::Npc(i)) {
                         self.object_movement_coords[slot] = None;
                         let behavior=virtual_grid_behavior(&self.map,&self.events,&self.registry,tx,ty) as u8;
                         self.object_coordinates[slot].set_port_pair((tx,ty),(tx,ty));
                         self.object_ground[slot].request_finish(false);
                         self.object_ground[slot].pass(firered_data::object_ground::Phase::Finish,behavior,behavior,0);
                         if let Some(e)=npc.elevation.as_mut() {let g=self.object_ground[slot];e.update_behaviors(g.current_behavior.into(),g.previous_behavior.into());}
-                        objects[slot] = Some(ObjectCollisionSample { owner:ObjectSlotOwner::Npc(i),
-                            current:(tx,ty),previous:(tx,ty),elevation:npc.elevation.as_ref().map(|e| e.current) });
+                        if let Some(objs) = objects.as_mut() {
+                            objs[slot] = Some(ObjectCollisionSample { owner:ObjectSlotOwner::Npc(i),
+                                current:(tx,ty),previous:(tx,ty),elevation:npc.elevation.as_ref().map(|e| e.current) });
+                        }
                     }
                     npc.px = x;
                     npc.py = y;
@@ -630,12 +645,11 @@ impl FireRedGame {
                 }
                 _ => continue, // fixed facing: unmoving
             };
-            let (dx, dy) = match dir {
-                Direction::Down => (0, 1),
-                Direction::Up => (0, -1),
-                Direction::Left => (-1, 0),
-                Direction::Right => (1, 0),
-            };
+            if objects.is_none() {
+                objects = Some(self.object_collision_samples());
+            }
+            let npc = &mut self.npcs[i];
+            let objs = objects.as_mut().unwrap();
             let (hx, hy) = (npc.home.0, npc.home.1);
             // Range limit (0 range = free in that axis) —
             // `IsCoordOutsideObjectEventMovementRange` (:4861-4883) is one of
@@ -654,14 +668,14 @@ impl FireRedGame {
                 let in_range = limit(tx, hx, npc.range.0) && limit(ty, hy, npc.range.1);
                 let collides = self.map.is_blocked(tx, ty)
                     || npc.elevation.as_ref().is_some_and(|e| e.mismatches_tile(virtual_grid_elevation(&self.map, &self.events, &self.registry, tx, ty)))
-                    || objects.iter().flatten().any(|o| o.blocks(ObjectSlotOwner::Npc(i),
+                    || objs.iter().flatten().any(|o| o.blocks(ObjectSlotOwner::Npc(i),
                         npc.elevation.as_ref().map(|e| e.current), (tx, ty)));
                 if in_range && !collides {
                     npc.set_facing(dir);
                     let from = npc.tile();
                     npc.update_ground_elevation(&self.map, &self.events, &self.registry, (tx, ty), Some(from));
                     if npc.elevation.as_ref().is_some_and(|e|!e.fixed_priority) {
-                        if let Some(slot)=self.object_slots.iter().position(|o|*o==Some(ObjectSlotOwner::Npc(i))) {
+                        if self.object_slots[slot] == Some(ObjectSlotOwner::Npc(i)) {
                             self.fixed_sprite_priorities[slot]=None;
                         }
                     }
@@ -671,7 +685,7 @@ impl FireRedGame {
                         action+Self::saved_direction(dir),quest_log_locked);
                     npc.walk_animation(firered_data::movement::Speed::Normal, &self.vars);
                     npc.slow_walk_elapsed = (npc.movement_type=="MOVEMENT_TYPE_WANDER_AROUND_SLOWER").then_some(0);
-                    if let Some(slot) = self.object_slots.iter().position(|o| *o == Some(ObjectSlotOwner::Npc(i))) {
+                    if self.object_slots[slot] == Some(ObjectSlotOwner::Npc(i)) {
                         self.object_movement_coords[slot] = Some(((tx,ty),from));
                         let current_behavior=virtual_grid_behavior(&self.map,&self.events,&self.registry,tx,ty) as u8;
                         let previous_behavior=virtual_grid_behavior(&self.map,&self.events,&self.registry,from.0,from.1) as u8;
@@ -679,7 +693,7 @@ impl FireRedGame {
                         self.object_ground[slot].request_begin(false);
                         self.object_ground[slot].pass(firered_data::object_ground::Phase::Begin,current_behavior,previous_behavior,0);
                         if let Some(e)=npc.elevation.as_mut() {let g=self.object_ground[slot];e.update_behaviors(g.current_behavior.into(),g.previous_behavior.into());}
-                        objects[slot] = Some(ObjectCollisionSample { owner:ObjectSlotOwner::Npc(i),
+                        objs[slot] = Some(ObjectCollisionSample { owner:ObjectSlotOwner::Npc(i),
                             current:(tx,ty),previous:from,elevation:npc.elevation.as_ref().map(|e| e.current) });
                     }
                     // A wanderer's step into tall grass rustles it exactly like

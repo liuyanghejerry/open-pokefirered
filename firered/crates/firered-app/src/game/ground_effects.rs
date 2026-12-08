@@ -335,17 +335,28 @@ impl FireRedGame {
 
     pub(super) fn capture_field_shadow_samples(&mut self) {
         self.field_callback_cursor = None;
-        self.field_grass_callbacks = [false; 64];
-        self.field_shadow_callbacks = [false; 64];
-        self.ground_sprites.begin_frame();
-        self.field_dust_callbacks = [false; 64];
-        for mut shadow in std::mem::take(&mut self.field_shadows) {
-            shadow.before_objects = self.field_shadow_sample(&shadow);
-            self.field_shadows.push(shadow);
+        if !self.grass_rustles.is_empty() {
+            self.field_grass_callbacks = [false; 64];
+        }
+        if !self.ground_sprites.sprites.is_empty() {
+            self.ground_sprites.begin_frame();
+        }
+        if !self.dust.is_empty() {
+            self.field_dust_callbacks = [false; 64];
+        }
+        if !self.field_shadows.is_empty() {
+            self.field_shadow_callbacks = [false; 64];
+            for idx in 0..self.field_shadows.len() {
+                let sample = self.field_shadow_sample(&self.field_shadows[idx]);
+                self.field_shadows[idx].before_objects = sample;
+            }
         }
     }
 
     pub(super) fn tick_field_shadows(&mut self) {
+        if self.field_shadows.is_empty() {
+            return;
+        }
         for mut shadow in std::mem::take(&mut self.field_shadows) {
             if self.field_shadow_callbacks[usize::from(shadow.sprite_id)] {
                 shadow.before_objects = None;
@@ -418,10 +429,14 @@ impl FireRedGame {
             if task.as_mut().is_some_and(|t| !t.refresh_object_slot(self)) { *task = None; }
         }
         let held: Vec<_> = tasks.iter().flatten().filter(|t| !t.scripted).map(MovementTask::owner).collect();
-        let mut owners: Vec<_> = tasks.iter().flatten().map(|t| self.shadow_owner_identity(t.owner())).collect();
-        for slot in 0..16 {
-            if self.native_held_actions[slot].is_some() {
-                if let Some(owner)=self.object_slots[slot] {owners.push(self.shadow_owner_identity(owner));}
+        let need_owners = !self.grass_rustles.is_empty() || !self.field_shadows.is_empty();
+        let mut owners: Vec<(String, u16)> = Vec::new();
+        if need_owners {
+            owners.extend(tasks.iter().flatten().map(|t| self.shadow_owner_identity(t.owner())));
+            for slot in 0..16 {
+                if self.native_held_actions[slot].is_some() {
+                    if let Some(owner)=self.object_slots[slot] {owners.push(self.shadow_owner_identity(owner));}
+                }
             }
         }
         // Inactive events have no sprite callback, but their ScriptMovement

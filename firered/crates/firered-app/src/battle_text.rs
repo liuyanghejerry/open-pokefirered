@@ -85,6 +85,10 @@ impl Message {
     pub(crate) fn visible_epoch(&self) -> u64 {
         self.visible_epoch
     }
+    #[inline]
+    pub(crate) fn visible_window(&self) -> Option<&firered_data::TextWindow> {
+        self.printer.visible()
+    }
     /// CB1 runs the director before controllers. This return is sampled by
     /// the director; it cannot see printer EOS from the current CB2.
     pub(crate) fn complete(&self)->bool {!self.controller_pending && self.error.is_none()}

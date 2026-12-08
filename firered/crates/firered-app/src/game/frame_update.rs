@@ -37,6 +37,63 @@ impl FireRedGame {
         input: &InputState,
         out_ctx: &mut Option<PostBattleFrameCtx>,
     ) {
+        if (self.new_game.is_some() || self.intro.is_some())
+            && !self.rope_item_pending
+            && self.teleport_task.is_none()
+            && self.rope_task.is_none()
+            && self.encounter_flute_message.is_none()
+            && self.script_overlay.is_none()
+            && self.studio_interface.is_none()
+        {
+            if !self.help_outer_sound_frame_started {
+                self.sfx.begin_frame();
+            }
+            self.help_outer_sound_frame_started = false;
+            self.apply_pending_help_effects();
+            let idle = InputState::new();
+            let input = if self.dialogue_pointer_input_current() {
+                input
+            } else {
+                read_keys(&idle);
+                self.frame_button_pressed = false;
+                self.frame_buttons.clear();
+                &idle
+            };
+            self.tick_play_time();
+            let handed = self.new_game.as_ref().map(|n| n.handed_over).unwrap_or(false);
+            if handed {
+                self.begin_oak_intro_scene();
+            } else if let Some(ng) = &mut self.new_game {
+                ng.tick(&mut self.sfx);
+                return;
+            }
+            if let Some(mut intro) = self.intro.take() {
+                let finished = intro.update(
+                    input,
+                    self.text_speed,
+                    &mut self.sfx,
+                    &mut self.player_name,
+                    &mut self.rival_name,
+                    &mut self.rng,
+                );
+                match intro.timer_event.take() {
+                    Some(IntroTimerEvent::StartPlayerNaming) => self.start_startup_timer(),
+                    Some(IntroTimerEvent::EndPlayerNaming) => self.seed_rng_and_set_trainer_id_lower(),
+                    None => {}
+                }
+                if let Some((player, rival, female)) = finished {
+                    drop(intro);
+                    self.player_name = player;
+                    self.rival_name = rival;
+                    self.player_female = female;
+                    self.finish_new_game_world();
+                    return;
+                }
+                self.intro = Some(intro);
+                return;
+            }
+        }
+
         // A completed step is a single CB1 input, not a deferred task that may
         // replay after a script/UI releases the field many callbacks later.
         let connection_arrival = self.pending_connection_arrival.take();
@@ -167,7 +224,8 @@ impl FireRedGame {
         self.frame_button_pressed = [GbButton::A, GbButton::B, GbButton::Start]
             .iter()
             .any(|b| script_input.is_just_pressed(*b));
-        self.frame_buttons = [
+        self.frame_buttons.clear();
+        for b in [
             GbButton::A,
             GbButton::B,
             GbButton::Up,
@@ -175,10 +233,11 @@ impl FireRedGame {
             GbButton::Left,
             GbButton::Right,
             GbButton::Start,
-        ]
-        .into_iter()
-        .filter(|b| script_input.is_just_pressed(*b))
-        .collect();
+        ] {
+            if script_input.is_just_pressed(b) {
+                self.frame_buttons.push(b);
+            }
+        }
         self.tick_cutscene();
         let input = if self.dialogue_pointer_input_current() { input } else {
             read_keys(&idle);
@@ -232,8 +291,12 @@ impl FireRedGame {
                 self.native_free_field_message_windows();
             }
             self.dialogue = None;
+            if !self.field_pictures.has_visible_sprite() && !self.field_pictures.has_visible_window() {
+                self.reset_field_picture_windows();
+            }
+            self.registry.prune_except(&[]);
             if self.map.can_suspend_during_battle() {
-                self.map.release_heap_buffers();
+                self.map.suspend_for_battle();
             }
         }
         // DoCB1_Overworld selects a field context before CB2's ScriptContext

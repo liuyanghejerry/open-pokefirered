@@ -25,6 +25,8 @@ pub struct AutopilotDriver {
     last_map: [u8; 32],
     last_map_len: usize,
     pace_right: bool,
+    bfs_cache_key: (usize, i16, i16, i16, i16),
+    bfs_cache_btn: Option<GbButton>,
 }
 
 impl AutopilotDriver {
@@ -42,7 +44,33 @@ impl AutopilotDriver {
             last_map: [0; 32],
             last_map_len: 0,
             pace_right: true,
+            bfs_cache_key: (0, -1, -1, -1, -1),
+            bfs_cache_btn: None,
         }
+    }
+
+    #[inline]
+    fn cached_bfs_step(
+        &mut self,
+        map: &GameMap,
+        sx: i32,
+        sy: i32,
+        tx: i32,
+        ty: i32,
+        extra_blocked: &[(i32, i32)],
+    ) -> Option<GbButton> {
+        let key = (
+            map.name().as_ptr() as usize,
+            sx as i16,
+            sy as i16,
+            tx as i16,
+            ty as i16,
+        );
+        if self.bfs_cache_key != key {
+            self.bfs_cache_key = key;
+            self.bfs_cache_btn = bfs_next_step(map, sx, sy, tx, ty, extra_blocked);
+        }
+        self.bfs_cache_btn
     }
 
     pub fn drive(
@@ -110,7 +138,7 @@ impl AutopilotDriver {
                     }
                 }
                 "overworld" => {
-                    if root.gba_field_view().is_some() && st.party_len >= 1 {
+                    if root.gba_field_map().is_some() && st.party_len >= 1 {
                         agb::println!(
                             "[E2E-PASS-CONTINUE] frame={} map={} x={} y={} party={} tid={} mode0={} mode3={} audio={}",
                             frame,
@@ -184,10 +212,23 @@ impl AutopilotDriver {
                     return;
                 }
 
-                // If a script dialogue or non-Mode0 cutscene is active, page it:
+                // If a script dialogue (including Mode 0 `BG0` hardware dialogues!) or non-Mode0 cutscene is active, page it:
                 // In Oak's Lab right after receiving Squirtle (`party_len >= 1 && !self.rival_fought`),
                 // press `B` so "Give a nickname to the SQUIRTLE?" selects `NO` while still advancing all normal dialogue!
-                let Some(view) = root.gba_field_view() else {
+                if st.dialogue_open {
+                    if frame % 6 == 2 {
+                        if st.map_name == "PalletTown_ProfessorOaksLab"
+                            && st.party_len >= 1
+                            && !self.rival_fought
+                        {
+                            input.press(GbButton::B);
+                        } else {
+                            input.press(GbButton::A);
+                        }
+                    }
+                    return;
+                }
+                let Some(map) = root.gba_field_map() else {
                     if frame % 6 == 2 {
                         if st.map_name == "PalletTown_ProfessorOaksLab"
                             && st.party_len >= 1
@@ -202,7 +243,7 @@ impl AutopilotDriver {
                 };
 
                 self.drive_overworld_navigation(
-                    view.map,
+                    map,
                     st.map_name,
                     st.player_x,
                     st.player_y,
@@ -310,7 +351,7 @@ impl AutopilotDriver {
                         _ => GbButton::Left,
                     };
                     input.press(dir);
-                } else if let Some(btn) = bfs_next_step(map, px, py, 10, 2, &[]) {
+                } else if let Some(btn) = self.cached_bfs_step(map, px, py, 10, 2, &[]) {
                     input.press(btn);
                 }
             }
@@ -323,7 +364,7 @@ impl AutopilotDriver {
                         _ => GbButton::Up,
                     };
                     input.press(dir);
-                } else if let Some(btn) = bfs_next_step(map, px, py, 4, 8, &[(7, 4), (8, 4)]) {
+                } else if let Some(btn) = self.cached_bfs_step(map, px, py, 4, 8, &[(7, 4), (8, 4)]) {
                     input.press(btn);
                 }
             }
@@ -334,14 +375,14 @@ impl AutopilotDriver {
                         input.press(GbButton::Down);
                     } else if (px, py) == (12, 2) || (px, py) == (12, 1) {
                         input.press(GbButton::Up);
-                    } else if let Some(btn) = bfs_next_step(map, px, py, 12, 2, &[(10, 10), (14, 14)]) {
+                    } else if let Some(btn) = self.cached_bfs_step(map, px, py, 12, 2, &[(10, 10), (14, 14)]) {
                         input.press(btn);
                     }
                 } else {
                     // Have starter! Sign Lady stands at `(12, 2)`, so route via `(13, 1)` -> `(13, 0)` into `Route1`:
                     if (px == 12 || px == 13) && py <= 1 {
                         input.press(GbButton::Up);
-                    } else if let Some(btn) = bfs_next_step(map, px, py, 13, 1, &[(12, 2)]) {
+                    } else if let Some(btn) = self.cached_bfs_step(map, px, py, 13, 1, &[(12, 2)]) {
                         input.press(btn);
                     } else {
                         input.press(GbButton::Up);
@@ -358,14 +399,14 @@ impl AutopilotDriver {
                         } else if phase_mod == 14 {
                             input.press(GbButton::A);
                         }
-                    } else if let Some(btn) = bfs_next_step(map, px, py, 9, 5, &[(6, 3), (5, 4), (7, 4)]) {
+                    } else if let Some(btn) = self.cached_bfs_step(map, px, py, 9, 5, &[(6, 3), (5, 4), (7, 4)]) {
                         input.press(btn);
                     }
                 } else if !self.rival_fought {
                     // Rival stands at `(8, 5)` after choosing Bulbasaur; walk around to `(6, 7)` -> `(6, 8)`:
                     if (px, py) == (6, 7) || (px, py) == (6, 8) {
                         input.press(GbButton::Down);
-                    } else if let Some(btn) = bfs_next_step(map, px, py, 6, 7, &[(6, 3), (8, 5)]) {
+                    } else if let Some(btn) = self.cached_bfs_step(map, px, py, 6, 7, &[(6, 3), (8, 5)]) {
                         input.press(btn);
                     } else {
                         input.press(GbButton::Down);
@@ -374,7 +415,7 @@ impl AutopilotDriver {
                     // Rival fought -> exit Lab at `(6, 12)` (`Down`):
                     if (px == 6 || px == 7) && py >= 12 {
                         input.press(GbButton::Down);
-                    } else if let Some(btn) = bfs_next_step(map, px, py, 6, 12, &[(6, 3)]) {
+                    } else if let Some(btn) = self.cached_bfs_step(map, px, py, 6, 12, &[(6, 3)]) {
                         input.press(btn);
                     } else {
                         input.press(GbButton::Down);
@@ -384,7 +425,7 @@ impl AutopilotDriver {
             "Route1" => {
                 // Walk into the solid tall-grass patch `(4..=10, 33)` and pace horizontally (`5..=9`) until a wild battle triggers!
                 if py != 33 || !(4..=10).contains(&px) {
-                    if let Some(btn) = bfs_next_step(map, px, py, 7, 33, &[]) {
+                    if let Some(btn) = self.cached_bfs_step(map, px, py, 7, 33, &[]) {
                         input.press(btn);
                     } else {
                         input.press(GbButton::Up);
@@ -411,7 +452,88 @@ impl AutopilotDriver {
     }
 }
 
-/// Zero-heap bounded BFS on a `<= 32×44` map grid (`1,408` cells max).
+#[inline(always)]
+fn button_from_step_code(code: u8) -> GbButton {
+    match code {
+        1 => GbButton::Up,
+        2 => GbButton::Down,
+        3 => GbButton::Left,
+        _ => GbButton::Right,
+    }
+}
+
+#[inline(never)]
+#[instruction_set(arm::a32)]
+fn bfs_next_step_core<const CAP: usize>(
+    map: &GameMap,
+    w: i32,
+    h: i32,
+    sx: i32,
+    sy: i32,
+    tx: i32,
+    ty: i32,
+    extra_blocked: &[(i32, i32)],
+) -> Option<GbButton> {
+    // 0 = unvisited, 0xFF = start tile, 1..=4 = visited with first-step code.
+    let mut first_dir = [0u8; CAP];
+    let mut queue = [(0u8, 0u8); CAP];
+    let mut head = 0usize;
+    let mut tail = 0usize;
+
+    let start_idx = (sy * w + sx) as usize;
+    first_dir[start_idx] = 0xFF;
+    queue[tail] = (sx as u8, sy as u8);
+    tail += 1;
+
+    let dirs: [(i32, i32, u8); 4] = [
+        (0, -1, 1),
+        (0, 1, 2),
+        (-1, 0, 3),
+        (1, 0, 4),
+    ];
+
+    while head < tail {
+        let (cx, cy) = (i32::from(queue[head].0), i32::from(queue[head].1));
+        head += 1;
+        let cur_idx = (cy * w + cx) as usize;
+        let cur_first = first_dir[cur_idx];
+
+        for &(dx, dy, code) in &dirs {
+            let nx = cx + dx;
+            let ny = cy + dy;
+            if nx < 0 || ny < 0 || nx >= w || ny >= h {
+                continue;
+            }
+            let n_idx = (ny * w + nx) as usize;
+            if first_dir[n_idx] != 0 {
+                continue;
+            }
+            let step_code = if cur_first == 0xFF { code } else { cur_first };
+            if (nx, ny) == (tx, ty) {
+                return Some(button_from_step_code(step_code));
+            }
+            if map.is_blocked(nx, ny) {
+                continue;
+            }
+            let mut blocked = false;
+            for &(bx, by) in extra_blocked {
+                if bx == nx && by == ny {
+                    blocked = true;
+                    break;
+                }
+            }
+            if blocked {
+                continue;
+            }
+            first_dir[n_idx] = step_code;
+            queue[tail] = (nx as u8, ny as u8);
+            tail += 1;
+        }
+    }
+    None
+}
+
+/// Zero-heap bounded BFS on a `<= 32×44` map grid (`1,408` cells max; `768 B` fast path for `<= 256` indoor tiles).
 #[inline(never)]
 fn bfs_next_step(
     map: &GameMap,
@@ -429,54 +551,9 @@ fn bfs_next_step(
     if sx < 0 || sy < 0 || sx >= w || sy >= h || tx < 0 || ty < 0 || tx >= w || ty >= h {
         return None;
     }
-
-    const CAP: usize = 32 * 44;
-    let mut visited = [false; CAP];
-    let mut first_dir = [0u8; CAP];
-    let mut queue = [(0u8, 0u8); CAP];
-    let mut head = 0usize;
-    let mut tail = 0usize;
-
-    let start_idx = (sy * w + sx) as usize;
-    visited[start_idx] = true;
-    queue[tail] = (sx as u8, sy as u8);
-    tail += 1;
-
-    let dirs: [(i32, i32, u8, GbButton); 4] = [
-        (0, -1, 1, GbButton::Up),
-        (0, 1, 2, GbButton::Down),
-        (-1, 0, 3, GbButton::Left),
-        (1, 0, 4, GbButton::Right),
-    ];
-
-    while head < tail {
-        let (cx, cy) = (i32::from(queue[head].0), i32::from(queue[head].1));
-        head += 1;
-        let cur_idx = (cy * w + cx) as usize;
-        let cur_first = first_dir[cur_idx];
-
-        for &(dx, dy, code, btn) in &dirs {
-            let nx = cx + dx;
-            let ny = cy + dy;
-            if nx < 0 || ny < 0 || nx >= w || ny >= h {
-                continue;
-            }
-            let n_idx = (ny * w + nx) as usize;
-            if visited[n_idx] {
-                continue;
-            }
-            let step_code = if cur_first == 0 { code } else { cur_first };
-            if (nx, ny) == (tx, ty) {
-                return dirs.iter().find(|d| d.2 == step_code).map(|d| d.3).or(Some(btn));
-            }
-            if map.is_blocked(nx, ny) || extra_blocked.iter().any(|&(bx, by)| bx == nx && by == ny) {
-                continue;
-            }
-            visited[n_idx] = true;
-            first_dir[n_idx] = step_code;
-            queue[tail] = (nx as u8, ny as u8);
-            tail += 1;
-        }
+    if ((w * h) as usize) <= 256 {
+        bfs_next_step_core::<256>(map, w, h, sx, sy, tx, ty, extra_blocked)
+    } else {
+        bfs_next_step_core::<{ 32 * 44 }>(map, w, h, sx, sy, tx, ty, extra_blocked)
     }
-    None
 }

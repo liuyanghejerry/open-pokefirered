@@ -42,7 +42,7 @@ pub const MYSTERY_GIFT_TEMP_VARS: [u16; 9] = [
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[repr(transparent)]
-pub struct MysteryGiftSave876(pub [u8; MYSTERY_GIFT_BYTES]);
+pub struct MysteryGiftSave876(pub Box<[u8; MYSTERY_GIFT_BYTES]>);
 
 pub(crate) fn serialize_raw<S: serde::Serializer, const N: usize>(raw: &[u8; N], serializer: S) -> Result<S::Ok, S::Error> {
     use serde::ser::SerializeTuple;
@@ -68,16 +68,34 @@ pub(crate) fn deserialize_raw<'de, D: serde::Deserializer<'de>, const N: usize>(
     }
     deserializer.deserialize_tuple(N, Bytes::<N>)
 }
+pub(crate) fn deserialize_raw_boxed<'de, D: serde::Deserializer<'de>, const N: usize>(deserializer: D) -> Result<Box<[u8; N]>, D::Error> {
+    struct Bytes<const N: usize>;
+    impl<'de, const N: usize> serde::de::Visitor<'de> for Bytes<N> {
+        type Value = Box<[u8; N]>;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { write!(f, "exactly {N} native save bytes") }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+            let mut raw = Box::new([0; N]);
+            for (i, byte) in raw.iter_mut().enumerate() {
+                *byte = seq.next_element()?.ok_or_else(|| serde::de::Error::invalid_length(i, &self))?;
+            }
+            if seq.next_element::<serde::de::IgnoredAny>()?.is_some() {
+                return Err(serde::de::Error::invalid_length(N + 1, &self));
+            }
+            Ok(raw)
+        }
+    }
+    deserializer.deserialize_tuple(N, Bytes::<N>)
+}
 impl serde::Serialize for MysteryGiftSave876 {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> { serialize_raw(&self.0, serializer) }
 }
 impl<'de> serde::Deserialize<'de> for MysteryGiftSave876 {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> { deserialize_raw(deserializer).map(Self) }
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> { deserialize_raw_boxed(deserializer).map(Self) }
 }
 impl Default for MysteryGiftSave876 { fn default() -> Self { Self::cleared() } }
 impl MysteryGiftSave876 {
     pub fn cleared() -> Self {
-        let mut bank = Self([0; MYSTERY_GIFT_BYTES]);
+        let mut bank = Self(Box::new([0; MYSTERY_GIFT_BYTES]));
         bank.set_questionnaire_words([0xffff; 4]);
         bank
     }

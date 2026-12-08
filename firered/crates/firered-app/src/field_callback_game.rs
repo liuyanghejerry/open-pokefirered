@@ -36,13 +36,25 @@ impl FireRedGame {
         }
         // Free player/NPC callbacks still use the existing field phase;
         // held objects above sample visibility in their sprite callback.
+        let cam_off = (
+            -(firered_data::platform::round_f32_i32(self.camera.position.x)) as i16,
+            (-(firered_data::platform::round_f32_i32(self.camera.position.y))
+                - i32::from(self.fall_camera_pan)) as i16,
+        );
+        let is_ss_anne = self.map.name() == "SSAnne_Exterior";
         for slot in 0..16 {
             if !self.object_visibility_callbacks[slot] {
                 if let Some(owner) = self.object_slots[slot] {
-                    self.ensure_object_ground_spawn(owner);
-                    let (current, previous) = self.object_ground_coords(owner);
-                    self.process_object_ground_stop(owner, current, previous);
-                    self.update_object_visibility(owner);
+                    if self.object_ground_spawn_pending[slot] {
+                        self.ensure_object_ground_spawn(owner);
+                    }
+                    if self.object_ground[slot]
+                        .will_pass(firered_data::object_ground::Phase::Finish)
+                    {
+                        let (current, previous) = self.object_ground_coords_slot(slot, owner);
+                        self.process_object_ground_stop(owner, current, previous);
+                    }
+                    self.update_object_visibility_slot(slot, owner, cam_off, is_ss_anne);
                 }
             }
         }

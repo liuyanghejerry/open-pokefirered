@@ -375,11 +375,19 @@ impl FireRedGame {
         // the time this frame's step is under way.
         let step_from = self.actor.tile();
         let was_moving = self.actor.is_moving();
+        let mid_step_no_arrival = was_moving && {
+            let (tx, ty) = step_from;
+            let rem_x = (self.actor.px() - (tx * MT) as f32).abs();
+            let rem_y = (self.actor.py() - (ty * MT) as f32).abs();
+            rem_x > 4.5 || rem_y > 4.5
+        };
         let arrived = if hopping {
             None // a hop's own landing calls `on_arrive`
-        } else if forced_step {
+        } else if forced_step || mid_step_no_arrival || (!was_moving && dir.is_none()) {
             // A cutscene walk (`applymovement LOCALID_PLAYER`) is a forced
             // movement: it walks where the script says, walls included.
+            // Also when mid-step (> 4.5 px from destination) or stationary with
+            // `dir == None`, `actor.update` never queries collision.
             self.actor.update(dir, &ScriptedMove)
         } else {
             self.actor.update(

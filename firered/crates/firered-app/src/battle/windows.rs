@@ -238,16 +238,37 @@ pub(crate) fn draw_battle_list_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1
 }
 
 pub(crate) fn draw_field_window(fb: &mut FrameBuffer, x0: i32, y0: i32, x1: i32, y1: i32) {
-    let put = |fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba| {
-        if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
-            fb.set_pixel(x as u32, y as u32, c);
+    let fb_w = fb.width as usize;
+    let fast = x0 >= 0
+        && y0 >= 0
+        && x1 < SCREEN_W
+        && y1 < SCREEN_H
+        && x0 + 8 <= x1 - 8
+        && y0 + 8 <= y1 - 8
+        && fb_w >= SCREEN_W as usize
+        && fb.data.len() >= SCREEN_H as usize * fb_w * 4;
+    if fast {
+        let ix0 = (x0 + 5) as usize;
+        let ix1 = (x1 - 5) as usize;
+        for y in (y0 + 5) as usize..=(y1 - 5) as usize {
+            let row = y * fb_w;
+            fb.data[(row + ix0) * 4..(row + ix1 + 1) * 4].fill(255);
         }
-    };
-    for y in y0 + 5..=y1 - 5 {
-        for x in x0 + 5..=x1 - 5 {
-            put(fb, x, y, MENU_FILL);
+    } else {
+        for y in y0 + 5..=y1 - 5 {
+            for x in x0 + 5..=x1 - 5 {
+                if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+                    fb.set_pixel(x as u32, y as u32, MENU_FILL);
+                }
+            }
         }
     }
+    let put = |fb: &mut FrameBuffer, x: i32, y: i32, c: Rgba| {
+        if (0..SCREEN_W).contains(&x) && (0..SCREEN_H).contains(&y) {
+            let d = (y as usize * fb_w + x as usize) * 4;
+            fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, c.a]);
+        }
+    };
     const TOP_LEFT: [Rgba; 5] = [WINB_K, WINB_A, WINB_L, WINB_L, WINB_S];
     const BOTTOM_RIGHT: [Rgba; 5] = [WINB_K, WINB_X, WINB_L, WINB_L, WINB_S];
     for (i, c) in TOP_LEFT.iter().enumerate() {
@@ -304,36 +325,83 @@ pub(crate) fn draw_battle_menu_window(fb: &mut FrameBuffer) {
 pub(super) fn draw_battle_menu_window_at(fb:&mut FrameBuffer,x0:i32,y0:i32,style:Option<&crate::studio_ui::ActionStyle>){
     let (_,_,w,h)=MENU_RECT;
     let tint=|c|style.map(|s|s.colour(c)).unwrap_or(c);
-    let frame: i32 = MENU_FRAME_TOPLEFT.iter().map(|(n, _)| *n).sum();
-    for y in y0..y0 + h {
-        for x in x0..x0 + w {
-            if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
-                continue;
-            }
-            let d_left = x - x0;
-            let d_top = y - y0;
-            let d_right = w - 1 - (x - x0);
-            let d_bottom = h - 1 - (y - y0);
-            let (d, bands) = if d_left.min(d_top) <= d_right.min(d_bottom) {
-                (d_left.min(d_top), &MENU_FRAME_TOPLEFT)
-            } else {
-                (d_right.min(d_bottom), &MENU_FRAME_BOTTOMRIGHT)
-            };
-            let c = if d >= frame {
-                MENU_FILL
-            } else {
-                let mut acc = 0;
-                let mut colour = MENU_FILL;
-                for (n, band) in bands {
-                    acc += n;
-                    if d < acc {
-                        colour = *band;
-                        break;
-                    }
+    let fb_w = fb.width as usize;
+    if style.is_none()
+        && x0 >= 0
+        && y0 >= 0
+        && x0 + w <= SCREEN_W
+        && y0 + h <= SCREEN_H
+        && fb_w >= SCREEN_W as usize
+        && fb.data.len() >= SCREEN_H as usize * fb_w * 4
+    {
+        const TL_BANDS: [Rgba; 6] = [
+            WINB_K, WINB_K, WINB_A, WINB_L, WINB_L, WINB_S,
+        ];
+        const BR_BANDS: [Rgba; 6] = [
+            WINB_K, WINB_K, WINB_X, WINB_L, WINB_L, WINB_S,
+        ];
+        for dy in 0..h as usize {
+            let y = y0 as usize + dy;
+            let row = y * fb_w + x0 as usize;
+            let d_top = dy;
+            let d_bot = (h as usize - 1) - dy;
+            let d_y = d_top.min(d_bot);
+            if d_y >= 6 {
+                fb.data[(row + 6) * 4..(row + w as usize - 6) * 4].fill(255);
+                for d in 0..6usize {
+                    let lc = TL_BANDS[d];
+                    let rc = BR_BANDS[d];
+                    let ld = (row + d) * 4;
+                    let rd = (row + w as usize - 1 - d) * 4;
+                    fb.data[ld..ld + 4].copy_from_slice(&[lc.r, lc.g, lc.b, 255]);
+                    fb.data[rd..rd + 4].copy_from_slice(&[rc.r, rc.g, rc.b, 255]);
                 }
-                colour
-            };
-            fb.set_pixel(x as u32, y as u32, tint(c));
+            } else {
+                for dx in 0..w as usize {
+                    let d_left = dx;
+                    let d_right = (w as usize - 1) - dx;
+                    let c = if d_left.min(d_top) <= d_right.min(d_bot) {
+                        TL_BANDS[d_left.min(d_top)]
+                    } else {
+                        BR_BANDS[d_right.min(d_bot)]
+                    };
+                    let off = (row + dx) * 4;
+                    fb.data[off..off + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
+                }
+            }
+        }
+    } else {
+        let frame: i32 = MENU_FRAME_TOPLEFT.iter().map(|(n, _)| *n).sum();
+        for y in y0..y0 + h {
+            for x in x0..x0 + w {
+                if !(0..SCREEN_W).contains(&x) || !(0..SCREEN_H).contains(&y) {
+                    continue;
+                }
+                let d_left = x - x0;
+                let d_top = y - y0;
+                let d_right = w - 1 - (x - x0);
+                let d_bottom = h - 1 - (y - y0);
+                let (d, bands) = if d_left.min(d_top) <= d_right.min(d_bottom) {
+                    (d_left.min(d_top), &MENU_FRAME_TOPLEFT)
+                } else {
+                    (d_right.min(d_bottom), &MENU_FRAME_BOTTOMRIGHT)
+                };
+                let c = if d >= frame {
+                    MENU_FILL
+                } else {
+                    let mut acc = 0;
+                    let mut colour = MENU_FILL;
+                    for (n, band) in bands {
+                        acc += n;
+                        if d < acc {
+                            colour = *band;
+                            break;
+                        }
+                    }
+                    colour
+                };
+                fb.set_pixel(x as u32, y as u32, tint(c));
+            }
         }
     }
     let (x1, y1) = (x0 + w - 1, y0 + h - 1);
@@ -350,7 +418,9 @@ pub(super) fn draw_battle_menu_window_at(fb:&mut FrameBuffer,x0:i32,y0:i32,style
                     continue;
                 }
                 if let Some(colour) = winb_colour(ch) {
-                    fb.set_pixel(px as u32, py as u32, tint(colour));
+                    let c = tint(colour);
+                    let d = (py as usize * fb_w + px as usize) * 4;
+                    fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, c.a]);
                 }
             }
         }

@@ -104,6 +104,13 @@ impl MoveAnimGfx {
         Some(&STATIC_TEMPLATES[idx].1)
     }
 
+    /// Resolve `(TagGfx, raw_gfx_bin)` once per sprite so pixel loops never binary-search `STATIC_TAGS` per pixel.
+    #[inline]
+    pub fn tag_sheet(&self, tag: &str) -> Option<(TagGfx, &'static [u8])> {
+        let idx = STATIC_TAGS.binary_search_by_key(&tag, |&(n, _)| n).ok()?;
+        Some((STATIC_TAGS[idx].1, self.bin))
+    }
+
     /// One 8x8 tile's pixel indices (64 bytes) for a tag sheet.
     pub fn tile(&self, tag: &str, tile: usize) -> Option<&'static [u8]> {
         let idx = STATIC_TAGS.binary_search_by_key(&tag, |&(n, _)| n).ok()?;

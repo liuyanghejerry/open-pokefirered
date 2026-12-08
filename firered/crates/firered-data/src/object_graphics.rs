@@ -30,7 +30,7 @@ impl ObjectGraphics {
     /// u16 result to u8, even if the resulting graphics ID is invalid.
     pub fn resolve(&self, id: u8, vars: &VarStore) -> u8 {
         if id >= 240 {
-            vars.get(&format!("VAR_0x{:04X}", 0x4010 + u16::from(id - 240))) as u8
+            vars.get_code(0x4010 + u16::from(id - 240)) as u8
         } else {
             id
         }

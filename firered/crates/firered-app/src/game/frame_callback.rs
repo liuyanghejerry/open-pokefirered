@@ -202,8 +202,8 @@ impl FireRedGame {
     /// CallCallbacks has granted CB1/CB2; HELP and VBlank were handled by
     /// the outer owner. Title delegates here without a second global tick.
     pub(crate) fn update_game_callback(&mut self, input: &InputState) {
-        self.sfx.set_cry_sources(self.pokedex.cry_sources());
-        self.sfx.set_preview_cries(self.pokedex.preview_cries());
+        self.sfx.set_cry_sources_ref(self.pokedex.cry_sources_ref());
+        self.sfx.set_preview_cries_ref(self.pokedex.preview_cries_ref());
         let before = self.teachy_camera_sample();
         self.teachy_camera.begin_callback(before);
         self.update_game_callback_inner(input);
@@ -279,13 +279,17 @@ impl FireRedGame {
                 recording.callback(&mut self.quest_log, locked);
             }
         }
-        self.prepare_field_sprite_callbacks();
         let field = self.battle.is_none() && self.double_battle.is_none();
+        if field {
+            self.prepare_field_sprite_callbacks();
+        }
         self.update_frame(input);
         if self.finish_field_easy_chat_entry() { return; }
         self.finish_quest_log_frame();
         self.sfx.finish_frame();
-        if field && self.battle.is_none() && self.double_battle.is_none() && self.credits.is_none() {
+        if field && self.battle.is_none() && self.double_battle.is_none() && self.credits.is_none()
+            && self.intro.is_none() && self.new_game.is_none()
+        {
             self.finish_field_sprite_callbacks();
             self.record_field_arrival();
         }

@@ -180,6 +180,9 @@ impl FireRedGame {
 
     pub(super) fn tick_pending_ground_sprites(&mut self) {
         self.ground_sprites.water_frame = (self.ground_sprites.water_frame + 1) % 48;
+        if self.ground_sprites.sprites.is_empty() {
+            return;
+        }
         for i in 0..64 {
             if self.field_sprite_slots[i] == Some(FieldSpriteOwner::Ground) {
                 self.tick_ground_sprite(i as u8);

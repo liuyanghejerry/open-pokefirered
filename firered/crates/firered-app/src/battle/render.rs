@@ -178,6 +178,11 @@ impl Battle {
     }
 
     fn draw_battle_scene(&mut self,fb:&mut FrameBuffer,exit_fade:Option<&crate::fade::FastBlackFade>,learning_fade:Option<crate::fade::PaletteFade>) {
+        self.draw_battle_scene_inner(fb, exit_fade, learning_fade, false);
+    }
+
+    fn draw_battle_scene_inner(&mut self,fb:&mut FrameBuffer,exit_fade:Option<&crate::fade::FastBlackFade>,learning_fade:Option<crate::fade::PaletteFade>, skip_bottom: bool) {
+        let playfield_y_limit: i32 = if skip_bottom { 112 } else { SCREEN_H };
         if self.draw_native_single_opening(fb) { return; }
         if self.caught_naming_return.returned() {
             // No ReshowBattleScreenAfterMenu on this callback: the naming
@@ -315,7 +320,6 @@ impl Battle {
         // animation's `changebg`/`fadetobg` swaps BG2 to one of the effect
         // backgrounds for the duration (LoadMoveBg), and Task_FadeToBg dips
         // the field to black around the swap.
-        fb.clear(bg);
         let (anim_bg, bg_fade) = self
             .move_anim
             .as_ref()
@@ -335,25 +339,20 @@ impl Battle {
             _ => (crate::fade::FadeColor::White, 0, 0),
         };
         let fast_fade=exit_fade.or(self.caught_naming_enter_fade.as_ref());
+        let script_fade = self.move_anim.as_ref().and_then(|ma| ma.script_fade());
+        if !skip_bottom
+            && !matches!(self.phase, BattlePhase::BagMenu)
+            && self.pokedude.is_none()
+            && script_fade.is_none()
+            && fast_fade.is_some_and(|f| f.bg_reduction() >= 31 && f.obj_reduction() >= 31)
+        {
+            fb.clear(Rgba::BLACK);
+            return;
+        }
         let bg_mix = |c: Rgba| fast_fade.map_or_else(
             || crate::fade::blend_rgb(c, fade_color, fade_bg), |f| f.bg_pixel(c));
         let obj_mix = |c: Rgba| fast_fade.map_or_else(
             || crate::fade::blend_rgb(c, fade_color, fade_obj), |f| f.obj_pixel(c));
-        if fast_fade.is_some() {fb.clear(bg_mix(bg));}
-        // M875: the running move animation's own palette fade — a script's
-        // `gSimplePaletteBlendSpriteTemplate` over `gPaletteFade`. Unlike the
-        // registration screen's whole-screen fade it names its palettes
-        // (`UnpackSelectedBattlePalettes`), so only the layers whose own
-        // palettes it selected move: the field is BG palettes 1-3
-        // (`F_PAL_BG`'s 0xE), the effect background's plates are BG palettes
-        // 8/9 (`F_PAL_ANIM_1/2`), and the two mon pictures are OBJ palettes 16
-        // and 17. Everything else — the message box, both healthboxes, their
-        // texts, the badges and every anim sprite — is outside the mask and
-        // keeps its own colours, which is what the ROM's own String Shot
-        // frame shows (docs/regression-m875 §4). The two fades never run at
-        // once (a registration screen is not a move animation), so a script
-        // fade simply takes the field's mix over.
-        let script_fade = self.move_anim.as_ref().and_then(|ma| ma.script_fade());
         let field_mix = |c: Rgba| {
             let c=self.move_anim.as_ref().map_or(c,|a|a.field_palette_pixel(c));
             match script_fade {
@@ -376,6 +375,7 @@ impl Battle {
         let raw_obj_mix=obj_mix;
         let obj_mix=|c:Rgba|self.pokedude.as_ref().map_or_else(||raw_obj_mix(c),|p|p.mix(raw_obj_mix(c),true,false));
         let player_box_mix=|c:Rgba|self.pokedude.as_ref().map_or_else(||raw_obj_mix(c),|p|p.mix(raw_obj_mix(c),true,true));
+        let obj_mix_identity = fade_obj == 0 && fast_fade.is_none() && self.pokedude.is_none();
         let raw_bg_mix=bg_mix;
         let bg_mix=|c:Rgba|self.pokedude.as_ref().map_or_else(||raw_bg_mix(c),|p|p.mix(raw_bg_mix(c),false,false));
         // POKé DUDE field palettes are mixed after the send-out burst has
@@ -391,15 +391,37 @@ impl Battle {
         let ink = obj_mix(ink);
         let ink_shadow = obj_mix(ink_shadow);
 
-        // The battle terrain is BG3, and `AnimTask_HorizontalShake` scrolls it
-        // (`gBattle_BG3_X`, battle_anim_ground.c:604-613) — Earthquake, Fissure
-        // and Magnitude's whole-screen shake (M877) — while
-        // `AnimTask_ShakeBattleTerrain` walks *both* registers (ROCK_TOMB's
-        // four `0,2,3,1` groups: M1027 measured the numbers, this is the half
-        // that renders them). The terrain assets carry a margin on either side
-        // of the 240-px view (index.json's width) and rows above and below it
-        // (its height, M1034), so a shifted window is real map on both axes,
-        // not a wrap; at scroll 0 the blit is the view itself, pixel for pixel.
+        let burst = self.sendout_t.and_then(burst_fade).is_some()
+            || self
+                .foe_sendout_t
+                .is_some_and(|t| (FOE_FLASH..FOE_FLASH + FOE_FLASH_LEN).contains(&t));
+        let burst_y = self.sendout_t.and_then(burst_fade).unwrap_or(16);
+        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial();
+        let box_cleared = intro_box_cleared(self.sendout_t, tutorial_intro);
+        let oak_win_swapped = self.oak_page.as_deref().is_some_and(OakPage::swapped);
+        let box_hidden = box_cleared
+            || oak_win_swapped
+            || pokedude_voice.is_some_and(|v|v.visible());
+        let oak_page_keep = self.oak_page.as_ref().map(|p| p.keep());
+        let dark_rows = if box_cleared { SCREEN_H as u32 } else { SEND_OUT_DARK_ROWS };
+        let dark_bg_keep = match oak_page_keep {
+            Some(keep) => keep,
+            None => dark_stage_keep(
+                self.sendout_t,
+                tutorial_intro,
+                0,
+            ),
+        };
+        let dark_obj_keep = match oak_page_keep {
+            Some(keep) => keep,
+            None => dark_stage_keep(
+                self.sendout_t,
+                tutorial_intro,
+                1,
+            ),
+        };
+
         let terrain_scroll = self
             .move_anim
             .as_ref()
@@ -414,18 +436,16 @@ impl Battle {
                        pixels: &[u8],
                        width: usize,
                        height: usize,
+                       max_y: usize,
                        margin: i32,
                        dx: i32,
                        dy: i32,
                        mix: &dyn Fn(Rgba) -> Rgba| {
             let last = width as i32 - 1;
-            // The vertical margin, the mirror of the caller's horizontal one
-            // (M1034): `(height - 160) / 2` rows of the map sit above and below
-            // the view. An asset with none inside it (the effect backgrounds,
-            // 240x112) keeps `dy`'s shift within its own rows.
             let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
             let last_row = height as i32 - 1;
-            for y in 0..height.min(SCREEN_H as usize) {
+            let y_lim = max_y.min(height).min(playfield_y_limit as usize);
+            for y in 0..y_lim {
                 let row = (vmargin + y as i32 + dy).clamp(0, last_row) as usize;
                 for x in 0..SCREEN_W as usize {
                     let sx = (margin + x as i32 + dx).clamp(0, last) as usize;
@@ -441,170 +461,211 @@ impl Battle {
                 }
             }
         };
-        if let Some(bgimg) = effect_bg.as_ref() {
-            if let Some(anim)=self.move_anim.as_ref() {
-                for y in 0..bgimg.height {for x in 0..bgimg.width {
-                    if let Some(c)=anim.effect_background_pixel(bgimg,x,y) {fb.set_pixel(x as u32,y as u32,field_mix(c));}
-                }}
-            }
-        } else {
-            #[cfg(target_os = "none")]
+
+        #[cfg_attr(not(target_os = "none"), allow(unused_mut))]
+        let mut terrain_fused_bg = false;
+        let clear_c = if fast_fade.is_some() { bg_mix(bg) } else { bg };
+        #[cfg(target_os = "none")]
+        if effect_bg.is_none()
+            && self.pokedude.is_none()
+            && fb.width == SCREEN_W as u32
+            && fb.height >= SCREEN_H as u32
+        {
             if let Some((_, width, height, packed)) = terrain.packed_image() {
-                let margin = (width as i32 - SCREEN_W) / 2;
-                let last = width as i32 - 1;
-                let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
-                let last_row = height as i32 - 1;
-                let h_lim = height.min(SCREEN_H as usize);
-                if let Some((src4, pal64)) = packed.mode_4bpp_raw() {
-                    let lut: [[u8; 4]; 16] = core::array::from_fn(|idx| {
-                        let p = idx * 4;
-                        if pal64[p + 3] == 0 {
-                            [0, 0, 0, 0]
-                        } else {
-                            let m = field_mix(Rgba::new(pal64[p], pal64[p + 1], pal64[p + 2], 255));
-                            [m.r, m.g, m.b, 255]
-                        }
-                    });
-                    let fb_w = fb.width as usize;
-                    for y in 0..h_lim {
-                        let row = (vmargin + y as i32 + terrain_scroll_y).clamp(0, last_row) as usize;
-                        let src_row_px = row * width;
-                        let dst_row = y * fb_w * 4;
-                        for x in 0..SCREEN_W as usize {
-                            let sx = (margin + x as i32 + terrain_scroll).clamp(0, last) as usize;
-                            let px_idx = src_row_px + sx;
-                            let b = src4[px_idx >> 1];
-                            let ci = if (px_idx & 1) == 0 { b >> 4 } else { b & 0xF } as usize;
-                            let c = lut[ci];
-                            if c[3] != 0 {
-                                let d = dst_row + x * 4;
-                                fb.data[d..d + 4].copy_from_slice(&c);
+                if height >= SCREEN_H as usize {
+                    terrain_fused_bg = true;
+                    let margin = (width as i32 - SCREEN_W) / 2;
+                    let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
+                    let x0 = margin + terrain_scroll;
+                    let y0 = vmargin + terrain_scroll_y;
+                    packed.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        SCREEN_W as usize,
+                        width,
+                        height,
+                        x0,
+                        y0,
+                        0,
+                        112,
+                        0,
+                        SCREEN_W as usize,
+                        false,
+                        false,
+                        true,
+                        |c| {
+                            let mut m = if c[3] == 0 {
+                                clear_c
+                            } else {
+                                field_mix(Rgba::new(c[0], c[1], c[2], 255))
+                            };
+                            if burst {
+                                m = Rgba::new(
+                                    burst_pixel(m.r, burst_y),
+                                    burst_pixel(m.g, burst_y),
+                                    burst_pixel(m.b, burst_y),
+                                    255,
+                                );
                             }
-                        }
-                    }
-                } else if let Some((src8, pal8)) = packed.mode_8bpp_raw() {
-                    let max_idx = src8.iter().copied().max().unwrap_or(0) as usize;
-                    let mut lut8 = [[0u8; 4]; 256];
-                    for idx in 0..=max_idx {
-                        let p = idx * 4;
-                        if p + 3 < pal8.len() && pal8[p + 3] != 0 {
-                            let m = field_mix(Rgba::new(pal8[p], pal8[p + 1], pal8[p + 2], 255));
-                            lut8[idx] = [m.r, m.g, m.b, 255];
-                        }
-                    }
-                    let fb_w = fb.width as usize;
-                    for y in 0..h_lim {
-                        let row = (vmargin + y as i32 + terrain_scroll_y).clamp(0, last_row) as usize;
-                        let src_row_px = row * width;
-                        let dst_row = y * fb_w * 4;
-                        for x in 0..SCREEN_W as usize {
-                            let sx = (margin + x as i32 + terrain_scroll).clamp(0, last) as usize;
-                            let c = lut8[src8[src_row_px + sx] as usize];
-                            if c[3] != 0 {
-                                let d = dst_row + x * 4;
-                                fb.data[d..d + 4].copy_from_slice(&c);
+                            if bg_fade > 0 {
+                                let f = |v: u8| {
+                                    let c5 = (v >> 3) as u32;
+                                    let out5 = c5 - ((c5 * bg_fade) >> 4);
+                                    ((out5 << 3) | (out5 >> 2)) as u8
+                                };
+                                m = Rgba::new(f(m.r), f(m.g), f(m.b), 255);
                             }
-                        }
-                    }
-                } else {
-                    for y in 0..h_lim {
-                        let row = (vmargin + y as i32 + terrain_scroll_y).clamp(0, last_row) as usize;
-                        for x in 0..SCREEN_W as usize {
-                            let sx = (margin + x as i32 + terrain_scroll).clamp(0, last) as usize;
-                            let c_px = packed.rgba_at(row * width + sx);
-                            if c_px[3] == 0 {
-                                continue;
+                            if dark_bg_keep < 8 {
+                                m = Rgba::new(
+                                    darken_pixel(m.r, dark_bg_keep),
+                                    darken_pixel(m.g, dark_bg_keep),
+                                    darken_pixel(m.b, dark_bg_keep),
+                                    255,
+                                );
                             }
-                            fb.set_pixel(
-                                x as u32,
-                                y as u32,
-                                field_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255)),
-                            );
-                        }
-                    }
-                }
-            }
-            #[cfg(not(target_os = "none"))]
-            if let Some(img) = terrain.image() {
-                let margin = (img.width as i32 - SCREEN_W) / 2;
-                blit_bg(
-                    fb,
-                    img.pixels,
-                    img.width,
-                    img.height,
-                    margin,
-                    terrain_scroll,
-                    terrain_scroll_y,
-                    &field_mix,
-                );
-            }
-            #[cfg(target_os = "none")]
-            let _ = &blit_bg;
-        }
-        // The send-out's burst: ten frames of white wash over the field, the
-        // player's from t=81 and the foe's from t=33 of its own throw
-        // (docs/regression-m449). It is a *background* fade — the ROM runs
-        // BeginNormalPaletteFade over the anim's BG palettes — so it lands
-        // here, under the sprites: the ROM's frames keep the mon, the ball,
-        // the particles and the boxes in their own colours through it
-        // (docs/regression-m450). The terrain's frame colour is left alone as
-        // well (the green border reads (33,57,0) through the flash): it is the
-        // palette the fade's mask leaves out.
-        let burst = self.sendout_t.and_then(burst_fade).is_some()
-            || self
-                .foe_sendout_t
-                .is_some_and(|t| (FOE_FLASH..FOE_FLASH + FOE_FLASH_LEN).contains(&t));
-        if burst {
-            // The player's half ramps (M928: the measured anchors above); the
-            // foe's own throw keeps the plain paint it was read with — its wash
-            // is over long before this clock's window opens.
-            //
-            // Every *background* pixel goes to white: M929 read the ROM's
-            // plateau frame and found no field pixel left behind — the green the
-            // M450 note took for the terrain's frame is the *healthbox's* own
-            // border (an object), and the objects are exempt only because the
-            // ROM's fade names the BG palettes and the sprites are drawn over it
-            // here anyway. The old single-colour exemption keyed on the art's
-            // (0,0) — the sky — and held ~4000 px of it out of the wash every
-            // frame.
-            let y = self.sendout_t.and_then(burst_fade).unwrap_or(16);
-            for py in 0..112u32 {
-                for px in 0..SCREEN_W as u32 {
-                    if let Some(c) = fb.get_pixel(px, py) {
-                        fb.set_pixel(
-                            px,
-                            py,
-                            Rgba::new(
-                                burst_pixel(c.r, y),
-                                burst_pixel(c.g, y),
-                                burst_pixel(c.b, y),
-                                255,
-                            ),
+                            u32::from_le_bytes([m.r, m.g, m.b, 255])
+                        },
+                    );
+                    if !skip_bottom && (box_cleared || oak_win_swapped) {
+                        packed.blit_band_with_pal_lut(
+                            &mut fb.data,
+                            SCREEN_W as usize,
+                            width,
+                            height,
+                            x0,
+                            y0,
+                            112,
+                            SCREEN_H as usize,
+                            0,
+                            SCREEN_W as usize,
+                            false,
+                            false,
+                            true,
+                            |c| {
+                                let mut m = if c[3] == 0 {
+                                    clear_c
+                                } else {
+                                    field_mix(Rgba::new(c[0], c[1], c[2], 255))
+                                };
+                                if box_cleared && dark_bg_keep < 8 {
+                                    m = Rgba::new(
+                                        darken_pixel(m.r, dark_bg_keep),
+                                        darken_pixel(m.g, dark_bg_keep),
+                                        darken_pixel(m.b, dark_bg_keep),
+                                        255,
+                                    );
+                                }
+                                u32::from_le_bytes([m.r, m.g, m.b, 255])
+                            },
                         );
                     }
                 }
             }
         }
-        // This surface contains only BG planes at this point. Native exit
-        // resets the fade source; an in-flight white burst cannot paint over
-        // the subsequent ALL-palettes fade and bring a cancelled battle back.
-        if let Some(owner)=&self.pokedude {
-            for y in 0..160u32 {for x in 0..240u32 {
-                if let Some(c)=fb.get_pixel(x,y) {fb.set_pixel(x,y,owner.mix(c,false,false));}
-            }}
-        }
-        // Task_FadeToBg's hardware dip: the field darkens to black, the swap
-        // happens underneath it, and the light comes back (16 levels).
-        if bg_fade > 0 {
-            for y in 0..112u32 {
-                for x in 0..SCREEN_W as u32 {
-                    if let Some(c) = fb.get_pixel(x, y) {
-                        let f = |v: u8| {
-                            let c5 = (v >> 3) as u32;
-                            let out5 = c5 - ((c5 * bg_fade) >> 4);
-                            ((out5 << 3) | (out5 >> 2)) as u8
-                        };
-                        fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
+
+        if !terrain_fused_bg {
+            if skip_bottom && fb.width == SCREEN_W as u32 && fb.height >= 112 {
+                let fill_w = u32::from_le_bytes([clear_c.r, clear_c.g, clear_c.b, 255]);
+                let end_b = 112 * SCREEN_W as usize * 4;
+                let (pre, words, post) = unsafe { fb.data[..end_b].align_to_mut::<u32>() };
+                if pre.is_empty() && post.is_empty() {
+                    words.fill(fill_w);
+                } else {
+                    for y in 0..112u32 {
+                        for x in 0..SCREEN_W as u32 {
+                            fb.set_pixel(x, y, clear_c);
+                        }
+                    }
+                }
+            } else {
+                fb.clear(clear_c);
+            }
+            if let Some(bgimg) = effect_bg.as_ref() {
+                if let Some(anim)=self.move_anim.as_ref() {
+                    let y_lim = bgimg.height.min(playfield_y_limit as usize);
+                    for y in 0..y_lim {for x in 0..bgimg.width {
+                        if let Some(c)=anim.effect_background_pixel(bgimg,x,y) {fb.set_pixel(x as u32,y as u32,field_mix(c));}
+                    }}
+                }
+            } else {
+                #[cfg(target_os = "none")]
+                if let Some((_, width, height, packed)) = terrain.packed_image() {
+                    let margin = (width as i32 - SCREEN_W) / 2;
+                    let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
+                    let h_lim = height.min(playfield_y_limit as usize);
+                    packed.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        fb.width as usize,
+                        width,
+                        height,
+                        margin + terrain_scroll,
+                        vmargin + terrain_scroll_y,
+                        0,
+                        h_lim,
+                        0,
+                        SCREEN_W as usize,
+                        false,
+                        false,
+                        true,
+                        |c| {
+                            let m = field_mix(Rgba::new(c[0], c[1], c[2], 255));
+                            u32::from_le_bytes([m.r, m.g, m.b, 255])
+                        },
+                    );
+                }
+                #[cfg(not(target_os = "none"))]
+                if let Some(img) = terrain.image() {
+                    let margin = (img.width as i32 - SCREEN_W) / 2;
+                    let max_h = img.height.min(playfield_y_limit as usize);
+                    blit_bg(
+                        fb,
+                        img.pixels,
+                        img.width,
+                        img.height,
+                        max_h,
+                        margin,
+                        terrain_scroll,
+                        terrain_scroll_y,
+                        &field_mix,
+                    );
+                }
+                #[cfg(target_os = "none")]
+                let _ = &blit_bg;
+            }
+            if burst {
+                let y = burst_y;
+                for py in 0..112u32 {
+                    for px in 0..SCREEN_W as u32 {
+                        if let Some(c) = fb.get_pixel(px, py) {
+                            fb.set_pixel(
+                                px,
+                                py,
+                                Rgba::new(
+                                    burst_pixel(c.r, y),
+                                    burst_pixel(c.g, y),
+                                    burst_pixel(c.b, y),
+                                    255,
+                                ),
+                            );
+                        }
+                    }
+                }
+            }
+            if let Some(owner)=&self.pokedude {
+                for y in 0..playfield_y_limit as u32 {for x in 0..240u32 {
+                    if let Some(c)=fb.get_pixel(x,y) {fb.set_pixel(x,y,owner.mix(c,false,false));}
+                }}
+            }
+            if bg_fade > 0 {
+                for y in 0..112u32 {
+                    for x in 0..SCREEN_W as u32 {
+                        if let Some(c) = fb.get_pixel(x, y) {
+                            let f = |v: u8| {
+                                let c5 = (v >> 3) as u32;
+                                let out5 = c5 - ((c5 * bg_fade) >> 4);
+                                ((out5 << 3) | (out5 >> 2)) as u8
+                            };
+                            fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
+                        }
                     }
                 }
             }
@@ -637,55 +698,15 @@ impl Battle {
         // script's `RotateMon*` tasks), on the same one-frame channel as the
         // offsets above and read by the very same debug function (M1029).
         let (enemy_sprite_rot, player_sprite_rot) = self.debug_mon_sprite_rotation();
-        // The intro's dark stage, BG half: the backdrop (the terrain above, the
-        // send-out's burst) is down and no sprite is up yet, so the wash lands
-        // on the BG's pixels alone — which is also what tells the OBJ half
-        // apart at the end of the draw (that copy of the rows is the BG's).
-        // M927: once the ROM has erased its message window, the play area's
-        // fade covers the box's own rows too — the window's palette (the one
-        // step the fade leaves alone) is gone with it, so the faded field shows
-        // through there. The box draw below swaps its graphic on the same frame.
-        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
-            && self.has_first_battle_tutorial();
-        let box_cleared = intro_box_cleared(self.sendout_t, tutorial_intro);
-        // …and the port's own box gives the frame up entirely — text and cursor
-        // alike — when the window is someone else's (M1014's Oak page wears the
-        // field's box while it is up).
-        let box_hidden = box_cleared
-            || self.oak_page.as_deref().is_some_and(OakPage::swapped)
-            || pokedude_voice.is_some_and(|v|v.visible());
-        // The first battle's Oak page runs the same dark stage (M1014):
-        // `PrintOakTextWithMainBgDarkened` fades the main BG with the very
-        // blend the send-out uses (`0xFFFFFF7E` — BG palettes 1..6 and 8..15
-        // plus the OBJ half, so both the battle box's palette 0 and the Oak
-        // window's palette 7 stay out of it) and its own frames carry the wash
-        // over rows 0..112 only. The page owns the box's rows (its own window
-        // is drawn there), so it never takes the `box_cleared` band.
-        let oak_page_keep = self.oak_page.as_ref().map(|p| p.keep());
-        let dark_rows = if box_cleared { SCREEN_H as u32 } else { SEND_OUT_DARK_ROWS };
-        let dark_bg_keep = match oak_page_keep {
-            Some(keep) => keep,
-            None => dark_stage_keep(
-                self.sendout_t,
-                tutorial_intro,
-                0,
-            ),
-        };
-        let dark_obj_keep = match oak_page_keep {
-            Some(keep) => keep,
-            None => dark_stage_keep(
-                self.sendout_t,
-                tutorial_intro,
-                1,
-            ),
-        };
         #[cfg_attr(target_os = "none", allow(unused_mut))]
         let mut backdrop_rows: Option<Vec<u8>> = None;
         if dark_bg_keep < 8 {
-            darken_play_area(fb, dark_rows, dark_bg_keep);
+            if !terrain_fused_bg {
+                darken_play_area(fb, dark_rows.min(playfield_y_limit as u32), dark_bg_keep);
+            }
             #[cfg(not(target_os = "none"))]
             {
-                let end = dark_rows as usize * SCREEN_W as usize * 4;
+                let end = (dark_rows.min(playfield_y_limit as u32)) as usize * SCREEN_W as usize * 4;
                 backdrop_rows = Some(fb.data[..end].to_vec());
             }
         }
@@ -744,7 +765,7 @@ impl Battle {
                         icons.front_packed(&mon.species, mon.personality)
                     };
                     if let Some(packed) = packed {
-                        draw_mon_bg_copy_src(fb, anim, &copy, MonArt::Packed(packed));
+                        super::animation_render::draw_mon_bg_copy_src_clipped(fb, anim, &copy, MonArt::Packed(packed), playfield_y_limit);
                         continue;
                     }
                 }
@@ -756,8 +777,18 @@ impl Battle {
                     else if form_art.is_some() || transformed.is_some() {placed.y=self.single_picture_origin(icons,copy.id==0).1+32;}
                     if substitute {
                         let [dx,dy]=placed.offset;
-                        blit_affine_mon_alpha(fb,placed.x+dx,placed.y+dy,256,None,&art,anim.drawn_picture_alpha(placed.id),|r,g,b|anim.mon_bg_pixel(Rgba::rgb(r,g,b),&placed));
-                    } else {draw_mon_bg_copy(fb,anim,&placed,shiny.as_deref().unwrap_or(&art));}
+                        let pa = 256;
+                        super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
+                            fb,
+                            placed.x + dx,
+                            placed.y + dy,
+                            (pa, 0, 0, pa),
+                            MonArt::Rgba(&art),
+                            anim.drawn_picture_alpha(placed.id),
+                            playfield_y_limit,
+                            |r, g, b| anim.mon_bg_pixel(Rgba::rgb(r, g, b), &placed),
+                        );
+                    } else {super::animation_render::draw_mon_bg_copy_clipped(fb,anim,&placed,shiny.as_deref().unwrap_or(&art), playfield_y_limit);}
                 }
             }
         }
@@ -908,7 +939,7 @@ impl Battle {
         // Animation sprites the ROM ranks behind the foe's picture — the
         // shadow above keeps its own 200/priority-3 rank, the farthest of all.
         if let Some(ma) = self.move_anim.as_ref() {
-            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::BehindBoth,anim_background.as_ref(),obj_mix);
+            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::BehindBoth, anim_background.as_ref(), playfield_y_limit, obj_mix);
         }
         foe_hidden |= self.forced_switch_picture_offscreen(false) || (self.faint_picture_hidden(true) && !has_portrait) || self.future_hit_hidden(false);
         if foe_hidden {
@@ -925,33 +956,29 @@ impl Battle {
             let py0 = firered_data::battle_bg::TRAINER_PIC_Y + enemy_sprite_y;
             #[cfg(target_os = "none")]
             if let Some(packed_pic) = portrait_packed {
-                let fb_w = fb.width as i32;
-                let fb_h = fb.height as i32;
-                packed_pic.for_each_rgba(|idx, px| {
-                    if px[3] != 0 {
-                        let x = px0 + (idx % 64) as i32;
-                        let y = py0 + (idx / 64) as i32;
-                        if x >= 0 && x < fb_w && y >= 0 && y < fb_h {
-                            let d = ((y * fb_w + x) as usize) * 4;
-                            fb.data[d..d + 4].copy_from_slice(&[px[0], px[1], px[2], 255]);
-                        }
-                    }
-                });
+                let y_lim = playfield_y_limit.min(fb.height as i32);
+                let x_lim = SCREEN_W.min(fb.width as i32);
+                if py0 < y_lim && py0 + 64 > 0 && px0 < x_lim && px0 + 64 > 0 {
+                    packed_pic.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        fb.width as usize,
+                        64,
+                        64,
+                        -px0,
+                        -py0,
+                        py0.max(0) as usize,
+                        (py0 + 64).min(y_lim) as usize,
+                        px0.max(0) as usize,
+                        (px0 + 64).min(x_lim) as usize,
+                        false,
+                        false,
+                        false,
+                        |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+                    );
+                }
             }
             if let Some(pic) = portrait {
-                for y in 0..64i32 {
-                    for x in 0..64i32 {
-                        let i = ((y as usize) * 64 + x as usize) * 4;
-                        let px = &pic.pixels[i..i + 4];
-                        if px[3] != 0 {
-                            fb.set_pixel(
-                                (px0 + x) as u32,
-                                (py0 + y) as u32,
-                                Rgba::new(px[0], px[1], px[2], 255),
-                            );
-                        }
-                    }
-                }
+                super::drawing::blit_rgba_opaque_clipped(fb, pic.pixels, 64, 64, px0, py0, playfield_y_limit);
             }
         } else if mon_scale > 0.0 {
             let transformed_front = self.single_transform_art(false);
@@ -981,19 +1008,29 @@ impl Battle {
                 let pf = packed_front.unwrap();
                 let ex = enemy_ox + enemy_sprite_x;
                 let ey = enemy_oy + enemy_sprite_y;
-                let fb_w = fb.width as i32;
-                let fb_h = fb.height as i32;
-                pf.for_each_rgba(|idx, px| {
-                    if px[3] != 0 {
-                        let x = ex + (idx % 64) as i32;
-                        let y = ey + (idx / 64) as i32;
-                        if x >= 0 && x < fb_w && y >= 0 && y < fb_h {
+                let y_lim = playfield_y_limit.min(fb.height as i32);
+                let x_lim = SCREEN_W.min(fb.width as i32);
+                if ey < y_lim && ey + 64 > 0 && ex < x_lim && ex + 64 > 0 {
+                    pf.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        fb.width as usize,
+                        64,
+                        64,
+                        -ex,
+                        -ey,
+                        ey.max(0) as usize,
+                        (ey + 64).min(y_lim) as usize,
+                        ex.max(0) as usize,
+                        (ex + 64).min(x_lim) as usize,
+                        false,
+                        false,
+                        false,
+                        |px| {
                             let c = mon_mix(Rgba::new(px[0], px[1], px[2], 255), 1);
-                            let d = ((y * fb_w + x) as usize) * 4;
-                            fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
-                        }
-                    }
-                });
+                            u32::from_le_bytes([c.r, c.g, c.b, 255])
+                        },
+                    );
+                }
             }
             if !fast_front_steady {
                 let stale = self
@@ -1081,26 +1118,30 @@ impl Battle {
                         .and_then(|anim| anim.drawn_picture_matrix(1));
                     match (picture_matrix, foe_sendout.filter(|&t| t >= FOE_BALL_OPEN)) {
                         (Some(matrix), _) => {
-                            blit_affine_mon_matrix_alpha_src(
+                            super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
                                 fb,
                                 enemy_ox + 32 + enemy_sprite_x,
                                 enemy_oy + 32 + enemy_sprite_y,
                                 matrix,
                                 front_src,
                                 enemy_picture_alpha,
+                                playfield_y_limit,
                                 paint,
                             );
                         }
                         (None, Some(t)) => {
                             let m = sendout_emerge_scale(t, FOE_BALL_OPEN).unwrap();
                             let rise = sendout_emergence(t, FOE_BALL_OPEN).unwrap().1;
-                            blit_affine_mon_src(
+                            let pa = 65_536 / m.max(1);
+                            let matrix = enemy_sprite_rot.map_or((pa, 0, 0, pa), |r| mon_affine_matrix(m, r as u16));
+                            super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
                                 fb,
                                 enemy_ox + 32 + enemy_sprite_x,
                                 enemy_oy + 32 + rise + enemy_sprite_y,
-                                m,
-                                enemy_sprite_rot,
+                                matrix,
                                 front_src,
+                                16,
+                                playfield_y_limit,
                                 paint,
                             );
                         }
@@ -1112,35 +1153,40 @@ impl Battle {
                                 .is_some_and(|v| v.actor == 1) =>
                         {
                             let matrix = self.move_anim.as_ref().unwrap().drawn_battler_matrix(1);
-                            blit_affine_mon_matrix_src(
+                            super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
                                 fb,
                                 enemy_ox + 32 + enemy_sprite_x,
                                 enemy_oy + 32 + enemy_sprite_y,
                                 (matrix, 0, 0, matrix),
                                 front_src,
+                                16,
+                                playfield_y_limit,
                                 paint,
                             );
                         }
                         (None, None) if enemy_sprite_rot.is_some() => {
-                            blit_affine_mon_src(
+                            let matrix = enemy_sprite_rot.map_or((256, 0, 0, 256), |r| mon_affine_matrix(0x100, r as u16));
+                            super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
                                 fb,
                                 enemy_ox + 32 + enemy_sprite_x,
                                 enemy_oy + 32 + enemy_sprite_y,
-                                0x100,
-                                enemy_sprite_rot,
+                                matrix,
                                 front_src,
+                                16,
+                                playfield_y_limit,
                                 paint,
                             );
                         }
                         (None, None) if enemy_picture_alpha < 16 => {
-                            blit_affine_mon_alpha_src(
+                            let matrix = enemy_sprite_rot.map_or((256, 0, 0, 256), |r| mon_affine_matrix(256, r as u16));
+                            super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
                                 fb,
                                 enemy_ox + 32 + enemy_sprite_x,
                                 enemy_oy + 32 + enemy_sprite_y,
-                                256,
-                                enemy_sprite_rot,
+                                matrix,
                                 front_src,
                                 enemy_picture_alpha,
+                                playfield_y_limit,
                                 paint,
                             );
                         }
@@ -1150,14 +1196,25 @@ impl Battle {
                             let ey = enemy_oy + (64 - size) + (64.0 * (1.0 - mon_scale)) as i32
                                 + enemy_sprite_y;
                             for y in 0..size {
+                                let py = ey + y;
+                                if py < 0 {
+                                    continue;
+                                }
+                                if py >= playfield_y_limit {
+                                    break;
+                                }
                                 let sy = (y as f32 / mon_scale) as usize;
                                 for x in 0..size {
+                                    let px_x = ex + x;
+                                    if !(0..SCREEN_W).contains(&px_x) {
+                                        continue;
+                                    }
                                     let sx = (x as f32 / mon_scale) as usize;
                                     let px = front_src.pixel_at(sx, sy);
                                     if px[3] != 0 {
                                         fb.set_pixel(
-                                            (ex + x) as u32,
-                                            (ey + y) as u32,
+                                            px_x as u32,
+                                            py as u32,
                                             paint(px[0], px[1], px[2]),
                                         );
                                     }
@@ -1189,7 +1246,7 @@ impl Battle {
         // …and the ones between the two pictures, drawn once the foe's is down
         // (M1040).
         if let Some(ma) = self.move_anim.as_ref() {
-            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::Between,anim_background.as_ref(),obj_mix);
+            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::Between, anim_background.as_ref(), playfield_y_limit, obj_mix);
         }
         // The player's side shows the trainer back picture until the send-out
         // replaces it with the mon's back sprite (PlayerHandleDrawTrainerPic:
@@ -1250,15 +1307,13 @@ impl Battle {
                     None if self.native_sendout_completed() => 0,
                     None => (240 - 2 * self.frame as i32).max(0),
                 };
-                blit_rgba_faded(
-                    fb,
-                    pic,
-                    64,
-                    64,
-                    firered_data::battle_bg::TRAINER_BACK_PIC_X + x2 + safari_pose.map_or(0,|pose|pose.1),
-                    firered_data::battle_bg::TRAINER_BACK_PIC_Y,
-                    obj_mix,
-                );
+                let tx = firered_data::battle_bg::TRAINER_BACK_PIC_X + x2 + safari_pose.map_or(0,|pose|pose.1);
+                let ty = firered_data::battle_bg::TRAINER_BACK_PIC_Y;
+                if obj_mix_identity {
+                    super::drawing::blit_rgba_opaque_clipped(fb, pic, 64, 64, tx, ty, playfield_y_limit);
+                } else {
+                    super::drawing::blit_rgba_tinted_clipped(fb, pic, 64, 64, tx, ty, playfield_y_limit, None, obj_mix);
+                }
             }
         }
         let player_bob = self.bounce_off(true)+i32::from(player_substitute && self.bounce_t.is_none());
@@ -1326,19 +1381,29 @@ impl Battle {
             let pb = packed_back.unwrap();
             let bx = player_ox + player_sprite_x;
             let by = player_oy + player_bob + player_sprite_y;
-            let fb_w = fb.width as i32;
-            let fb_h = fb.height as i32;
-            pb.for_each_rgba(|idx, px| {
-                if px[3] != 0 {
-                    let x = bx + (idx % 64) as i32;
-                    let y = by + (idx / 64) as i32;
-                    if x >= 0 && x < fb_w && y >= 0 && y < fb_h {
+            let y_lim = playfield_y_limit.min(fb.height as i32);
+            let x_lim = SCREEN_W.min(fb.width as i32);
+            if by < y_lim && by + 64 > 0 && bx < x_lim && bx + 64 > 0 {
+                pb.blit_band_with_pal_lut(
+                    &mut fb.data,
+                    fb.width as usize,
+                    64,
+                    64,
+                    -bx,
+                    -by,
+                    by.max(0) as usize,
+                    (by + 64).min(y_lim) as usize,
+                    bx.max(0) as usize,
+                    (bx + 64).min(x_lim) as usize,
+                    false,
+                    false,
+                    false,
+                    |px| {
                         let c = mon_mix(Rgba::new(px[0], px[1], px[2], 255), 0);
-                        let d = ((y * fb_w + x) as usize) * 4;
-                        fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
-                    }
-                }
-            });
+                        u32::from_le_bytes([c.r, c.g, c.b, 255])
+                    },
+                );
+            }
         }
         if player_hidden || fast_back_steady {
             // nothing: the script hid the player's sprite (or fast ROM path drew it)
@@ -1360,39 +1425,39 @@ impl Battle {
                 };
                 mon_mix(c, 0)
             };
+            let cx = player_ox + 32 + player_sprite_x;
+            let cy = player_oy + 32 + rise + player_bob + player_sprite_y;
             if let Some(matrix)=self.picture_animation().and_then(|a|a.drawn_picture_matrix(0)) {
-                blit_affine_mon_matrix_alpha_src(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,matrix,back_src,player_picture_alpha,paint);
+                super::sendout::blit_affine_mon_matrix_alpha_src_clipped(fb,cx,cy,matrix,back_src,player_picture_alpha,playfield_y_limit,paint);
             } else if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==0) {
                 let matrix=self.move_anim.as_ref().unwrap().drawn_battler_matrix(0);
-                blit_affine_mon_matrix_src(fb,player_ox+32+player_sprite_x,player_oy+32+rise+player_bob+player_sprite_y,(matrix,0,0,matrix),back_src,paint);
+                super::sendout::blit_affine_mon_matrix_alpha_src_clipped(fb,cx,cy,(matrix,0,0,matrix),back_src,16,playfield_y_limit,paint);
             } else {
-                blit_affine_mon_alpha_src(
+                let pa = 65_536 / m.max(1);
+                let matrix = player_sprite_rot.map_or((pa, 0, 0, pa), |r| mon_affine_matrix(m, r as u16));
+                super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
                     fb,
-                    player_ox + 32 + player_sprite_x,
-                    player_oy + 32 + rise + player_bob + player_sprite_y,
-                    m,
-                    player_sprite_rot,
+                    cx,
+                    cy,
+                    matrix,
                     back_src,
                     player_picture_alpha,
+                    playfield_y_limit,
                     paint,
                 );
             }
 
         } else if !show_back_pic && !player_hidden {
             if let Some(icon) = icons.icon_for(&self.player.species, player_picture_personality) {
-                for y in 0..32i32 {
-                    for x in 0..32i32 {
-                        let i = ((y as usize) * 32 + x as usize) * 4;
-                        let px = &icon[i..i + 4];
-                        if px[3] != 0 {
-                            fb.set_pixel(
-                                (player_ox + 8 + x + player_sprite_x) as u32,
-                                (player_oy + y + player_bob + player_sprite_y) as u32,
-                                Rgba::new(px[0], px[1], px[2], 255),
-                            );
-                        }
-                    }
-                }
+                super::drawing::blit_rgba_opaque_clipped(
+                    fb,
+                    icon,
+                    32,
+                    32,
+                    player_ox + 8 + player_sprite_x,
+                    player_oy + player_bob + player_sprite_y,
+                    playfield_y_limit,
+                );
             }
         }
 
@@ -1433,13 +1498,14 @@ impl Battle {
         // orange pixels land on `release + 1` (M912: the foe's own frames,
         // docs/regression-m912, which is also what the intro's `OPEN + 1` says).
         if let Some(t) = self.foe_sendout_t {
-            crate::ball_anim::draw_ball_open_particles(
+            crate::ball_anim::draw_ball_open_particles_clipped(
                 fb,
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.0,
                 firered_data::battle_bg::OPPONENT_LEFT_CENTER.1 + 24 - 5,
                 enemy_ball_kind,
                 t,
                 FOE_BALL_OPEN + 1,
+                playfield_y_limit,
             );
         }
         if let Some(t) = self.sendout_t {
@@ -1469,13 +1535,14 @@ impl Battle {
                 SEND_OUT_BALL_SPEED,
                 SEND_OUT_BALL_END - SEND_OUT_BALL_START,
             );
-            crate::ball_anim::draw_ball_open_particles(
+            crate::ball_anim::draw_ball_open_particles_clipped(
                 fb,
                 px,
                 py - 5,
                 crate::ball_anim::BallKind::from_mon(&self.player),
                 sendout_sprite_clock(t),
                 SEND_OUT_RELEASE,
+                playfield_y_limit,
             );
         }
         // The send-out's ball: thrown from the trainer's raised hand (48, 70)
@@ -1515,6 +1582,7 @@ impl Battle {
                     crate::ball_anim::BallKind::from_mon(&self.player),
                     frame,
                     turns,
+                    playfield_y_limit,
                 );
             }
         }
@@ -1532,7 +1600,7 @@ impl Battle {
         // sprites in *one* list, so a `createsprite …, 66` sprite (two ranks
         // behind the picture it names) has to come out from behind it.
         if let Some(ma) = self.move_anim.as_ref() {
-            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront,anim_background.as_ref(),obj_mix);
+            draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront, anim_background.as_ref(), playfield_y_limit, obj_mix);
             if let (Some(picture),Some(under))=(ma.drawn_role_play(),role_play_under.as_deref()) {
                 draw_role_play_silhouette(fb,ma.alpha_blend(),picture,under);
             }
@@ -1600,6 +1668,7 @@ impl Battle {
         /// `BehindBoth` before the foe's picture, `Between` between the two and
         /// `InFront` after the player's.  A nested fn because the body needs
         /// this function's `fb` and no `self`.
+        #[allow(clippy::too_many_arguments)]
         fn draw_anim_sprite_band(
             battle: &Battle,
             fb: &mut FrameBuffer,
@@ -1607,119 +1676,27 @@ impl Battle {
             attacker_is_player: bool,
             band: AnimBand,
             background: Option<&FrameBuffer>,
-            mix:impl Fn(Rgba)->Rgba,
+            y_limit: i32,
+            mix: impl Fn(Rgba) -> Rgba,
         ) {
-            let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
-            for layer in ma.picture_layers(band) {
-                let sp = match layer {
-                    crate::move_anim::PictureLayer::Sprite(sprite) => sprite,
-                    crate::move_anim::PictureLayer::Trace(trace) => {
-                        if let Some(background) = background {
-                            battle.draw_trace_picture(fb, ma, trace, background);
-                        }
-                        continue;
-                    }
-                };
-                // `sprite->invisible` sprites (AnimStringWrap_Step's blink) are
-                // in `gSprites` but not on screen.
-                if crate::move_anim::MoveAnim::sprite_hidden(sp) {
-                    continue;
-                }
-                // Re-anchoring templates (hit splats) override their side
-                // from args[2]; others anchor to the createsprite side.
-                let side = sp.anchor_override.unwrap_or(sp.side);
-                let anchor_player =
-                    (side as i32 == crate::move_anim::ANIM_TARGET) != attacker_is_player;
-                // The sprite's own x/y are offsets from its *anchor mon's*
-                // centre (decomp InitSpritePosToAnimTarget's BATTLER_COORD_X_2
-                // / Y_PIC_OFFSET), not from the capture tool's synthetic
-                // anchors — M583 found them 24px/4px off the real ones.
-                let (cx, cy) = if anchor_player {
-                    let side = if attacker_is_player {
-                        crate::move_anim::ANIM_ATTACKER
-                    } else {
-                        crate::move_anim::ANIM_TARGET
-                    };
-                    (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
-                } else {
-                    let side = if attacker_is_player {
-                        crate::move_anim::ANIM_TARGET
-                    } else {
-                        crate::move_anim::ANIM_ATTACKER
-                    };
-                    (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
-                };
-                // `sprite->x2`/`y2` ride on top: several callbacks drift their
-                // sprite away from the anchor (`AnimRoarNoiseLine_Step`).
-                //
-                // What does *not* ride along is the mon's own displacement: an
-                // anim sprite's `x`/`y` are written once, when it is created
-                // (`AnimSpriteOnMonPos` only places itself on its first
-                // callback, src/battle_anim_mons.c:1409-1430), while `ShakeMon`
-                // / `ShakeMon2` write the *battler* sprite's `x2`/`y2` and
-                // nothing else (src/battle_anim_mon_movement.c:94-137), as do
-                // the Lunge/Dip movers. SCRATCH's animation is the proof: the
-                // ROM's scratch sprite stays at x=176 — its creation x — across
-                // all six shakes of the target it is anchored to
-                // (tools/mgba/stinger_probe.lua, `M857_TAG=10137` =
-                // ANIM_TAG_SCRATCH, whose `x`/`x2` columns read 176/0 on every
-                // frame), so the shake terms that used to be added here put
-                // ours 3 px right on the frame `battle_move_anim` captures.
-                let (ox, oy) = crate::move_anim::MoveAnim::offset(sp);
-                let x = cx + sp.x as i32 + ox;
-                let y = cy + sp.y as i32 + oy;
-                match sp.kind {
-                    crate::move_anim::SpriteKind::HitSplat
-                    | crate::move_anim::SpriteKind::Particle => {
-                        // Templates with no graphics of their own: the palette
-                        // blends run on the hardware registers (setalpha /
-                        // BlendBattleAnimPal) and the mon movers drive the
-                        // battler's own sprite (MoveAnim::mon_sprite_offsets).
-                        // Painting a placeholder mote for them speckled four of
-                        // them through 77 moves (audit §4.2).
-                        const GFX_LESS: &[&str] = &[
-                            "gSimplePaletteBlendSpriteTemplate",
-                            "gComplexPaletteBlendSpriteTemplate",
-                            "gSlideMonToOriginalPosSpriteTemplate",
-                            "gSlideMonToOffsetSpriteTemplate",
-                            "gSlideMonToOffsetAndBackSpriteTemplate",
-                            "gHorizontalLungeSpriteTemplate",
-                            "gVerticalDipSpriteTemplate",
-                            "gBowMonSpriteTemplate",
-                            "gShakeMonOrTerrainSpriteTemplate",
-                        ];
-                        if GFX_LESS.contains(&sp.template.as_str()) {
-                            continue;
-                        }
-                        let drawn=if sp.template.starts_with("StudioSprite:")&&ma.preview_sprites.is_some(){
-                            draw_studio_particle(fb,sp,x,y,ma.preview_sprites.as_deref())
-                        }else{draw_anim_sprite_blended_with_mix(fb,gfx,sp,x,y,ma.alpha_blend(),background,&mix)};
-                        if !drawn {
-                            let c = mix(move_anim_tag_color(sp.tag));
-                            for dy in -1i32..=1 {
-                                for dx in -1i32..=1 {
-                                    if dx.abs() + dy.abs() <= 1 {
-                                        let (px, py) = (x + dx, y + dy);
-                                        if (0..SCREEN_W).contains(&px)
-                                            && (0..SCREEN_H).contains(&py)
-                                        {
-                                            fb.set_pixel(px as u32, py as u32, c);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    crate::move_anim::SpriteKind::MonMove => {}
-                }
-            }
+            Battle::draw_anim_sprite_band_filtered(
+                battle,
+                fb,
+                ma,
+                attacker_is_player,
+                band,
+                background,
+                y_limit,
+                None,
+                mix,
+            );
         }
 
         // AnimTask_ThrowBall uses priority2/subpriority29 (rank541), in
         // front of both battlers, but LaunchBattleAnimation promotes the
         // healthboxes to priority0. Paint this raw OBJ before those boxes.
         if let Some((kind,x,y)) = self.move_anim.as_ref().and_then(|a|a.drawn_trainer_ball()) {
-            blit_rgba_faded(fb,firered_data::battle_balls::frame(kind.art_name(),0),16,16,x-8,y-8,obj_mix);
+            super::drawing::blit_rgba_tinted_clipped(fb, firered_data::battle_balls::frame(kind.art_name(),0), 16, 16, x-8, y-8, playfield_y_limit, None, obj_mix);
         }
 
         let eff_tint = |is_enemy_victim: bool| {
@@ -1778,16 +1755,33 @@ impl Battle {
         let enemy_future_y=self.future_healthbox_y(false)+enemy_y;
         let player_future_y=self.future_healthbox_y(true)+player_y;
         let player_box_y = PLAYER_BOX.1 + self.bounce_off(false);
+        let hud_plain = obj_mix_identity && !crate::studio_ui::hud_enabled();
         if !self.faint_hidden[1] {
-        blit_rgba_faded(
-            fb,
-            firered_data::battle_bg::healthbox_opponent(),
-            firered_data::battle_bg::HEALTHBOX_W as i32,
-            firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
-            OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x,
-            OPPONENT_BOX.1 + enemy_hit_y + enemy_future_y,
-            obj_mix,
-        );
+        let opp_hb_x = OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x;
+        let opp_hb_y = OPPONENT_BOX.1 + enemy_hit_y + enemy_future_y;
+        if hud_plain {
+            super::drawing::blit_rgba_opaque_clipped(
+                fb,
+                firered_data::battle_bg::healthbox_opponent(),
+                firered_data::battle_bg::HEALTHBOX_W as i32,
+                firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
+                opp_hb_x,
+                opp_hb_y,
+                playfield_y_limit,
+            );
+        } else {
+            super::drawing::blit_rgba_tinted_clipped(
+                fb,
+                firered_data::battle_bg::healthbox_opponent(),
+                firered_data::battle_bg::HEALTHBOX_W as i32,
+                firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
+                opp_hb_x,
+                opp_hb_y,
+                playfield_y_limit,
+                None,
+                obj_mix,
+            );
+        }
         #[cfg(not(target_os = "none"))]
         if let Some(bg) = anim_background {
             BATTLE_ANIM_BG.with(|c| *c.borrow_mut() = Some(bg));
@@ -1852,7 +1846,11 @@ impl Battle {
             // the other boxes.
             let dx = player_dx + player_hit_x + player_dash_x;
             let dy = self.bounce_off(false) + player_hit_y+player_y;
-            if crate::studio_ui::hud_enabled(){blit_rgba_faded(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy,obj_mix);}else{blit_rgba(fb,firered_data::battle_bg::healthbox_safari(),128,64,126+dx,56+dy);}
+            if crate::studio_ui::hud_enabled() && !obj_mix_identity {
+                super::drawing::blit_rgba_tinted_clipped(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy, playfield_y_limit, None, obj_mix);
+            } else {
+                super::drawing::blit_rgba_opaque_clipped(fb, firered_data::battle_bg::healthbox_safari(), 128, 64, 126 + dx, 56 + dy, playfield_y_limit);
+            }
             // The ROM's two runtime texts: UpdateSafariBallsTextOnHealthbox
             // pastes the 8-tile run at tile 2 (+0x800 for its tail) and
             // UpdateLeftNoOfBallsTextOnHealthbox right-aligns "Left: N" to
@@ -1867,19 +1865,32 @@ impl Battle {
             // Player healthbox: 128x64 art, top-left (126, 72) — centre
             // (158, 88) minus the sprite's vector (-32, -16); the right 14
             // columns fall off the 240-px screen exactly like the ROM.
-            blit_rgba_tinted(
-                fb,
-                firered_data::battle_bg::healthbox_player(),
-                firered_data::battle_bg::HEALTHBOX_W as i32,
-                firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
-                PLAYER_BOX.0 + player_dx + player_hit_x + player_dash_x,
-                player_box_y + player_hit_y + player_future_y,
-                // The level-up's flash blends the box's frame colour in
-                // place (`B_ANIM_LVL_UP`).
-                self.level_flash.map(|f| f.coeff()),
-                // …and the palette fade's OBJ half, on top (M862).
-                player_box_mix,
-            );
+            let plr_hb_x = PLAYER_BOX.0 + player_dx + player_hit_x + player_dash_x;
+            let plr_hb_y = player_box_y + player_hit_y + player_future_y;
+            let hb_flash = self.level_flash.map(|f| f.coeff());
+            if hud_plain && hb_flash.is_none() {
+                super::drawing::blit_rgba_opaque_clipped(
+                    fb,
+                    firered_data::battle_bg::healthbox_player(),
+                    firered_data::battle_bg::HEALTHBOX_W as i32,
+                    firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
+                    plr_hb_x,
+                    plr_hb_y,
+                    playfield_y_limit,
+                );
+            } else {
+                super::drawing::blit_rgba_tinted_clipped(
+                    fb,
+                    firered_data::battle_bg::healthbox_player(),
+                    firered_data::battle_bg::HEALTHBOX_W as i32,
+                    firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
+                    plr_hb_x,
+                    plr_hb_y,
+                    playfield_y_limit,
+                    hb_flash,
+                    player_box_mix,
+                );
+            }
             // Every field inside the box follows the art (the ROM moves the
             // whole box, text included, when the FIGHT list opens).
             let dy = player_box_y - PLAYER_BOX.1 + player_future_y;
@@ -1999,15 +2010,12 @@ impl Battle {
             // MAX_LEVEL.
             let filled = match &self.exp_bar {
                 Some(bar) => bar.filled_pixels(),
-                None => {
-                    let growth = self.growth.clone();
-                    exp_bar_rest_pixels(
-                        &growth,
-                        &self.player.species,
-                        self.player.level,
-                        self.player.exp,
-                    )
-                }
+                None => exp_bar_rest_pixels(
+                    &self.growth,
+                    &self.player.species,
+                    self.player.level,
+                    self.player.exp,
+                ),
             };
             draw_exp_bar(
                 fb,
@@ -2025,14 +2033,52 @@ impl Battle {
         if let Some(ba) = &self.ball_anim {
             let f = ba.frame();
             if let Some((bx, by)) = f.ball {
-                blit_rgba_faded(fb,firered_data::battle_balls::frame(ba.kind.art_name(),usize::from(f.open)),16,16,bx-8,by-8,obj_mix);
+                let art = firered_data::battle_balls::frame(ba.kind.art_name(), usize::from(f.open));
+                if obj_mix_identity {
+                    super::drawing::blit_rgba_opaque_clipped(fb, art, 16, 16, bx - 8, by - 8, playfield_y_limit);
+                } else {
+                    super::drawing::blit_rgba_tinted_clipped(fb, art, 16, 16, bx - 8, by - 8, playfield_y_limit, None, obj_mix);
+                }
             }
         } else if let Some((kind, frame)) = self.old_man_caught_ball.or(self.pokedude_caught_ball) {
             if let Some((x, y)) = frame.ball {
-                blit_rgba_faded(fb,firered_data::battle_balls::frame(kind.art_name(),usize::from(frame.open)),16,16,x-8,y-8,obj_mix);
+                let art = firered_data::battle_balls::frame(kind.art_name(), usize::from(frame.open));
+                if obj_mix_identity {
+                    super::drawing::blit_rgba_opaque_clipped(fb, art, 16, 16, x - 8, y - 8, playfield_y_limit);
+                } else {
+                    super::drawing::blit_rgba_tinted_clipped(fb, art, 16, 16, x - 8, y - 8, playfield_y_limit, None, obj_mix);
+                }
             }
         }
 
+        }
+
+        // The intro's dark stage, OBJ half (docs/regression-m420/m925): the
+        // sprites drawn since the BG pass are the pixels that differ from that
+        // pass's copy of the rows, and they take the OBJ step — one frame
+        // behind the BG's, the same order the registration screen's fade
+        // documents at the top of `draw`. Anything below `SEND_OUT_DARK_ROWS`
+        // (the message window, which the ROM leaves out of the fade) is not
+        // touched, and with no fade active there is no copy to compare against.
+        if let Some(bg) = backdrop_rows.as_ref() {
+            let keep = dark_obj_keep;
+            if keep < 8 {
+                for y in 0..SEND_OUT_DARK_ROWS {
+                    for x in 0..SCREEN_W as u32 {
+                        let o = ((y * SCREEN_W as u32 + x) * 4) as usize;
+                        if fb.data[o..o + 4] == bg[o..o + 4] {
+                            continue; // a BG pixel: already stepped
+                        }
+                        fb.data[o] = darken_pixel(fb.data[o], keep);
+                        fb.data[o + 1] = darken_pixel(fb.data[o + 1], keep);
+                        fb.data[o + 2] = darken_pixel(fb.data[o + 2], keep);
+                    }
+                }
+            }
+        }
+
+        if skip_bottom {
+            return;
         }
 
         // Message box (bottom): BG0's frame graphic (textbox.png + .bin), the
@@ -2059,14 +2105,17 @@ impl Battle {
             let mut native_layer=self.pokedude.as_ref().map(|_|FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::new(0,0,0,0)));
             {let fb=native_layer.as_mut().unwrap_or(&mut *fb);
             crate::game::draw_field_message_frame(fb, false);
-            // …with the window's own white field: `DrawDialogueFrame` sits over
-            // `sStandardTextBox_WindowTemplates[0]`, whose buffer the field's
-            // dialogue fills with its base colour (new_menu_helpers.c:422-437's
-            // WHITE), and the ROM's own cleared frame reads (255,255,255) across
-            // the 208x32 interior.
-            for y in 120..152u32 {
-                for x in 16..224u32 {
-                    fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
+            let fb_w = fb.width as usize;
+            if fb_w >= SCREEN_W as usize && fb.data.len() >= SCREEN_H as usize * fb_w * 4 {
+                for y in 120..152usize {
+                    let row = y * fb_w + 16;
+                    fb.data[row * 4..(row + 208) * 4].fill(255);
+                }
+            } else {
+                for y in 120..152u32 {
+                    for x in 16..224u32 {
+                        fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
+                    }
                 }
             }
             let voiceover = match &oak_win {
@@ -2122,44 +2171,25 @@ impl Battle {
             {
                 let frame = firered_data::battle_bg::textbox_frame_packed();
                 if fb.width == SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
-                    if let Some((src4, pal64)) = frame.mode_4bpp_raw() {
-                        let lut: [[u8; 4]; 16] = core::array::from_fn(|idx| {
-                            let p = idx * 4;
-                            if pal64[p + 3] == 0 {
-                                [0, 0, 0, 0]
-                            } else {
-                                let c = bg_mix(Rgba::new(pal64[p], pal64[p + 1], pal64[p + 2], 255));
-                                [c.r, c.g, c.b, 255]
-                            }
-                        });
-                        for py in 112..SCREEN_H as usize {
-                            let row_px = py * SCREEN_W as usize;
-                            let dst_row = row_px * 4;
-                            for px in 0..SCREEN_W as usize {
-                                let idx = row_px + px;
-                                let b = src4[idx >> 1];
-                                let ci = if (idx & 1) == 0 { b >> 4 } else { b & 0xF } as usize;
-                                let c = lut[ci];
-                                if c[3] != 0 {
-                                    let d = dst_row + px * 4;
-                                    fb.data[d..d + 4].copy_from_slice(&c);
-                                }
-                            }
-                        }
-                    } else {
-                        for py in 112..SCREEN_H as usize {
-                            let row_px = py * SCREEN_W as usize;
-                            let dst_row = row_px * 4;
-                            for px in 0..SCREEN_W as usize {
-                                let c_px = frame.rgba_at(row_px + px);
-                                if c_px[3] != 0 {
-                                    let c = bg_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255));
-                                    let d = dst_row + px * 4;
-                                    fb.data[d..d + 4].copy_from_slice(&[c.r, c.g, c.b, 255]);
-                                }
-                            }
-                        }
-                    }
+                    frame.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        SCREEN_W as usize,
+                        SCREEN_W as usize,
+                        SCREEN_H as usize,
+                        0,
+                        0,
+                        112,
+                        SCREEN_H as usize,
+                        0,
+                        SCREEN_W as usize,
+                        false,
+                        false,
+                        false,
+                        |c_px| {
+                            let c = bg_mix(Rgba::new(c_px[0], c_px[1], c_px[2], 255));
+                            u32::from_le_bytes([c.r, c.g, c.b, 255])
+                        },
+                    );
                 } else {
                     for py in 112..SCREEN_H as usize {
                         for px in 0..SCREEN_W as usize {
@@ -2367,32 +2397,6 @@ impl Battle {
 
         }
 
-
-
-        // The intro's dark stage, OBJ half (docs/regression-m420/m925): the
-        // sprites drawn since the BG pass are the pixels that differ from that
-        // pass's copy of the rows, and they take the OBJ step — one frame
-        // behind the BG's, the same order the registration screen's fade
-        // documents at the top of `draw`. Anything below `SEND_OUT_DARK_ROWS`
-        // (the message window, which the ROM leaves out of the fade) is not
-        // touched, and with no fade active there is no copy to compare against.
-        if let Some(bg) = backdrop_rows.as_ref() {
-            let keep = dark_obj_keep;
-            if keep < 8 {
-                for y in 0..SEND_OUT_DARK_ROWS {
-                    for x in 0..SCREEN_W as u32 {
-                        let o = ((y * SCREEN_W as u32 + x) * 4) as usize;
-                        if fb.data[o..o + 4] == bg[o..o + 4] {
-                            continue; // a BG pixel: already stepped
-                        }
-                        fb.data[o] = darken_pixel(fb.data[o], keep);
-                        fb.data[o + 1] = darken_pixel(fb.data[o + 1], keep);
-                        fb.data[o + 2] = darken_pixel(fb.data[o + 2], keep);
-                    }
-                }
-            }
-        }
-
         // `Cmd_displaydexinfo` case 3/4's rebuilt screen (M861): the ROM's
         // `InitBattleBgsVideo` + `LoadBattleTextboxAndBackground` put the
         // *background* back and `CreateMonPicSprite_HandleDeoxys(species, …,
@@ -2451,15 +2455,37 @@ impl Battle {
                     None
                 };
                 if let Some(pf) = packed_caught {
-                    pf.for_each_rgba(|idx, px| {
-                        if px[3] != 0 {
-                            fb.set_pixel(
-                                (88 + (idx % 64)) as u32,
-                                (32 + (idx / 64)) as u32,
-                                obj_mix(Rgba::new(px[0], px[1], px[2], 255)),
-                            );
-                        }
-                    });
+                    if fb.width == SCREEN_W as u32 && fb.height >= 96 {
+                        pf.blit_band_with_pal_lut(
+                            &mut fb.data,
+                            SCREEN_W as usize,
+                            64,
+                            64,
+                            -88,
+                            -32,
+                            32,
+                            96,
+                            88,
+                            152,
+                            false,
+                            false,
+                            false,
+                            |px| {
+                                let c = obj_mix(Rgba::new(px[0], px[1], px[2], 255));
+                                u32::from_le_bytes([c.r, c.g, c.b, 255])
+                            },
+                        );
+                    } else {
+                        pf.for_each_rgba(|idx, px| {
+                            if px[3] != 0 {
+                                fb.set_pixel(
+                                    (88 + (idx % 64)) as u32,
+                                    (32 + (idx / 64)) as u32,
+                                    obj_mix(Rgba::new(px[0], px[1], px[2], 255)),
+                                );
+                            }
+                        });
+                    }
                 } else if let Some(front) = icons.front_for(&caught.species, caught.personality) {
                     let shiny = if caught.shiny {firered_data::battle_bg::tint_shiny(&caught.species,&front)} else {None};
                     let front = shiny.as_deref().unwrap_or(&front);
@@ -2502,14 +2528,7 @@ impl Battle {
     pub(crate) fn static_mode3_frame_key(&self) -> Option<u64> {
         let tray_active = self.party_tray.as_ref().is_some_and(|t| !t.finished());
         let foe_sendout_active = self.foe_sendout_t.is_some_and(|t| t < 60);
-        let sendout_limit = if matches!(self.phase, BattlePhase::Intro)
-            && self.has_first_battle_tutorial()
-        {
-            350
-        } else {
-            SEND_OUT_LEN
-        };
-        let sendout_active = self.sendout_t.is_some_and(|t| t < sendout_limit);
+        let sendout_active = self.sendout_t.is_some_and(|t| t < 122);
         let phase_id: u64 = match self.phase {
             BattlePhase::Menu => 1,
             BattlePhase::MoveSelect => 2,
@@ -2569,6 +2588,25 @@ impl Battle {
         {
             return None;
         }
+        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial();
+        let box_cleared = intro_box_cleared(self.sendout_t, tutorial_intro);
+        let dark_bg = dark_stage_keep(self.sendout_t, tutorial_intro, 0) & 0xF;
+        let dark_obj = dark_stage_keep(self.sendout_t, tutorial_intro, 1) & 0xF;
+        let voice_rev = if box_cleared {
+            self.sendout_t
+                .map_or(0, |t| crate::battle::voiceover_revealed(t, self.per_char()))
+                .min(255) as u64
+        } else {
+            0
+        };
+        let intro_hash = ((u64::from(box_cleared) << 20)
+            | (u64::from(self.sendout_t.is_some()) << 19)
+            | (u64::from(self.foe_sendout_t.is_some()) << 18)
+            | (u64::from(dark_bg) << 12)
+            | (u64::from(dark_obj) << 8)
+            | voice_rev)
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15);
         let bob_mon = (self.bounce_off(true) + 4) as u8;
         let bob_box = (self.bounce_off(false) + 4) as u8;
         let revealed = self.typed_revealed().min(255) as u8;
@@ -2609,8 +2647,1577 @@ impl Battle {
                 ^ msg_hash.rotate_left(13)
                 ^ hp_hash
                 ^ oak_hash.rotate_left(29)
+                ^ intro_hash.rotate_left(7)
                 ^ native_txt_epoch.wrapping_mul(0x94d0_49bb_1331_11eb)
                 ^ ((self.script_pos as u64).wrapping_mul(0x517c_c1b7_2722_0a95)),
         )
+    }
+
+    fn has_active_playfield_anim(&self) -> bool {
+        (matches!(self.phase, BattlePhase::Intro) && self.frame < 120)
+            || self.foe_sendout_t.is_some_and(|t| t < 60)
+            || self.sendout_t.is_some_and(|t| t < 122)
+            || self
+                .party_tray
+                .as_ref()
+                .is_some_and(|t| !t.finished() && !(t.t >= 96 && t.hide_at == [None, None]))
+            || self.move_anim.is_some()
+            || self.picture_animation().is_some()
+            || self.single_faint.is_some()
+            || self.ball_anim.is_some()
+            || self.debug_mon_sprite_offsets() != (0, 0, 0, 0)
+            || self.debug_mon_sprite_rotation() != (None, None)
+    }
+
+    fn can_split_battle_planes(&self) -> bool {
+        if self.native_sendout_rendering()
+            || self
+                .native_sendout
+                .as_ref()
+                .is_some_and(|n| n.opening.is_some())
+            || self.caught_naming_return.returned()
+            || !matches!(
+                self.phase,
+                BattlePhase::Intro
+                    | BattlePhase::Menu
+                    | BattlePhase::MoveSelect
+                    | BattlePhase::Resolving { .. }
+            )
+            || self.oak_page.as_ref().is_some_and(|p| !p.swapped())
+            || (self.oak_page.is_some() && self.pokedude.is_some())
+            || self.single_party.is_some()
+            || self.single_party_out_fade().is_some()
+            || self.caught_naming_enter_fade.is_some()
+            || self.learn_page.is_some()
+            || self.move_anim.as_ref().is_some_and(|ma| {
+                ma.script_fade().is_some()
+                    || ma.surf_wave().is_some()
+                    || ma.preview_sprites.is_some()
+            })
+            || self.pokedude.is_some()
+            || self.dex_info.is_some()
+            || self.caught_backdrop
+            || self.level_box.is_some()
+            || self.move_selection_page.is_some()
+            || self.flute_script.is_some()
+            || self.safari_selection.is_some()
+            || self.has_oak_run_warning()
+            || self.single_faint_decision_cursor().is_some()
+            || self.future_healthbox_y(false) != 0
+            || self.future_healthbox_y(true) != 0
+            || !self.studio_moves.is_empty()
+            || crate::studio_ui::hud_enabled()
+            || crate::studio_ui::battle_actions().is_some()
+        {
+            return false;
+        }
+        true
+    }
+
+    /// Packed 64-bit split plane key (`0xB << 60 | (playfield_30 << 30) | bottom_30`).
+    /// Because `textbox_frame` is 100% transparent on `y = 0..112` and 100% opaque on `y = 112..160`,
+    /// whenever only one half's 30-bit digest changes, `try_draw_mode3_incremental` redraws ONLY
+    /// that half (`y = 0..112` or `y = 112..160`) with 100% byte-identical output!
+    pub(crate) fn mode3_underlay_key(&self) -> Option<u64> {
+        if !self.can_split_battle_planes() {
+            return None;
+        }
+        #[inline]
+        fn mix64(mut h: u64, v: u64) -> u64 {
+            h ^= v;
+            h.wrapping_mul(0x1000_0000_01b3)
+        }
+        #[inline]
+        fn mix_bytes(mut h: u64, bytes: &[u8]) -> u64 {
+            for &b in bytes {
+                h = (h ^ u64::from(b)).wrapping_mul(0x1000_0000_01b3);
+            }
+            (h ^ 0xFF).wrapping_mul(0x1000_0000_01b3)
+        }
+        #[inline]
+        fn status_tag(s: &StatusCondition) -> u64 {
+            match s {
+                StatusCondition::None => 0,
+                StatusCondition::Sleep(_) => 1,
+                StatusCondition::Poison => 2,
+                StatusCondition::Burn => 3,
+                StatusCondition::Freeze => 4,
+                StatusCondition::Paralysis => 5,
+                _ => 6,
+            }
+        }
+
+        // 1. Playfield (`y = 0..112`) digest:
+        let mut th = 0xcbf2_9ce4_8422_2325u64;
+        th = mix64(th, self.terrain as u64);
+        let foe_sendout = self.foe_sendout_t;
+        let sendout = self.sendout_t;
+        let portrait_up = if self.win_slide.is_some() || matches!(self.phase, BattlePhase::Intro) {
+            !(matches!(self.phase, BattlePhase::Intro) && foe_sendout.is_some_and(|t| t >= FOE_BALL_OPEN))
+        } else {
+            false
+        };
+        if portrait_up {
+            th = mix_bytes(th, self.trainer_pic.as_deref().unwrap_or("").as_bytes());
+            let x2 = match self.win_slide {
+                Some(elapsed) => (96 - 2 * elapsed as i32).max(0),
+                None => match foe_sendout {
+                    Some(t) => (2 * t.min(SEND_OUT_TRAINER_OUT) as i32).min(240),
+                    None => (-240 + 2 * self.frame as i32).min(0),
+                },
+            };
+            th = mix64(th, (x2 + 512) as u64);
+        }
+        let mon_out = !self.safari
+            && !self.old_man
+            && match sendout {
+                Some(t) => t >= SEND_OUT_RELEASE,
+                None => !matches!(self.phase, BattlePhase::Intro),
+            };
+        let show_back_pic =
+            self.safari || self.old_man || (matches!(self.phase, BattlePhase::Intro) && !mon_out);
+        if show_back_pic {
+            let back_x2 = match sendout {
+                Some(t) => -(SEND_OUT_TRAINER_WALK * t.min(SEND_OUT_TRAINER_OUT) as i32 / SEND_OUT_TRAINER_OUT as i32),
+                None if self.native_sendout_completed() => 0,
+                None => (240 - 2 * self.frame as i32).max(0),
+            };
+            th = mix64(th, 0x8000 | ((back_x2 + 512) as u64));
+        }
+        let tray_up = self.party_tray.as_ref().is_some_and(|t| !t.finished());
+        th = mix64(th, u64::from(tray_up));
+
+        let disp_enemy = self.displayed_enemy();
+        let enemy_pid = self.enemy_picture_personality.unwrap_or(self.enemy.personality);
+        let player_pid = self.player_picture_personality.unwrap_or(self.player.personality);
+        th = mix_bytes(th, self.enemy.species.as_bytes());
+        th = mix_bytes(th, disp_enemy.species.as_bytes());
+        th = mix64(th, u64::from(enemy_pid));
+        th = mix_bytes(th, self.player.species.as_bytes());
+        th = mix64(th, u64::from(player_pid));
+
+        let enemy_shown = self
+            .hp_anim
+            .filter(|(e, _, _)| *e)
+            .map(|(_, s, _)| s as u16)
+            .or(self.hp_show[1])
+            .unwrap_or(disp_enemy.hp);
+        let player_shown = if let Some(bar) = &self.exp_bar {
+            bar.hp().0
+        } else {
+            self.hp_anim
+                .filter(|(e, _, _)| !*e)
+                .map(|(_, s, _)| s as u16)
+                .or(self.hp_show[0])
+                .unwrap_or(self.player.hp)
+        };
+        let player_max_shown = self
+            .exp_bar
+            .as_ref()
+            .map(|b| b.max_hp())
+            .unwrap_or(self.player.max_hp);
+        let level_shown = self.exp_bar.as_ref().map(|b| b.level()).unwrap_or(self.player.level);
+        let exp_filled = match &self.exp_bar {
+            Some(bar) => bar.filled_pixels(),
+            None => exp_bar_rest_pixels(
+                &self.growth,
+                &self.player.species,
+                self.player.level,
+                self.player.exp,
+            ),
+        };
+        let foe_label: &str = if self.ghost_art_visible() {
+            "GHOST"
+        } else {
+            self.healthbox_mon(false).display_name()
+        };
+        th = mix_bytes(th, foe_label.as_bytes());
+        th = mix_bytes(th, self.player.display_name().as_bytes());
+        th = mix64(
+            th,
+            (u64::from(disp_enemy.level) << 48)
+                | (u64::from(enemy_shown) << 32)
+                | (u64::from(self.enemy.max_hp) << 16)
+                | u64::from(self.native_bar_pixels(true).unwrap_or(0xFFFF)),
+        );
+        th = mix64(
+            th,
+            (u64::from(level_shown) << 48)
+                | (u64::from(player_shown) << 32)
+                | (u64::from(player_max_shown) << 16)
+                | u64::from(self.native_bar_pixels(false).unwrap_or(0xFFFF)),
+        );
+        th = mix64(
+            th,
+            ((exp_filled as u64 & 0xFF) << 40)
+                | (u64::from(self.level_flash.map_or(0xFF, |f| f.coeff())) << 32)
+                | (status_tag(&self.healthbox_status(false)) << 24)
+                | (status_tag(&self.healthbox_status(true)) << 16)
+                | (((self.bounce_off(true) + 8) as u64 & 0xF) << 8)
+                | ((self.bounce_off(false) + 8) as u64 & 0xF),
+        );
+        let (ed_x, pd_x) = self.debug_dash_offsets();
+        let (eh_x, ph_x, eh_y, ph_y) = self.debug_hit_offsets();
+        th = mix64(
+            th,
+            (((self.box_slide_dx(true) + 256) as u64 & 0x3FF) << 50)
+                | (((self.box_slide_dx(false) + 256) as u64 & 0x3FF) << 40)
+                | (((ed_x + 64) as u64 & 0x7F) << 33)
+                | (((pd_x + 64) as u64 & 0x7F) << 26)
+                | (((eh_x + 32) as u64 & 0x3F) << 20)
+                | (((ph_x + 32) as u64 & 0x3F) << 14)
+                | (((eh_y + 32) as u64 & 0x3F) << 7)
+                | ((ph_y + 32) as u64 & 0x3F),
+        );
+        let flags_top = u64::from(self.enemy.shiny)
+            | (u64::from(self.player.shiny) << 1)
+            | (u64::from(self.ghost_art_visible()) << 2)
+            | (u64::from(self.shown_substitute(false)) << 3)
+            | (u64::from(self.shown_substitute(true)) << 4)
+            | (u64::from(self.faint_hidden[0]) << 5)
+            | (u64::from(self.faint_hidden[1]) << 6)
+            | (u64::from(self.faint_picture_hidden(false)) << 7)
+            | (u64::from(self.faint_picture_hidden(true)) << 8)
+            | (u64::from(self.forced_switch_picture_offscreen(false)) << 9)
+            | (u64::from(self.forced_switch_picture_offscreen(true)) << 10)
+            | (u64::from(self.future_hit_hidden(false)) << 11)
+            | (u64::from(self.future_hit_hidden(true)) << 12)
+            | (u64::from(semi_target_move(self, true).is_some()) << 13)
+            | (u64::from(semi_target_move(self, false).is_some()) << 14)
+            | (u64::from(self.caught.is_some()) << 15)
+            | (u64::from(self.old_man_caught) << 16)
+            | (u64::from(self.safari) << 17)
+            | (u64::from(self.old_man) << 18)
+            | (u64::from(self.player_female) << 19)
+            | (u64::from(mon_out) << 20);
+        th = mix64(th, flags_top);
+        th = mix64(
+            th,
+            ((self.future_healthbox_y(false) + 128) as u64)
+                | (((self.future_healthbox_y(true) + 128) as u64) << 16)
+                | ((if self.safari { self.safari_shown_balls() as u64 } else { 0 }) << 32),
+        );
+        if let Some((kind, frame)) = self.old_man_caught_ball {
+            let (bx, by) = frame.ball.unwrap_or((-999, -999));
+            th = mix64(th, ((kind as u64) << 32) | (((bx + 512) as u64) << 16) | ((by + 512) as u64) | (u64::from(frame.open) << 40));
+        }
+        if let Some(p) = &self.oak_page {
+            th = mix64(th, 0x0A40_0000 | u64::from(p.keep()) | (u64::from(p.swapped()) << 8));
+        }
+        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial();
+        let box_cleared = intro_box_cleared(self.sendout_t, tutorial_intro);
+        let dark_bg = dark_stage_keep(self.sendout_t, tutorial_intro, 0);
+        let dark_obj = dark_stage_keep(self.sendout_t, tutorial_intro, 1);
+        th = mix64(
+            th,
+            (u64::from(box_cleared) << 12)
+                | (u64::from(self.sendout_t.is_some()) << 11)
+                | (u64::from(self.foe_sendout_t.is_some()) << 10)
+                | (u64::from(dark_bg & 0xF) << 4)
+                | u64::from(dark_obj & 0xF),
+        );
+
+        // 2. Bottom Box (`y = 112..160`) digest:
+        let mut bh = 0x8422_2325_cbf2_9ce4u64;
+        if let Some(p) = self.oak_page.as_ref().filter(|p| p.swapped()) {
+            bh = mix64(bh, 0x0A41_0000 | (p.revealed(self.per_char()) as u64));
+            for line in p.lines.iter().take(2) {
+                bh = mix_bytes(bh, line.as_bytes());
+            }
+        } else if box_cleared {
+            let voice_rev = self
+                .sendout_t
+                .map_or(0, |t| crate::battle::voiceover_revealed(t, self.per_char()));
+            bh = mix64(bh, 0x0A42_0000 | (voice_rev as u64));
+            for line in VOICEOVER_LINES.iter() {
+                bh = mix_bytes(bh, line.as_bytes());
+            }
+        } else {
+            let action_up = matches!(self.phase, BattlePhase::Menu)
+                || self.single_party_leaving_action_menu()
+                || self.escape_keeps_action_menu();
+            let move_up = matches!(self.phase, BattlePhase::MoveSelect);
+            bh = mix64(
+                bh,
+                (u64::from(action_up) << 16)
+                    | (u64::from(move_up) << 15)
+                    | (u64::from(self.safari) << 14)
+                    | (((self.cursor as u64) & 0xF) << 8)
+                    | ((self.move_cursor as u64) & 0xF),
+            );
+            if move_up {
+                let info = self.active_move_info();
+                for ((name, pp), (max_pp, ty)) in self.player.moves.iter().take(4).zip(info.iter()) {
+                    bh = mix_bytes(bh, name.as_bytes());
+                    bh = mix_bytes(bh, ty.as_bytes());
+                    bh = mix64(bh, (u64::from(*pp) << 8) | u64::from(*max_pp));
+                }
+            }
+            let native_epoch = self.native_text.as_ref().map_or(0, |t| t.visible_epoch());
+            bh = mix64(bh, native_epoch);
+            let budget = if self.native_text.is_none() && self.message_up() {
+                self.typed_revealed()
+            } else {
+                0
+            };
+            bh = mix64(bh, budget as u64);
+            for line in self.message.iter().take(2) {
+                bh = mix_bytes(bh, line.as_bytes());
+            }
+            let wait_arrow = !self.escape_keeps_action_menu()
+                && self.native_text.is_none()
+                && self.message_waits_for_a()
+                && !self.message.is_empty();
+            let arrow_code = if wait_arrow {
+                (self.arrow_dy() + 8) as u64
+            } else {
+                0
+            };
+            bh = mix64(bh, arrow_code);
+        }
+
+        let fold15 = |h: u64| (((h ^ (h >> 17) ^ (h >> 34) ^ (h >> 49)) % 0x7FFE) + 1);
+        let bot15 = fold15(bh);
+        if self.has_active_playfield_anim() {
+            return Some(
+                0xB000_0000_0000_0000
+                    | (0x7FFF << 45)
+                    | (0x7FFF << 30)
+                    | (0x7FFF << 15)
+                    | bot15,
+            );
+        }
+        let steady_4band = self.can_use_steady_band_split();
+        if !steady_4band {
+            let top15 = fold15(mix64(th, 0xAA55_AA55));
+            return Some(
+                0xB000_0000_0000_0000
+                    | (top15 << 45)
+                    | (top15 << 30)
+                    | (top15 << 15)
+                    | bot15,
+            );
+        }
+
+        let icons = self
+            .studio_icons
+            .as_deref()
+            .unwrap_or_else(|| firered_data::icons::IconDb::shared());
+        let (_, player_oy) = self.single_picture_origin(icons, true);
+        let player_bob = self.bounce_off(true);
+        let level_flash_bits = u64::from(self.level_flash.map_or(0xFF, |f| f.coeff()));
+
+        let mut h0 = mix64(0x9E37_79B9_7F4A_7C15, self.terrain as u64);
+        h0 = mix_bytes(h0, self.enemy.species.as_bytes());
+        h0 = mix_bytes(h0, disp_enemy.species.as_bytes());
+        h0 = mix64(
+            h0,
+            (u64::from(enemy_pid) << 16)
+                | (u64::from(self.sendout_t.is_some()) << 3)
+                | (u64::from(self.foe_sendout_t.is_some()) << 2)
+                | (u64::from(self.faint_picture_hidden(true)) << 1)
+                | u64::from(self.faint_hidden[1]),
+        );
+        h0 = mix_bytes(h0, foe_label.as_bytes());
+        h0 = mix64(
+            h0,
+            (u64::from(gender_symbol(self.healthbox_mon(false)).unwrap_or(0)) << 48)
+                | (u64::from(disp_enemy.level) << 40)
+                | (u64::from(enemy_shown) << 24)
+                | (u64::from(self.enemy.max_hp) << 8)
+                | status_tag(&self.healthbox_status(false)),
+        );
+        h0 = mix64(
+            h0,
+            (u64::from(self.native_bar_pixels(true).unwrap_or(0xFFFF)) << 40)
+                | (((self.box_slide_dx(true) + 256) as u64 & 0x3FF) << 20)
+                | (((ed_x + 64) as u64 & 0x7F) << 13)
+                | (((eh_x + 32) as u64 & 0x3F) << 7)
+                | ((eh_y + 32) as u64 & 0x3F),
+        );
+        if player_oy < 50 {
+            h0 = mix_bytes(h0, self.player.species.as_bytes());
+            h0 = mix64(
+                h0,
+                (u64::from(player_pid) << 8)
+                    | (u64::from(self.faint_picture_hidden(false)) << 4)
+                    | (if player_oy + player_bob < 48 {
+                        (player_bob + 8) as u64 & 0xF
+                    } else {
+                        0xF
+                    }),
+            );
+        }
+
+        let mut h1 = mix64(0x517C_C1B7_2722_0A95, self.terrain as u64);
+        h1 = mix_bytes(h1, self.enemy.species.as_bytes());
+        h1 = mix_bytes(h1, self.player.species.as_bytes());
+        h1 = mix64(
+            h1,
+            (u64::from(enemy_pid) << 32) | u64::from(player_pid),
+        );
+        h1 = mix64(
+            h1,
+            ((player_bob + 8) as u64 & 0xF)
+                | (u64::from(self.faint_picture_hidden(true)) << 4)
+                | (u64::from(self.faint_picture_hidden(false)) << 5)
+                | (u64::from(self.foe_sendout_t.is_some()) << 6)
+                | (u64::from(self.sendout_t.is_some()) << 7),
+        );
+
+        let mut h2 = mix64(h1, 0x94D0_49BB_1331_11EB);
+        h2 = mix_bytes(h2, self.player.display_name().as_bytes());
+        h2 = mix64(
+            h2,
+            (u64::from(gender_symbol(self.healthbox_mon(true)).unwrap_or(0)) << 48)
+                | (u64::from(level_shown) << 40)
+                | (u64::from(player_shown) << 24)
+                | (u64::from(player_max_shown) << 8)
+                | status_tag(&self.healthbox_status(true)),
+        );
+        h2 = mix64(
+            h2,
+            (u64::from(self.native_bar_pixels(false).unwrap_or(0xFFFF)) << 44)
+                | ((exp_filled as u64 & 0xFF) << 36)
+                | (level_flash_bits << 28)
+                | (((self.bounce_off(false) + 8) as u64 & 0xF) << 24)
+                | (u64::from(self.faint_hidden[0]) << 23)
+                | (((self.box_slide_dx(false) + 256) as u64 & 0x3FF) << 13)
+                | (((pd_x + 64) as u64 & 0x7F) << 6)
+                | (((ph_x + 32) as u64 & 0x3F) ^ (((ph_y + 32) as u64 & 0x3F) << 12)),
+        );
+
+        let b0 = fold15(h0);
+        let b1 = fold15(h1);
+        let b2 = fold15(h2);
+        Some(0xB000_0000_0000_0000 | (b0 << 45) | (b1 << 30) | (b2 << 15) | bot15)
+    }
+
+    fn can_use_steady_band_split(&self) -> bool {
+        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial();
+        if !self.can_split_battle_planes()
+            || self.has_active_playfield_anim()
+            || intro_box_cleared(self.sendout_t, tutorial_intro)
+            || dark_stage_keep(self.sendout_t, tutorial_intro, 0) < 8
+            || dark_stage_keep(self.sendout_t, tutorial_intro, 1) < 8
+            || self.oak_page.is_some()
+            || self.safari
+            || self.old_man
+            || self.enemy.shiny
+            || self.player.shiny
+            || self.ghost_art_visible()
+            || self.shown_substitute(false)
+            || self.shown_substitute(true)
+            || self.single_transform_art(false).is_none() == false
+            || self.single_transform_art(true).is_none() == false
+            || self.party_tray.as_ref().is_some_and(|t| !t.finished())
+            || self.win_slide.is_some()
+            || matches!(self.phase, BattlePhase::Intro)
+            || self.caught.is_some()
+            || self.old_man_caught
+            || self.pokedude_caught_ball.is_some()
+            || self.old_man_caught_ball.is_some()
+            || self.future_healthbox_y(false) != 0
+            || self.future_healthbox_y(true) != 0
+            || semi_target_move(self, true).is_some()
+            || semi_target_move(self, false).is_some()
+            || self.forced_switch_picture_offscreen(false)
+            || self.forced_switch_picture_offscreen(true)
+            || self.future_hit_hidden(false)
+            || self.future_hit_hidden(true)
+        {
+            return false;
+        }
+        let icons = self
+            .studio_icons
+            .as_deref()
+            .unwrap_or_else(|| firered_data::icons::IconDb::shared());
+        self.single_castform_art(icons, false).is_none()
+            && self.single_castform_art(icons, true).is_none()
+    }
+
+    fn draw_steady_battle_playfield_band(
+        &self,
+        fb: &mut FrameBuffer,
+        y_min: i32,
+        y_max: i32,
+    ) {
+        let y_min = y_min.clamp(0, 112);
+        let y_max = y_max.clamp(0, 112);
+        if y_min >= y_max {
+            return;
+        }
+        let mix0 = |c: Rgba| crate::fade::blend_rgb(c, crate::fade::FadeColor::White, 0);
+        let bg = Rgba::rgb(0x28, 0x50, 0x88);
+        let terrain = firered_data::BattleTerrain::from_id(self.terrain);
+        let mut drew_terrain = false;
+        #[cfg(target_os = "none")]
+        if fb.width == SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+            if let Some((_, width, height, packed)) = terrain.packed_image() {
+                if height >= SCREEN_H as usize {
+                    drew_terrain = true;
+                    let margin = (width as i32 - SCREEN_W) / 2;
+                    let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
+                    let clear_u32 = u32::from_le_bytes([bg.r, bg.g, bg.b, 255]);
+                    packed.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        SCREEN_W as usize,
+                        width,
+                        height,
+                        margin,
+                        vmargin,
+                        y_min as usize,
+                        y_max as usize,
+                        0,
+                        SCREEN_W as usize,
+                        false,
+                        false,
+                        true,
+                        |c| {
+                            if c[3] == 0 {
+                                clear_u32
+                            } else {
+                                let m = mix0(Rgba::new(c[0], c[1], c[2], 255));
+                                u32::from_le_bytes([m.r, m.g, m.b, 255])
+                            }
+                        },
+                    );
+                }
+            }
+        }
+        if !drew_terrain {
+            let fb_w = fb.width as usize;
+            let fill_w = u32::from_le_bytes([bg.r, bg.g, bg.b, 255]);
+            if fb_w == SCREEN_W as usize && fb.data.len() >= y_max as usize * fb_w * 4 {
+                let s = y_min as usize * fb_w * 4;
+                let e = y_max as usize * fb_w * 4;
+                let (pre, words, post) = unsafe { fb.data[s..e].align_to_mut::<u32>() };
+                if pre.is_empty() && post.is_empty() {
+                    words.fill(fill_w);
+                } else {
+                    for y in y_min..y_max {
+                        for x in 0..SCREEN_W {
+                            fb.set_pixel(x as u32, y as u32, bg);
+                        }
+                    }
+                }
+            } else {
+                for y in y_min..y_max {
+                    for x in 0..SCREEN_W {
+                        fb.set_pixel(x as u32, y as u32, bg);
+                    }
+                }
+            }
+            #[cfg(not(target_os = "none"))]
+            if let Some(img) = terrain.image() {
+                let margin = (img.width as i32 - SCREEN_W) / 2;
+                let vmargin = (img.height.saturating_sub(SCREEN_H as usize) / 2) as i32;
+                let last = img.width as i32 - 1;
+                let last_row = img.height as i32 - 1;
+                let max_h = img.height.min(112);
+                let y_lim = (max_h as i32).min(y_max);
+                for y in y_min..y_lim {
+                    let row = (vmargin + y).clamp(0, last_row) as usize;
+                    for x in 0..SCREEN_W {
+                        let sx = (margin + x).clamp(0, last) as usize;
+                        let i = (row * img.width + sx) * 4;
+                        if img.pixels[i + 3] != 0 {
+                            fb.set_pixel(
+                                x as u32,
+                                y as u32,
+                                mix0(Rgba::new(img.pixels[i], img.pixels[i + 1], img.pixels[i + 2], 255)),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        let icons = self
+            .studio_icons
+            .as_deref()
+            .unwrap_or_else(|| firered_data::icons::IconDb::shared());
+        let enemy_pid = self
+            .enemy_picture_personality
+            .unwrap_or(self.enemy.personality);
+        let player_pid = self
+            .player_picture_personality
+            .unwrap_or(self.player.personality);
+        let (enemy_ox, enemy_oy) = self.single_picture_origin(icons, false);
+        let (player_ox, player_oy) = self.single_picture_origin(icons, true);
+
+        let (_, enemy_elevation) = firered_data::battle_bg::mon_coords(
+            icons.graphics_source(&self.single_animation_species(1)),
+        );
+        if enemy_elevation != 0 && !self.faint_picture_hidden(true) {
+            let shadow = firered_data::battle_bg::enemy_mon_shadow();
+            let sx0 = firered_data::battle_bg::OPPONENT_LEFT_CENTER.0
+                - firered_data::battle_bg::ENEMY_SHADOW_W / 2;
+            let sy0 = firered_data::battle_bg::OPPONENT_LEFT_CENTER.1
+                + firered_data::battle_bg::ENEMY_SHADOW_CENTER_Y_OFFSET
+                - firered_data::battle_bg::ENEMY_SHADOW_H / 2;
+            for y in 0..firered_data::battle_bg::ENEMY_SHADOW_H {
+                let py = sy0 + y;
+                if py < y_min || py >= y_max {
+                    continue;
+                }
+                for x in 0..firered_data::battle_bg::ENEMY_SHADOW_W {
+                    let i = ((y * 32 + x) as usize) * 4;
+                    if shadow[i + 3] != 0 {
+                        fb.set_pixel(
+                            (sx0 + x) as u32,
+                            py as u32,
+                            Rgba::new(shadow[i], shadow[i + 1], shadow[i + 2], 255),
+                        );
+                    }
+                }
+            }
+        }
+
+        if !self.faint_picture_hidden(true) {
+            let mut drew_front = false;
+            #[cfg(target_os = "none")]
+            if let Some(pf) = icons.front_packed(&self.enemy.species, enemy_pid) {
+                drew_front = true;
+                let y_lim = y_max.min(fb.height as i32);
+                let x_lim = SCREEN_W.min(fb.width as i32);
+                if enemy_oy < y_lim
+                    && enemy_oy + 64 > y_min
+                    && enemy_ox < x_lim
+                    && enemy_ox + 64 > 0
+                {
+                    pf.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        fb.width as usize,
+                        64,
+                        64,
+                        -enemy_ox,
+                        -enemy_oy,
+                        enemy_oy.max(y_min) as usize,
+                        (enemy_oy + 64).min(y_lim) as usize,
+                        enemy_ox.max(0) as usize,
+                        (enemy_ox + 64).min(x_lim) as usize,
+                        false,
+                        false,
+                        false,
+                        |px| {
+                            let c = mix0(Rgba::new(px[0], px[1], px[2], 255));
+                            u32::from_le_bytes([c.r, c.g, c.b, 255])
+                        },
+                    );
+                }
+            }
+            if !drew_front {
+                if let Some(front) = icons.front_for(&self.enemy.species, enemy_pid) {
+                    let y0 = (y_min - enemy_oy).max(0);
+                    let y1 = (y_max - enemy_oy).min(64);
+                    for y in y0..y1 {
+                        for x in 0..64i32 {
+                            let px_x = enemy_ox + x;
+                            if !(0..SCREEN_W).contains(&px_x) {
+                                continue;
+                            }
+                            let i = (y as usize * 64 + x as usize) * 4;
+                            if front[i + 3] != 0 {
+                                let base = if self.foe_sendout_t.is_some() {
+                                    mix_silhouette(&[front[i], front[i + 1], front[i + 2], 255], 16)
+                                } else {
+                                    Rgba::new(front[i], front[i + 1], front[i + 2], 255)
+                                };
+                                fb.set_pixel(
+                                    px_x as u32,
+                                    (enemy_oy + y) as u32,
+                                    mix0(base),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if !self.faint_picture_hidden(false) {
+            let player_bob = self.bounce_off(true);
+            let bx = player_ox;
+            let by = player_oy + player_bob;
+            let mut drew_back = false;
+            #[cfg(target_os = "none")]
+            if let Some(pb) = icons.back_packed(&self.player.species, player_pid) {
+                drew_back = true;
+                let y_lim = y_max.min(fb.height as i32);
+                let x_lim = SCREEN_W.min(fb.width as i32);
+                if by < y_lim && by + 64 > y_min && bx < x_lim && bx + 64 > 0 {
+                    pb.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        fb.width as usize,
+                        64,
+                        64,
+                        -bx,
+                        -by,
+                        by.max(y_min) as usize,
+                        (by + 64).min(y_lim) as usize,
+                        bx.max(0) as usize,
+                        (bx + 64).min(x_lim) as usize,
+                        false,
+                        false,
+                        false,
+                        |px| {
+                            let c = mix0(Rgba::new(px[0], px[1], px[2], 255));
+                            u32::from_le_bytes([c.r, c.g, c.b, 255])
+                        },
+                    );
+                }
+            }
+            if !drew_back {
+                if let Some(back) = icons.back_for(&self.player.species, player_pid) {
+                    let y0 = (y_min - by).max(0);
+                    let y1 = (y_max - by).min(64);
+                    for y in y0..y1 {
+                        for x in 0..64i32 {
+                            let px_x = bx + x;
+                            if !(0..SCREEN_W).contains(&px_x) {
+                                continue;
+                            }
+                            let i = (y as usize * 64 + x as usize) * 4;
+                            if back[i + 3] != 0 {
+                                let base = if self.sendout_t.is_some() {
+                                    mix_silhouette(&[back[i], back[i + 1], back[i + 2], 255], 16)
+                                } else {
+                                    Rgba::new(back[i], back[i + 1], back[i + 2], 255)
+                                };
+                                fb.set_pixel(
+                                    px_x as u32,
+                                    (by + y) as u32,
+                                    mix0(base),
+                                );
+                            }
+                        }
+                    }
+                } else if let Some(icon) = icons.icon_for(&self.player.species, player_pid) {
+                    let ix = bx + 8;
+                    let y0 = (y_min - by).max(0);
+                    let y1 = (y_max - by).min(32);
+                    for y in y0..y1 {
+                        for x in 0..32i32 {
+                            let px_x = ix + x;
+                            if !(0..SCREEN_W).contains(&px_x) {
+                                continue;
+                            }
+                            let i = (y as usize * 32 + x as usize) * 4;
+                            if icon[i + 3] != 0 {
+                                fb.set_pixel(
+                                    px_x as u32,
+                                    (by + y) as u32,
+                                    Rgba::new(icon[i], icon[i + 1], icon[i + 2], 255),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let hb_ink = firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK);
+        let hb_shadow =
+            firered_data::battle_bg::healthbox_color(firered_data::battle_bg::HEALTHBOX_INK_SHADOW);
+        let hb_flash = self.level_flash.map(|f| f.coeff());
+        let obj_mix = |c: Rgba| mix0(crate::studio_ui::hud_color(c, hb_flash));
+        let ink = obj_mix(Rgba::rgb(hb_ink[0], hb_ink[1], hb_ink[2]));
+        let ink_shadow = obj_mix(Rgba::rgb(hb_shadow[0], hb_shadow[1], hb_shadow[2]));
+        let (enemy_dash_x, player_dash_x) = self.debug_dash_offsets();
+        let (enemy_hit_x, player_hit_x, enemy_hit_y, player_hit_y) = self.debug_hit_offsets();
+
+        if y_min == 0 && !self.faint_hidden[1] {
+            let disp_enemy = self.displayed_enemy();
+            let enemy_dx = self.box_slide_dx(true);
+            let opp_hb_x = OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x;
+            let opp_hb_y = OPPONENT_BOX.1 + enemy_hit_y;
+            super::drawing::blit_rgba_opaque_clipped(
+                fb,
+                firered_data::battle_bg::healthbox_opponent(),
+                firered_data::battle_bg::HEALTHBOX_W as i32,
+                firered_data::battle_bg::HEALTHBOX_OPPONENT_H as i32,
+                opp_hb_x,
+                opp_hb_y,
+                y_max,
+            );
+            let foe_label = self.healthbox_mon(false).display_name();
+            draw_text_small(fb, 20 + enemy_dx, 17, foe_label, ink, ink_shadow);
+            if let Some(code) = gender_symbol(self.healthbox_mon(false)) {
+                let w = firered_data::SmallFont::text_width(foe_label);
+                draw_glyph_small(
+                    fb,
+                    20 + enemy_dx + w,
+                    17,
+                    code,
+                    obj_mix(gender_ink(code)),
+                    ink_shadow,
+                );
+            }
+            let mut num_buf = [0u8; 8];
+            let lv_len = {
+                let mut c = std::io::Cursor::new(&mut num_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{}", disp_enemy.level));
+                c.position() as usize
+            };
+            let lv = std::str::from_utf8(&num_buf[..lv_len]).unwrap_or("");
+            let lv_x = 76 + 5 * (3 - lv.len() as i32);
+            draw_glyph_small(fb, lv_x + enemy_dx, 17, CHAR_LV_2, ink, ink_shadow);
+            draw_text_small(fb, lv_x + 8 + enemy_dx, 17, lv, ink, ink_shadow);
+            let enemy_status = self.healthbox_status(false);
+            if !enemy_status.is_none() {
+                draw_status_badge_faded(fb, 20 + enemy_dx, 30, &enemy_status, obj_mix);
+            }
+            let enemy_shown = self
+                .hp_anim
+                .filter(|(e, _, _)| *e)
+                .map(|(_, s, _)| s as u16)
+                .or(self.hp_show[1])
+                .unwrap_or(disp_enemy.hp);
+            draw_hp_bar_with_pixels(
+                fb,
+                52 + enemy_dx,
+                30,
+                48,
+                enemy_shown,
+                self.enemy.max_hp,
+                self.native_bar_pixels(true),
+                None,
+                obj_mix,
+            );
+            draw_healthbar_label(
+                fb,
+                36 + enemy_dx,
+                30,
+                healthbox_has_major_status(&enemy_status),
+                None,
+                obj_mix,
+            );
+        }
+
+        if y_max == 112 && !self.faint_hidden[0] {
+            let player_dx = self.box_slide_dx(false);
+            let dy = self.bounce_off(false);
+            let player_box_y = PLAYER_BOX.1 + dy;
+            let plr_hb_x = PLAYER_BOX.0 + player_dx + player_hit_x + player_dash_x;
+            let plr_hb_y = player_box_y + player_hit_y;
+            if hb_flash.is_none() {
+                super::drawing::blit_rgba_opaque_clipped(
+                    fb,
+                    firered_data::battle_bg::healthbox_player(),
+                    firered_data::battle_bg::HEALTHBOX_W as i32,
+                    firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
+                    plr_hb_x,
+                    plr_hb_y,
+                    112,
+                );
+            } else {
+                super::drawing::blit_rgba_tinted_clipped(
+                    fb,
+                    firered_data::battle_bg::healthbox_player(),
+                    firered_data::battle_bg::HEALTHBOX_W as i32,
+                    firered_data::battle_bg::HEALTHBOX_PLAYER_H as i32,
+                    plr_hb_x,
+                    plr_hb_y,
+                    112,
+                    hb_flash,
+                    obj_mix,
+                );
+            }
+            draw_text_small(
+                fb,
+                142 + player_dx,
+                76 + dy,
+                self.player.display_name(),
+                ink,
+                ink_shadow,
+            );
+            if let Some(code) = gender_symbol(self.healthbox_mon(true)) {
+                let w = firered_data::SmallFont::text_width(self.player.display_name());
+                draw_glyph_small(
+                    fb,
+                    142 + player_dx + w,
+                    76 + dy,
+                    code,
+                    obj_mix(gender_ink(code)),
+                    ink_shadow,
+                );
+            }
+            let level_shown = self
+                .exp_bar
+                .as_ref()
+                .map(|b| b.level())
+                .unwrap_or(self.player.level);
+            let mut num_buf = [0u8; 8];
+            let lv_len = {
+                let mut c = std::io::Cursor::new(&mut num_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{level_shown}"));
+                c.position() as usize
+            };
+            let lv = std::str::from_utf8(&num_buf[..lv_len]).unwrap_or("");
+            let lv_x = 198 + 5 * (3 - lv.len() as i32);
+            draw_glyph_small(fb, lv_x + player_dx, 76 + dy, CHAR_LV_2, ink, ink_shadow);
+            draw_text_small(fb, lv_x + 8 + player_dx, 76 + dy, lv, ink, ink_shadow);
+            let player_status = self.healthbox_status(true);
+            if !player_status.is_none() {
+                draw_status_badge_faded(
+                    fb,
+                    plr_hb_x + 16,
+                    plr_hb_y + 24,
+                    &player_status,
+                    obj_mix,
+                );
+            }
+            let player_shown = if let Some(bar) = &self.exp_bar {
+                bar.hp().0
+            } else {
+                self.hp_anim
+                    .filter(|(e, _, _)| !*e)
+                    .map(|(_, s, _)| s as u16)
+                    .or(self.hp_show[0])
+                    .unwrap_or(self.player.hp)
+            };
+            let player_max_shown = self
+                .exp_bar
+                .as_ref()
+                .map(|b| b.max_hp())
+                .unwrap_or(self.player.max_hp);
+            draw_hp_bar_with_pixels(
+                fb,
+                174 + player_dx,
+                89 + dy,
+                48,
+                player_shown,
+                player_max_shown,
+                self.native_bar_pixels(false),
+                hb_flash,
+                obj_mix,
+            );
+            blit_element_faded(
+                fb,
+                "hp_bar_hp_text",
+                158 + player_dx,
+                89 + dy,
+                hb_flash,
+                obj_mix,
+            );
+            let mut hp_buf = [0u8; 8];
+            let cur_len = {
+                let mut c = std::io::Cursor::new(&mut hp_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{:>3}/", player_shown));
+                c.position() as usize
+            };
+            draw_text_small(
+                fb,
+                186 + player_dx,
+                94 + dy,
+                std::str::from_utf8(&hp_buf[..cur_len]).unwrap_or(""),
+                ink,
+                ink_shadow,
+            );
+            let max_len = {
+                let mut c = std::io::Cursor::new(&mut hp_buf[..]);
+                let _ = std::io::Write::write_fmt(&mut c, format_args!("{:>3}", player_max_shown));
+                c.position() as usize
+            };
+            draw_text_small(
+                fb,
+                206 + player_dx,
+                94 + dy,
+                std::str::from_utf8(&hp_buf[..max_len]).unwrap_or(""),
+                ink,
+                ink_shadow,
+            );
+            let filled = match &self.exp_bar {
+                Some(bar) => bar.filled_pixels(),
+                None => exp_bar_rest_pixels(
+                    &self.growth,
+                    &self.player.species,
+                    self.player.level,
+                    self.player.exp,
+                ),
+            };
+            draw_exp_bar(
+                fb,
+                158 + player_dx,
+                105 + dy,
+                EXP_BAR_PIXELS,
+                filled,
+                hb_flash,
+                obj_mix,
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw_anim_sprite_band_filtered(
+        battle: &Battle,
+        fb: &mut FrameBuffer,
+        ma: &crate::move_anim::MoveAnim,
+        attacker_is_player: bool,
+        band: AnimBand,
+        background: Option<&FrameBuffer>,
+        y_limit: i32,
+        hw_blend_filter: Option<bool>,
+        mix: impl Fn(Rgba) -> Rgba,
+    ) {
+        let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
+        for layer in ma.picture_layers(band) {
+            let sp = match layer {
+                crate::move_anim::PictureLayer::Sprite(sprite) => sprite,
+                crate::move_anim::PictureLayer::Trace(trace) => {
+                    if hw_blend_filter.is_none() {
+                        if let Some(background) = background {
+                            battle.draw_trace_picture(fb, ma, trace, background);
+                        }
+                    }
+                    continue;
+                }
+            };
+            if crate::move_anim::MoveAnim::sprite_hidden(sp) {
+                continue;
+            }
+            let side = sp.anchor_override.unwrap_or(sp.side);
+            let anchor_player =
+                (side as i32 == crate::move_anim::ANIM_TARGET) != attacker_is_player;
+            let (cx, cy) = if anchor_player {
+                let side = if attacker_is_player {
+                    crate::move_anim::ANIM_ATTACKER
+                } else {
+                    crate::move_anim::ANIM_TARGET
+                };
+                (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
+            } else {
+                let side = if attacker_is_player {
+                    crate::move_anim::ANIM_TARGET
+                } else {
+                    crate::move_anim::ANIM_ATTACKER
+                };
+                (ma.anchor(side).coord_x(), ma.pic_offset_y_side(side))
+            };
+            let (ox, oy) = crate::move_anim::MoveAnim::offset(sp);
+            let x = cx + sp.x as i32 + ox;
+            let y = cy + sp.y as i32 + oy;
+            match sp.kind {
+                crate::move_anim::SpriteKind::HitSplat
+                | crate::move_anim::SpriteKind::Particle => {
+                    const GFX_LESS: &[&str] = &[
+                        "gSimplePaletteBlendSpriteTemplate",
+                        "gComplexPaletteBlendSpriteTemplate",
+                        "gSlideMonToOriginalPosSpriteTemplate",
+                        "gSlideMonToOffsetSpriteTemplate",
+                        "gSlideMonToOffsetAndBackSpriteTemplate",
+                        "gHorizontalLungeSpriteTemplate",
+                        "gVerticalDipSpriteTemplate",
+                        "gBowMonSpriteTemplate",
+                        "gShakeMonOrTerrainSpriteTemplate",
+                    ];
+                    if GFX_LESS.contains(&sp.template.as_str()) {
+                        continue;
+                    }
+                    if let Some(want_blend) = hw_blend_filter {
+                        let is_blended = !sp.template.starts_with("StudioSprite:")
+                            && ma.alpha_blend().is_some()
+                            && gfx.template(&sp.template).is_some_and(|tg| tg.blend);
+                        if is_blended != want_blend {
+                            continue;
+                        }
+                    }
+                    let sw_alpha = if hw_blend_filter.is_some() {
+                        None
+                    } else {
+                        ma.alpha_blend()
+                    };
+                    let drawn =
+                        if sp.template.starts_with("StudioSprite:") && ma.preview_sprites.is_some()
+                        {
+                            draw_studio_particle(fb, sp, x, y, ma.preview_sprites.as_deref())
+                        } else {
+                            super::animation_render::draw_anim_sprite_blended_with_mix_clipped(
+                                fb, gfx, sp, x, y, sw_alpha, background, y_limit, &mix,
+                            )
+                        };
+                    if !drawn {
+                        let c = mix(move_anim_tag_color(sp.tag));
+                        for dy in -1i32..=1 {
+                            for dx in -1i32..=1 {
+                                if dx.abs() + dy.abs() <= 1 {
+                                    let (px, py) = (x + dx, y + dy);
+                                    if (0..SCREEN_W).contains(&px)
+                                        && (0..y_limit.min(SCREEN_H)).contains(&py)
+                                    {
+                                        fb.set_pixel(px as u32, py as u32, c);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                crate::move_anim::SpriteKind::MonMove => {}
+            }
+        }
+    }
+
+    pub(super) fn draw_battle_bottom_plane(&self, fb: &mut FrameBuffer) {
+        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial();
+        let box_cleared = intro_box_cleared(self.sendout_t, tutorial_intro);
+        if let Some(p) = self.oak_page.as_ref().filter(|p| p.swapped()) {
+            crate::game::draw_field_message_frame(fb, false);
+            let fb_w = fb.width as usize;
+            if fb_w >= SCREEN_W as usize && fb.data.len() >= SCREEN_H as usize * fb_w * 4 {
+                for y in 120..152usize {
+                    let row = y * fb_w + 16;
+                    fb.data[row * 4..(row + 208) * 4].fill(255);
+                }
+            } else {
+                for y in 120..152u32 {
+                    for x in 16..224u32 {
+                        fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
+                    }
+                }
+            }
+            let mut budget = p.revealed(self.per_char());
+            let ink_c = firered_data::text_codes::text_color_rgb(
+                firered_data::text_codes::color::DARK_GRAY,
+            );
+            let shadow_c = firered_data::text_codes::text_color_rgb(
+                firered_data::text_codes::color::LIGHT_GRAY,
+            );
+            for (i, line) in p.lines.iter().enumerate().take(2) {
+                let chars = line.chars().count();
+                let shown: &str = if budget >= chars {
+                    line.as_str()
+                } else {
+                    let end = line.char_indices().nth(budget).map_or(line.len(), |(idx, _)| idx);
+                    &line[..end]
+                };
+                draw_text_shadow_ls(
+                    fb,
+                    crate::battle::OAK_PAGE_PEN.0,
+                    crate::battle::OAK_PAGE_PEN.1
+                        + i as i32 * crate::battle::OAK_PAGE_LINE_ADVANCE,
+                    shown,
+                    Rgba::new(ink_c[0], ink_c[1], ink_c[2], 255),
+                    Rgba::new(shadow_c[0], shadow_c[1], shadow_c[2], 255),
+                    0,
+                );
+                budget = budget.saturating_sub(chars);
+            }
+            return;
+        }
+        if box_cleared {
+            crate::game::draw_field_message_frame(fb, false);
+            let fb_w = fb.width as usize;
+            if fb_w >= SCREEN_W as usize && fb.data.len() >= SCREEN_H as usize * fb_w * 4 {
+                for y in 120..152usize {
+                    let row = y * fb_w + 16;
+                    fb.data[row * 4..(row + 208) * 4].fill(255);
+                }
+            } else {
+                for y in 120..152u32 {
+                    for x in 16..224u32 {
+                        fb.set_pixel(x, y, Rgba::rgb(255, 255, 255));
+                    }
+                }
+            }
+            if self.has_first_battle_tutorial() {
+                let mut budget = self
+                    .sendout_t
+                    .map_or(0, |t| crate::battle::voiceover_revealed(t, self.per_char()));
+                let ink_c = firered_data::text_codes::text_color_rgb(
+                    firered_data::text_codes::color::DARK_GRAY,
+                );
+                let shadow_c = firered_data::text_codes::text_color_rgb(
+                    firered_data::text_codes::color::LIGHT_GRAY,
+                );
+                for (i, line) in VOICEOVER_LINES.iter().enumerate().take(2) {
+                    let chars = line.chars().count();
+                    let shown: &str = if budget >= chars {
+                        line
+                    } else {
+                        let end = line.char_indices().nth(budget).map_or(line.len(), |(idx, _)| idx);
+                        &line[..end]
+                    };
+                    draw_text_shadow_ls(
+                        fb,
+                        crate::battle::OAK_PAGE_PEN.0,
+                        crate::battle::OAK_PAGE_PEN.1
+                            + i as i32 * crate::battle::OAK_PAGE_LINE_ADVANCE,
+                        shown,
+                        Rgba::new(ink_c[0], ink_c[1], ink_c[2], 255),
+                        Rgba::new(shadow_c[0], shadow_c[1], shadow_c[2], 255),
+                        0,
+                    );
+                    budget = budget.saturating_sub(chars);
+                }
+            }
+            return;
+        }
+
+        let msg_ink_c = firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK);
+        let msg_shadow_c =
+            firered_data::battle_bg::textbox_color(firered_data::battle_bg::TEXTBOX_INK_SHADOW);
+        let msg_ink = Rgba::new(msg_ink_c[0], msg_ink_c[1], msg_ink_c[2], 255);
+        let msg_shadow = Rgba::new(msg_shadow_c[0], msg_shadow_c[1], msg_shadow_c[2], 255);
+
+        #[cfg(target_os = "none")]
+        {
+            let frame = firered_data::battle_bg::textbox_frame_packed();
+            let clear_u32 = u32::from_le_bytes([0x28, 0x50, 0x88, 255]);
+            if fb.width == SCREEN_W as u32
+                && fb.height == SCREEN_H as u32
+                && frame.blit_rows_with_rgba_map(&mut fb.data, 112, SCREEN_H as usize, |r, g, b, a| {
+                    if a == 0 {
+                        clear_u32
+                    } else {
+                        u32::from_le_bytes([r, g, b, 255])
+                    }
+                })
+            {
+                // Fast ARM32 `.iwram` 4bpp unpack succeeded!
+            } else if fb.width == SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+                frame.blit_band_with_pal_lut(
+                    &mut fb.data,
+                    SCREEN_W as usize,
+                    SCREEN_W as usize,
+                    SCREEN_H as usize,
+                    0,
+                    0,
+                    112,
+                    SCREEN_H as usize,
+                    0,
+                    SCREEN_W as usize,
+                    false,
+                    false,
+                    true,
+                    |c_px| {
+                        if c_px[3] == 0 {
+                            clear_u32
+                        } else {
+                            u32::from_le_bytes([c_px[0], c_px[1], c_px[2], 255])
+                        }
+                    },
+                );
+            } else {
+                for py in 112..SCREEN_H as usize {
+                    for px in 0..SCREEN_W as usize {
+                        let c_px = frame.rgba_at(py * SCREEN_W as usize + px);
+                        let c = if c_px[3] == 0 {
+                            Rgba::rgb(0x28, 0x50, 0x88)
+                        } else {
+                            Rgba::new(c_px[0], c_px[1], c_px[2], 255)
+                        };
+                        fb.set_pixel(px as u32, py as u32, c);
+                    }
+                }
+            }
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let frame = firered_data::battle_bg::textbox_frame();
+            if fb.width >= SCREEN_W as u32 && fb.height >= SCREEN_H as u32 {
+                let stride = fb.width as usize * 4;
+                for py in 112..SCREEN_H as usize {
+                    let src_row = &frame[py * SCREEN_W as usize * 4..(py + 1) * SCREEN_W as usize * 4];
+                    let dst_row = &mut fb.data[py * stride..py * stride + SCREEN_W as usize * 4];
+                    for (src, dst) in src_row.chunks_exact(4).zip(dst_row.chunks_exact_mut(4)) {
+                        if src[3] == 0 {
+                            dst.copy_from_slice(&[0x28, 0x50, 0x88, 255]);
+                        } else {
+                            dst.copy_from_slice(src);
+                        }
+                    }
+                }
+            } else {
+                for py in 112..SCREEN_H as usize {
+                    for px in 0..SCREEN_W as usize {
+                        let i = (py * SCREEN_W as usize + px) * 4;
+                        let c = if frame[i + 3] == 0 {
+                            Rgba::rgb(0x28, 0x50, 0x88)
+                        } else {
+                            Rgba::new(frame[i], frame[i + 1], frame[i + 2], 255)
+                        };
+                        fb.set_pixel(px as u32, py as u32, c);
+                    }
+                }
+            }
+        }
+
+        let mut budget = if self.native_text.is_none() && self.message_up() {
+            self.typed_revealed()
+        } else {
+            0
+        };
+        for (i, line) in self.message.iter().take(2).enumerate() {
+            if budget == 0 {
+                break;
+            }
+            let chars = line.chars().count();
+            let shown: &str = if budget >= chars {
+                line.as_str()
+            } else {
+                let end = line.char_indices().nth(budget).map_or(line.len(), |(idx, _)| idx);
+                &line[..end]
+            };
+            draw_text_shadow_ls(fb, 10, 122 + i as i32 * 16, shown, msg_ink, msg_shadow, 0);
+            budget = budget.saturating_sub(chars);
+        }
+
+        if !self.escape_keeps_action_menu()
+            && self.native_text.is_none()
+            && self.message_waits_for_a()
+            && !self.message.is_empty()
+        {
+            let line_idx = self.message.len().saturating_sub(1).min(1);
+            let line = self.message.get(line_idx).map_or("", String::as_str);
+            let mut pen_x = 10;
+            for ch in line.chars() {
+                if let Some(code) = LatinFont::code_char(ch) {
+                    pen_x += LatinFont::width(code) as i32;
+                } else {
+                    pen_x += 8;
+                }
+            }
+            let top = 122 + line_idx as i32 * 16 + 3 + self.arrow_dy();
+            let mut put = |dx: i32, dy: i32, ink: bool| {
+                let px = pen_x + dx;
+                let py = top + dy;
+                if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
+                    let c = if ink {
+                        Rgba::new(255, 0, 0, 255)
+                    } else {
+                        Rgba::new(41, 49, 49, 255)
+                    };
+                    fb.set_pixel(px as u32, py as u32, c);
+                }
+            };
+            for r in 0..6i32 {
+                if r <= 4 {
+                    for dx in r..=(8 - r) {
+                        put(dx, r, true);
+                    }
+                }
+                if r >= 1 {
+                    put(r - 1, r, false);
+                }
+                put(9 - r, r, false);
+                if r >= 1 {
+                    put(10 - r, r, false);
+                }
+            }
+        }
+
+        if let Some(text) = &self.native_text {
+            text.draw(fb, &|c| c);
+        }
+
+        if matches!(self.phase, BattlePhase::Menu)
+            || self.single_party_leaving_action_menu()
+            || self.escape_keeps_action_menu()
+        {
+            let labels: [&str; 4] = if self.safari {
+                ["BALL", "BAIT", "ROCK", "RUN"]
+            } else {
+                ["FIGHT", "BAG", "POKéMON", "RUN"]
+            };
+            draw_battle_actions(fb, self.cursor, &labels, self.safari);
+        }
+
+        if matches!(self.phase, BattlePhase::MoveSelect) {
+            let move_info = self.active_move_info();
+            crate::battle::draw_move_list(fb, &self.player.moves, &move_info, self.move_cursor);
+        }
+    }
+
+    pub(crate) fn try_draw_mode3_incremental(
+        &mut self,
+        fb: &mut FrameBuffer,
+        prev_underlay_key: Option<u64>,
+    ) -> Option<u64> {
+        let cur = self.mode3_underlay_key()?;
+        let prev = prev_underlay_key?;
+        if (prev >> 60) != 0xB {
+            return None;
+        }
+        let diff = cur ^ prev;
+        let d_top = [
+            ((diff >> 45) & 0x7FFF) != 0,
+            ((diff >> 30) & 0x7FFF) != 0,
+            ((diff >> 15) & 0x7FFF) != 0,
+        ];
+        let d_bot = (diff & 0x7FFF) != 0;
+        let first_top = d_top.iter().position(|&b| b);
+        let last_top = d_top.iter().rposition(|&b| b);
+        let force_top = self.has_active_playfield_anim();
+        if !force_top && first_top.is_none() {
+            if d_bot {
+                self.draw_battle_bottom_plane(fb);
+            }
+            return Some(cur);
+        }
+        let tutorial_intro = matches!(self.phase, BattlePhase::Intro)
+            && self.has_first_battle_tutorial();
+        if self.oak_page.is_some() || intro_box_cleared(self.sendout_t, tutorial_intro) {
+            return None;
+        }
+        if force_top {
+            if !d_bot {
+                self.draw_battle_scene_inner(fb, None, None, true);
+                return Some(cur);
+            }
+            return None;
+        }
+        if let (Some(f), Some(l)) = (first_top, last_top) {
+            const TOP_BANDS: [(i32, i32); 3] = [(0, 48), (48, 68), (68, 112)];
+            let (y0, y1) = (TOP_BANDS[f].0, TOP_BANDS[l].1);
+            if self.can_use_steady_band_split() {
+                self.draw_steady_battle_playfield_band(fb, y0, y1);
+            } else if !d_bot {
+                self.draw_battle_scene_inner(fb, None, None, true);
+            } else {
+                return None;
+            }
+            if d_bot {
+                self.draw_battle_bottom_plane(fb);
+            }
+            return Some(cur);
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod gba_incremental_render_tests {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+    use dotzuki_renderer::input::{GbButton, InputState};
+
+    #[test]
+    fn split_battle_incremental_render_matches_full_draw_byte_for_byte() {
+        let dex = firered_data::Pokedex::load();
+        let chart = firered_data::TypeChart::load();
+        let player = firered_data::Mon::new(&dex, "CHARMANDER", 8, &["SCRATCH", "GROWL"]);
+        let enemy = firered_data::Mon::new(&dex, "SQUIRTLE", 5, &["TACKLE", "TAIL_WHIP"]);
+        let mut battle = Battle::new_trainer(
+            &dex,
+            vec![player],
+            vec![enemy],
+            "RIVAL GARY".into(),
+            0xCAFE_BABE,
+        );
+        battle.trainer_pic = Some("TRAINER_PIC_BLUE".to_string());
+
+        let mut inc_fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        let mut full_fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        let mut last_static_key: Option<u64> = None;
+        let mut last_underlay_key: Option<u64> = None;
+        let mut static_hits = 0usize;
+        let mut inc_hits = 0usize;
+        let mut full_draws = 0usize;
+
+        for frame in 0..950u32 {
+            let mut input = InputState::new();
+            input.begin_frame();
+            match frame {
+                135 | 310 | 390 | 510 | 610 | 700 | 790 | 860 => input.press(GbButton::A),
+                275 | 345 => input.press(GbButton::Right),
+                290 | 365 => input.press(GbButton::Left),
+                _ if frame > 410 && frame % 45 == 0 => input.press(GbButton::A),
+                _ => {}
+            }
+            let _ = battle.update(&dex, &chart, &input);
+
+            let skey = battle.static_mode3_frame_key();
+            if skey.is_some() && skey == last_static_key {
+                static_hits += 1;
+            } else {
+                if let Some(ukey) = battle.try_draw_mode3_incremental(&mut inc_fb, last_underlay_key) {
+                    last_underlay_key = Some(ukey);
+                    inc_hits += 1;
+                } else {
+                    battle.draw(&mut inc_fb);
+                    last_underlay_key = battle.mode3_underlay_key();
+                    full_draws += 1;
+                }
+                last_static_key = skey;
+            }
+
+            battle.draw(&mut full_fb);
+            assert_eq!(
+                inc_fb.data, full_fb.data,
+                "incremental battle framebuffer diverged at frame {frame} (phase={:?}, static={static_hits}, inc={inc_hits}, full={full_draws})",
+                battle.phase
+            );
+        }
+        assert!(
+            static_hits > 50 && inc_hits > 50,
+            "expected both static ({static_hits}) and split-plane incremental ({inc_hits}) hits across battle"
+        );
+    }
+
+    #[test]
+    fn split_early_rival_tutorial_battle_incremental_matches_full_draw_byte_for_byte() {
+        let dex = firered_data::Pokedex::load();
+        let chart = firered_data::TypeChart::load();
+        let player = firered_data::Mon::new(&dex, "BULBASAUR", 5, &["TACKLE", "GROWL"]);
+        let enemy = firered_data::Mon::new(&dex, "CHARMANDER", 5, &["SCRATCH", "GROWL"]);
+        let mut battle = Battle::new_trainer(
+            &dex,
+            vec![player],
+            vec![enemy],
+            "RIVAL BLUE".into(),
+            0x1234_5678,
+        );
+        battle.trainer_pic = Some("TRAINER_PIC_BLUE".to_string());
+        battle.configure_early_rival(3);
+        battle.text_speed = 1;
+
+        let mut inc_fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        let mut full_fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+        let mut last_static_key: Option<u64> = None;
+        let mut last_underlay_key: Option<u64> = None;
+        let mut static_hits = 0usize;
+        let mut inc_hits = 0usize;
+        let mut full_draws = 0usize;
+
+        for frame in 0..1450u32 {
+            let mut input = InputState::new();
+            input.begin_frame();
+            if frame > 130 && frame % 30 == 0 {
+                input.press(GbButton::A);
+            }
+            let _ = battle.update(&dex, &chart, &input);
+
+            let skey = battle.static_mode3_frame_key();
+            if skey.is_some() && skey == last_static_key {
+                static_hits += 1;
+            } else {
+                if let Some(ukey) = battle.try_draw_mode3_incremental(&mut inc_fb, last_underlay_key) {
+                    last_underlay_key = Some(ukey);
+                    inc_hits += 1;
+                } else {
+                    battle.draw(&mut inc_fb);
+                    last_underlay_key = battle.mode3_underlay_key();
+                    full_draws += 1;
+                }
+                last_static_key = skey;
+            }
+
+            battle.draw(&mut full_fb);
+            assert_eq!(
+                inc_fb.data, full_fb.data,
+                "early rival tutorial incremental battle framebuffer diverged at frame {frame} (phase={:?}, sendout_t={:?}, oak_page={:?}, static={static_hits}, inc={inc_hits}, full={full_draws})",
+                battle.phase,
+                battle.sendout_t,
+                battle.oak_page.as_ref().map(|p| (p.swapped(), p.keep())),
+            );
+        }
+        assert!(
+            static_hits > 100 && inc_hits > 200,
+            "expected substantial static ({static_hits}) and incremental ({inc_hits}) hits across early rival battle (full={full_draws})"
+        );
     }
 }

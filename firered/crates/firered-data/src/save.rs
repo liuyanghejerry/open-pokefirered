@@ -1671,8 +1671,8 @@ mod tests {
         let loaded = SaveState::from_json(&legacy).unwrap();
         assert!(loaded.mystery_gift.is_none());
         assert!(loaded.ram_script.is_none());
-        state.mystery_gift = Some(MysteryGiftSave876(std::array::from_fn(|i| (i * 17) as u8)));
-        state.ram_script = Some(RamScript1004(std::array::from_fn(|i| (i * 23) as u8)));
+        state.mystery_gift = Some(MysteryGiftSave876(Box::new(std::array::from_fn(|i| (i * 17) as u8))));
+        state.ram_script = Some(RamScript1004(Box::new(std::array::from_fn(|i| (i * 23) as u8))));
         assert_eq!(SaveState::from_json(&state.to_json()).unwrap(), state);
         let original = serde_json::to_value(&state).unwrap();
         for (field, width) in [("mystery_gift", 876), ("ram_script", 1004)] {

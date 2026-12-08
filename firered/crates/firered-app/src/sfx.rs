@@ -424,6 +424,12 @@ impl SfxBus {
     }
 
     pub fn take_audio_commands(&mut self) -> Vec<AudioCommand> { std::mem::take(&mut self.audio_commands) }
+    /// Drain queued audio commands in-place without freeing `audio_commands`'s heap capacity.
+    pub fn drain_audio_commands<F: FnMut(AudioCommand)>(&mut self, mut f: F) {
+        for cmd in self.audio_commands.drain(..) {
+            f(cmd);
+        }
+    }
     fn output(&mut self, command: AudioCommand) {
         if self.external_audio { self.audio_commands.push(command.clone()); }
         #[cfg(feature = "audio")]
@@ -620,6 +626,21 @@ impl SfxBus {
     /// `m4aSongNumStop(id)` (include/m4a.h:13): the song goes quiet *now* and
     /// its player is free again. Logged even when nothing was playing — the
     /// ROM's call happens either way (`started` says whether it cut a voice).
+    #[inline]
+    fn push_recent(&mut self, event: &SfxEvent) {
+        #[cfg(target_os = "none")]
+        {
+            let _ = event;
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            self.recent.push_back(event.clone());
+            while self.recent.len() > RECENT_CAP {
+                self.recent.pop_front();
+            }
+        }
+    }
+
     pub fn stop_se(&mut self, id: u16) -> SfxEvent {
         #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
         if !self.external_audio { crate::web_audio::stop(id); }
@@ -642,10 +663,7 @@ impl SfxBus {
             cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event.clone());
-        while self.recent.len() > RECENT_CAP {
-            self.recent.pop_front();
-        }
+        self.push_recent(&event);
         event
     }
 
@@ -844,10 +862,7 @@ impl SfxBus {
             cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event.clone());
-        if self.recent.len() > RECENT_CAP {
-            self.recent.pop_front();
-        }
+        self.push_recent(&event);
         event
     }
 
@@ -953,8 +968,7 @@ impl SfxBus {
             let event = SfxEvent { frame: self.frame, id: 0, name: "SE12_PAN".into(), pan,
                 volume: 0, source: req.source, started: false, cry_mode: None };
             self.total = self.total.wrapping_add(1);
-            self.recent.push_back(event.clone());
-            while self.recent.len() > RECENT_CAP { self.recent.pop_front(); }
+            self.push_recent(&event);
             return event;
         }
         if req.source == SfxSource::StopSePlayers {
@@ -962,8 +976,8 @@ impl SfxBus {
             self.stop_player(1);self.stop_player(2);
             let event=SfxEvent {frame:self.frame,id:req.id,name:"STOP_SE_PLAYERS".into(),pan:0,volume:0,
                 source:req.source,started:playing,cry_mode:None};
-            self.total=self.total.wrapping_add(1);self.recent.push_back(event.clone());
-            while self.recent.len()>RECENT_CAP {self.recent.pop_front();}
+            self.total=self.total.wrapping_add(1);
+            self.push_recent(&event);
             return event;
         }
         if matches!(req.source,SfxSource::CryStopClear|SfxSource::CryPollStopClear) {
@@ -973,7 +987,8 @@ impl SfxBus {
                 self.output(AudioCommand::StopCryAndClearSongs);
             } else {self.output(AudioCommand::ClearCrySongs);}
             let event=SfxEvent {frame:self.frame,id:NO_CRY,name:"CRY_STOP_CLEAR".into(),pan:0,volume:0,source:req.source,started:playing,cry_mode:None};
-            self.total=self.total.wrapping_add(1);self.recent.push_back(event.clone());while self.recent.len()>RECENT_CAP {self.recent.pop_front();}
+            self.total=self.total.wrapping_add(1);
+            self.push_recent(&event);
             return event;
         }
         if matches!(req.source, SfxSource::Cry | SfxSource::ScriptCry | SfxSource::CryNoDuckingRs | SfxSource::CryReleaseDouble) {
@@ -1046,10 +1061,7 @@ impl SfxBus {
             cry_mode: None,
         };
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event.clone());
-        while self.recent.len() > RECENT_CAP {
-            self.recent.pop_front();
-        }
+        self.push_recent(&event);
         event
     }
 
@@ -1111,10 +1123,7 @@ impl SfxBus {
             self.bgm_control_volume = Some(85);
         }
         self.total = self.total.wrapping_add(1);
-        self.recent.push_back(event.clone());
-        while self.recent.len() > RECENT_CAP {
-            self.recent.pop_front();
-        }
+        self.push_recent(&event);
         event
     }
 
@@ -1146,7 +1155,20 @@ impl SfxBus {
         for key in self.preview_buffers.drain(){crate::web_audio::release_buffer(&key);}
         self.preview_cries=cries;
     }
-    pub fn set_cry_sources(&mut self,sources:std::sync::Arc<std::collections::BTreeMap<String,String>>){self.cry_sources=sources;}
+    #[inline]
+    pub fn set_preview_cries_ref(&mut self,cries:&std::sync::Arc<firered_data::studio_audio::PreviewCries>){
+        if std::sync::Arc::ptr_eq(&self.preview_cries,cries){return;}
+        self.set_preview_cries(cries.clone());
+    }
+    pub fn set_cry_sources(&mut self,sources:std::sync::Arc<std::collections::BTreeMap<String,String>>){
+        if std::sync::Arc::ptr_eq(&self.cry_sources,&sources){return;}
+        self.cry_sources=sources;
+    }
+    #[inline]
+    pub fn set_cry_sources_ref(&mut self,sources:&std::sync::Arc<std::collections::BTreeMap<String,String>>){
+        if std::sync::Arc::ptr_eq(&self.cry_sources,sources){return;}
+        self.cry_sources=sources.clone();
+    }
 
     fn resolved_cry_id(&self, species: &str) -> u16 {
         let source=self.cry_sources.get(species).map(String::as_str).unwrap_or(species);

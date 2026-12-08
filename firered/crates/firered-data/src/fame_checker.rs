@@ -48,24 +48,73 @@ impl FameChecker {
     /// Which (person, page) pairs each script grants (data/scripts
     /// famechecker calls; assets/fame_grants.json from the converter scan).
     pub fn grants_for(script: &str) -> Vec<(String, usize)> {
-        static GRANTS: std::sync::OnceLock<
-            std::collections::HashMap<&'static str, Vec<(String, usize)>>,
-        > = std::sync::OnceLock::new();
-        let g = GRANTS.get_or_init(|| {
-            #[derive(serde::Deserialize)]
-            struct GFile(std::collections::HashMap<String, Vec<(String, usize)>>);
-            let f: GFile = serde_json::from_str(
-                include_str!("../../../assets/fame_grants.json"),
-            )
-            .expect("fame grants parse");
-            f.0.into_iter()
-                .map(|(k, v)| {
-                    let k: &'static str = Box::leak(k.into_boxed_str());
-                    (k, v)
-                })
-                .collect()
-        });
-        g.get(script).cloned().unwrap_or_default()
+        const STATIC_FAME_GRANTS: &[(&str, &[(&str, usize)])] = &[
+            ("CeladonCity_Condominiums_1F_EventScript_TeaWomanMentionDaisy", &[("DAISY", 4)]),
+            ("CeladonCity_EventScript_GymSign", &[("ERIKA", 0)]),
+            ("CeladonCity_Gym_EventScript_DefeatedErika", &[("ERIKA", 1)]),
+            ("CeladonCity_Gym_EventScript_Erika", &[("ERIKA", 4)]),
+            ("CeladonCity_Gym_EventScript_Lisa", &[("ERIKA", 2)]),
+            ("CeladonCity_Gym_EventScript_Tamia", &[("ERIKA", 3)]),
+            ("CeruleanCity_EventScript_GymSign", &[("MISTY", 0)]),
+            ("CeruleanCity_EventScript_Rival", &[("BILL", 0)]),
+            ("CeruleanCity_Gym_EventScript_Luis", &[("MISTY", 2)]),
+            ("CeruleanCity_Gym_EventScript_MistyDefeated", &[("MISTY", 1)]),
+            ("CeruleanCity_PokemonCenter_1F_EventScript_Youngster", &[("BILL", 1)]),
+            ("CinnabarIsland_EventScript_GymSign", &[("BLAINE", 0)]),
+            ("CinnabarIsland_EventScript_Woman", &[("BLAINE", 3)]),
+            ("CinnabarIsland_Gym_EventScript_DefeatedBlaine", &[("BLAINE", 1)]),
+            ("CinnabarIsland_Gym_EventScript_Derek", &[("BLAINE", 2)]),
+            ("FiveIsland_RocketWarehouse_EventScript_MentionGiovannisKid", &[("GIOVANNI", 5)]),
+            ("FiveIsland_WaterLabyrinth_EventScript_MonDaisyComment", &[("DAISY", 2)]),
+            ("FourIsland_EventScript_LittleGirl", &[("LORELEI", 4)]),
+            ("FourIsland_EventScript_OldWomanLoreleiLeft", &[("LORELEI", 5)]),
+            ("FuchsiaCity_EventScript_GymSign", &[("KOGA", 0)]),
+            ("FuchsiaCity_EventScript_Lass", &[("KOGA", 3)]),
+            ("FuchsiaCity_Gym_EventScript_DefeatedKoga", &[("KOGA", 1)]),
+            ("FuchsiaCity_Gym_EventScript_Kirk", &[("KOGA", 2)]),
+            ("FuchsiaCity_House1_EventScript_OldMan", &[("BILL", 2)]),
+            ("LavenderTown_VolunteerPokemonHouse_EventScript_LittleGirl", &[("MRFUJI", 0)]),
+            ("LavenderTown_VolunteerPokemonHouse_EventScript_PokemonFanMagazine", &[("MRFUJI", 2)]),
+            ("OneIsland_KindleRoad_EmberSpa_EventScript_BlackBelt", &[("BRUNO", 3)]),
+            ("OneIsland_PokemonCenter_1F_EventScript_BillFact1", &[("BILL", 3)]),
+            ("OneIsland_PokemonCenter_1F_EventScript_BillFact2", &[("BILL", 4)]),
+            ("OneIsland_PokemonCenter_1F_EventScript_CelioGiveBillFact", &[("BILL", 5)]),
+            ("PalletTown_EventScript_OaksLabSign", &[("OAK", 0)]),
+            ("PalletTown_ProfessorOaksLab_EventScript_Aide1GameClear", &[("OAK", 5)]),
+            ("PalletTown_ProfessorOaksLab_EventScript_Aide2GameClear", &[("DAISY", 0)]),
+            ("PalletTown_ProfessorOaksLab_EventScript_Aide3", &[("OAK", 2)]),
+            ("PalletTown_ProfessorOaksLab_EventScript_ReceiveDexScene", &[("OAK", 1)]),
+            ("PewterCity_EventScript_FatMan", &[("BROCK", 2)]),
+            ("PewterCity_EventScript_GymSign", &[("BROCK", 0)]),
+            ("PewterCity_Gym_EventScript_DefeatedBrock", &[("BROCK", 1)]),
+            ("PokemonLeague_AgathasRoom_EventScript_Agatha", &[("AGATHA", 0), ("AGATHA", 4), ("OAK", 4)]),
+            ("PokemonLeague_BrunosRoom_EventScript_Bruno", &[("BRUNO", 0), ("BRUNO", 1)]),
+            ("PokemonLeague_LancesRoom_EventScript_Lance", &[("LANCE", 0), ("LANCE", 1)]),
+            ("PokemonLeague_LoreleisRoom_EventScript_Lorelei", &[("LORELEI", 0), ("LORELEI", 1)]),
+            ("PokemonTower_7F_EventScript_DefeatedGrunt2", &[("MRFUJI", 1)]),
+            ("RocketHideout_B4F_EventScript_Giovanni", &[("GIOVANNI", 0)]),
+            ("SaffronCity_EventScript_GymSign", &[("SABRINA", 0)]),
+            ("SaffronCity_Gym_EventScript_DefeatedSabrina", &[("SABRINA", 2), ("SABRINA", 3)]),
+            ("SaffronCity_Gym_EventScript_Tyron", &[("SABRINA", 5)]),
+            ("ThreeIsland_House2_EventScript_Man", &[("SABRINA", 1)]),
+            ("TwoIsland_EventScript_Beauty", &[("BRUNO", 4)]),
+            ("VermilionCity_EventScript_GymSign", &[("LTSURGE", 0)]),
+            ("VermilionCity_Gym_EventScript_DefeatedLtSurge", &[("LTSURGE", 1)]),
+            ("VermilionCity_Gym_EventScript_DefeatedTucker", &[("LTSURGE", 2)]),
+            ("VermilionCity_Gym_EventScript_Dwayne", &[("LTSURGE", 4)]),
+            ("VermilionCity_Gym_EventScript_Tucker", &[("LTSURGE", 3)]),
+            ("VermilionCity_PokemonFanClub_EventScript_WorkerFGameClear", &[("DAISY", 1)]),
+            ("ViridianCity_Gym_EventScript_DefeatedGiovanni", &[("GIOVANNI", 3)]),
+            ("ViridianCity_Gym_EventScript_GymGuyPostVictory", &[("GIOVANNI", 4)]),
+        ];
+        match STATIC_FAME_GRANTS.binary_search_by_key(&script, |&(k, _)| k) {
+            Ok(idx) => STATIC_FAME_GRANTS[idx]
+                .1
+                .iter()
+                .map(|&(p, n)| (p.to_owned(), n))
+                .collect(),
+            Err(_) => Vec::new(),
+        }
     }
 
     /// Page `n` text of a person (empty string when absent).

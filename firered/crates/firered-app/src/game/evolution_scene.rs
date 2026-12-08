@@ -644,19 +644,58 @@ pub(super) fn draw_field_message_frame_rect_at(fb:&mut FrameBuffer,signpost:bool
     let (sheet, sheet_w, palette) = firered_data::studio_window_art::field(signpost);
     let palette=colors.unwrap_or(palette);
     let tiles_per_row = sheet_w / 8;
+    let pal_u32: [u32; 16] = std::array::from_fn(|i| {
+        if i == 0 {
+            0
+        } else {
+            let c = palette[i];
+            u32::from_le_bytes([c[0], c[1], c[2], 255])
+        }
+    });
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
+    let fast_fb = (fb.data.as_ptr() as usize & 3) == 0 && fb.data.len() >= fb_w * fb_h * 4;
+    let y_bias = origin_y - 112;
     let mut put = |tile: usize, vflip: bool, col: i32, row: i32| {
+        let dst_x0 = col * 8;
+        let dst_y0 = row * 8 + y_bias;
+        let sx0 = (tile % tiles_per_row) * 8;
+        let sy_base = (tile / tiles_per_row) * 8;
+        if fast_fb && dst_x0 >= 0 && dst_x0 + 8 <= fb_w as i32 && dst_y0 >= 0 && dst_y0 + 8 <= fb_h as i32 {
+            let dst_u32 = fb.data.as_mut_ptr() as *mut u32;
+            for y in 0..8usize {
+                let sy = sy_base + if vflip { 7 - y } else { y };
+                let row_ptr = unsafe { dst_u32.add((dst_y0 as usize + y) * fb_w + dst_x0 as usize) };
+                let s_off = (sy * sheet_w + sx0) >> 1;
+                for pair in 0..4usize {
+                    let b = sheet[s_off + pair];
+                    if b == 0 {
+                        continue;
+                    }
+                    let v0 = (b >> 4) as usize;
+                    let v1 = (b & 0xF) as usize;
+                    if v0 != 0 {
+                        unsafe { *row_ptr.add(pair * 2) = pal_u32[v0]; }
+                    }
+                    if v1 != 0 {
+                        unsafe { *row_ptr.add(pair * 2 + 1) = pal_u32[v1]; }
+                    }
+                }
+            }
+            return;
+        }
         for y in 0..8usize {
             for x in 0..8usize {
-                let sx = (tile % tiles_per_row) * 8 + x;
-                let sy = (tile / tiles_per_row) * 8 + if vflip { 7 - y } else { y };
+                let sx = sx0 + x;
+                let sy = sy_base + if vflip { 7 - y } else { y };
                 let v = sheet_pixel(sheet, sheet_w, sx, sy);
                 if v == 0 {
                     continue;
                 }
                 let c = palette[v as usize];
                 fb.set_pixel(
-                    (col * 8 + x as i32) as u32,
-                    (row * 8 + y as i32 + origin_y-112) as u32,
+                    (dst_x0 + x as i32) as u32,
+                    (dst_y0 + y as i32) as u32,
                     Rgba::rgb(c[0], c[1], c[2]),
                 );
             }
@@ -1014,8 +1053,6 @@ pub(super) fn blend_screen(fb: &mut FrameBuffer, screen: &[u8], weight: u32) {
 /// own width, not the frame's: the eye sheet is 32 px across with its two 16x8
 /// frames side by side (the body's 32x32 frames stack in a 32x64 sheet).
 #[cfg(all(target_os = "none", target_arch = "arm"))]
-#[instruction_set(arm::a32)]
-#[link_section = ".iwram"]
 #[inline(never)]
 unsafe fn copy_opaque_screen_iwram(dst: *mut u32, src: *const u8, words: usize) {
     if (src as usize & 3) == 0 {
@@ -1068,26 +1105,145 @@ pub(super) fn blit_intro_sprite_frame(
     let off = (tile_offset.max(0) as i32) * 8;
     let (sx, sy) = (off % sheet_w, off / sheet_w * 8);
     let stride = sheet_w * 4;
+    let fb_w = fb.width as usize;
+    let fb_h = fb.height as usize;
+    let lut: [u8; 32] = if mix > 0 {
+        std::array::from_fn(|v5| crate::fade::blend5((v5 as u8) << 3, 0, mix))
+    } else {
+        [0; 32]
+    };
+    let aligned = (fb.data.as_ptr() as usize & 3) == 0 && fb.data.len() >= fb_h * fb_w * 4;
     for y in 0..fh {
-        for x in 0..fw {
-            let o = ((sy + y) * stride + (sx + x) * 4) as usize;
-            if o + 3 >= sheet.len() || sheet[o + 3] == 0 {
-                continue;
+        let py = y0 + y;
+        if py < 0 || py as usize >= fb_h {
+            continue;
+        }
+        let dst_row = py as usize * fb_w;
+        if aligned {
+            let dst_u32 = unsafe { (fb.data.as_mut_ptr() as *mut u32).add(dst_row) };
+            for x in 0..fw {
+                let px = x0 + x;
+                if px < 0 || px as usize >= fb_w {
+                    continue;
+                }
+                let o = ((sy + y) * stride + (sx + x) * 4) as usize;
+                if o + 3 >= sheet.len() || sheet[o + 3] == 0 {
+                    continue;
+                }
+                let w = if mix == 0 {
+                    u32::from_le_bytes([sheet[o], sheet[o + 1], sheet[o + 2], 255])
+                } else {
+                    u32::from_le_bytes([
+                        lut[(sheet[o] >> 3) as usize],
+                        lut[(sheet[o + 1] >> 3) as usize],
+                        lut[(sheet[o + 2] >> 3) as usize],
+                        255,
+                    ])
+                };
+                unsafe {
+                    *dst_u32.add(px as usize) = w;
+                }
             }
-            let (px, py) = (x0 + x, y0 + y);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                let c = crate::fade::blend_rgb(
-                    Rgba::new(sheet[o], sheet[o + 1], sheet[o + 2], 255),
-                    crate::fade::FadeColor::Black,
-                    mix,
-                );
-                fb.set_pixel(px as u32, py as u32, c);
+        } else {
+            for x in 0..fw {
+                let px = x0 + x;
+                if px < 0 || px as usize >= fb_w {
+                    continue;
+                }
+                let o = ((sy + y) * stride + (sx + x) * 4) as usize;
+                if o + 3 >= sheet.len() || sheet[o + 3] == 0 {
+                    continue;
+                }
+                let (r, g, b) = if mix == 0 {
+                    (sheet[o], sheet[o + 1], sheet[o + 2])
+                } else {
+                    (
+                        lut[(sheet[o] >> 3) as usize],
+                        lut[(sheet[o + 1] >> 3) as usize],
+                        lut[(sheet[o + 2] >> 3) as usize],
+                    )
+                };
+                let di = (dst_row + px as usize) * 4;
+                fb.data[di] = r;
+                fb.data[di + 1] = g;
+                fb.data[di + 2] = b;
+                fb.data[di + 3] = 255;
             }
         }
     }
 }
 
 /// One 240x160 RGBA screen (the intro's backdrops are pre-composed).
+pub(super) fn blit_intro_packed_screen(fb: &mut FrameBuffer, screen: &firered_data::PackedRgba) {
+    if fb.width == SCREEN_W as u32
+        && fb.height == SCREEN_H as u32
+        && screen.pixel_count() == (SCREEN_W as usize) * (SCREEN_H as usize)
+        && screen.blit_opaque_screen_to_fb(&mut fb.data)
+    {
+        return;
+    }
+    blit_intro_screen(fb, screen);
+}
+
+/// Unpack a 240x160 intro backdrop with pre-faded 5-bit palette LUT in a single pass.
+pub(super) fn blit_intro_packed_screen_faded(
+    fb: &mut FrameBuffer,
+    screen: &firered_data::PackedRgba,
+    y: i32,
+    color: crate::fade::FadeColor,
+) {
+    if y <= 0 {
+        blit_intro_packed_screen(fb, screen);
+        return;
+    }
+    let yc = y.min(16) as u32;
+    if yc >= 16 && (color == crate::fade::FadeColor::Black || color == crate::fade::FadeColor::White)
+    {
+        let fill_c = if color == crate::fade::FadeColor::Black {
+            Rgba::BLACK
+        } else {
+            Rgba::WHITE
+        };
+        let fill_w = u32::from_le_bytes([fill_c.r, fill_c.g, fill_c.b, 255]);
+        let (pre, words, post) = unsafe { fb.data.align_to_mut::<u32>() };
+        if pre.is_empty() && post.is_empty() {
+            words.fill(fill_w);
+        } else {
+            fb.clear(fill_c);
+        }
+        return;
+    }
+    let lut: [u8; 32] = if color == crate::fade::FadeColor::Black {
+        std::array::from_fn(|v5| {
+            let v5 = v5 as u32;
+            let n5 = v5 - (v5 * yc + 15) / 16;
+            ((n5 << 3) | (n5 >> 2)) as u8
+        })
+    } else {
+        std::array::from_fn(|v5| {
+            let v5 = v5 as u32;
+            let n5 = v5 + (((31 - v5) * yc) >> 4);
+            ((n5 << 3) | (n5 >> 2)) as u8
+        })
+    };
+    if fb.width == SCREEN_W as u32
+        && fb.height == SCREEN_H as u32
+        && screen.pixel_count() == (SCREEN_W as usize) * (SCREEN_H as usize)
+        && screen.blit_opaque_screen_with_map(&mut fb.data, |r, g, b| {
+            u32::from_le_bytes([
+                lut[(r >> 3) as usize],
+                lut[(g >> 3) as usize],
+                lut[(b >> 3) as usize],
+                255,
+            ])
+        })
+    {
+        return;
+    }
+    blit_intro_packed_screen(fb, screen);
+    apply_fade(fb, y, color);
+}
+
 pub(super) fn blit_intro_screen(fb: &mut FrameBuffer, screen: &[u8]) {
     let total_words = (SCREEN_W as usize) * (SCREEN_H as usize);
     let total_bytes = total_words * 4;
@@ -1125,6 +1281,81 @@ pub(super) fn blit_intro_screen(fb: &mut FrameBuffer, screen: &[u8]) {
     }
 }
 
+#[cfg(all(target_os = "none", target_arch = "arm"))]
+#[instruction_set(arm::a32)]
+#[link_section = ".iwram"]
+#[optimize(size)]
+#[inline(never)]
+unsafe fn blit_rgba_fade_span_iwram(
+    mut src: *const u8,
+    mut dst: *mut u32,
+    mut count: usize,
+    lut_r: *const u8,
+    lut_g: *const u8,
+    lut_b: *const u8,
+    solid_u32: u32,
+    mode: u8,
+) {
+    if mode >= 2 {
+        if (src as usize & 3) == 0 {
+            let mut s32 = src as *const u32;
+            while count > 0 {
+                unsafe {
+                    if (*s32 >> 24) != 0 {
+                        *dst = solid_u32;
+                    }
+                    s32 = s32.add(1);
+                    dst = dst.add(1);
+                }
+                count -= 1;
+            }
+        } else {
+            while count > 0 {
+                unsafe {
+                    if *src.add(3) != 0 {
+                        *dst = solid_u32;
+                    }
+                    src = src.add(4);
+                    dst = dst.add(1);
+                }
+                count -= 1;
+            }
+        }
+        return;
+    }
+    if (src as usize & 3) == 0 {
+        let mut s32 = src as *const u32;
+        while count > 0 {
+            unsafe {
+                let px = *s32;
+                if (px >> 24) != 0 {
+                    let r = *lut_r.add(((px >> 3) & 31) as usize) as u32;
+                    let g = *lut_g.add(((px >> 11) & 31) as usize) as u32;
+                    let b = *lut_b.add(((px >> 19) & 31) as usize) as u32;
+                    *dst = r | (g << 8) | (b << 16) | 0xFF00_0000;
+                }
+                s32 = s32.add(1);
+                dst = dst.add(1);
+            }
+            count -= 1;
+        }
+    } else {
+        while count > 0 {
+            unsafe {
+                if *src.add(3) != 0 {
+                    let r = *lut_r.add((*src >> 3) as usize) as u32;
+                    let g = *lut_g.add((*src.add(1) >> 3) as usize) as u32;
+                    let b = *lut_b.add((*src.add(2) >> 3) as usize) as u32;
+                    *dst = r | (g << 8) | (b << 16) | 0xFF00_0000;
+                }
+                src = src.add(4);
+                dst = dst.add(1);
+            }
+            count -= 1;
+        }
+    }
+}
+
 /// One RGBA sprite of `w`x`h` at `(x0, y0)`; alpha 0 is the sprite's own
 /// transparent key (`OBJ`-style). `mix` is the palette fade's OBJ coefficient
 /// when the sprite is drawn under one and `color` the blend it walks toward
@@ -1140,20 +1371,143 @@ pub(super) fn blit_intro_sprite(
     mix: u8,
     color: crate::fade::FadeColor,
 ) {
-    for y in 0..h {
-        for x in 0..w {
-            let o = ((y * w + x) * 4) as usize;
-            if sprite[o + 3] == 0 {
-                continue;
-            }
-            let (px, py) = (x0 + x, y0 + y);
-            if (0..SCREEN_W).contains(&px) && (0..SCREEN_H).contains(&py) {
-                let c = crate::fade::blend_rgb(
-                    Rgba::new(sprite[o], sprite[o + 1], sprite[o + 2], 255),
-                    color,
-                    mix,
+    let fb_w = fb.width as i32;
+    let fb_h = fb.height as i32;
+    let y_min = 0.max(-y0);
+    let y_max = h.min(fb_h - y0);
+    let x_min = 0.max(-x0);
+    let x_max = w.min(fb_w - x0);
+    if y_min >= y_max || x_min >= x_max {
+        return;
+    }
+    if mix == 0 && sprite.len() >= (h as usize) * (w as usize) * 4 {
+        crate::battle::blit_rgba(fb, sprite, w, h, x0, y0);
+        return;
+    }
+    let fb_wu = fb_w as usize;
+    let aligned = (fb.data.as_ptr() as usize & 3) == 0 && fb.data.len() >= (fb_h as usize) * fb_wu * 4;
+    let mode = if mix == 0 {
+        0u8
+    } else if mix >= 16 {
+        2u8
+    } else {
+        1u8
+    };
+    let (lut_r, lut_g, lut_b, solid_u32) = if mix == 0 {
+        ([0u8; 32], [0u8; 32], [0u8; 32], 0u32)
+    } else {
+        let t5 = color.target5();
+        let lr: [u8; 32] = std::array::from_fn(|v5| crate::fade::blend5((v5 as u8) << 3, t5[0], mix));
+        let lg: [u8; 32] = std::array::from_fn(|v5| crate::fade::blend5((v5 as u8) << 3, t5[1], mix));
+        let lb: [u8; 32] = std::array::from_fn(|v5| crate::fade::blend5((v5 as u8) << 3, t5[2], mix));
+        let su = u32::from_le_bytes([lr[0], lg[0], lb[0], 255]);
+        (lr, lg, lb, su)
+    };
+    #[cfg(all(target_os = "none", target_arch = "arm"))]
+    if aligned && sprite.len() >= (h as usize) * (w as usize) * 4 {
+        let span = (x_max - x_min) as usize;
+        unsafe {
+            let dst_base = fb.data.as_mut_ptr() as *mut u32;
+            for y in y_min..y_max {
+                let dst_off = (y0 + y) as usize * fb_wu + (x0 + x_min) as usize;
+                let src_off = ((y * w) as usize + x_min as usize) * 4;
+                blit_rgba_fade_span_iwram(
+                    sprite.as_ptr().add(src_off),
+                    dst_base.add(dst_off),
+                    span,
+                    lut_r.as_ptr(),
+                    lut_g.as_ptr(),
+                    lut_b.as_ptr(),
+                    solid_u32,
+                    mode,
                 );
-                fb.set_pixel(px as u32, py as u32, c);
+            }
+        }
+        return;
+    }
+    let src_aligned = (sprite.as_ptr() as usize & 3) == 0 && sprite.len() >= (h as usize) * (w as usize) * 4;
+    for y in y_min..y_max {
+        let dst_row = (y0 + y) as usize * fb_wu;
+        let src_row = (y * w) as usize;
+        if mix == 0 {
+            if aligned && src_aligned {
+                let dst_u32 = unsafe { (fb.data.as_mut_ptr() as *mut u32).add(dst_row) };
+                let src_u32 = unsafe { (sprite.as_ptr() as *const u32).add(src_row) };
+                for x in x_min..x_max {
+                    let px = unsafe { *src_u32.add(x as usize) };
+                    if (px >> 24) != 0 {
+                        unsafe {
+                            *dst_u32.add((x0 + x) as usize) = px | 0xFF00_0000;
+                        }
+                    }
+                }
+            } else {
+                for x in x_min..x_max {
+                    let o = (src_row + x as usize) * 4;
+                    if sprite[o + 3] != 0 {
+                        let di = (dst_row + (x0 + x) as usize) * 4;
+                        fb.data[di] = sprite[o];
+                        fb.data[di + 1] = sprite[o + 1];
+                        fb.data[di + 2] = sprite[o + 2];
+                        fb.data[di + 3] = 255;
+                    }
+                }
+            }
+        } else if aligned && src_aligned {
+            let dst_u32 = unsafe { (fb.data.as_mut_ptr() as *mut u32).add(dst_row) };
+            let src_u32 = unsafe { (sprite.as_ptr() as *const u32).add(src_row) };
+            if mix >= 16 {
+                for x in x_min..x_max {
+                    let px = unsafe { *src_u32.add(x as usize) };
+                    if (px >> 24) != 0 {
+                        unsafe {
+                            *dst_u32.add((x0 + x) as usize) = solid_u32;
+                        }
+                    }
+                }
+            } else {
+                for x in x_min..x_max {
+                    let px = unsafe { *src_u32.add(x as usize) };
+                    if (px >> 24) == 0 {
+                        continue;
+                    }
+                    unsafe {
+                        *dst_u32.add((x0 + x) as usize) = u32::from_le_bytes([
+                            lut_r[((px >> 3) & 31) as usize],
+                            lut_g[((px >> 11) & 31) as usize],
+                            lut_b[((px >> 19) & 31) as usize],
+                            255,
+                        ]);
+                    }
+                }
+            }
+        } else if aligned {
+            let dst_u32 = unsafe { (fb.data.as_mut_ptr() as *mut u32).add(dst_row) };
+            for x in x_min..x_max {
+                let o = (src_row + x as usize) * 4;
+                if sprite[o + 3] == 0 {
+                    continue;
+                }
+                unsafe {
+                    *dst_u32.add((x0 + x) as usize) = u32::from_le_bytes([
+                        lut_r[(sprite[o] >> 3) as usize],
+                        lut_g[(sprite[o + 1] >> 3) as usize],
+                        lut_b[(sprite[o + 2] >> 3) as usize],
+                        255,
+                    ]);
+                }
+            }
+        } else {
+            for x in x_min..x_max {
+                let o = (src_row + x as usize) * 4;
+                if sprite[o + 3] == 0 {
+                    continue;
+                }
+                let di = (dst_row + (x0 + x) as usize) * 4;
+                fb.data[di] = lut_r[(sprite[o] >> 3) as usize];
+                fb.data[di + 1] = lut_g[(sprite[o + 1] >> 3) as usize];
+                fb.data[di + 2] = lut_b[(sprite[o + 2] >> 3) as usize];
+                fb.data[di + 3] = 255;
             }
         }
     }

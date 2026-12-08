@@ -371,6 +371,40 @@ impl PartialEq<Vec<[u8; 64]>> for MapTiles {
 }
 
 fn intern_tileset_key(raw: &'static str) -> &'static str {
+    match raw {
+        "gTileset_General" => return "general",
+        "gTileset_Building" => return "building",
+        "gTileset_PalletTown" => return "pallettown",
+        "gTileset_ViridianCity" => return "viridiancity",
+        "gTileset_PewterCity" => return "pewtercity",
+        "gTileset_CeruleanCity" => return "ceruleancity",
+        "gTileset_LavenderTown" => return "lavendertown",
+        "gTileset_VermilionCity" => return "vermilioncity",
+        "gTileset_CeladonCity" => return "celadoncity",
+        "gTileset_FuchsiaCity" => return "fuchsiacity",
+        "gTileset_CinnabarIsland" => return "cinnabarisland",
+        "gTileset_IndigoPlateau" => return "indigoplateau",
+        "gTileset_SaffronCity" => return "saffroncity",
+        "gTileset_ViridianForest" => return "viridianforest",
+        "gTileset_Cave" => return "cave",
+        "gTileset_OaksLab" => return "oakslab",
+        "gTileset_PokemonCenter" => return "pokemoncenter",
+        "gTileset_Mart" => return "mart",
+        "gTileset_Lab" => return "lab",
+        "gTileset_GenericBuilding1" => return "genericbuilding1",
+        "gTileset_GenericBuilding2" => return "genericbuilding2",
+        "gTileset_Gym" => return "gym",
+        "gTileset_Museum" => return "museum",
+        "gTileset_DepartmentStore" => return "departmentstore",
+        "gTileset_SilphCo" => return "silphco",
+        "gTileset_SSAnne" => return "ssanne",
+        "gTileset_PokemonMansion" => return "pokemonmansion",
+        "gTileset_GameCorner" => return "gamecorner",
+        "gTileset_Johto" => return "johto",
+        "gTileset_JohtoRooms" => return "johtorooms",
+        "gTileset_StudioCave" => return "studiocave",
+        _ => {}
+    }
     static INTERNED: std::sync::OnceLock<
         std::sync::Mutex<std::collections::HashMap<&'static str, &'static str>>,
     > = std::sync::OnceLock::new();
@@ -386,6 +420,93 @@ fn intern_tileset_key(raw: &'static str) -> &'static str {
     );
     guard.insert(raw, lowered);
     lowered
+}
+
+#[derive(Clone)]
+enum MapBlocks {
+    Empty,
+    StaticLe(&'static [u8]),
+    Owned(Vec<u16>),
+}
+
+impl MapBlocks {
+    #[inline]
+    fn from_static_le(raw: &'static [u8]) -> Self {
+        Self::StaticLe(raw)
+    }
+
+    #[inline]
+    fn from_owned(vec: Vec<u16>) -> Self {
+        Self::Owned(vec)
+    }
+
+    #[inline]
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::Empty => true,
+            Self::StaticLe(raw) => raw.len() < 2,
+            Self::Owned(v) => v.is_empty(),
+        }
+    }
+
+    #[inline]
+    fn is_owned_nonempty(&self) -> bool {
+        matches!(self, Self::Owned(v) if !v.is_empty())
+    }
+
+    #[inline]
+    fn get(&self, idx: usize) -> Option<u16> {
+        match self {
+            Self::Empty => None,
+            Self::StaticLe(raw) => {
+                let o = idx.checked_mul(2)?;
+                let b0 = *raw.get(o)?;
+                let b1 = *raw.get(o + 1)?;
+                Some(u16::from_le_bytes([b0, b1]))
+            }
+            Self::Owned(v) => v.get(idx).copied(),
+        }
+    }
+
+    #[inline]
+    fn at(&self, idx: usize) -> u16 {
+        self.get(idx).expect("map block index out of bounds")
+    }
+
+    fn make_mut(&mut self) -> &mut Vec<u16> {
+        match self {
+            Self::Empty => {
+                *self = Self::Owned(Vec::new());
+            }
+            Self::StaticLe(raw) => {
+                *self = Self::Owned(parse_u16_le(raw));
+            }
+            Self::Owned(_) => {}
+        }
+        match self {
+            Self::Owned(v) => v,
+            Self::Empty | Self::StaticLe(_) => unreachable!(),
+        }
+    }
+
+    #[inline]
+    fn set(&mut self, idx: usize, val: u16) {
+        if self.get(idx) == Some(val) {
+            return;
+        }
+        if let Some(slot) = self.make_mut().get_mut(idx) {
+            *slot = val;
+        }
+    }
+
+    fn iter_vals(&self) -> impl Iterator<Item = u16> + '_ {
+        let len = match self {
+            Self::Empty => 0,
+            Self::StaticLe(raw) => raw.len() / 2,
+            Self::Owned(v) => v.len(),
+        };
+        (0..len).filter_map(|i| self.get(i))
+    }
 }
 
 #[derive(Clone)]
@@ -454,16 +575,18 @@ pub struct GameMap {
     palettes: Box<[[Rgba; 16]; NUM_PALETTES]>,
     primary_metatiles: MetatileBank,
     secondary_metatiles: MetatileBank,
-    /// `width * height` raw map-grid blocks.
-    map: Vec<u16>,
+    /// `width * height` raw map-grid blocks (ROM-backed copy-on-write on native maps).
+    map: MapBlocks,
     /// `(x, y, original)` pairs for runtime setmetatile overrides (restored
     /// by `restore_blocks` — e.g. Silph CARD KEY doors).
     block_undo: Vec<(i32, i32, u16)>,
+    /// Compact `(cell_idx, current_block)` patches saved while map grid buffers are suspended during battle.
+    suspended_patches: Vec<(u32, u16)>,
     /// Saved virtual-grid cells outside this map (connection/border padding).
     saved_padding: Vec<(i32, i32, u16)>,
     layout_id: u16,
-    /// `border_w * border_h` border blocks (row-major).
-    border: Vec<u16>,
+    /// `border_w * border_h` border blocks (row-major; ROM-backed copy-on-write on native maps).
+    border: MapBlocks,
     border_w: usize,
     border_h: usize,
     /// Raw events JSON (warps/objects/connections) from the converter.
@@ -471,6 +594,7 @@ pub struct GameMap {
     custom_animations: &'static [StudioTileAnimation],
     custom_doors: &'static [StudioDoorAnimation],
     native_secondary_count: usize,
+    block_epoch: u32,
 }
 
 /// Owned grid and optional complete resource replacement for a preview.
@@ -778,10 +902,11 @@ impl GameMap {
     /// Drop owned grid/tile override heap allocations before replacing an active map
     /// so bare-metal EWRAM bump arenas coalesce cleanly without leaving map holes.
     pub fn release_heap_buffers(&mut self) {
-        self.map = Vec::new();
+        self.map = MapBlocks::Empty;
         self.block_undo = Vec::new();
+        self.suspended_patches = Vec::new();
         self.saved_padding = Vec::new();
-        self.border = Vec::new();
+        self.border = MapBlocks::Empty;
         if let MapTiles::StaticSplit {
             static_overrides,
             owned_overrides,
@@ -793,12 +918,73 @@ impl GameMap {
         }
     }
 
+    /// Suspend heavy map grid/tile buffers during battle or save I/O while preserving
+    /// any runtime `setmetatile` patches (`block_undo`) in a tiny `(idx, block)` list.
+    pub fn suspend_for_battle(&mut self) {
+        if !self.can_suspend_during_battle() {
+            if let MapTiles::StaticSplit {
+                static_overrides,
+                owned_overrides,
+                ..
+            } = &mut self.tiles
+            {
+                *static_overrides = Vec::new();
+                *owned_overrides = None;
+            }
+            return;
+        }
+        if !self.block_undo.is_empty() {
+            let mut patches = Vec::with_capacity(self.block_undo.len());
+            for &(x, y, _) in &self.block_undo {
+                if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
+                    let idx = (y as usize) * self.width + (x as usize);
+                    if let Some(cur) = self.map.get(idx) {
+                        patches.push((idx as u32, cur));
+                    }
+                }
+            }
+            self.suspended_patches = patches;
+        }
+        self.map = MapBlocks::Empty;
+        self.border = MapBlocks::Empty;
+        if let MapTiles::StaticSplit {
+            static_overrides,
+            owned_overrides,
+            ..
+        } = &mut self.tiles
+        {
+            *static_overrides = Vec::new();
+            *owned_overrides = None;
+        }
+    }
+
+    pub fn take_suspended_battle_patches(&mut self) -> (Vec<(i32, i32, u16)>, Vec<(u32, u16)>) {
+        (
+            core::mem::take(&mut self.block_undo),
+            core::mem::take(&mut self.suspended_patches),
+        )
+    }
+
+    pub fn restore_suspended_battle_patches(
+        &mut self,
+        undo: Vec<(i32, i32, u16)>,
+        patches: Vec<(u32, u16)>,
+    ) {
+        for (idx, block) in patches {
+            self.map.set(idx as usize, block);
+        }
+        if !undo.is_empty() {
+            self.block_undo = undo;
+            self.block_epoch = self.block_epoch.wrapping_add(1);
+        }
+    }
+
     pub fn is_heap_released(&self) -> bool {
         self.map.is_empty() && self.width > 0
     }
 
     pub fn can_suspend_during_battle(&self) -> bool {
-        !self.map.is_empty() && self.block_undo.is_empty() && self.saved_padding.is_empty()
+        self.map.is_owned_nonempty() && self.saved_padding.is_empty()
     }
 
     pub fn with_preview_layout(&self,layout:&PreviewLayout)->Result<Self,String>{
@@ -831,8 +1017,8 @@ impl GameMap {
             if layout.cave {map.primary_tileset="gTileset_General";map.secondary_tileset="gTileset_StudioCave";}
         } else if layout.cave {return Err("洞穴草稿缺少完整素材".into());}
         if layout.blocks.iter().chain(layout.border_fill.iter()).any(|block|map.metatile(Self::block_metatile_id(*block)).is_none()){return Err("地图草稿引用不存在的元瓦片".into());}
-        map.width=layout.width;map.height=layout.height;map.map=layout.blocks.clone();map.block_undo.clear();
-        if let Some(fill)=layout.border_fill{map.border=vec![fill];map.border_w=1;map.border_h=1;}
+        map.width=layout.width;map.height=layout.height;map.map=MapBlocks::from_owned(layout.blocks.clone());map.block_undo.clear();
+        if let Some(fill)=layout.border_fill{map.border=MapBlocks::from_owned(vec![fill]);map.border_w=1;map.border_h=1;}
         Ok(map)
     }
 
@@ -923,12 +1109,12 @@ impl GameMap {
         if !source {
         self.width = layout.width;
         self.height = layout.height;
-        self.map = layout.blocks.clone();
-        if let Some(fill) = layout.border_fill { self.border = vec![fill]; self.border_w = 1; self.border_h = 1; }
+        self.map = MapBlocks::from_owned(layout.blocks.clone());
+        if let Some(fill) = layout.border_fill { self.border = MapBlocks::from_owned(vec![fill]); self.border_w = 1; self.border_h = 1; }
         if let Some(pattern) = &layout.border_pattern {
             assert!((1..=255).contains(&pattern.width) && (1..=255).contains(&pattern.height) && pattern.width * pattern.height <= 16384);
             assert_eq!(pattern.blocks.len(), pattern.width * pattern.height);
-            self.border = pattern.blocks.clone();
+            self.border = MapBlocks::from_owned(pattern.blocks.clone());
             self.border_w = pattern.width;
             self.border_h = pattern.height;
         }
@@ -942,11 +1128,11 @@ impl GameMap {
         assert!(self.secondary_metatiles.len() <= 384);
         assert!(self.custom_doors.iter().all(|d|self.metatile(d.metatile_id).is_some_and(|m|m.behavior==0x69)));
         if layout.source_tileset.is_some() {
-            assert!(self.map.iter().chain(&self.border).all(|b| self.metatile(b&1023).is_some()));
+            assert!(self.map.iter_vals().chain(self.border.iter_vals()).all(|b| self.metatile(b&1023).is_some()));
         }
         for cell in &layout.source_overlays {
             assert!(source && cell.x<self.width && cell.y<self.height && self.metatile(cell.block&1023).is_some());
-            self.map[cell.y*self.width+cell.x]=cell.block;
+            self.map.set(cell.y*self.width+cell.x, cell.block);
         }
         if let Some(events) = &layout.events_json { self.events_json = events; }
     }
@@ -1279,21 +1465,23 @@ impl GameMap {
             palettes: parse_palettes(f.palettes),
             primary_metatiles,
             secondary_metatiles,
-            map: parse_u16_le(f.map),
+            map: MapBlocks::from_static_le(f.map),
             block_undo: Vec::new(),
+            suspended_patches: Vec::new(),
             preview_settings:None,
             saved_padding: Vec::new(),
             layout_id,
             show_map_name: f.show_map_name,
             primary_tileset: f.primary_tileset,
             secondary_tileset: f.secondary_tileset,
-            border: parse_u16_le(f.border),
+            border: MapBlocks::from_static_le(f.border),
             border_w: f.border_width,
             border_h: f.border_height,
             events_json: f.events,
             custom_animations: &[],
             custom_doors: &[],
             native_secondary_count: native_sec_len,
+            block_epoch: 0,
         };
         if let Some(layout) = layout {
             result.apply_studio_layout(layout);
@@ -1405,7 +1593,7 @@ impl GameMap {
     /// Raw backup-grid word, before undefined cells are replaced by border art.
     pub fn backup_block_at(&self, x: i32, y: i32) -> Option<u16> {
         if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
-            Some(self.map[y as usize * self.width + x as usize])
+            Some(self.map.at(y as usize * self.width + x as usize))
         } else { self.saved_padding_at(x, y) }
     }
 
@@ -1415,7 +1603,7 @@ impl GameMap {
 
     pub fn block_at(&self, x: i32, y: i32) -> u16 {
         let raw = if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
-            Some(self.map[y as usize * self.width + x as usize])
+            Some(self.map.at(y as usize * self.width + x as usize))
         } else { self.saved_padding_at(x, y) };
         if let Some(raw) = raw {
             if raw != crate::map_view::UNDEFINED { return raw; }
@@ -1425,20 +1613,26 @@ impl GameMap {
         }
         let bx = x.rem_euclid(self.border_w as i32) as usize;
         let by = y.rem_euclid(self.border_h as i32) as usize;
-        let border = self.border[by * self.border_w + bx];
+        let border = self.border.at(by * self.border_w + bx);
         if raw.is_some() {
             // Undefined virtual cells draw the border, elevation 0/collision 1.
             (border & 0x03ff) | 0x0400
         } else { border }
     }
 
+    #[inline]
+    pub fn block_epoch(&self) -> u32 {
+        self.block_epoch
+    }
+
     fn put_view_block(&mut self, x: i32, y: i32, word: u16) {
         if x >= 0 && y >= 0 && (x as usize) < self.width && (y as usize) < self.height {
-            self.map[y as usize * self.width + x as usize] = word;
+            self.map.set(y as usize * self.width + x as usize, word);
         } else {
             self.saved_padding.retain(|&(px, py, _)| px != x || py != y);
             self.saved_padding.push((x, y, word));
         }
+        self.block_epoch = self.block_epoch.wrapping_add(1);
     }
 
     /// LoadSavedMapView writes the native viewport without an undo entry.
@@ -1472,12 +1666,13 @@ impl GameMap {
         self.layout_id = id;
         self.width = layout.width;
         self.height = layout.height;
-        self.map = layout.blocks().collect();
+        self.map = MapBlocks::from_owned(layout.blocks().collect());
         self.border_w = layout.border_width;
         self.border_h = layout.border_height;
-        self.border = layout.border().collect();
+        self.border = MapBlocks::from_owned(layout.border().collect());
         self.block_undo.clear();
         self.saved_padding.clear();
+        self.block_epoch = self.block_epoch.wrapping_add(1);
         true
     }
 
@@ -1498,19 +1693,26 @@ impl GameMap {
             return;
         }
         let i = y as usize * self.width + x as usize;
-        if self.map[i] == block {
+        let cur = self.map.at(i);
+        if cur == block {
             return;
         }
         if !self.block_undo.iter().any(|(ux, uy, _)| *ux == x && *uy == y) {
-            self.block_undo.push((x, y, self.map[i]));
+            self.block_undo.push((x, y, cur));
         }
-        self.map[i] = block;
+        self.map.set(i, block);
+        self.block_epoch = self.block_epoch.wrapping_add(1);
     }
 
     /// Restore every [`Self::set_block`] override to its original block.
     pub fn restore_blocks(&mut self) {
+        let mut changed = false;
         for (x, y, old) in std::mem::take(&mut self.block_undo) {
-            self.map[y as usize * self.width + x as usize] = old;
+            self.map.set(y as usize * self.width + x as usize, old);
+            changed = true;
+        }
+        if changed {
+            self.block_epoch = self.block_epoch.wrapping_add(1);
         }
     }
 

@@ -290,18 +290,120 @@ impl OakFinale {
 
     pub(super) fn draw_portrait(&self, fb: &mut FrameBuffer, data: &[u8]) {
         let (mx, my) = self.affine();
+        if mx <= 0 || my <= 0 {
+            return;
+        }
         let black = self.portrait_black.as_ref().map(|f| f.bg_coeff()).unwrap_or(0);
-        for y in 0..SCREEN_H as i32 {
-            for x in 0..SCREEN_W as i32 {
-                let sx = ((x - 120) * mx).div_euclid(256) + 120 - 88;
-                let sy = ((y - 84) * my).div_euclid(256) + 84 - 16;
-                if !(0..64).contains(&sx) || !(0..96).contains(&sy) { continue; }
-                let i = (sy as usize * 64 + sx as usize) * 4;
-                if data[i + 3] == 0 { continue; }
-                let c = Rgba::new(data[i], data[i + 1], data[i + 2], data[i + 3]);
-                let c = crate::fade::blend_rgb(c, crate::fade::FadeColor::White, self.white_shown);
-                let c = crate::fade::blend_rgb(c, crate::fade::FadeColor::Black, black);
-                fb.set_pixel(x as u32, y as u32, c);
+        let white = self.white_shown;
+        let lut: [u8; 32] = std::array::from_fn(|v5| {
+            let mut c = Rgba::new(((v5 << 3) | (v5 >> 2)) as u8, 0, 0, 255);
+            c = crate::fade::blend_rgb(c, crate::fade::FadeColor::White, white);
+            c = crate::fade::blend_rgb(c, crate::fade::FadeColor::Black, black);
+            c.r
+        });
+        // `sx = ((x - 120) * mx >> 8) + 32` is in `0..64` iff `-32*256 <= (x-120)*mx < 32*256`:
+        let rx = (32 * 256 + mx - 1) / mx + 1;
+        let ry = (68 * 256 + my - 1) / my + 1;
+        let x0 = (120 - rx).max(0);
+        let x1 = (120 + rx).min(SCREEN_W as i32);
+        let y0 = (84 - ry).max(0);
+        let y1 = (84 + ry).min(SCREEN_H as i32);
+        let fb_w = fb.width as usize;
+        #[cfg_attr(
+            all(target_os = "none", target_arch = "arm"),
+            instruction_set(arm::a32)
+        )]
+        #[inline(never)]
+        unsafe fn draw_finale_portrait_iwram(
+            fb_u32: *mut u32,
+            fb_w: usize,
+            src_u32: *const u32,
+            lut: *const u8,
+            x0: i32,
+            x1: i32,
+            y0: i32,
+            y1: i32,
+            mx: i32,
+            my: i32,
+        ) {
+            let mut y = y0;
+            while y < y1 {
+                let sy = (((y - 84) * my) >> 8) + 84 - 16;
+                if (sy as u32) < 96 {
+                    let src_row = unsafe { src_u32.add((sy as usize) * 64) };
+                    let dst_row = unsafe { fb_u32.add((y as usize) * fb_w) };
+                    let mut sx_acc = (x0 - 120) * mx + (32 << 8);
+                    let mut x = x0;
+                    while x < x1 {
+                        let sx = sx_acc >> 8;
+                        sx_acc += mx;
+                        if (sx as u32) < 64 {
+                            let spx = unsafe { *src_row.add(sx as usize) };
+                            if (spx >> 24) != 0 {
+                                let r = unsafe { *lut.add(((spx & 0xFF) >> 3) as usize) };
+                                let g = unsafe { *lut.add((((spx >> 8) & 0xFF) >> 3) as usize) };
+                                let b = unsafe { *lut.add((((spx >> 16) & 0xFF) >> 3) as usize) };
+                                unsafe {
+                                    *dst_row.add(x as usize) =
+                                        u32::from_le_bytes([r, g, b, (spx >> 24) as u8]);
+                                }
+                            }
+                        }
+                        x += 1;
+                    }
+                }
+                y += 1;
+            }
+        }
+
+        let fast_fb = (fb.data.as_ptr() as usize & 3) == 0
+            && (data.as_ptr() as usize & 3) == 0
+            && data.len() >= 64 * 96 * 4
+            && fb.data.len() >= SCREEN_H as usize * fb_w * 4;
+        if fast_fb {
+            unsafe {
+                draw_finale_portrait_iwram(
+                    fb.data.as_mut_ptr() as *mut u32,
+                    fb_w,
+                    data.as_ptr() as *const u32,
+                    lut.as_ptr(),
+                    x0,
+                    x1,
+                    y0,
+                    y1,
+                    mx,
+                    my,
+                );
+            }
+            return;
+        }
+        for y in y0..y1 {
+            let sy = (((y - 84) * my) >> 8) + 84 - 16;
+            if !(0..96).contains(&sy) {
+                continue;
+            }
+            let src_row = sy as usize * 64;
+            let mut sx_acc = (x0 - 120) * mx + (32 << 8);
+            for x in x0..x1 {
+                let sx = sx_acc >> 8;
+                sx_acc += mx;
+                if !(0..64).contains(&sx) {
+                    continue;
+                }
+                let i = (src_row + sx as usize) * 4;
+                if data[i + 3] == 0 {
+                    continue;
+                }
+                fb.set_pixel(
+                    x as u32,
+                    y as u32,
+                    Rgba::new(
+                        lut[(data[i] >> 3) as usize],
+                        lut[(data[i + 1] >> 3) as usize],
+                        lut[(data[i + 2] >> 3) as usize],
+                        data[i + 3],
+                    ),
+                );
             }
         }
     }
@@ -478,6 +580,10 @@ pub(crate) struct IntroScene {
     /// `Task_OakSpeech_IsInhabitedFarAndWide` 那道门（`tTimer >= 96` 且
     /// `IsCryFinished()`）开着的那一帧（链自己的帧号）。
     pub(super) nidoran_gate: Option<u32>,
+    /// Per-page cached `(page, player_name, rival_name, rival_repeat_question, formatted_text, parsed_pages)`
+    /// eliminating `20+` `String` clones and `2..3 × Dialogue::new` parses every frame!
+    pub(super) cached_dialogue:
+        std::cell::RefCell<Option<(usize, String, String, bool, String, Vec<Page>)>>,
 }
 
 /// Page texts in play order — the reference's `gControlsGuide_Text_*`,

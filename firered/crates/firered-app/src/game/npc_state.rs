@@ -604,7 +604,7 @@ impl Npc {
         }
         let Some(id) = self.graphics_id else { return; };
         let tables = firered_data::object_animation::ObjectAnimations::shared();
-        let result = tables.program(tables.table_for_graphics(id, vars), self.animation.number)
+        let result = tables.program_for_graphics(id, vars, self.animation.number)
             .and_then(|program| self.animation.advance(program, false));
         if let Err(error) = result { self.animation_error = Some(error); }
         self.animation_advanced = true;
