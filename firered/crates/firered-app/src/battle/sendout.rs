@@ -161,17 +161,27 @@ pub(super) fn draw_rolling_ball(
     kind: crate::ball_anim::BallKind,
     frame: usize,
     turns: u8,
+    y_limit: i32,
 ) {
     use dotzuki_engine::render::Rgba;
     let art = firered_data::battle_balls::frame(kind.art_name(), frame);
     let w = firered_data::battle_balls::FRAME_W as i32;
+    let y_lim = y_limit.min(SCREEN_H as i32);
     let cos = cos_scaled(turns, 256);
     let sin = sin_scaled(turns, 256);
     let (a, b, c) = (cos, -sin, sin);
     for j in -w / 2..w / 2 {
+        let py = cy + j;
+        if !(0..y_lim).contains(&py) {
+            continue;
+        }
+        let mut u_acc = -(w / 2) * a + b * j;
+        let mut v_acc = -(w / 2) * c + a * j;
         for i in -w / 2..w / 2 {
-            let u = ((a * i + b * j) >> 8) + w / 2;
-            let v = ((c * i + a * j) >> 8) + w / 2;
+            let u = (u_acc >> 8) + w / 2;
+            let v = (v_acc >> 8) + w / 2;
+            u_acc += a;
+            v_acc += c;
             if !(0..w).contains(&u) || !(0..w).contains(&v) {
                 continue;
             }
@@ -179,8 +189,8 @@ pub(super) fn draw_rolling_ball(
             if art[o + 3] == 0 {
                 continue;
             }
-            let (px, py) = (cx + i, cy + j);
-            if (0..SCREEN_W as i32).contains(&px) && (0..SCREEN_H as i32).contains(&py) {
+            let px = cx + i;
+            if (0..SCREEN_W as i32).contains(&px) {
                 fb.set_pixel(
                     px as u32,
                     py as u32,
@@ -801,14 +811,71 @@ pub(crate) fn blit_affine_mon_matrix_alpha_src(
     alpha: u8,
     paint: impl Fn(u8, u8, u8) -> Rgba,
 ) {
-    if alpha == 0 {
+    blit_affine_mon_matrix_alpha_src_clipped(fb, cx, cy, m, art, alpha, SCREEN_H, paint);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn blit_affine_mon_matrix_alpha_src_clipped(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: (i32, i32, i32, i32),
+    art: MonArt<'_>,
+    alpha: u8,
+    y_limit: i32,
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
+    if alpha == 0 || y_limit <= 0 {
         return;
     }
+    let y_max = y_limit.min(fb.height as i32).min(SCREEN_H);
     let fb_w = fb.width as usize;
-    let fast_direct = fb_w == SCREEN_W as usize && fb.height == SCREEN_H as u32 && alpha >= 16;
+    let fast_direct = fb_w == SCREEN_W as usize && fb.height >= y_max as u32 && alpha >= 16;
+    if fast_direct {
+        match art {
+            MonArt::Packed(packed) => {
+                if packed.blit_affine_64x64_to_fb(
+                    &mut fb.data,
+                    fb_w,
+                    y_max,
+                    cx,
+                    cy,
+                    m,
+                    64,
+                    |px| {
+                        let fg = paint(px[0], px[1], px[2]);
+                        u32::from_le_bytes([fg.r, fg.g, fg.b, 255])
+                    },
+                ) {
+                    return;
+                }
+            }
+            MonArt::FaintRows(packed, max_y) => {
+                if max_y == 0 {
+                    return;
+                }
+                if packed.blit_affine_64x64_to_fb(
+                    &mut fb.data,
+                    fb_w,
+                    y_max,
+                    cx,
+                    cy,
+                    m,
+                    max_y,
+                    |px| {
+                        let fg = paint(px[0], px[1], px[2]);
+                        u32::from_le_bytes([fg.r, fg.g, fg.b, 255])
+                    },
+                ) {
+                    return;
+                }
+            }
+            MonArt::Rgba(_) => {}
+        }
+    }
     for dy in -64..64 {
         let y = cy + dy;
-        if !(0..SCREEN_H).contains(&y) {
+        if y < 0 || y >= y_max {
             continue;
         }
         for dx in -64..64 {

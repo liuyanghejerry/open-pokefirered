@@ -12,6 +12,22 @@ impl FireRedGame {
             for npc in &mut self.npcs { npc.sight_contact = false; }
             return None; // no POKéMON: trainers don't challenge yet
         }
+        let mut any_sight_candidate = false;
+        for npc in &mut self.npcs {
+            if npc.active
+                && !npc.hidden
+                && npc.sight > 0
+                && npc.trainer_id.is_some()
+                && npc.trainer_type == "TRAINER_TYPE_NORMAL"
+            {
+                any_sight_candidate = true;
+            } else {
+                npc.sight_contact = false;
+            }
+        }
+        if !any_sight_candidate {
+            return None;
+        }
         let (px, py) = self.actor.tile();
         let positions=self.object_collision_samples();
         for i in 0..self.npcs.len() {

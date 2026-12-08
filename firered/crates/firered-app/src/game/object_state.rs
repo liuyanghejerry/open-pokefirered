@@ -75,10 +75,14 @@ impl CameraEventState {
         if !self.animation_initialized && self.animation_pause_before_freeze.is_none() {
             self.face_animation(vars);
         }
-        let id = firered_data::object_graphics::ObjectGraphics::shared()
-            .num("OBJ_EVENT_GFX_YOUNGSTER").expect("native camera graphics");
+        static YOUNGSTER_GFX: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
+        let id = *YOUNGSTER_GFX.get_or_init(|| {
+            firered_data::object_graphics::ObjectGraphics::shared()
+                .num("OBJ_EVENT_GFX_YOUNGSTER")
+                .expect("native camera graphics")
+        });
         let tables = firered_data::object_animation::ObjectAnimations::shared();
-        if let Err(error) = tables.program(tables.table_for_graphics(id,vars),self.animation.number)
+        if let Err(error) = tables.program_for_graphics(id, vars, self.animation.number)
             .and_then(|program|self.animation.advance(program,false)) {
             self.animation_error = Some(error);
         }

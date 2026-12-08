@@ -99,7 +99,7 @@ impl FireRedGame {
         let (animation, entry) = self.battle_intro_terrain(None);
         #[cfg(target_os = "none")]
         if self.encounter_intro.is_none() && self.map.can_suspend_during_battle() {
-            self.map.release_heap_buffers();
+            self.map.suspend_for_battle();
         }
         let mut b = if self.safari_active {
             self.alloc_safari_battle_boxed(species, level, seed, ivs)
@@ -333,7 +333,7 @@ impl FireRedGame {
         let (animation, entry) = self.battle_intro_terrain(None);
         #[cfg(target_os = "none")]
         if self.encounter_intro.is_none() && self.map.can_suspend_during_battle() {
-            self.map.release_heap_buffers();
+            self.map.suspend_for_battle();
         }
         let seed = self.rng.state();
         let mut b = Battle::new_with_ivs_boxed(

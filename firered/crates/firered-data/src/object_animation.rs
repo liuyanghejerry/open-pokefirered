@@ -8,6 +8,14 @@ pub struct ObjectAnimations;
 
 static SHARED_OBJECT_ANIMATIONS: ObjectAnimations = ObjectAnimations;
 
+#[cfg(target_os = "none")]
+struct SyncAnimCache(core::cell::UnsafeCell<[(u8, u8, u16); 64]>);
+#[cfg(target_os = "none")]
+unsafe impl Sync for SyncAnimCache {}
+#[cfg(target_os = "none")]
+static GBA_ANIM_PROG_CACHE: SyncAnimCache =
+    SyncAnimCache(core::cell::UnsafeCell::new([(0xFF, 0xFF, 0); 64]));
+
 impl ObjectAnimations {
     pub fn shared() -> &'static Self {
         &SHARED_OBJECT_ANIMATIONS
@@ -16,7 +24,44 @@ impl ObjectAnimations {
         let id = crate::object_graphics::ObjectGraphics::shared().info_id(id, vars);
         STATIC_OBJ_ANIM_GRAPHICS[usize::from(id)]
     }
-    pub fn program(&self, table: &str, number: u8) -> Result<&[[i16; 2]], AnimationError> {
+    pub fn program_for_graphics(
+        &self,
+        id: u8,
+        vars: &crate::vars::VarStore,
+        number: u8,
+    ) -> Result<&'static [[i16; 2]], AnimationError> {
+        let info_id = crate::object_graphics::ObjectGraphics::shared().info_id(id, vars);
+        #[cfg(target_os = "none")]
+        unsafe {
+            let slot_idx = ((usize::from(info_id) * 13) ^ usize::from(number)) & 63;
+            let cache = &mut *GBA_ANIM_PROG_CACHE.0.get();
+            let entry = cache[slot_idx];
+            if entry.0 == info_id && entry.1 == number {
+                return Ok(STATIC_OBJ_ANIMS[usize::from(entry.2)].1);
+            }
+            let table = STATIC_OBJ_ANIM_GRAPHICS[usize::from(info_id)];
+            let ti = STATIC_OBJ_ANIM_TABLES
+                .binary_search_by_key(&table, |&(k, _)| k)
+                .map_err(|_| AnimationError::MissingAnimation(number))?;
+            let name = STATIC_OBJ_ANIM_TABLES[ti]
+                .1
+                .get(usize::from(number))
+                .copied()
+                .flatten()
+                .ok_or(AnimationError::MissingAnimation(number))?;
+            let ai = STATIC_OBJ_ANIMS
+                .binary_search_by_key(&name, |&(k, _)| k)
+                .map_err(|_| AnimationError::MissingAnimation(number))?;
+            cache[slot_idx] = (info_id, number, ai as u16);
+            return Ok(STATIC_OBJ_ANIMS[ai].1);
+        }
+        #[cfg(not(target_os = "none"))]
+        {
+            let table = STATIC_OBJ_ANIM_GRAPHICS[usize::from(info_id)];
+            self.program(table, number)
+        }
+    }
+    pub fn program(&self, table: &str, number: u8) -> Result<&'static [[i16; 2]], AnimationError> {
         let ti = STATIC_OBJ_ANIM_TABLES
             .binary_search_by_key(&table, |&(k, _)| k)
             .map_err(|_| AnimationError::MissingAnimation(number))?;

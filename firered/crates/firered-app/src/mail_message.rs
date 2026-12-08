@@ -538,30 +538,92 @@ impl MailMessage {
     /// Wait conditions are satisfied only on this disposable local probe so
     /// every later raw glyph/control is checked before registration. The real
     /// owner retains its unmodified original WAIT/delay/EOS execution.
-    pub(crate) fn admit_field_raw(raw:&[u8],font:u8,fg:u8)->Result<(),Error> {
+    pub(crate) fn admit_field_raw(raw:&[u8],font:u8,_fg:u8)->Result<(),Error> {
         firered_data::field_text_native::validate_expanded_source(raw).map_err(Error::Source)?;
         if !matches!(font, 2 | 4 | 5) {
             return Err(Error::Unsupported(font));
         }
-        let mut probe = Self::with_window_buffer(
-            raw.to_vec(),
-            2,
-            2,
-            TextWindow::new(0, 0, 0),
-            false,
-        )?;
-        probe.glyph_font = font;
-        probe.colors = [1, fg, 3];
-        probe.auto_scroll = Some(0);
-        let budget=raw.len().checked_mul(512).and_then(|v|v.checked_add(1024))
-            .ok_or(Error::AdmissionBudget)?;
-        let idle=InputState::new();
-        for _ in 0..budget {
-            if probe.run(&idle,false)? {
-                return if probe.at==raw.len(){Ok(())}else{Err(Error::TrailingData)};
+        let mut glyph_font = font;
+        let mut japanese = false;
+        let mut at = 0usize;
+        while at < raw.len() {
+            let code = *raw.get(at).ok_or(Error::Truncated)?;
+            at += 1;
+            match code {
+                255 => {
+                    return if at == raw.len() {
+                        Ok(())
+                    } else {
+                        Err(Error::TrailingData)
+                    };
+                }
+                254 | 0xfa | 0xfb => {}
+                0xfd => {
+                    let _ = *raw.get(at).ok_or(Error::Truncated)?;
+                    at += 1;
+                }
+                0xf9 => {
+                    let g = *raw.get(at).ok_or(Error::Truncated)?;
+                    at += 1;
+                    crate::native_field_text::check_glyph(glyph_font, u16::from(g) | 0x100, japanese)?;
+                }
+                0xf8 => {
+                    let id = *raw.get(at).ok_or(Error::Truncated)?;
+                    at += 1;
+                    if usize::from(id) >= firered_data::font::KEYPAD_ICON_SIZES.len() {
+                        return Err(Error::Unsupported(id));
+                    }
+                }
+                0xfc => {
+                    let control = *raw.get(at).ok_or(Error::Truncated)?;
+                    at += 1;
+                    match control {
+                        1 | 2 | 3 | 5 | 8 | 13 | 14 | 17 | 18 | 19 | 20 => {
+                            let _ = *raw.get(at).ok_or(Error::Truncated)?;
+                            at += 1;
+                        }
+                        4 => {
+                            if at + 3 > raw.len() {
+                                return Err(Error::Truncated);
+                            }
+                            at += 3;
+                        }
+                        6 => {
+                            let f = *raw.get(at).ok_or(Error::Truncated)?;
+                            at += 1;
+                            if f > 5 {
+                                return Err(Error::Unsupported(f));
+                            }
+                            glyph_font = f;
+                        }
+                        7 | 9 | 10 | 15 | 23 | 24 => {}
+                        11 | 16 => {
+                            if at + 2 > raw.len() {
+                                return Err(Error::Truncated);
+                            }
+                            at += 2;
+                        }
+                        12 => {
+                            let _skipped = *raw.get(at).ok_or(Error::Truncated)?;
+                            at += 1;
+                            let glyph = *raw.get(at).ok_or(Error::Truncated)?;
+                            crate::native_field_text::check_glyph(
+                                glyph_font,
+                                u16::from(glyph),
+                                japanese,
+                            )?;
+                        }
+                        21 => japanese = true,
+                        22 => japanese = false,
+                        _ => return Err(Error::Unsupported(control)),
+                    }
+                }
+                _ => {
+                    crate::native_field_text::check_glyph(glyph_font, u16::from(code), japanese)?;
+                }
             }
         }
-        Err(Error::AdmissionBudget)
+        Err(Error::Truncated)
     }
 
     /// One RunTextPrinters call. RenderFont loops only on RENDER_REPEAT;

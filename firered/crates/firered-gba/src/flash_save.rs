@@ -6,6 +6,7 @@
 
 use alloc::boxed::Box;
 use alloc::string::String;
+use firered_data::platform::std_shim::sync::atomic::{AtomicBool, Ordering};
 use firered_app::storage::{BareMetalSaveBackend, register_bare_metal_save_backend};
 use firered_data::SaveState;
 use firered_data::gba_sav::{
@@ -13,6 +14,8 @@ use firered_data::gba_sav::{
     read_gba_sav_hof_streaming_with_scratch, read_gba_sav_streaming_boxed_with_scratch,
     write_gba_sav_streaming_with_scratch,
 };
+
+static FLASH_KNOWN_BLANK: AtomicBool = AtomicBool::new(false);
 
 const REG_IME: *mut u16 = 0x0400_0208 as *mut u16;
 const REG_WAITCNT: *mut u16 = 0x0400_0204 as *mut u16;
@@ -43,6 +46,9 @@ pub fn configure_cartridge_waitstates() {
 
 pub fn install_save_backend() {
     configure_cartridge_waitstates();
+    let mut probe = HardwareFlash1M::new();
+    let is_blank = probe.is_all_28_sectors_blank();
+    FLASH_KNOWN_BLANK.store(is_blank, Ordering::Relaxed);
     register_bare_metal_save_backend(BareMetalSaveBackend {
         has_save: hw_has_save,
         read_state: hw_read_state,
@@ -56,19 +62,29 @@ pub fn has_cartridge_save() -> bool {
     hw_has_save()
 }
 
+#[inline(never)]
 fn hw_has_save() -> bool {
+    if FLASH_KNOWN_BLANK.load(Ordering::Relaxed) {
+        return false;
+    }
     let mut media = HardwareFlash1M::new();
     crate::video_hw::with_mode3_scratch(|scratch| has_valid_gba_sav_with_scratch(&mut media, scratch))
 }
 
 #[inline(never)]
 fn hw_read_state() -> Option<Result<Box<SaveState>, String>> {
+    if FLASH_KNOWN_BLANK.load(Ordering::Relaxed) {
+        return None;
+    }
     crate::audio_hw::pause_dma_for_flash();
     let mut media = HardwareFlash1M::new();
     let res = crate::video_hw::with_mode3_scratch(|scratch| {
         read_gba_sav_streaming_boxed_with_scratch(&mut media, scratch)
     });
     crate::audio_hw::resume_dma_after_flash();
+    if res.is_none() {
+        FLASH_KNOWN_BLANK.store(true, Ordering::Relaxed);
+    }
     res
 }
 
@@ -83,11 +99,13 @@ fn hw_read_hof_state() -> Result<Box<SaveState>, String> {
     res
 }
 
+#[inline(never)]
 fn hw_write_state(
     state: &SaveState,
     include_hof: bool,
     overwrite_different_file: bool,
 ) -> Result<(), String> {
+    FLASH_KNOWN_BLANK.store(false, Ordering::Relaxed);
     crate::audio_hw::pause_dma_for_flash();
     let mut media = HardwareFlash1M::new();
     let res = crate::video_hw::with_mode3_scratch(|scratch| {
@@ -103,6 +121,7 @@ fn hw_write_state(
     res
 }
 
+#[inline(never)]
 fn hw_clear_save() -> Result<(), String> {
     crate::audio_hw::pause_dma_for_flash();
     let mut media = HardwareFlash1M::new();
@@ -110,6 +129,9 @@ fn hw_clear_save() -> Result<(), String> {
         clear_gba_sav_streaming_with_scratch(&mut media, scratch)
     });
     crate::audio_hw::resume_dma_after_flash();
+    if res.is_ok() {
+        FLASH_KNOWN_BLANK.store(true, Ordering::Relaxed);
+    }
     res
 }
 
@@ -130,6 +152,15 @@ impl HardwareFlash1M {
             unsafe { flash_switch_bank_iwram(b) };
             self.current_bank = b;
         }
+    }
+
+    fn is_all_28_sectors_blank(&mut self) -> bool {
+        self.select_bank(0);
+        if !unsafe { flash_bank_is_blank_iwram(16 * SECTOR_SIZE) } {
+            return false;
+        }
+        self.select_bank(1);
+        unsafe { flash_bank_is_blank_iwram(12 * SECTOR_SIZE) }
     }
 }
 
@@ -174,6 +205,41 @@ unsafe fn flash_switch_bank_iwram(bank: u8) {
         core::ptr::write_volatile(FLASH_CMD_0000, bank & 1);
 
         core::ptr::write_volatile(REG_IME, prev_ime);
+    }
+}
+
+#[link_section = ".iwram"]
+#[inline(never)]
+unsafe fn flash_bank_is_blank_iwram(len: usize) -> bool {
+    unsafe {
+        let prev_ime = core::ptr::read_volatile(REG_IME);
+        core::ptr::write_volatile(REG_IME, 0);
+        let src = FLASH_BASE as *const u8;
+        let mut ok = true;
+        // Check sector footers (`0xFF8..0xFFC`) first so a valid save aborts in < 16 reads!
+        let mut s = 0usize;
+        while s * SECTOR_SIZE < len {
+            let f = s * SECTOR_SIZE + 0xFF8;
+            let b0 = core::ptr::read_volatile(src.add(f));
+            if b0 != 0xFF && b0 != 0x00 {
+                ok = false;
+                break;
+            }
+            s += 1;
+        }
+        if ok {
+            let mut i = 0usize;
+            while i < len {
+                let b = core::ptr::read_volatile(src.add(i));
+                if b != 0xFF && b != 0x00 {
+                    ok = false;
+                    break;
+                }
+                i += 1;
+            }
+        }
+        core::ptr::write_volatile(REG_IME, prev_ime);
+        ok
     }
 }
 

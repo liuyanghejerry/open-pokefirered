@@ -116,6 +116,26 @@ fn glyph_width(code: u16, japanese: bool) -> Result<u8, FontError> {
     .copied()
     .ok_or(FontError::GlyphOutOfRange(code, japanese))
 }
+
+#[inline]
+pub(crate) fn check_normal_glyph(code: u16, japanese: bool) -> Result<(), FontError> {
+    let _ = glyph_width(code, japanese)?;
+    if code == 0 {
+        return Ok(());
+    }
+    let base = if japanese {
+        2 * (0x100 * (code as usize >> 3) + 0x10 * (code as usize & 7))
+    } else {
+        code as usize * 64
+    };
+    let max_end = base + if japanese { 272 + 16 } else { 64 };
+    let source = if japanese { JAPANESE } else { LATIN };
+    if max_end <= source.len() {
+        Ok(())
+    } else {
+        Err(FontError::GlyphOutOfRange(code, japanese))
+    }
+}
 /// FONT_NORMAL is not Copy1: Japanese uses 12px variable-width cells, and
 /// glyph zero in either language fills the entire cell with background color.
 pub(crate) fn normal_glyph(

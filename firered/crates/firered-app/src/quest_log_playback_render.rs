@@ -115,13 +115,18 @@ impl QuestLogGraphics {
     }
     /// Pack visible Quest Log top/bottom/description windows into Mode 0 `BG0`
     /// (`30×20` tiles on Screenblock 31 + up to `240` 4bpp tiles in Charblock 2, palette bank 15).
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
     pub(crate) fn fill_mode0_bg0(
         &self,
         bg0_sb: &mut [u16; 1024],
-        bg0_tiles_cb2: &mut [u16; 241 * 16],
+        bg0_tiles_cb2: &mut [u16],
     ) -> usize {
         bg0_sb.fill(0);
         bg0_tiles_cb2[..16].fill(0);
+        let max_tiles = bg0_tiles_cb2.len() / 16;
         let Some(b) = &self.windows else {
             return 0;
         };
@@ -133,45 +138,116 @@ impl QuestLogGraphics {
             return 0;
         }
         let mut next_tile = 1usize;
+        let mut solid_tiles = [0u16; 16];
+        let p0 = vis_pixels[0].packed_4bpp();
+        let p1 = vis_pixels[1].packed_4bpp();
+        let p2 = vis_pixels[2].packed_4bpp();
+        let fast_4bpp = vis_pixels[0].width() == 240
+            && vis_pixels[1].width() == 240
+            && vis_pixels[2].width() == 240
+            && p0.len() >= 120 * 16
+            && p1.len() >= 120 * 16
+            && p2.len() >= 120 * 48;
+
         for ty in (0..2usize).chain(14..20usize) {
             let y_base = ty * 8;
             for tx in 0..30usize {
-                let x_base = tx * 8;
-                let mut indexed = [0u8; 64];
-                let mut any_nonzero = false;
-                for py in 0..8usize {
-                    let y = y_base + py;
-                    for px in 0..8usize {
-                        let x = x_base + px;
-                        let mut idx = 0u8;
+                let mut words = [0u32; 8];
+                let mut any_or = 0u32;
+                if fast_4bpp {
+                    let col_byte = tx * 4;
+                    for py in 0..8usize {
+                        let y = y_base + py;
+                        let mut row_bytes = [0u8; 4];
                         if y < 16 {
                             if vis_shown[0] {
-                                idx = vis_pixels[0].at(x, y);
+                                let o = y * 120 + col_byte;
+                                row_bytes = [p0[o], p0[o + 1], p0[o + 2], p0[o + 3]];
                             }
                         } else {
                             if y >= 144 && vis_shown[1] {
-                                idx = vis_pixels[1].at(x, y - 144);
+                                let o = (y - 144) * 120 + col_byte;
+                                row_bytes = [p1[o], p1[o + 1], p1[o + 2], p1[o + 3]];
                             }
                             if vis_shown[2] {
-                                let d = vis_pixels[2].at(x, y - 112);
-                                if d != 0 {
-                                    idx = d;
+                                let o = (y - 112) * 120 + col_byte;
+                                for k in 0..4 {
+                                    let db = p2[o + k];
+                                    if db != 0 {
+                                        let lo = if (db & 0x0F) != 0 {
+                                            db & 0x0F
+                                        } else {
+                                            row_bytes[k] & 0x0F
+                                        };
+                                        let hi = if (db & 0xF0) != 0 {
+                                            db & 0xF0
+                                        } else {
+                                            row_bytes[k] & 0xF0
+                                        };
+                                        row_bytes[k] = lo | hi;
+                                    }
                                 }
                             }
                         }
-                        if idx != 0 {
-                            any_nonzero = true;
-                            indexed[py * 8 + px] = idx & 0x0F;
+                        let w = u32::from_le_bytes(row_bytes);
+                        words[py] = w;
+                        any_or |= w;
+                    }
+                } else {
+                    let x_base = tx * 8;
+                    for py in 0..8usize {
+                        let y = y_base + py;
+                        let mut w = 0u32;
+                        for px in 0..8usize {
+                            let x = x_base + px;
+                            let mut idx = 0u8;
+                            if y < 16 {
+                                if vis_shown[0] {
+                                    idx = vis_pixels[0].at(x, y);
+                                }
+                            } else {
+                                if y >= 144 && vis_shown[1] {
+                                    idx = vis_pixels[1].at(x, y - 144);
+                                }
+                                if vis_shown[2] {
+                                    let d = vis_pixels[2].at(x, y - 112);
+                                    if d != 0 {
+                                        idx = d;
+                                    }
+                                }
+                            }
+                            w |= u32::from(idx & 0x0F) << (px * 4);
                         }
+                        words[py] = w;
+                        any_or |= w;
                     }
                 }
-                if any_nonzero && next_tile < 241 {
-                    crate::gba_ppu::pack_tile_4bpp_u16(
-                        &indexed,
-                        (&mut bg0_tiles_cb2[next_tile * 16..(next_tile + 1) * 16])
-                            .try_into()
-                            .unwrap(),
-                    );
+                if any_or == 0 {
+                    continue;
+                }
+                let nib = (words[0] & 0x0F) as usize;
+                let rep = (nib as u32) * 0x1111_1111;
+                let is_solid = nib != 0 && words.iter().all(|&w| w == rep);
+                if is_solid {
+                    let tid = if solid_tiles[nib] != 0 {
+                        solid_tiles[nib]
+                    } else if next_tile < max_tiles {
+                        let t = next_tile;
+                        bg0_tiles_cb2[t * 16..(t + 1) * 16].fill(rep as u16);
+                        next_tile += 1;
+                        solid_tiles[nib] = t as u16;
+                        t as u16
+                    } else {
+                        break;
+                    };
+                    bg0_sb[ty * 32 + tx] = 0xF000 | tid;
+                } else if next_tile < max_tiles {
+                    let dst = &mut bg0_tiles_cb2[next_tile * 16..(next_tile + 1) * 16];
+                    for py in 0..8usize {
+                        let w = words[py];
+                        dst[py * 2] = w as u16;
+                        dst[py * 2 + 1] = (w >> 16) as u16;
+                    }
                     bg0_sb[ty * 32 + tx] = 0xF000 | (next_tile as u16);
                     next_tile += 1;
                 }
@@ -409,9 +485,7 @@ fn print_native(w: &mut TextWindow, bytes: &[u8], x: i32, y: i32, line_spacing: 
             _ => u16::from(b),
         };
         let width = LatinFont::width(code);
-        w.put_glyph(px, py, width, 14, fg, bg, shadow, |gx, gy| {
-            LatinFont::shade(code, gx, gy)
-        });
+        w.put_latin_glyph_clipped(px, py, width, 14, code, fg, bg, shadow);
         px += width as i32;
     }
 }

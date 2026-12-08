@@ -1,5 +1,52 @@
 use super::*;
 
+#[cfg(target_os = "none")]
+#[derive(Clone, Copy)]
+struct CachedOnFrameRow {
+    var_code: Option<u16>,
+    var_str: &'static str,
+    const_val: Option<u16>,
+    val_str: &'static str,
+    dest: &'static str,
+}
+
+#[cfg(target_os = "none")]
+struct CachedOnFrameMap {
+    map_ptr: usize,
+    map_len: usize,
+    use_fallback: bool,
+    authored: bool,
+    label: &'static str,
+    row_count: u8,
+    rows: [CachedOnFrameRow; 8],
+}
+
+#[cfg(target_os = "none")]
+impl CachedOnFrameMap {
+    const EMPTY_ROW: CachedOnFrameRow = CachedOnFrameRow {
+        var_code: None,
+        var_str: "",
+        const_val: None,
+        val_str: "",
+        dest: "",
+    };
+    const fn empty() -> Self {
+        Self {
+            map_ptr: 0,
+            map_len: 0,
+            use_fallback: false,
+            authored: false,
+            label: "",
+            row_count: 0,
+            rows: [Self::EMPTY_ROW; 8],
+        }
+    }
+}
+
+#[cfg(target_os = "none")]
+static ON_FRAME_MAP_CACHE: std::sync::Mutex<CachedOnFrameMap> =
+    std::sync::Mutex::new(CachedOnFrameMap::empty());
+
 impl FireRedGame {
     /// Start the object script of `label` when the executor can run it whole
     /// (M565). Returns false for anything else, and the caller keeps its
@@ -519,6 +566,94 @@ impl FireRedGame {
 
     pub(super) fn try_run_on_frame_map_script(&mut self) -> bool {
         if self.script_run.is_some() || self.warp_anim.is_some() || self.field_controls_locked() { return false; }
+        #[cfg(target_os = "none")]
+        if self.map.preview_display_name().is_none() {
+            let map = self.map.name();
+            let map_ptr = map.as_ptr() as usize;
+            let map_len = map.len();
+            let fast_action: Result<Option<(&'static str, &'static str)>, ()> = {
+                let mut cache = ON_FRAME_MAP_CACHE.lock().expect("on_frame cache");
+                if cache.map_ptr != map_ptr || cache.map_len != map_len {
+                    cache.map_ptr = map_ptr;
+                    cache.map_len = map_len;
+                    cache.row_count = 0;
+                    cache.label = "";
+                    cache.authored = false;
+                    cache.use_fallback = self.map.instance_callback("on_frame").is_some();
+                    if !cache.use_fallback && Self::map_script_wired(map, "on_frame") {
+                        if let Some(label) = firered_data::object_scripts::map_script_label(map, "on_frame") {
+                            if firered_data::object_scripts::is_map_label_runnable(label) {
+                                let authored = firered_data::object_scripts::is_authored_condition(label);
+                                let rows = firered_data::object_scripts::map_script_table(label);
+                                if rows.len() <= cache.rows.len() {
+                                    cache.label = label;
+                                    cache.authored = authored;
+                                    cache.row_count = rows.len() as u8;
+                                    for (idx, (var, val, dest)) in rows.into_iter().enumerate() {
+                                        let var_code = if !authored {
+                                            firered_data::vars::Vars::shared().num(var).filter(|&id| {
+                                                (firered_data::vars::VARS_START
+                                                    ..firered_data::vars::VARS_START
+                                                        + firered_data::vars::VARS_COUNT as u16)
+                                                    .contains(&id)
+                                                    || (firered_data::vars::SPECIAL_VARS_START
+                                                        ..=firered_data::vars::SPECIAL_VARS_END)
+                                                        .contains(&id)
+                                            })
+                                        } else {
+                                            None
+                                        };
+                                        let const_val = match val {
+                                            "FALSE" => Some(0),
+                                            "TRUE" => Some(1),
+                                            _ => val.parse::<u16>().ok(),
+                                        };
+                                        cache.rows[idx] = CachedOnFrameRow {
+                                            var_code,
+                                            var_str: var,
+                                            const_val,
+                                            val_str: val,
+                                            dest,
+                                        };
+                                    }
+                                } else {
+                                    cache.use_fallback = true;
+                                }
+                            }
+                        }
+                    }
+                }
+                if cache.use_fallback {
+                    Err(())
+                } else {
+                    let mut hit = None;
+                    let authored = cache.authored;
+                    let label = cache.label;
+                    for r in &cache.rows[..usize::from(cache.row_count)] {
+                        let left = match r.var_code {
+                            Some(code) => self.vars.get_code(code),
+                            None if authored => self.token_value(r.var_str),
+                            None => self.var_value(r.var_str),
+                        };
+                        let right = match r.const_val {
+                            Some(v) => v,
+                            None => self.token_value(r.val_str),
+                        };
+                        if left == right {
+                            let root = if authored { r.dest } else { label };
+                            hit = Some((root, r.dest));
+                            break;
+                        }
+                    }
+                    Ok(hit)
+                }
+            };
+            match fast_action {
+                Ok(Some((root, dest))) => return self.start_script_at(root, dest, None),
+                Ok(None) => return false,
+                Err(()) => {}
+            }
+        }
         if let Some(result) = self.run_configured_map_conditions("on_frame") { return result; }
         self.pending_on_frame_map_script().is_some_and(|(root, dest)|
             self.start_script_at(&root, &dest, None))

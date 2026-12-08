@@ -14,6 +14,11 @@ impl FireRedGame {
     }
 
     fn save_slot_requires_overwrite(&self) -> bool {
+        #[cfg(target_os = "none")]
+        {
+            return self.save_slot.exists();
+        }
+        #[cfg(not(target_os = "none"))]
         match self.save_slot.read_state() {
             None => false,
             Some(Ok(_)) => true,
@@ -132,19 +137,19 @@ impl FireRedGame {
                 #[cfg(target_os = "none")]
                 let suspended_map_view = {
                     let pos = self.saved_player_position();
-                    let view = self.snapshot_map_view_at(pos);
+                    let view = Box::new(self.snapshot_map_view_at(pos));
                     self.registry.prune_except(&[]);
                     self.dialogue = None;
                     self.native_free_field_message_windows();
                     if self.map.can_suspend_during_battle() {
-                        self.map.release_heap_buffers();
+                        self.map.suspend_for_battle();
                     }
                     view
                 };
-                let mut state = self.to_save();
+                let mut state = self.to_save_boxed();
                 #[cfg(target_os = "none")]
                 {
-                    state.map_view = Some(suspended_map_view);
+                    state.map_view = Some(*suspended_map_view);
                 }
                 let failed = self.save_slot.write_regular_state(&state, self.different_save_file).is_err();
                 drop(state);

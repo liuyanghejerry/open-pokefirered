@@ -173,65 +173,94 @@ pub(super) const NAME_MAX: usize = 7;
 /// zeroed tiles, i.e. nothing).
 pub(super) fn draw_keyboard_layer(fb: &mut FrameBuffer, page: usize, v: i32, col: Rgba, shadow: Rgba) {
     let art = match page {
-        0 => firered_data::naming_gen::KEYBOARD_1,
-        1 => firered_data::naming_gen::KEYBOARD_2,
-        _ => firered_data::naming_gen::KEYBOARD_3,
+        0 => &firered_data::packed_rgba::NAMING_KEYBOARD_1_RGBA,
+        1 => &firered_data::packed_rgba::NAMING_KEYBOARD_2_RGBA,
+        _ => &firered_data::packed_rgba::NAMING_KEYBOARD_3_RGBA,
     };
-    // The band sits at rows 75..151 of the layer, and the scroll slides that
-    // whole block to `75 - v .. 151 - v` — the ROM's own swap frames show the
-    // incoming page's rows *above* where the band normally starts, so the
-    // destination is the slid range, not the band's resting rect.
     let top = (75 - v).max(0);
     let bottom = (151 - v).min(SCREEN_H as i32);
-    for py in top..bottom {
-        let sy = py + v;
-        if !(0..SCREEN_H as i32).contains(&sy) {
-            continue;
-        }
-        // The band's own columns run 17..188 (`keyboard_N.bin`'s opaque
-        // extent): the last five sit under the page-swap frame at rest, and
-        // only the swap's scroll brings them out.
-        for x in 0..172i32 {
-            let px = 17 + x;
-            let o = ((sy as usize * SCREEN_W as usize) + px as usize) * 4;
-            if art[o + 3] == 0 {
-                continue;
+    if top < bottom {
+        let fb_w = fb.width as usize;
+        if fb_w == SCREEN_W as usize
+            && fb.height as usize >= SCREEN_H as usize
+            && (fb.data.as_ptr() as usize & 3) == 0
+        {
+            art.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                SCREEN_W as usize,
+                SCREEN_H as usize,
+                0,
+                v,
+                top as usize,
+                bottom as usize,
+                17,
+                189,
+                false,
+                false,
+                false,
+                |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+            );
+        } else {
+            for py in top..bottom {
+                let sy = py + v;
+                if !(0..SCREEN_H as i32).contains(&sy) {
+                    continue;
+                }
+                for x in 0..172i32 {
+                    let px = 17 + x;
+                    let c = art.rgba_at((sy as usize * SCREEN_W as usize) + px as usize);
+                    if c[3] == 0 {
+                        continue;
+                    }
+                    fb.set_pixel(px as u32, py as u32, Rgba::new(c[0], c[1], c[2], 255));
+                }
             }
-            fb.set_pixel(px as u32, py as u32, Rgba::new(art[o], art[o + 1], art[o + 2], 255));
         }
     }
     // The keys themselves: `PrintKeyboardKeys` prints the four rows at pen
     // (0, i*16 + 1) with FONT_NORMAL_COPY_1 — each row is one *string*
     // ([`KB_ROWS`]), so the pen is the string's own advance: `{CLEAR n}` jumps
     // by n and every glyph by its width (the window's own left edge is at 24).
-    for (r, row) in KB_ROWS[page].iter().enumerate() {
-        // The keys are printed into the layer at map rows 81 + 16r, so the
-        // screen shows them `v` higher (the same shift the band art gets).
-        let y = 80 + 1 + r as i32 * 16 - v;
-        let mut pen = 0i32;
-        let mut rest = *row;
-        while !rest.is_empty() {
-            if let Some(tail) = rest.strip_prefix("{CLEAR ") {
-                let (n, tail) = tail.split_once('}').unwrap_or(("", ""));
-                pen += n.parse::<i32>().unwrap_or(0);
-                rest = tail;
-                continue;
-            }
-            let ch = rest.chars().next().unwrap();
-            rest = &rest[ch.len_utf8()..];
-            let code = firered_data::LatinFont::code_char(ch);
-            let mut cell = [0u8; 4];
-            crate::battle::draw_text_shadow_ls(
-                fb,
-                24 + pen,
-                y,
-                ch.encode_utf8(&mut cell),
-                col,
-                shadow,
-                0,
-            );
-            pen += code.map(|c| firered_data::LatinFont::width(c)).unwrap_or(6) as i32;
+    for r in 0..KB_ROWS[page].len() {
+        draw_keyboard_row_glyphs(fb, page, r, v, col, shadow);
+    }
+}
+
+pub(super) fn draw_keyboard_row_glyphs(
+    fb: &mut FrameBuffer,
+    page: usize,
+    r: usize,
+    v: i32,
+    col: Rgba,
+    shadow: Rgba,
+) {
+    // The keys are printed into the layer at map rows 81 + 16r, so the
+    // screen shows them `v` higher (the same shift the band art gets).
+    let y = 80 + 1 + r as i32 * 16 - v;
+    let mut pen = 0i32;
+    let mut rest = KB_ROWS[page][r];
+    while !rest.is_empty() {
+        if let Some(tail) = rest.strip_prefix("{CLEAR ") {
+            let (n, tail) = tail.split_once('}').unwrap_or(("", ""));
+            pen += n.parse::<i32>().unwrap_or(0);
+            rest = tail;
+            continue;
         }
+        let ch = rest.chars().next().unwrap();
+        rest = &rest[ch.len_utf8()..];
+        let code = firered_data::LatinFont::code_char(ch);
+        let mut cell = [0u8; 4];
+        crate::battle::draw_text_shadow_ls(
+            fb,
+            24 + pen,
+            y,
+            ch.encode_utf8(&mut cell),
+            col,
+            shadow,
+            0,
+        );
+        pen += code.map(|c| firered_data::LatinFont::width(c)).unwrap_or(6) as i32;
     }
 }
 
@@ -242,15 +271,15 @@ impl NameEntry {
     /// typed name (`WIN_TEXT_ENTRY_BOX` is a BG3 window, `sSpriteTemplate_
     /// InputArrow`/`_Underscore` are created with `oam.priority = 3`).
     pub(super) fn draw_entry_text(&self, fb: &mut FrameBuffer) {
-        // The "YOUR NAME?" box: the title prints at the window's own (0, 1)
-        // with `sTextColorStruct`'s dark ink and light shadow — measured off the
-        // ROM's frame (ink rows 34..41 with its shadow on 42..43, from x 73).
         let dark = text_window_ink();
         let light = text_window_shadow();
-        // The font's own left bearing puts the ink one pixel into the cell:
-        // the ROM's "Y" starts at x 73 with the pen at 72 (measured glyph by
-        // glyph against its frame).
         crate::battle::draw_text_shadow_ls(fb, 73, 33, &self.title, dark, light, 0);
+        self.draw_entry_text_dynamic(fb);
+    }
+
+    pub(super) fn draw_entry_text_dynamic(&self, fb: &mut FrameBuffer) {
+        let dark = text_window_ink();
+        let light = text_window_shadow();
         if let Some((species, personality)) = &self.mon_identity {
             use firered_data::pokedex::Gender;
             let symbol = match firered_data::pokedex::gender_of(species, *personality) {
@@ -259,25 +288,10 @@ impl NameEntry {
                 Gender::Genderless => None,
             };
             if let Some((glyph, ink, shadow)) = symbol {
-                // WIN_TEXT_ENTRY (8,6), DrawGenderIcon pen (0x68,1).
                 crate::battle::draw_text_shadow_ls(fb, 168, 49, glyph, ink, shadow, 0);
             }
         }
-        // The entry line's marker and its slots are *sprites*
-        // (`sSpriteTemplate_InputArrow` / `_Underscore`,
-        // PALTAG_PAGE_SWAP_OTHERS): `CreateTextEntrySprites` (src/naming_screen.c:
-        // 1355-1375) puts the arrow's centre at `inputCharBaseXPos - 5` and the
-        // slots' at `base + 8i + 3`, both anchored four pixels up-left by the
-        // 8x8 OAM — so the arrow's own first ink column sits at `base - 9 + x2`
-        // and a slot's bar at `base + 8i` (both measured off the ROM's own
-        // frame, with the line empty and with four letters typed).
-        // `inputCharBaseXPos` (src/naming_screen.c:492) centres the line on the
-        // screen's own slot count.
         let base_x = (SCREEN_W as i32 - self.max as i32 * 8) / 2 + 6;
-        // `SpriteCB_InputArrow` (:1081-1090) steps its `x2` through the ROM's
-        // own `x[] = {0, -4, -2, -1}` every eight frames from `sXPosId` 0,
-        // which the first callback (its `sDelay` still zero) takes to 1 — so
-        // the first pose is -4, not the 0 the array's zeroth entry holds.
         let arrow_x2 = [0i32, -4, -2, -1][(((self.frames.saturating_sub(1) / 8) + 1) % 4) as usize];
         blit_intro_sprite(
             fb,
@@ -289,22 +303,14 @@ impl NameEntry {
             0,
             crate::fade::FadeColor::Black,
         );
-        // `DrawTextEntry` prints one character per 8-pixel slot (`i * 8 + xpos
-        // + extraWidth`, src/naming_screen.c:1902-1910) — not the font's own
-        // proportional advance (and `IsWideLetter` is dead in FireRed: its
-        // `gText_AlphabetUpperLower` is the empty string, so `extraWidth` is
-        // always zero).
-        let shown: Vec<char> = self.name.chars().collect();
-        for (i, ch) in shown.iter().enumerate() {
+        let mut char_count = 0usize;
+        for (i, ch) in self.name.chars().enumerate() {
+            char_count = i + 1;
             let mut cell = [0u8; 4];
             let glyph = ch.encode_utf8(&mut cell);
             crate::battle::draw_text_shadow_ls(fb, base_x + i as i32 * 8, 49, glyph, dark, light, 0);
         }
-        // Every slot keeps its bar — the typed characters print on the line
-        // *above* it — and the one the cursor is on bobs: the ramp holds 2, 3,
-        // 2, 1, nine frames each, while every other slot sits flat
-        // (`SpriteCB_Underscore`, src/naming_screen.c:1100-1121).
-        let pos = shown.len().min(self.max - 1);
+        let pos = char_count.min(self.max - 1);
         let bob = [2i32, 3, 2, 1][((self.frames.saturating_sub(self.entry_pos_frame + 1) / 9) % 4) as usize];
         for slot in 0..self.max {
             let y = 56 + if slot == pos { bob } else { 0 };
@@ -793,15 +799,52 @@ impl NameEntry {
         fade
     }
 
-    pub(crate) fn apply_naming_fade(&self, fb: &mut FrameBuffer, fade: &crate::fade::PaletteFade, message: bool) {
+    pub(super) fn draw_faded_no_message(
+        &self,
+        fb: &mut FrameBuffer,
+        fade: &crate::fade::PaletteFade,
+    ) {
         debug_assert!(self.page_swap.is_none());
-        // A semi-transparent OBJ mixes *after* each palette bank fades.
-        // Rebuild the keyboard without the cursor, then add its faded palette.
+        let obj_c = fade.obj_coeff();
+        let bg_c = fade.bg_coeff();
+        if obj_c >= 16 && bg_c >= 16 {
+            fb.clear(Rgba::BLACK);
+            return;
+        }
+        let cursor = self.button_at_cursor().is_none();
+        self.draw_base(fb, !cursor);
+        self.apply_naming_fade_post_base(fb, fade, false, cursor);
+    }
+
+    pub(crate) fn apply_naming_fade(
+        &self,
+        fb: &mut FrameBuffer,
+        fade: &crate::fade::PaletteFade,
+        message: bool,
+    ) {
+        debug_assert!(self.page_swap.is_none());
+        let obj_c = fade.obj_coeff();
+        let bg_c = fade.bg_coeff();
+        if obj_c >= 16 && bg_c >= 16 {
+            fb.clear(Rgba::BLACK);
+            return;
+        }
         let cursor = self.button_at_cursor().is_none();
         if cursor {
             debug_assert!(!message);
             self.draw_base(fb, false);
         }
+        self.apply_naming_fade_post_base(fb, fade, message, cursor);
+    }
+
+    #[inline(never)]
+    fn apply_naming_fade_post_base(
+        &self,
+        fb: &mut FrameBuffer,
+        fade: &crate::fade::PaletteFade,
+        message: bool,
+        cursor: bool,
+    ) {
         let fb_w = fb.width as usize;
         let fb_h = fb.height as usize;
         let obj_c = fade.obj_coeff();
@@ -812,12 +855,26 @@ impl NameEntry {
             }
             return;
         }
+        if obj_c == bg_c && fb_w == 240 && fb_h == 160 {
+            apply_black_fade(fb, bg_c as i32);
+            if cursor {
+                self.draw_cursor(fb, Some(fade));
+            }
+            return;
+        }
         if fb_w == 240 && fb_h == 160 {
-            let mut obj_bits = [0u32; 240 * 160 / 32]; // 4.7 KiB stack bitset (0 B heap!)
+            let mut obj_bits = [0u32; 240 * 160 / 32];
             if self.mon_identity.is_none() && !self.box_name {
+                let avatar_frame = self.naming_avatar_frame();
+                let avatar_sheet = (!self.rival).then(|| self.naming_avatar());
                 for y in 0..32usize {
                     for x in 0..16usize {
-                        if self.naming_avatar_pixel(x, y).a != 0 {
+                        let a = if let Some(sheet) = avatar_sheet {
+                            sheet.pixel(0, x, y).a
+                        } else {
+                            firered_data::naming_gen::RIVAL[(avatar_frame * 16 * 32 + y * 16 + x) * 4 + 3]
+                        };
+                        if a != 0 {
                             let idx = (21 + y) * 240 + (48 + x);
                             obj_bits[idx >> 5] |= 1u32 << (idx & 31);
                         }
@@ -1031,6 +1088,107 @@ impl NameEntry {
         }
     }
 
+    pub(crate) fn static_mode3_frame_key(&self, fade_coeffs: Option<(u8, u8)>) -> Option<u64> {
+        if self.page_swap.is_some() {
+            return None;
+        }
+        if let Some((bg, obj)) = fade_coeffs {
+            if bg >= 16 && obj >= 16 {
+                return Some(0xAAFF_0000_0000_0000);
+            }
+        }
+        let avatar_frame = if self.mon_identity.is_some() {
+            0usize
+        } else if self.box_name {
+            ((self.frames / 6) % 3) as usize
+        } else {
+            self.naming_avatar_frame()
+        };
+        let dx_idx = (((self.frames.saturating_sub(1) / 8) + 1) % 4) as u64;
+        let bob_idx =
+            ((self.frames.saturating_sub(self.entry_pos_frame + 1) / 9) % 4) as u64;
+        let c_anim = match self.cursor_anim {
+            None => 0u64,
+            Some(t) if t < 8 => 1,
+            Some(_) => 2,
+        };
+        let c_col = if self.button_at_cursor().is_none() {
+            (self.cursor_color.clamp(0, 31) as u64) & 0x1F
+        } else {
+            0
+        };
+        let f_btn = ((self.flash_button + 1).clamp(0, 7) as u64) & 0x7;
+        let f_shw = if self.flash_button < BUTTON_COUNT && self.flash_button >= 0 {
+            (self.flash_shown.clamp(0, 31) as u64) & 0x1F
+        } else {
+            0
+        };
+        let mut h = 0xAA00_0000_0000_0001u64
+            ^ ((self.page as u64 & 3) << 54)
+            ^ (((self.x.clamp(0, 15) as u64) & 0xF) << 50)
+            ^ (((self.y.clamp(0, 7) as u64) & 0x7) << 47)
+            ^ ((avatar_frame as u64 & 7) << 44)
+            ^ (dx_idx << 42)
+            ^ (bob_idx << 40)
+            ^ (c_anim << 38)
+            ^ (c_col << 33)
+            ^ (f_btn << 30)
+            ^ (f_shw << 25)
+            ^ (u64::from(self.rival) << 24)
+            ^ (u64::from(self.player_female) << 23)
+            ^ (u64::from(self.box_name) << 22)
+            ^ ((self.max as u64 & 0xF) << 18);
+        if let Some((bg, obj)) = fade_coeffs {
+            h ^= ((u64::from(bg) & 0x1F) << 10) | ((u64::from(obj) & 0x1F) << 5) | 0x10;
+        }
+        let mut nh = 0xCBF2_9CE4_8422_2325u64;
+        for &b in self.name.as_bytes() {
+            nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        nh = (nh ^ 0xFF).wrapping_mul(0x0100_0000_01B3);
+        for &b in self.title.as_bytes() {
+            nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        if let Some((sp, pid)) = &self.mon_identity {
+            for &b in sp.as_bytes() {
+                nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+            }
+            nh ^= u64::from(*pid).rotate_left(17);
+        }
+        Some(h ^ (nh & 0x0000_FFFF_FFFF_FFFF))
+    }
+
+    /// Stable base-frame key for GBA Hardware `REG_BLDY` fade-in / fade-out transitions
+    /// (excludes sub-frame cursor/icon bob clocks while keyboard input is locked).
+    pub(crate) fn fade_stable_mode3_key(&self) -> Option<u64> {
+        if self.page_swap.is_some() {
+            return None;
+        }
+        let h = 0xAA05_0000_0000_0001u64
+            ^ ((self.page as u64 & 3) << 54)
+            ^ (((self.x.clamp(0, 15) as u64) & 0xF) << 50)
+            ^ (((self.y.clamp(0, 7) as u64) & 0x7) << 47)
+            ^ (u64::from(self.rival) << 24)
+            ^ (u64::from(self.player_female) << 23)
+            ^ (u64::from(self.box_name) << 22)
+            ^ ((self.max as u64 & 0xF) << 18);
+        let mut nh = 0xCBF2_9CE4_8422_2325u64;
+        for &b in self.name.as_bytes() {
+            nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        nh = (nh ^ 0xFF).wrapping_mul(0x0100_0000_01B3);
+        for &b in self.title.as_bytes() {
+            nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        if let Some((sp, pid)) = &self.mon_identity {
+            for &b in sp.as_bytes() {
+                nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+            }
+            nh ^= u64::from(*pid).rotate_left(17);
+        }
+        Some((h ^ (nh & 0x0000_FFFF_FFFF_FFFF)).max(1))
+    }
+
     pub fn draw(&self, fb: &mut FrameBuffer) {
         self.draw_base(fb, true);
     }
@@ -1039,20 +1197,8 @@ impl NameEntry {
         // BG3: the naming screen's backdrop; BG2/BG1: the two keyboard pages at
         // the ROM's own blend (`BLDCNT`'s `TGT2_BG1|BG2` with `BLDALPHA(12, 8)`
         // = eight sixteenths of the front layer, src/naming_screen.c:546-547).
-        blit_intro_screen(fb, firered_data::naming_gen::BACKGROUND);
-        // The keyboard layers are drawn further down, *opaque* and one page per
-        // layer, so the page swap can slide them past each other. They are not
-        // blended with the backdrop: the ROM's bevels and letters come from the
-        // window layer, which is why the extracted art is the final colour
-        // (docs/regression-m630).
-        //
-        // The box's own icon comes *before* them: `NamingScreen_CreatePlayerIcon`
-        // gives it `oam.priority = 3` (src/naming_screen.c:1407), i.e. behind
-        // both keyboard BGs — the swap's scroll really does slide the band over
-        // the player's sprite.
+        blit_intro_packed_screen(fb, &firered_data::packed_rgba::NAMING_BACKGROUND_RGBA);
         if let Some((species, personality)) = &self.mon_identity {
-            // CreateMonIcon(..., 56, 40, ..., personality, TRUE), dummy
-            // callback: only the initial 32x32 frame is copied. No shiny tint.
             if let Some(icon) = firered_data::IconDb::shared().icon_for(species, *personality) {
                 blit_intro_sprite(fb, icon, 32, 32, 40, 24, 0, crate::fade::FadeColor::Black);
             }
@@ -1061,36 +1207,46 @@ impl NameEntry {
                 box_naming_icon::WIDTH as i32, box_naming_icon::HEIGHT as i32,
                 box_naming_icon::X as i32, box_naming_icon::Y as i32,
                 0, crate::fade::FadeColor::Black);
+        } else if self.rival {
+            let frame = self.naming_avatar_frame();
+            let base = frame * 16 * 32 * 4;
+            blit_intro_sprite(
+                fb,
+                &firered_data::naming_gen::RIVAL[base..base + 16 * 32 * 4],
+                16,
+                32,
+                48,
+                21,
+                0,
+                crate::fade::FadeColor::Black,
+            );
         } else {
-        for fy in 0..32usize {
-            for fx in 0..16usize {
-                let c = self.naming_avatar_pixel(fx, fy);
-                if c.a == 0 {
-                    continue;
+            let sheet = self.naming_avatar();
+            for fy in 0..32usize {
+                for fx in 0..16usize {
+                    let c = sheet.pixel(0, fx, fy);
+                    if c.a == 0 {
+                        continue;
+                    }
+                    fb.set_pixel((48 + fx as i32) as u32, (21 + fy as i32) as u32, c);
                 }
-                fb.set_pixel((48 + fx as i32) as u32, (21 + fy as i32) as u32, c);
             }
-        }
         }
         // The title window and the entry line belong to the same layer/kind of
         // OBJ as the icon, so they go here too.
         self.draw_entry_text(fb);
-        // The keyboard's own text colour (`sKeyboardTextColors`: the letters are
-        // `{…, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY}` — white ink over the
-        // dark-grey drop shadow, not the light-grey one the dialogue boxes use).
         let (col, shadow) = (Rgba::rgb(255, 255, 255), Rgba::rgb(99, 99, 99));
-        // The banner (`WIN_BANNER` = (0,0) 30x2 palette 11, `PrintControls`,
-        // src/naming_screen.c:1988): `gText_MoveOkBack` =
-        // "{DPAD_ANY}MOVE {A_BUTTON}OK {B_BUTTON}BACK" in FONT_SMALL,
-        // right-aligned at DISPLAY_WIDTH - 4, colours {…, WHITE, DARK_GRAY}.
-        // The three button glyphs come from the keypad sheet (`DrawKeypadIcon`)
-        // — the marker is the same `{DPAD_ANY}` token `keypad_icon_cell` names:
-        // `CHAR_DPAD_NONE` (0x0C, include/characters.h:197), whose
-        // `sKeypadIcons` entry carries tile 0x22, the (16, 20) cell (the
-        // up-arrow tile's shape differs by one pixel of the buttons' red ink).
-        for y in 0..16i32 {
-            for x in 0..SCREEN_W {
-                fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
+        let banner_count = 16 * (fb.width as usize);
+        let banner_end = (banner_count * 4).min(fb.data.len());
+        let banner_word = u32::from_le_bytes([0, 123, 198, 255]);
+        let (prefix, words, suffix) = unsafe { fb.data[..banner_end].align_to_mut::<u32>() };
+        if prefix.is_empty() && suffix.is_empty() {
+            words.fill(banner_word);
+        } else {
+            for y in 0..16i32 {
+                for x in 0..SCREEN_W {
+                    fb.set_pixel(x as u32, y as u32, Rgba::rgb(0, 123, 198));
+                }
             }
         }
         draw_keypad_icon(fb, 16, 20, 8, 8, 152, 4);
@@ -1271,6 +1427,489 @@ impl NameEntry {
                 }
             }
         }
+    }
 
+    fn mode3_incremental_parts(&self) -> Option<(u64, u64, u64, u64, u64)> {
+        if self.page_swap.is_some() || self.box_name {
+            return None;
+        }
+        let mut h = 0xCBF2_9CE4_8422_2325u64;
+        let mut mix = |b: u8| {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        };
+        mix(self.page as u8);
+        mix(u8::from(self.rival) | (u8::from(self.player_female) << 1));
+        mix(self.max as u8);
+        mix(0xFF);
+        for &b in self.title.as_bytes() {
+            mix(b);
+        }
+        mix(0xFE);
+        if let Some((sp, pid)) = &self.mon_identity {
+            for &b in sp.as_bytes() {
+                mix(b);
+            }
+            for b in pid.to_le_bytes() {
+                mix(b);
+            }
+        }
+        let base_7 = ((h ^ (h >> 7) ^ (h >> 14) ^ (h >> 21) ^ (h >> 28)) & 0x7F).max(1);
+        let mut nh = 0xCBF2_9CE4_8422_2325u64;
+        for &b in self.name.as_bytes() {
+            nh = (nh ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        let name_5 = (((self.name.len() as u64) & 7) << 2)
+            | ((nh ^ (nh >> 7) ^ (nh >> 17) ^ (nh >> 29)) & 3);
+        let avatar_frame = if self.mon_identity.is_some() {
+            0u64
+        } else {
+            self.naming_avatar_frame() as u64
+        };
+        let dx_idx = (((self.frames.saturating_sub(1) / 8) + 1) % 4) as u64;
+        let bob_idx = ((self.frames.saturating_sub(self.entry_pos_frame + 1) / 9) % 4) as u64;
+        let top_7 = ((avatar_frame & 7) << 4) | ((dx_idx & 3) << 2) | (bob_idx & 3);
+        let top_12 = (name_5 << 7) | top_7;
+        let crow_3 = if self.button_at_cursor().is_none() {
+            (self.y.clamp(0, 3) as u64) & 7
+        } else {
+            4
+        };
+        let f_btn_3 = ((self.flash_button + 1).clamp(0, 4) as u64) & 7;
+        let f_shw_5 = if (0..BUTTON_COUNT).contains(&self.flash_button) {
+            (self.flash_shown.clamp(0, 16) as u64) & 0x1F
+        } else {
+            0
+        };
+        Some((base_7, top_12, crow_3, f_btn_3, f_shw_5))
+    }
+
+    pub(crate) fn mode3_underlay_key(&self) -> Option<u64> {
+        let (base_7, top_12, crow_3, f_btn_3, f_shw_5) = self.mode3_incremental_parts()?;
+        Some(
+            0xAA10_0000_0000_0000
+                | (base_7 << 39)
+                | (top_12 << 27)
+                | (crow_3 << 24)
+                | (f_btn_3 << 21)
+                | (f_shw_5 << 16)
+                | (SCREEN_H as u64 & 0xFF),
+        )
+    }
+
+    pub(crate) fn try_draw_mode3_incremental(
+        &self,
+        fb: &mut FrameBuffer,
+        prev_underlay_key: Option<u64>,
+    ) -> Option<u64> {
+        let prev = prev_underlay_key?;
+        if (prev >> 48) != 0xAA10 {
+            return None;
+        }
+        let fb_w = fb.width as usize;
+        if fb_w != SCREEN_W as usize
+            || (fb.height as usize) < SCREEN_H as usize
+            || (fb.data.as_ptr() as usize & 3) != 0
+        {
+            return None;
+        }
+        let (base_7, top_12, crow_3, f_btn_3, f_shw_5) = self.mode3_incremental_parts()?;
+        let prev_base_7 = (prev >> 39) & 0x7F;
+        if base_7 != prev_base_7 {
+            return None;
+        }
+        let prev_top_12 = (prev >> 27) & 0xFFF;
+        let prev_crow = (prev >> 24) & 7;
+        let prev_f_btn = (prev >> 21) & 7;
+        let prev_f_shw = (prev >> 16) & 0x1F;
+
+        let kb_art = match self.page {
+            0 => &firered_data::packed_rgba::NAMING_KEYBOARD_1_RGBA,
+            1 => &firered_data::packed_rgba::NAMING_KEYBOARD_2_RGBA,
+            _ => &firered_data::packed_rgba::NAMING_KEYBOARD_3_RGBA,
+        };
+        let mut y0: u8 = SCREEN_H as u8;
+        let mut y1: u8 = 0;
+        let mut mark_y = |a: u8, b: u8| {
+            if a < y0 {
+                y0 = a;
+            }
+            if b > y1 {
+                y1 = b;
+            }
+        };
+
+        // 1. Top box & avatar (`avatar: x=40..72, y=21..56`; `entry: x=72..188, y=48..68`):
+        let top_changed = top_12 != prev_top_12;
+        if top_changed {
+            let avatar_changed = ((top_12 >> 4) & 7) != ((prev_top_12 >> 4) & 7);
+            let entry_changed = (top_12 & !0x70) != (prev_top_12 & !0x70);
+            if avatar_changed {
+                firered_data::packed_rgba::NAMING_BACKGROUND_RGBA.blit_band_with_pal_lut(
+                    &mut fb.data,
+                    fb_w,
+                    SCREEN_W as usize,
+                    SCREEN_H as usize,
+                    0,
+                    0,
+                    21,
+                    56,
+                    40,
+                    72,
+                    false,
+                    false,
+                    true,
+                    |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+                );
+                if let Some((species, personality)) = &self.mon_identity {
+                    if let Some(icon) = firered_data::IconDb::shared().icon_for(species, *personality) {
+                        blit_intro_sprite(fb, icon, 32, 32, 40, 24, 0, crate::fade::FadeColor::Black);
+                    }
+                } else if self.rival {
+                    let frame = self.naming_avatar_frame();
+                    let base = frame * 16 * 32 * 4;
+                    blit_intro_sprite(
+                        fb,
+                        &firered_data::naming_gen::RIVAL[base..base + 16 * 32 * 4],
+                        16,
+                        32,
+                        48,
+                        21,
+                        0,
+                        crate::fade::FadeColor::Black,
+                    );
+                } else {
+                    let sheet = self.naming_avatar();
+                    let dst_base = fb.data.as_mut_ptr() as *mut u32;
+                    for fy in 0..32usize {
+                        let row_ptr = unsafe { dst_base.add((21 + fy) * fb_w + 48) };
+                        for fx in 0..16usize {
+                            let c = sheet.pixel(0, fx, fy);
+                            if c.a != 0 {
+                                unsafe {
+                                    *row_ptr.add(fx) = u32::from_le_bytes([c.r, c.g, c.b, 255]);
+                                }
+                            }
+                        }
+                    }
+                }
+                mark_y(21, 56);
+            }
+            if entry_changed {
+                firered_data::packed_rgba::NAMING_BACKGROUND_RGBA.blit_band_with_pal_lut(
+                    &mut fb.data,
+                    fb_w,
+                    SCREEN_W as usize,
+                    SCREEN_H as usize,
+                    0,
+                    0,
+                    48,
+                    68,
+                    72,
+                    188,
+                    false,
+                    false,
+                    true,
+                    |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+                );
+                self.draw_entry_text_dynamic(fb);
+                mark_y(48, 68);
+            }
+        }
+
+        // 2. Keyboard cursor row(s) (`x = 24..176, y = 80 + r*16 .. 96 + r*16`):
+        let restore_kb_row = |fb: &mut FrameBuffer, r: usize| {
+            let ry0 = 80 + r * 16;
+            let ry1 = ry0 + 16;
+            firered_data::packed_rgba::NAMING_BACKGROUND_RGBA.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                SCREEN_W as usize,
+                SCREEN_H as usize,
+                0,
+                0,
+                ry0,
+                ry1,
+                24,
+                176,
+                false,
+                false,
+                true,
+                |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+            );
+            kb_art.blit_band_with_pal_lut(
+                &mut fb.data,
+                fb_w,
+                SCREEN_W as usize,
+                SCREEN_H as usize,
+                0,
+                0,
+                ry0,
+                ry1,
+                24,
+                176,
+                false,
+                false,
+                false,
+                |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+            );
+            draw_keyboard_row_glyphs(
+                fb,
+                self.page,
+                r,
+                0,
+                Rgba::rgb(255, 255, 255),
+                Rgba::rgb(99, 99, 99),
+            );
+            (ry0 as u8, ry1 as u8)
+        };
+        if prev_crow < 4 {
+            let (a, b) = restore_kb_row(fb, prev_crow as usize);
+            mark_y(a, b);
+        }
+        if crow_3 < 4 && crow_3 != prev_crow {
+            let (a, b) = restore_kb_row(fb, crow_3 as usize);
+            mark_y(a, b);
+        }
+        if crow_3 < 4 {
+            self.draw_cursor(fb, None);
+        }
+
+        // 3. Right-hand button flash (`x = 184..232, y = 72..152`):
+        if (f_btn_3, f_shw_5) != (prev_f_btn, prev_f_shw) {
+            let restore_btn = |fb: &mut FrameBuffer, btn_id: i32| -> (u8, u8) {
+                let (by0, by1) = match btn_id {
+                    BUTTON_PAGE => (72usize, 104usize),
+                    BUTTON_BACK => (104usize, 128usize),
+                    _ => (128usize, 152usize),
+                };
+                firered_data::packed_rgba::NAMING_BACKGROUND_RGBA.blit_band_with_pal_lut(
+                    &mut fb.data,
+                    fb_w,
+                    SCREEN_W as usize,
+                    SCREEN_H as usize,
+                    0,
+                    0,
+                    by0,
+                    by1,
+                    184,
+                    232,
+                    false,
+                    false,
+                    true,
+                    |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+                );
+                let ky0 = by0.max(75);
+                let ky1 = by1.min(151);
+                if ky0 < ky1 {
+                    kb_art.blit_band_with_pal_lut(
+                        &mut fb.data,
+                        fb_w,
+                        SCREEN_W as usize,
+                        SCREEN_H as usize,
+                        0,
+                        0,
+                        ky0,
+                        ky1,
+                        184,
+                        189,
+                        false,
+                        false,
+                        false,
+                        |px| u32::from_le_bytes([px[0], px[1], px[2], 255]),
+                    );
+                }
+                match btn_id {
+                    BUTTON_PAGE => {
+                        let label_page = (self.page + 1) % KB_PAGES.len();
+                        let swap_box = match label_page {
+                            0 => Rgba::rgb(123, 173, 198),
+                            1 => Rgba::rgb(214, 156, 115),
+                            _ => Rgba::rgb(148, 189, 107),
+                        };
+                        for y in 0..16i32 {
+                            for x in 0..32i32 {
+                                let o = ((y * 32 + x) * 4) as usize;
+                                if firered_data::naming_gen::SWAP_BUTTON[o + 3] != 0 {
+                                    fb.set_pixel((188 + x) as u32, (75 + y) as u32, swap_box);
+                                }
+                            }
+                        }
+                        let label = match label_page {
+                            0 => firered_data::naming_gen::SWAP_TEXT_UPPER,
+                            1 => firered_data::naming_gen::SWAP_TEXT,
+                            _ => firered_data::naming_gen::SWAP_TEXT_OTHERS,
+                        };
+                        blit_intro_sprite(
+                            fb,
+                            label,
+                            40,
+                            8,
+                            192,
+                            80,
+                            0,
+                            crate::fade::FadeColor::Black,
+                        );
+                        blit_intro_sprite(
+                            fb,
+                            firered_data::naming_gen::SWAP_FRAME,
+                            40,
+                            32,
+                            184,
+                            72,
+                            0,
+                            crate::fade::FadeColor::Black,
+                        );
+                    }
+                    BUTTON_BACK => {
+                        blit_intro_sprite(
+                            fb,
+                            firered_data::naming_gen::BACK_BUTTON,
+                            40,
+                            24,
+                            184,
+                            104,
+                            0,
+                            crate::fade::FadeColor::Black,
+                        );
+                    }
+                    _ => {
+                        blit_intro_sprite(
+                            fb,
+                            firered_data::naming_gen::OK_BUTTON,
+                            40,
+                            24,
+                            184,
+                            128,
+                            0,
+                            crate::fade::FadeColor::Black,
+                        );
+                    }
+                }
+                (by0 as u8, by1 as u8)
+            };
+            if prev_f_btn != f_btn_3 && (1..=3).contains(&prev_f_btn) {
+                let (a, b) = restore_btn(fb, prev_f_btn as i32 - 1);
+                mark_y(a, b);
+            }
+            if (1..=3).contains(&f_btn_3) {
+                let (a, b) = restore_btn(fb, f_btn_3 as i32 - 1);
+                mark_y(a, b);
+                let ring = match self.flash_button {
+                    BUTTON_PAGE => Some((firered_data::naming_gen::SWAP_FRAME_RING, 40, 32, 184, 72)),
+                    BUTTON_BACK => Some((firered_data::naming_gen::BACK_BUTTON_RING, 40, 24, 184, 104)),
+                    BUTTON_OK => Some((firered_data::naming_gen::OK_BUTTON_RING, 40, 24, 184, 128)),
+                    _ => None,
+                };
+                if let Some((art, w, h, x0, y0_r)) = ring {
+                    let k = self.flash_shown.max(0) as u32;
+                    let inv = |c: u8| {
+                        let c5 = (c >> 3) as u32;
+                        let out = c5 + (((31 - c5) * k) >> 4);
+                        ((out << 3) | (out >> 2)) as u8
+                    };
+                    for y in 0..h {
+                        for x in 0..w {
+                            let o = ((y * w + x) * 4) as usize;
+                            if art[o + 3] != 0 {
+                                fb.set_pixel(
+                                    (x0 + x) as u32,
+                                    (y0_r + y) as u32,
+                                    Rgba::rgb(inv(art[o]), inv(art[o + 1]), inv(art[o + 2])),
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let btn_changed = (f_btn_3, f_shw_5) != (prev_f_btn, prev_f_shw);
+        let kb_changed = prev_crow < 4 || crow_3 < 4;
+        let x_band: u64 = if !top_changed && !kb_changed && btn_changed {
+            1 // (184, 232)
+        } else if !btn_changed && !top_changed {
+            2 // (24, 176)
+        } else if !btn_changed {
+            3 // (24, 188)
+        } else {
+            0 // (24, 232)
+        };
+        if y0 >= y1 {
+            y0 = 0;
+            y1 = 0;
+        }
+        Some(
+            0xAA10_0000_0000_0000
+                | (x_band << 46)
+                | (base_7 << 39)
+                | (top_12 << 27)
+                | (crow_3 << 24)
+                | (f_btn_3 << 21)
+                | (f_shw_5 << 16)
+                | ((y0 as u64) << 8)
+                | (y1 as u64),
+        )
+    }
+}
+
+#[cfg(test)]
+mod gba_name_entry_incremental_tests {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+
+    #[test]
+    fn name_entry_incremental_render_matches_full_draw_byte_for_byte() {
+        for mode in 0..3 {
+            let mut entry = match mode {
+                0 => NameEntry::new_player(false),
+                1 => NameEntry::new(true),
+                _ => NameEntry::new_mon_identity("PIKACHU", 0x1234_5678),
+            };
+            let mut inc_fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+            let mut full_fb = FrameBuffer::new(RenderConfig::new(240, 160), Rgba::BLACK);
+            let mut last_static_key: Option<u64> = None;
+            let mut last_underlay_key: Option<u64> = None;
+            let mut inc_hits = 0usize;
+
+            for frame in 0..220u32 {
+                let mut input = InputState::new();
+                input.begin_frame();
+                match frame {
+                    12 | 25 | 38 => input.press(GbButton::Right),
+                    50 | 64 => input.press(GbButton::Down),
+                    75 | 96 => input.press(GbButton::A),
+                    112 => input.press(GbButton::B),
+                    125 => input.press(GbButton::Select),
+                    175 => input.press(GbButton::Start),
+                    _ => {}
+                }
+                let keys = read_keys(&input);
+                let _ = entry.update(&keys);
+
+                let skey = entry.static_mode3_frame_key(None);
+                if skey.is_none() || skey != last_static_key {
+                    if let Some(ukey) =
+                        entry.try_draw_mode3_incremental(&mut inc_fb, last_underlay_key)
+                    {
+                        last_underlay_key = Some(ukey);
+                        inc_hits += 1;
+                    } else {
+                        entry.draw(&mut inc_fb);
+                        last_underlay_key = entry.mode3_underlay_key();
+                    }
+                    last_static_key = skey;
+                }
+
+                entry.draw(&mut full_fb);
+                assert_eq!(
+                    inc_fb.data, full_fb.data,
+                    "NameEntry incremental render diverged at mode={mode}, frame={frame}"
+                );
+            }
+            assert!(
+                inc_hits > 60,
+                "expected >60 NameEntry incremental hits in mode={mode}, got {inc_hits}"
+            );
+        }
     }
 }

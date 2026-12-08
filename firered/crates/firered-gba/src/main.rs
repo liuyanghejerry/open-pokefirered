@@ -1,6 +1,7 @@
 #![no_std]
 #![no_main]
 #![feature(alloc_error_handler)]
+#![feature(optimize_attribute)]
 
 extern crate alloc;
 
@@ -184,7 +185,10 @@ impl FrameProfiler {
         let fps_x10 = (n * 167_772_160) / wall_cycles;
         let sim_hz_x10 = (u64::from(self.sim_ticks.max(1)) * 167_772_160) / wall_cycles;
         let mode_str = match mode {
-            video_hw::VideoMode::Mode0Field => "mode0",
+            video_hw::VideoMode::Mode0Field
+            | video_hw::VideoMode::Mode0Title
+            | video_hw::VideoMode::Mode0Intro => "mode0",
+            video_hw::VideoMode::Mode0Battle => "mode0-btl",
             video_hw::VideoMode::Mode3Bitmap => "mode3",
             video_hw::VideoMode::Uninit => "init",
         };
@@ -319,22 +323,28 @@ fn game_main() -> ! {
 
     let mut frame: u32 = 0;
     let mut last_vbl: u32 = audio_hw::vblank_count();
+    #[cfg(not(feature = "autopilot"))]
+    let mut prev_video_mode = video.active_mode();
+    #[cfg(not(feature = "autopilot"))]
+    let mut prev_sim_steps: u32 = 1;
 
     loop {
-        // Wait for next VBlank ONLY when we finished inside the current VBlank (`vblank_count() == last_vbl`)
-        // OR Mode 0 (`OAM`/`PLTT`) needs scanline >= 160! Mode 3 frames that already spanned >= 1 VBlank
-        // commit immediately to VRAM without wasting up to 280K cycles sleeping until the *next* VBlank!
-        if video.has_mode0_pending() || audio_hw::vblank_count() == last_vbl {
+        // Always synchronize to at least the next hardware VBlank (`<= 59.73 FPS`),
+        // looping on `audio_hw::vblank_count()` so `agb`'s latched `has_vblanked`
+        // flag from a previous multi-VBlank frame can never return mid-scanline.
+        while audio_hw::vblank_count() == last_vbl {
             vblank.wait_for_vblank();
-            if video.has_mode0_pending() && !is_vblank() {
-                agb::display::busy_wait_for_vblank();
+        }
+        if video.has_mode0_pending() && !is_vblank() {
+            let cur_vbl = audio_hw::vblank_count();
+            while audio_hw::vblank_count() == cur_vbl {
+                vblank.wait_for_vblank();
             }
         }
         let vbl_now = audio_hw::vblank_count();
         let _vbl_delta = vbl_now.wrapping_sub(last_vbl).max(1);
         last_vbl = vbl_now;
 
-        #[cfg(feature = "profiling")]
         let t_vbl0 = profile_now32();
 
         video.commit_vblank(&root);
@@ -388,13 +398,25 @@ fn game_main() -> ! {
         );
 
         // 1. Gameplay Tick (`CB2` + `RunTasks` + `AnimateSprites`):
-        //    On real interactive GBA builds (`not(autopilot)`), catch up up to 3 elapsed VBlanks
-        //    whenever a heavy Mode 3 transition spans >1 VBlank so gameplay & BGM ALWAYS run
-        //    at 1.0x real-time 59.73 Hz speed (zero slow-motion)!
+        //    On real interactive GBA builds (`not(autopilot)`), catch up at most 2 VBlanks
+        //    so `30..60 FPS` runs at 1.0x 59.73 Hz speed, while mode switches or one-time
+        //    scene loads (`_vbl_delta > 3`) and consecutive multi-step frames reset to 1 step
+        //    to prevent self-sustaining catch-up snowballs.
         #[cfg(feature = "profiling")]
         let t_upd0 = profile_now32();
         #[cfg(not(feature = "autopilot"))]
-        let sim_steps = _vbl_delta.min(6);
+        let sim_steps = {
+            let cur_mode = video.active_mode();
+            let mode_switched = cur_mode != prev_video_mode;
+            prev_video_mode = cur_mode;
+            let steps = if mode_switched || _vbl_delta > 3 || (prev_sim_steps >= 2 && _vbl_delta >= 3) {
+                1
+            } else {
+                _vbl_delta.min(2)
+            };
+            prev_sim_steps = steps;
+            steps
+        };
         #[cfg(feature = "autopilot")]
         let sim_steps = 1u32;
 
@@ -412,7 +434,7 @@ fn game_main() -> ! {
         let t_draw1 = profile_now32();
 
         // 3. Sappy/m4a Sequencer + 8-VBlank Hardware Ring-Buffer PCM Synthesis (`13,379 Hz`):
-        audio.pump_to_vblank(audio_hw::vblank_count(), root.sound_bus_mut());
+        audio.pump_to_vblank(t_vbl0, root.sound_bus_mut());
         #[cfg(feature = "profiling")]
         let t_aud1 = profile_now32();
 

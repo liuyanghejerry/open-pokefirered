@@ -53,6 +53,7 @@ mod ghost_turn_tests;
 mod replacement;
 mod pokedex_registration;
 mod render;
+mod gba_battle_view;
 mod script_steps;
 mod sendout;
 mod setup;

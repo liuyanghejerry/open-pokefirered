@@ -148,13 +148,21 @@ impl FireRedGame {
         if let Some(id)=self.quest_log_field.player_graphics {return id;}
         if let Some(id) = self.player_vs_seeker_graphics { return id; }
         if let Some(id) = self.player_fishing_graphics { return id; }
-        let token=if self.player_riding {
-            if self.player_female {"OBJ_EVENT_GFX_GREEN_SURF"} else {"OBJ_EVENT_GFX_RED_SURF"}
-        } else {match (self.player_female,self.bike_riding) {
-            (false,false)=>"OBJ_EVENT_GFX_RED_NORMAL",(false,true)=>"OBJ_EVENT_GFX_RED_BIKE",
-            (true,false)=>"OBJ_EVENT_GFX_GREEN_NORMAL",(true,true)=>"OBJ_EVENT_GFX_GREEN_BIKE",
-        }};
-        firered_data::object_graphics::ObjectGraphics::shared().num(token).expect("player graphics")
+        static PLAYER_GFX_IDS: std::sync::OnceLock<[u8; 6]> = std::sync::OnceLock::new();
+        let ids = PLAYER_GFX_IDS.get_or_init(|| {
+            let db = firered_data::object_graphics::ObjectGraphics::shared();
+            [
+                db.num("OBJ_EVENT_GFX_RED_NORMAL").expect("player graphics"),
+                db.num("OBJ_EVENT_GFX_RED_BIKE").expect("player graphics"),
+                db.num("OBJ_EVENT_GFX_RED_SURF").expect("player graphics"),
+                db.num("OBJ_EVENT_GFX_GREEN_NORMAL").expect("player graphics"),
+                db.num("OBJ_EVENT_GFX_GREEN_BIKE").expect("player graphics"),
+                db.num("OBJ_EVENT_GFX_GREEN_SURF").expect("player graphics"),
+            ]
+        });
+        let base = if self.player_female { 3 } else { 0 };
+        let off = if self.player_riding { 2 } else if self.bike_riding { 1 } else { 0 };
+        ids[base + off]
     }
     pub(super) fn player_animation_direction(&self) -> u8 {
         match self.actor.facing() {Direction::Down=>0,Direction::Up=>1,Direction::Left=>2,Direction::Right=>3}
@@ -292,15 +300,30 @@ impl FireRedGame {
                     "previous":firered_data::object_coordinates::ObjectCoordinates::port(c.previous)}})
         }).collect::<Vec<_>>()})
     }
+    #[inline]
+    pub(super) fn object_ground_coords_slot(
+        &self,
+        slot: usize,
+        _owner: ObjectSlotOwner,
+    ) -> ((i32, i32), (i32, i32)) {
+        if let Some(coords) = self.object_movement_coords[slot] {
+            return coords;
+        }
+        let c = self.object_coordinates[slot];
+        (
+            firered_data::object_coordinates::ObjectCoordinates::port(c.current),
+            firered_data::object_coordinates::ObjectCoordinates::port(c.previous),
+        )
+    }
+
     pub(super) fn object_ground_coords(&self, owner:ObjectSlotOwner) -> ((i32,i32),(i32,i32)) {
-        if let Some(coords)=self.object_slot_for(owner).and_then(|s|self.object_movement_coords[s]) {return coords;}
         let Some(slot)=self.object_slot_for(owner) else {let p=self.saved_player_position();return (p,p);};
-        let c=self.object_coordinates[slot];
-        (firered_data::object_coordinates::ObjectCoordinates::port(c.current),firered_data::object_coordinates::ObjectCoordinates::port(c.previous))
+        self.object_ground_coords_slot(slot, owner)
     }
     pub(super) fn run_object_ground_pass(&mut self, owner:ObjectSlotOwner, phase:firered_data::object_ground::Phase,
         current:(i32,i32),previous:(i32,i32)) -> Option<firered_data::object_ground::GroundPass> {
         let slot=self.object_slot_for(owner)?;
+        if !self.object_ground[slot].will_pass(phase) { return None; }
         let cur=virtual_grid_behavior(&self.map,&self.events,&self.registry,current.0,current.1) as u8;
         let prev=virtual_grid_behavior(&self.map,&self.events,&self.registry,previous.0,previous.1) as u8;
         let pass=self.object_ground[slot].pass(phase,cur,prev,0);
@@ -421,30 +444,97 @@ impl FireRedGame {
     }
 
     pub(super) fn object_visibility_bounds(&self, owner:ObjectSlotOwner) -> firered_data::object_visibility::SpriteBounds {
+        let cam_off = (
+            -(firered_data::platform::round_f32_i32(self.camera.position.x)) as i16,
+            (-(firered_data::platform::round_f32_i32(self.camera.position.y))
+                - i32::from(self.fall_camera_pan)) as i16,
+        );
+        self.object_visibility_bounds_fast(owner, cam_off, self.map.name() == "SSAnne_Exterior")
+    }
+
+    fn object_visibility_bounds_fast(
+        &self,
+        owner: ObjectSlotOwner,
+        cam_off: (i16, i16),
+        is_ss_anne: bool,
+    ) -> firered_data::object_visibility::SpriteBounds {
         use firered_data::object_graphics::ObjectGraphics;
-        let graphics=ObjectGraphics::shared();
-        let (px,py)=self.object_pixel_position(owner);
-        let py=py+if matches!(owner,ObjectSlotOwner::Player) {i32::from(self.player_sprite_y_offset)}else{0};
-        let (dimensions,offset,local)=match owner {
-            ObjectSlotOwner::Player=>(graphics.dimensions(self.player_graphics_id(),&self.vars),
-                (0,(self.player_jump_z+if self.player_riding {self.surf_blob_bob()}else{0}) as i16),255),
-            ObjectSlotOwner::Npc(i)=>{let n=&self.npcs[i];
-                let dimensions=self.custom_npc_sheet(n).map(|sheet| {
-                    let (w,h)=sheet.frame_size(); (w as u16,h as u16)
-                }).or_else(||n.graphics_id.map(|id|graphics.dimensions(id,&self.vars)))
-                    .unwrap_or_else(||self.sprites.iter().find(|(name,_)|*name==n.sprite_name)
-                        .map(|(_,sheet)|{let (w,h)=sheet.frame_size();(w as u16,h as u16)}).unwrap_or((16,16)));
-                (dimensions,(n.sprite_x2,n.jump_z as i16),n.local_id_num)
+        let graphics = ObjectGraphics::shared();
+        let (px, py) = match owner {
+            ObjectSlotOwner::Npc(i) if self.npcs[i].walking_to.is_none() => {
+                // Stationary NPCs sit on exact integer pixel coordinates `(tx * 16, ty * 16)`.
+                let n = &self.npcs[i];
+                (n.px as i32, n.py as i32)
             }
-            ObjectSlotOwner::Camera(i)=>(graphics.dimensions(graphics.num("OBJ_EVENT_GFX_YOUNGSTER").unwrap(),&self.vars),(0,self.camera_events[i].sprite_y2),127),
+            ObjectSlotOwner::Player if !self.actor.is_moving() => {
+                (self.actor.px() as i32, self.actor.py() as i32 + i32::from(self.player_sprite_y_offset))
+            }
+            _ => {
+                let (x, y) = self.object_pixel_position(owner);
+                (
+                    x,
+                    y + if matches!(owner, ObjectSlotOwner::Player) {
+                        i32::from(self.player_sprite_y_offset)
+                    } else {
+                        0
+                    },
+                )
+            }
         };
-        let (w,h)=dimensions;
+        let (dimensions, offset, local) = match owner {
+            ObjectSlotOwner::Player => (
+                graphics.dimensions(self.player_graphics_id(), &self.vars),
+                (
+                    0,
+                    (self.player_jump_z
+                        + if self.player_riding {
+                            self.surf_blob_bob()
+                        } else {
+                            0
+                        }) as i16,
+                ),
+                255,
+            ),
+            ObjectSlotOwner::Npc(i) => {
+                let n = &self.npcs[i];
+                let dimensions = (!cfg!(target_os = "none"))
+                    .then(|| self.custom_npc_sheet(n))
+                    .flatten()
+                    .map(|sheet| {
+                        let (w, h) = sheet.frame_size();
+                        (w as u16, h as u16)
+                    })
+                    .or_else(|| n.graphics_id.map(|id| graphics.dimensions(id, &self.vars)))
+                    .unwrap_or_else(|| {
+                        self.sprites
+                            .iter()
+                            .find(|(name, _)| *name == n.sprite_name)
+                            .map(|(_, sheet)| {
+                                let (w, h) = sheet.frame_size();
+                                (w as u16, h as u16)
+                            })
+                            .unwrap_or((16, 16))
+                    });
+                (dimensions, (n.sprite_x2, n.jump_z as i16), n.local_id_num)
+            }
+            ObjectSlotOwner::Camera(i) => {
+                static CAM_GFX: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
+                let gid = *CAM_GFX.get_or_init(|| graphics.num("OBJ_EVENT_GFX_YOUNGSTER").unwrap());
+                (
+                    graphics.dimensions(gid, &self.vars),
+                    (0, self.camera_events[i].sprite_y2),
+                    127,
+                )
+            }
+        };
+        let (w, h) = dimensions;
         firered_data::object_visibility::SpriteBounds {
-            position:((px+8) as i16,(py+16-i32::from(h)/2) as i16),offset,
-            corner:(-(w as i16/2) as i8,-(h as i16/2) as i8),
-            camera_offset:Some((-(firered_data::platform::round_f32_i32(self.camera.position.x)) as i16,
-                                (-(firered_data::platform::round_f32_i32(self.camera.position.y)) - i32::from(self.fall_camera_pan)) as i16)),
-            dimensions,ss_anne_departure:self.map.name()=="SSAnne_Exterior" && local==1,
+            position: ((px + 8) as i16, (py + 16 - i32::from(h) / 2) as i16),
+            offset,
+            corner: (-(w as i16 / 2) as i8, -(h as i16 / 2) as i8),
+            camera_offset: Some(cam_off),
+            dimensions,
+            ss_anne_departure: is_ss_anne && local == 1,
         }
     }
 
@@ -469,13 +559,44 @@ impl FireRedGame {
     }
     pub(super) fn update_object_visibility(&mut self, owner:ObjectSlotOwner) {
         let Some(slot)=self.object_slot_for(owner) else {return;};
-        if !self.object_slot_active(Some(owner)) || self.object_sprite_id(owner).is_none() {return;}
-        let offscreen=self.object_visibility_bounds(owner).offscreen();
-        self.object_offscreen[slot]=offscreen;
-        self.object_sprite_offscreen[slot]=offscreen;
-        self.object_sprite_invisible[slot]=self.object_invisible[slot] || offscreen;
-        if let ObjectSlotOwner::Npc(i)=owner {self.npcs[i].sprite_invisible=self.object_sprite_invisible[slot];}
-        self.object_visibility_callbacks[slot]=true;
+        let cam_off = (
+            -(firered_data::platform::round_f32_i32(self.camera.position.x)) as i16,
+            (-(firered_data::platform::round_f32_i32(self.camera.position.y))
+                - i32::from(self.fall_camera_pan)) as i16,
+        );
+        self.update_object_visibility_slot(
+            slot,
+            owner,
+            cam_off,
+            self.map.name() == "SSAnne_Exterior",
+        );
+    }
+
+    pub(super) fn update_object_visibility_slot(
+        &mut self,
+        slot: usize,
+        owner: ObjectSlotOwner,
+        cam_off: (i16, i16),
+        is_ss_anne: bool,
+    ) {
+        let has_sprite = self.object_sprite_ids[slot].is_some_and(|id| {
+            self.field_sprite_slots
+                .get(usize::from(id))
+                .is_some_and(|s| *s == Some(FieldSpriteOwner::Object(slot)))
+        });
+        if !self.object_slot_active(Some(owner)) || !has_sprite {
+            return;
+        }
+        let offscreen = self
+            .object_visibility_bounds_fast(owner, cam_off, is_ss_anne)
+            .offscreen();
+        self.object_offscreen[slot] = offscreen;
+        self.object_sprite_offscreen[slot] = offscreen;
+        self.object_sprite_invisible[slot] = self.object_invisible[slot] || offscreen;
+        if let ObjectSlotOwner::Npc(i) = owner {
+            self.npcs[i].sprite_invisible = self.object_sprite_invisible[slot];
+        }
+        self.object_visibility_callbacks[slot] = true;
     }
 
     pub(crate) fn debug_object_visibility(&self) -> serde_json::Value {
@@ -552,7 +673,7 @@ impl FireRedGame {
         // MovementType_Player has no ordinary face AI: the input dispatcher
         // or a held action selects animations. A script lock preserves Start phase.
         let tables=firered_data::object_animation::ObjectAnimations::shared();
-        if let Err(error)=tables.program(tables.table_for_graphics(self.player_animation_graphics,&self.vars),self.player_animation.number)
+        if let Err(error)=tables.program_for_graphics(self.player_animation_graphics,&self.vars,self.player_animation.number)
             .and_then(|program|self.player_animation.advance(program,false)) {self.player_animation_error=Some(error);}
         self.player_animation_advanced=true;
     }
@@ -1327,7 +1448,7 @@ impl FireRedGame {
             let numeric = token.strip_prefix("0x").and_then(|s| u16::from_str_radix(s, 16).ok())
                 .or_else(|| token.parse::<u16>().ok());
             match numeric {
-                Some(n) if n >= 0x4000 => self.vars.get(&format!("VAR_0x{n:04X}")),
+                Some(n) if n >= 0x4000 => self.vars.get_code(n),
                 Some(n) => n,
                 None => self.token_value(token),
             }

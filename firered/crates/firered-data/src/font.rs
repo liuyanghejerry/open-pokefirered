@@ -75,16 +75,19 @@ pub const NO_GLYPH: u16 = 0x108;
 
 impl LatinFont {
     /// Advance width of `code` in pixels (from the game's own width table).
+    #[inline]
     pub fn width(code: u16) -> usize {
         WIDTHS.get(code as usize).copied().unwrap_or(6) as usize
     }
 
     /// Map an ASCII byte to its font code.
+    #[inline]
     pub fn code(b: u8) -> Option<u16> {
         ascii_to_code(b)
     }
 
     /// Char lookup that also covers the charmap's non-ASCII glyphs (é, …).
+    #[inline]
     pub fn code_char(c: char) -> Option<u16> {
         if c.is_ascii() {
             if let Some(code) = ascii_to_code(c as u8) {
@@ -95,6 +98,14 @@ impl LatinFont {
             .iter()
             .find(|(ch, _)| *ch == c)
             .map(|(_, code)| *code)
+    }
+
+    /// Raw 64-byte (`16` rows × `4` 2bpp MSB-first bytes) glyph slice for `code`.
+    #[inline]
+    pub fn glyph_bytes(code: u16) -> Option<&'static [u8; 64]> {
+        let start = (code as usize).checked_mul(GLYPH_H * BYTES_PER_ROW)?;
+        let slice = GLYPHS.get(start..start + 64)?;
+        slice.try_into().ok()
     }
 
     /// Stream glyph codes without allocating intermediate `Vec`s.
@@ -136,6 +147,7 @@ impl LatinFont {
     }
 
     /// Shade (0..3) of glyph pixel `(gx, gy)` for `code`.
+    #[inline]
     pub fn shade(code: u16, gx: usize, gy: usize) -> u8 {
         if gx >= GLYPH_W || gy >= GLYPH_H {
             return 0;
@@ -159,6 +171,7 @@ pub const SMALL_GLYPH_H: usize = 16;
 const SMALL_BYTES_PER_ROW: usize = 2;
 
 impl SmallFont {
+    #[inline]
     pub fn width(code: u16) -> usize {
         crate::font_gen::SMALL_WIDTHS
             .get(code as usize)
@@ -166,11 +179,13 @@ impl SmallFont {
             .unwrap_or(6) as usize
     }
 
+    #[inline]
     pub fn code(b: u8) -> Option<u16> {
         crate::font_gen::ascii_to_code(b)
     }
 
     /// Char lookup that also covers the charmap's non-ASCII glyphs (é, ...).
+    #[inline]
     pub fn code_char(c: char) -> Option<u16> {
         if c.is_ascii() {
             if let Some(code) = crate::font_gen::ascii_to_code(c as u8) {
@@ -183,6 +198,15 @@ impl SmallFont {
             .map(|(_, code)| *code)
     }
 
+    /// Raw 32-byte (`16` rows × `2` 2bpp MSB-first bytes) small glyph slice for `code`.
+    #[inline]
+    pub fn glyph_bytes(code: u16) -> Option<&'static [u8; 32]> {
+        let start = (code as usize).checked_mul(SMALL_GLYPH_H * SMALL_BYTES_PER_ROW)?;
+        let slice = crate::font_gen::SMALL_GLYPHS.get(start..start + 32)?;
+        slice.try_into().ok()
+    }
+
+    #[inline]
     pub fn shade(code: u16, gx: usize, gy: usize) -> u8 {
         if gx >= SMALL_GLYPH_W || gy >= SMALL_GLYPH_H {
             return 0;
@@ -260,6 +284,12 @@ impl TextWindow {
         self.h
     }
 
+    /// Raw packed 4bpp pixel bytes (`w * h / 2`, low nibble = even `x`, high nibble = odd `x`).
+    #[inline]
+    pub fn packed_4bpp(&self) -> &[u8] {
+        &self.idx
+    }
+
     /// Copy pixels from `src` in-place when dimensions match, reallocating only if resized.
     pub fn copy_from(&mut self, src: &Self) {
         if self.w == src.w && self.h == src.h && self.idx.len() == src.idx.len() {
@@ -317,9 +347,211 @@ impl TextWindow {
     /// `ClearTextSpan` (`src/text.c:757-784`) and the letter-spacing padding
     /// (`:841-850`).
     pub fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, value: u8) {
-        for yy in y..y + h {
-            for xx in x..x + w {
-                self.set(xx, yy, value);
+        if w <= 0 || h <= 0 || self.w == 0 || self.h == 0 {
+            return;
+        }
+        let x0 = x.max(0) as usize;
+        let y0 = y.max(0) as usize;
+        let x1 = (x.saturating_add(w)).max(0) as usize;
+        let y1 = (y.saturating_add(h)).max(0) as usize;
+        let x1 = x1.min(self.w);
+        let y1 = y1.min(self.h);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let nib = value & 0x0F;
+        let packed = nib | (nib << 4);
+        for yy in y0..y1 {
+            let mut p0 = yy * self.w + x0;
+            let p1 = yy * self.w + x1;
+            if (p0 & 1) == 1 && p0 < p1 {
+                let bi = p0 >> 1;
+                self.idx[bi] = (self.idx[bi] & 0x0F) | (nib << 4);
+                p0 += 1;
+            }
+            let full_end = p1 & !1;
+            if p0 < full_end {
+                self.idx[(p0 >> 1)..(full_end >> 1)].fill(packed);
+                p0 = full_end;
+            }
+            if p0 < p1 {
+                let bi = p0 >> 1;
+                self.idx[bi] = (self.idx[bi] & 0xF0) | nib;
+            }
+        }
+    }
+
+    /// Direct 2bpp -> packed 4bpp `CopyGlyphToWindow` for `LatinFont` (`16×16` source cell,
+    /// clipped to `(w, h)`), eliminating 256 per-pixel `LatinFont::shade` + `self.set` calls.
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn put_latin_glyph_clipped(
+        &mut self,
+        x: i32,
+        y: i32,
+        w: usize,
+        h: usize,
+        code: u16,
+        fg: u8,
+        bg: u8,
+        shadow: u8,
+    ) {
+        let cw = w.min(GLYPH_W);
+        let ch = h.min(GLYPH_H);
+        if cw == 0 || ch == 0 {
+            return;
+        }
+        let Some(glyph) = LatinFont::glyph_bytes(code) else {
+            self.fill_rect(x, y, w as i32, h as i32, bg);
+            return;
+        };
+        if w > GLYPH_W {
+            self.fill_rect(x + GLYPH_W as i32, y, (w - GLYPH_W) as i32, h as i32, bg);
+        }
+        if h > GLYPH_H {
+            self.fill_rect(x, y + GLYPH_H as i32, cw as i32, (h - GLYPH_H) as i32, bg);
+        }
+        let lut = [bg & 0x0F, fg & 0x0F, shadow & 0x0F, bg & 0x0F];
+        let gy0 = (-y).max(0) as usize;
+        let gy1 = ch.min((self.h as i32 - y).max(0) as usize);
+        if gy0 >= gy1 {
+            return;
+        }
+        if x >= 0 && (x as usize) + cw <= self.w && cw == 16 {
+            let xu = x as usize;
+            for gy in gy0..gy1 {
+                let r = gy * 4;
+                let b0 = glyph[r];
+                let b1 = glyph[r + 1];
+                let b2 = glyph[r + 2];
+                let b3 = glyph[r + 3];
+                let px = [
+                    lut[((b0 >> 6) & 3) as usize],
+                    lut[((b0 >> 4) & 3) as usize],
+                    lut[((b0 >> 2) & 3) as usize],
+                    lut[(b0 & 3) as usize],
+                    lut[((b1 >> 6) & 3) as usize],
+                    lut[((b1 >> 4) & 3) as usize],
+                    lut[((b1 >> 2) & 3) as usize],
+                    lut[(b1 & 3) as usize],
+                    lut[((b2 >> 6) & 3) as usize],
+                    lut[((b2 >> 4) & 3) as usize],
+                    lut[((b2 >> 2) & 3) as usize],
+                    lut[(b2 & 3) as usize],
+                    lut[((b3 >> 6) & 3) as usize],
+                    lut[((b3 >> 4) & 3) as usize],
+                    lut[((b3 >> 2) & 3) as usize],
+                    lut[(b3 & 3) as usize],
+                ];
+                let p0 = ((y + gy as i32) as usize) * self.w + xu;
+                let bi = p0 >> 1;
+                if (p0 & 1) == 0 {
+                    for k in 0..8usize {
+                        self.idx[bi + k] = px[k * 2] | (px[k * 2 + 1] << 4);
+                    }
+                } else {
+                    self.idx[bi] = (self.idx[bi] & 0x0F) | (px[0] << 4);
+                    for k in 0..7usize {
+                        self.idx[bi + 1 + k] = px[k * 2 + 1] | (px[k * 2 + 2] << 4);
+                    }
+                    self.idx[bi + 8] = (self.idx[bi + 8] & 0xF0) | px[15];
+                }
+            }
+            return;
+        }
+        let gx0 = (-x).max(0) as usize;
+        let gx1 = cw.min((self.w as i32 - x).max(0) as usize);
+        if gx0 >= gx1 {
+            return;
+        }
+        for gy in gy0..gy1 {
+            let r = gy * 4;
+            let row_base = ((y + gy as i32) as usize) * self.w;
+            for gx in gx0..gx1 {
+                let b = glyph[r + (gx >> 2)];
+                let nib = lut[((b >> ((3 - (gx & 3)) * 2)) & 3) as usize];
+                let p = row_base + (x + gx as i32) as usize;
+                let cell = &mut self.idx[p >> 1];
+                if (p & 1) == 0 {
+                    *cell = (*cell & 0xF0) | nib;
+                } else {
+                    *cell = (*cell & 0x0F) | (nib << 4);
+                }
+            }
+        }
+    }
+
+    /// Direct 2bpp -> packed 4bpp `CopyGlyphToWindow` for `SmallFont` (`8×16` source cell,
+    /// clipped to `(w, h)`).
+    #[cfg_attr(
+        all(target_os = "none", target_arch = "arm"),
+        instruction_set(arm::a32)
+    )]
+    #[inline]
+    #[allow(clippy::too_many_arguments)]
+    pub fn put_small_glyph_clipped(
+        &mut self,
+        x: i32,
+        y: i32,
+        w: usize,
+        h: usize,
+        code: u16,
+        fg: u8,
+        bg: u8,
+        shadow: u8,
+    ) {
+        let cw = w.min(SMALL_GLYPH_W);
+        let ch = h.min(SMALL_GLYPH_H);
+        if cw == 0 || ch == 0 {
+            return;
+        }
+        let Some(glyph) = SmallFont::glyph_bytes(code) else {
+            self.fill_rect(x, y, w as i32, h as i32, bg);
+            return;
+        };
+        if w > SMALL_GLYPH_W {
+            self.fill_rect(
+                x + SMALL_GLYPH_W as i32,
+                y,
+                (w - SMALL_GLYPH_W) as i32,
+                h as i32,
+                bg,
+            );
+        }
+        if h > SMALL_GLYPH_H {
+            self.fill_rect(
+                x,
+                y + SMALL_GLYPH_H as i32,
+                cw as i32,
+                (h - SMALL_GLYPH_H) as i32,
+                bg,
+            );
+        }
+        let lut = [bg & 0x0F, fg & 0x0F, shadow & 0x0F, bg & 0x0F];
+        let gy0 = (-y).max(0) as usize;
+        let gy1 = ch.min((self.h as i32 - y).max(0) as usize);
+        let gx0 = (-x).max(0) as usize;
+        let gx1 = cw.min((self.w as i32 - x).max(0) as usize);
+        if gy0 >= gy1 || gx0 >= gx1 {
+            return;
+        }
+        for gy in gy0..gy1 {
+            let r = gy * 2;
+            let row_base = ((y + gy as i32) as usize) * self.w;
+            for gx in gx0..gx1 {
+                let b = glyph[r + (gx >> 2)];
+                let nib = lut[((b >> ((3 - (gx & 3)) * 2)) & 3) as usize];
+                let p = row_base + (x + gx as i32) as usize;
+                let cell = &mut self.idx[p >> 1];
+                if (p & 1) == 0 {
+                    *cell = (*cell & 0xF0) | nib;
+                } else {
+                    *cell = (*cell & 0x0F) | (nib << 4);
+                }
             }
         }
     }

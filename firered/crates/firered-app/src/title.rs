@@ -318,11 +318,23 @@ const LAYER_W: usize = 256;
 /// `graphics/title_screen/…` by `tools/firered-asset-converter`'s
 /// `extract_title_layers`, which is where the two stale reference images are
 /// noted.
-const BOX_ART: &[u8] = include_bytes!("../../../assets/title_box_art.bin");
+#[repr(C, align(4))]
+struct AlignedTitleLayer([u8; 40960]);
+
+static BOX_ART_ALIGNED: AlignedTitleLayer =
+    AlignedTitleLayer(*include_bytes!("../../../assets/title_box_art.bin"));
+static COPY_ART_ALIGNED: AlignedTitleLayer =
+    AlignedTitleLayer(*include_bytes!("../../../assets/title_copy_art.bin"));
+static FIELD_ART_ALIGNED: AlignedTitleLayer =
+    AlignedTitleLayer(*include_bytes!("../../../assets/title_field_art.bin"));
+static LOGO_ART_ALIGNED: AlignedTitleLayer =
+    AlignedTitleLayer(*include_bytes!("../../../assets/title_logo_art.bin"));
+
+const BOX_ART: &[u8] = &BOX_ART_ALIGNED.0;
 const BOX_ART_PAL: &[u8] = include_bytes!("../../../assets/title_box_pal.bin");
-const COPY_ART: &[u8] = include_bytes!("../../../assets/title_copy_art.bin");
-const FIELD_ART: &[u8] = include_bytes!("../../../assets/title_field_art.bin");
-const LOGO_ART: &[u8] = include_bytes!("../../../assets/title_logo_art.bin");
+const COPY_ART: &[u8] = &COPY_ART_ALIGNED.0;
+const FIELD_ART: &[u8] = &FIELD_ART_ALIGNED.0;
+const LOGO_ART: &[u8] = &LOGO_ART_ALIGNED.0;
 const LOGO_ART_PAL: &[u8] = include_bytes!("../../../assets/title_logo_pal.bin");
 const BG_PAL: &[u8] = include_bytes!("../../../assets/title_bg_pal.bin");
 
@@ -1757,6 +1769,19 @@ impl TitleScreen {
     /// The external output device drains accepted sound commands each frame.
     pub fn sound_bus_mut(&mut self) -> &mut crate::sfx::SfxBus { &mut self.game.sfx }
 
+    pub fn gba_field_map(&self) -> Option<&firered_data::GameMap> {
+        if self.started
+            && self.frame > self.menu_draw_until
+            && self.continue_load.is_none()
+            && self.mystery_gift.is_none()
+            && self.clear_save.is_none()
+        {
+            self.game.gba_field_map()
+        } else {
+            None
+        }
+    }
+
     pub fn gba_field_view(&self) -> Option<crate::gba_ppu::GbaFieldView<'_>> {
         if self.started
             && self.frame > self.menu_draw_until
@@ -1765,6 +1790,19 @@ impl TitleScreen {
             && self.clear_save.is_none()
         {
             self.game.gba_field_view()
+        } else {
+            None
+        }
+    }
+
+    pub fn gba_battle_view(&self) -> Option<crate::gba_ppu::GbaBattleView<'_>> {
+        if self.started
+            && self.frame > self.menu_draw_until
+            && self.continue_load.is_none()
+            && self.mystery_gift.is_none()
+            && self.clear_save.is_none()
+        {
+            self.game.gba_battle_view()
         } else {
             None
         }
@@ -2463,11 +2501,299 @@ impl TitleScreen {
         }
         #[cfg(target_os = "none")]
         {
-            self.draw_startup_row_embers_gba(fb);
+            self.startup.draw(fb, &[], &self.drawn_slash);
             return;
         }
         #[cfg(not(target_os = "none"))]
         self.with_ember_layer(|embers| self.startup.draw(fb, embers, &self.drawn_slash));
+    }
+
+    /// Expose a zero-framebuffer Hardware `Mode 0` presentation snapshot when `TitleScreen`
+    /// itself is active (before `MainMenu` / `FireRedGame` handoff).
+    pub(crate) fn gba_title_view(&self) -> Option<crate::gba_ppu::GbaTitleView<'_>> {
+        if self.game.help.in_help != 0
+            || self.clear_save.is_some()
+            || self.mystery_gift.is_some()
+            || (self.started && self.frame > self.menu_draw_until)
+            || self.menu.is_some()
+            || firered_data::studio_title_art::layer("box").is_some()
+            || firered_data::studio_title_art::layer("logo").is_some()
+            || firered_data::studio_title_art::layer("field").is_some()
+            || firered_data::studio_title_art::layer("copyright").is_some()
+        {
+            return None;
+        }
+        let v = &self.startup.visible;
+        let win0 = if v.win.on {
+            let l = v.win.left.clamp(0, GBA_SCREEN_WIDTH as i32) as u8;
+            let r = v.win.right.clamp(0, GBA_SCREEN_WIDTH as i32) as u8;
+            let out_bits = u8::from(v.win.outside[0])
+                | (u8::from(v.win.outside[1]) << 1)
+                | (u8::from(v.win.outside[2]) << 2)
+                | (u8::from(v.win.outside[3]) << 3);
+            Some((l, r, out_bits))
+        } else {
+            None
+        };
+        let slash_objwin = if !self.drawn_slash.invisible && v.logo_shown && !v.lighten_bg1 {
+            let sx = self.drawn_slash.x - 32;
+            let sy = self.drawn_slash.y - 32;
+            if sx > -64 && sx < GBA_SCREEN_WIDTH as i32 && sy > -64 && sy < GBA_SCREEN_HEIGHT as i32 {
+                Some((sx as i16, sy as i16))
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+
+        let mut pal_h = 0x7170_CBF2_9CE4_8422u64;
+        let mix = |acc: u64, val: u64| (acc ^ val).wrapping_mul(0x0100_0000_01B3);
+        pal_h = mix(
+            pal_h,
+            u64::from(v.logo_shown)
+                | (u64::from(v.copy_lit) << 1)
+                | (u64::from(v.field_lit) << 2)
+                | ((v.cry_y.unwrap_or(-99) as u32 as u64) << 8)
+                | ((v.restart_y.unwrap_or(-99) as u32 as u64) << 24)
+                | ((v.logo_fade.unwrap_or(-999) as u32 as u64) << 40),
+        );
+        for &c in &v.copy_pal {
+            pal_h = mix(pal_h, u64::from(c));
+        }
+        for &c in &v.box_art {
+            pal_h = mix(pal_h, u64::from(c));
+        }
+
+        let mut oam_h = 0x7172_9E37_79B9_7F4Au64;
+        if let Some((sx, sy)) = slash_objwin {
+            oam_h = mix(oam_h, 0x51A5_0000_0000 | ((sx as u16 as u64) << 16) | (sy as u16 as u64));
+        }
+        for e in &self.drawn_embers {
+            if !e.blank {
+                let gx = (e.sx >> 4) - 8;
+                let gy = (e.sy >> 4) - 8;
+                if gx > -16 && gx < 240 && gy > -16 && gy < 160 {
+                    let mut fi = 0u64;
+                    for (i, start) in EMBER_ANIM_START.iter().enumerate() {
+                        if e.age > *start {
+                            fi = i as u64;
+                        }
+                    }
+                    oam_h = mix(
+                        oam_h,
+                        ((e.slot as u64) << 40)
+                            | (fi << 32)
+                            | ((gx as u16 as u64) << 16)
+                            | (gy as u16 as u64),
+                    );
+                }
+            }
+        }
+
+        Some(crate::gba_ppu::GbaTitleView {
+            bg2_hofs: (v.win.bg2_offset() & 0x1FF) as u16,
+            logo_shown: v.logo_shown,
+            copy_lit: v.copy_lit,
+            field_lit: v.field_lit,
+            lighten_bg1: v.lighten_bg1,
+            win0,
+            slash_objwin,
+            pal_key: pal_h.max(1),
+            oam_key: oam_h.max(1),
+            title: self,
+        })
+    }
+
+    pub(crate) fn fill_gba_title_palettes(
+        &self,
+        bg_pltt: &mut [[u16; 16]; 16],
+        obj_pltt0: &mut [u16; 16],
+    ) {
+        let v = &self.startup.visible;
+        let (blend_to, blend_y) = match (v.cry_y, v.restart_y) {
+            (Some(y), _) => (RGB_WHITE, y),
+            (None, Some(y)) => (RGB_BLACK, y),
+            (None, None) => (RGB_BLACK, 0),
+        };
+        let cry = |c5: u16| blend_entry(c5, blend_to, blend_y);
+
+        // Slots 0..13 (`0..208`): 8bpp Logo palette (+ backdrop at `[0][0]`):
+        bg_pltt[0][0] = cry(0);
+        for idx in 1..208usize {
+            let src = if v.logo_shown {
+                match v.logo_fade {
+                    Some(y) => blend_entry(pal5(LOGO_ART_PAL, idx), RGB_SWEEP, y),
+                    None => 0,
+                }
+            } else {
+                0
+            };
+            bg_pltt[idx >> 4][idx & 15] = cry(src);
+        }
+        // Slot 13 (`208..224`): 4bpp Box Art (Charizard):
+        bg_pltt[13][0] = 0;
+        for i in 1..16 {
+            bg_pltt[13][i] = cry(v.box_art[i]);
+        }
+        // Slot 14 (`224..240`): 4bpp Field Border (`BG3`):
+        bg_pltt[14][0] = 0;
+        for i in 1..16 {
+            bg_pltt[14][i] = if v.field_lit {
+                cry(pal5(BG_PAL, i))
+            } else {
+                cry(0)
+            };
+        }
+        // Slot 15 (`240..256`): 4bpp Copyright + Blinking PRESS START (`BG2`):
+        bg_pltt[15][0] = 0;
+        for i in 1..16 {
+            bg_pltt[15][i] = if v.copy_lit {
+                cry(v.copy_pal[i])
+            } else {
+                cry(0)
+            };
+        }
+
+        // OBJ Palette Bank 0 (`title_flames.bin` exact 8 BGR555 colors):
+        obj_pltt0[0] = 0;
+        for (i, &c5) in TITLE_FLAME_PAL5.iter().enumerate() {
+            obj_pltt0[i] = if i == 0 { 0 } else { cry(c5) };
+        }
+        for i in TITLE_FLAME_PAL5.len()..16 {
+            obj_pltt0[i] = 0;
+        }
+    }
+
+    pub(crate) fn fill_gba_title_oam(
+        &self,
+        slash_objwin: Option<(i16, i16)>,
+        staged_oam: &mut [u16; 512],
+    ) {
+        for i in 0..128 {
+            staged_oam[i * 4] = 0x0200;
+            staged_oam[i * 4 + 1] = 0;
+            staged_oam[i * 4 + 2] = 0;
+            staged_oam[i * 4 + 3] = 0;
+        }
+        let mut next_slot = 0usize;
+        if let Some((sx, sy)) = slash_objwin {
+            // 64x64 Square (`shape=0, size=3`) `ST_OAM_OBJ_WINDOW` (`0x0800`) at OBJ tile 64:
+            staged_oam[0] = ((sy as i32 & 0xFF) as u16) | 0x0800;
+            staged_oam[1] = ((sx as i32 & 0x1FF) as u16) | (3 << 14);
+            staged_oam[2] = 64;
+            next_slot = 1;
+        }
+
+        #[derive(Clone, Copy)]
+        struct OamEmber {
+            gx: i16,
+            gy: i16,
+            slot: u8,
+            tile: u16,
+        }
+        let mut active = [OamEmber {
+            gx: 0,
+            gy: 0,
+            slot: 0,
+            tile: 0,
+        }; 64];
+        let mut count = 0usize;
+        for e in &self.drawn_embers {
+            if !e.blank && count < active.len() {
+                let gx = (e.sx >> 4) - 8;
+                let gy = (e.sy >> 4) - 8;
+                // Cull off-screen embers before 8-bit OAM Y wrapping (`-128..-16` would wrap to `128..240`!):
+                if gx <= -16 || gx >= 240 || gy <= -16 || gy >= 160 {
+                    continue;
+                }
+                let mut fi = 0usize;
+                for (i, start) in EMBER_ANIM_START.iter().enumerate() {
+                    if e.age > *start {
+                        fi = i;
+                    }
+                }
+                active[count] = OamEmber {
+                    gx: gx as i16,
+                    gy: gy as i16,
+                    slot: e.slot as u8,
+                    tile: (fi * 4) as u16,
+                };
+                count += 1;
+            }
+        }
+        if count > 1 {
+            // Back-to-front painter order: `(gy, Reverse(slot))` -> reverse for front-to-back OAM!
+            active[..count].sort_unstable_by_key(|e| (e.gy, std::cmp::Reverse(e.slot)));
+        }
+        for idx in (0..count).rev() {
+            if next_slot >= 128 {
+                break;
+            }
+            let e = active[idx];
+            staged_oam[next_slot * 4] = (e.gy as i32 & 0xFF) as u16; // 16x16 Square, normal
+            staged_oam[next_slot * 4 + 1] = ((e.gx as i32 & 0x1FF) as u16) | (1 << 14);
+            staged_oam[next_slot * 4 + 2] = e.tile | (3 << 10); // Priority 3, OBJ pal 0
+            next_slot += 1;
+        }
+    }
+
+    pub(crate) fn fill_gba_title_scanlines(&self, dma0_table: &mut [u16; 161]) {
+        let v = &self.startup.visible;
+        for y in 0..160 {
+            dma0_table[y] = u16::from(v.scanlines[y].min(16));
+        }
+        dma0_table[160] = 0;
+    }
+
+    pub(crate) fn gba_mode3_hw_fade(&self) -> Option<(u64, bool, u8)> {
+        if self.game.help.in_help != 0
+            || self.clear_save.is_some()
+            || self.mystery_gift.is_some()
+        {
+            return None;
+        }
+        if self.started && self.frame > self.menu_draw_until {
+            if self.continue_load.is_some() {
+                return Some((0, false, 16));
+            }
+            return self.game.gba_mode3_hw_fade();
+        }
+        if let Some(menu) = &self.menu {
+            return menu.gba_mode3_hw_fade();
+        }
+        let v = &self.startup.visible;
+        if let Some(y) = v.cry_y {
+            if y > 0 {
+                return Some((0, true, y.min(16) as u8));
+            }
+        }
+        if let Some(y) = v.restart_y {
+            if y > 0 {
+                return Some((0, false, y.min(16) as u8));
+            }
+        }
+        None
+    }
+
+    pub(crate) fn gba_mode3_hw_fade_underlay_key(&self) -> Option<u64> {
+        if self.started && self.frame > self.menu_draw_until && self.continue_load.is_none() {
+            return self.game.gba_mode3_hw_fade_underlay_key();
+        }
+        None
+    }
+
+    pub(crate) fn draw_gba_mode3_hw_fade_base(&mut self, fb: &mut FrameBuffer) {
+        if self.started && self.frame > self.menu_draw_until && self.continue_load.is_none() {
+            self.menu = None;
+            self.game.draw_gba_mode3_hw_fade_base(fb);
+            return;
+        }
+        if let Some(menu) = &self.menu {
+            menu.draw_unblended(fb);
+            return;
+        }
+        self.draw(fb);
     }
 
     pub(crate) fn static_mode3_frame_key(&self) -> Option<u64> {
@@ -2519,345 +2845,7 @@ impl TitleScreen {
         None
     }
 
-    #[cfg(target_os = "none")]
-    #[inline(never)]
-    fn draw_startup_row_embers_gba(&self, fb: &mut FrameBuffer) {
-        #[cfg(target_arch = "arm")]
-        #[instruction_set(arm::a32)]
-        #[link_section = ".iwram"]
-        #[inline(never)]
-        #[allow(clippy::too_many_arguments)]
-        unsafe fn title_scanline_iwram(
-            out_row: *mut u32,
-            logo_row: *const u8,
-            box_row: *const u8,
-            copy_row: *const u8,
-            field_row: *const u8,
-            ember_row: *const u32,
-            logo_lut: *const u32,
-            box_lut: *const u32,
-            copy_lut: *const u32,
-            field_lut: *const u32,
-            slash_mask_row: *const u8,
-            slash_sx0: usize,
-            slash_sx1: usize,
-            slash_ox: i32,
-            bg2_off: usize,
-            win_left: i32,
-            win_right: i32,
-            flags: u32,
-            lighten_u32: u32,
-            backdrop_u32: u32,
-        ) {
-            // flags: bit0=logo_shown, bit1=lighten_bg1, bit2=copy_lit, bit3=show_bg2_all,
-            //        bit4=row_has_embers, bit5=field_lit, bit6=show_bg3_all
-            let logo_shown = (flags & 1) != 0;
-            let lighten_bg1 = (flags & 2) != 0;
-            let copy_lit = (flags & 4) != 0;
-            let show_bg2_all = (flags & 8) != 0;
-            let row_has_embers = (flags & 16) != 0;
-            let field_lit = (flags & 32) != 0;
-            let show_bg3_all = (flags & 64) != 0;
 
-            let mut x = 0usize;
-            while x < 240 {
-                if logo_shown {
-                    let li = unsafe { *logo_row.add(x) } as usize;
-                    if li != 0 {
-                        let mut px = unsafe { *logo_lut.add(li) };
-                        if (slash_mask_row as usize) != 0 && x >= slash_sx0 && x < slash_sx1 {
-                            let m = unsafe { *slash_mask_row.add((x as i32 - slash_ox) as usize) };
-                            if m != 0 {
-                                let r = px & 0xFF;
-                                let g = (px >> 8) & 0xFF;
-                                let b = (px >> 16) & 0xFF;
-                                let lr = r + (((255 - r) * 13) >> 4);
-                                let lg = g + (((255 - g) * 13) >> 4);
-                                let lb = b + (((255 - b) * 13) >> 4);
-                                px = lr | (lg << 8) | (lb << 16) | 0xFF00_0000;
-                            }
-                        }
-                        unsafe { *out_row.add(x) = px; }
-                        x += 1;
-                        continue;
-                    }
-                }
-
-                let bi = (unsafe { *box_row.add(x) } & 15) as usize;
-                if bi != 0 {
-                    let px = if lighten_bg1 {
-                        lighten_u32
-                    } else {
-                        unsafe { *box_lut.add(bi) }
-                    };
-                    unsafe { *out_row.add(x) = px; }
-                    x += 1;
-                    continue;
-                }
-
-                let xi = x as i32;
-                if copy_lit && (show_bg2_all || (xi >= win_left && xi < win_right)) {
-                    let ci = (unsafe { *copy_row.add((x + bg2_off) & (LAYER_W - 1)) } & 15) as usize;
-                    if ci != 0 {
-                        unsafe { *out_row.add(x) = *copy_lut.add(ci); }
-                        x += 1;
-                        continue;
-                    }
-                }
-
-                if row_has_embers {
-                    let em = unsafe { *ember_row.add(x) };
-                    if em != 0 {
-                        unsafe { *out_row.add(x) = em; }
-                        x += 1;
-                        continue;
-                    }
-                }
-
-                if field_lit && (show_bg3_all || (xi >= win_left && xi < win_right)) {
-                    let fi = (unsafe { *field_row.add(x) } & 15) as usize;
-                    if fi != 0 {
-                        unsafe { *out_row.add(x) = *field_lut.add(fi); }
-                        x += 1;
-                        continue;
-                    }
-                }
-
-                unsafe { *out_row.add(x) = backdrop_u32; }
-                x += 1;
-            }
-        }
-
-        const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
-        const S: usize = 16;
-
-        #[derive(Clone, Copy)]
-        struct ActiveEmber {
-            gx: i16,
-            gy: i16,
-            slot: u8,
-            base: u16,
-        }
-
-        let mut active_embers = [ActiveEmber {
-            gx: 0,
-            gy: 0,
-            slot: 0,
-            base: 0,
-        }; 64];
-        let mut layer_len = 0usize;
-        for e in &self.drawn_embers {
-            if !e.blank && layer_len < active_embers.len() {
-                let mut fi = 0usize;
-                for (i, start) in EMBER_ANIM_START.iter().enumerate() {
-                    if e.age > *start {
-                        fi = i;
-                    }
-                }
-                active_embers[layer_len] = ActiveEmber {
-                    gx: ((e.sx >> 4) - 8) as i16,
-                    gy: ((e.sy >> 4) - 8) as i16,
-                    slot: e.slot as u8,
-                    base: (fi * S * S * 4) as u16,
-                };
-                layer_len += 1;
-            }
-        }
-        if layer_len > 1 {
-            active_embers[..layer_len].sort_unstable_by_key(|e| (e.gy, std::cmp::Reverse(e.slot)));
-        }
-
-        let v = &self.startup.visible;
-        let slash = &self.drawn_slash;
-        let (blend_to, blend_y) = match (v.cry_y, v.restart_y) {
-            (Some(y), _) => (RGB_WHITE, y),
-            (None, Some(y)) => (RGB_BLACK, y),
-            (None, None) => (RGB_BLACK, 0),
-        };
-        let cry = |c5: u16| blend_entry(c5, blend_to, blend_y);
-        let to_u32 = |c: Rgba| u32::from_le_bytes([c.r, c.g, c.b, 255]);
-        let backdrop_u32 = to_u32(expand_5bit(cry(0)));
-
-        let field_lut: [u32; 16] = std::array::from_fn(|i| {
-            if i == 0 { 0 } else { to_u32(expand_5bit(cry(pal5(BG_PAL, i)))) }
-        });
-        let copy_lut: [u32; 16] = std::array::from_fn(|i| {
-            if i == 0 { 0 } else { to_u32(expand_5bit(cry(v.copy_pal[i]))) }
-        });
-        let box_lut: [u32; 16] = std::array::from_fn(|i| {
-            if i == 0 { 0 } else { to_u32(expand_5bit(cry(v.box_art[i]))) }
-        });
-        let mut logo_lut = [0u32; 256];
-        if v.logo_shown {
-            for i in 1..256 {
-                let c = pal5(LOGO_ART_PAL, i);
-                let src = match v.logo_fade {
-                    Some(y) => blend_entry(c, RGB_SWEEP, y),
-                    None => 0,
-                };
-                logo_lut[i] = to_u32(expand_5bit(cry(src)));
-            }
-        }
-
-        let bg2_off = v.win.bg2_offset();
-        let win_on = v.win.on;
-        let win_left = v.win.left;
-        let win_right = v.win.right;
-        let show_bg3_all = !win_on || v.win.outside[3];
-        let show_bg2_all = !win_on || v.win.outside[2];
-        let slash_ox = slash.x - 32;
-        let has_ember_fade = v.cry_y.is_some() || v.restart_y.is_some();
-
-        let mut ember_row = [0u32; GBA_SCREEN_WIDTH as usize];
-        let total_px = (GBA_SCREEN_WIDTH as usize) * (GBA_SCREEN_HEIGHT as usize);
-        let fb_u32 = fb.data.as_mut_ptr() as *mut u32;
-        debug_assert!(fb.data.len() >= total_px * 4 && (fb_u32 as usize & 3) == 0);
-
-        for y in 0..GBA_SCREEN_HEIGHT as usize {
-            let yi = y as i16;
-            let mut row_has_embers = false;
-            if layer_len != 0 {
-                for e in &active_embers[..layer_len] {
-                    if yi < e.gy || yi >= e.gy + S as i16 {
-                        continue;
-                    }
-                    if !row_has_embers {
-                        ember_row.fill(0);
-                        row_has_embers = true;
-                    }
-                    let py = (yi - e.gy) as usize;
-                    let base = e.base as usize + py * S * 4;
-                    for px in 0..S {
-                        let dx = e.gx as i32 + px as i32;
-                        if (0..GBA_SCREEN_WIDTH as i32).contains(&dx) {
-                            let si = base + px * 4;
-                            if FL[si + 3] != 0 {
-                                let mut c = Rgba::new(FL[si], FL[si + 1], FL[si + 2], 255);
-                                if has_ember_fade {
-                                    c = expand_5bit(cry(rgb5(c)));
-                                }
-                                ember_row[dx as usize] = to_u32(c);
-                            }
-                        }
-                    }
-                }
-            }
-
-            let evy = v.scanlines[y] as u32;
-            let lighten_val = ((255 * evy) >> 4) as u8;
-            let lighten_u32 = u32::from_le_bytes([lighten_val, lighten_val, lighten_val, 255]);
-            let row = y * LAYER_W;
-            let out_row = unsafe { fb_u32.add(y * GBA_SCREEN_WIDTH as usize) };
-
-            let slash_row: Option<(usize, usize, &[u8])> = if !slash.invisible && v.logo_shown {
-                let ry = y as i32 - (slash.y - 32);
-                if (0..64).contains(&ry) {
-                    let sx0 = (slash.x - 32).max(0) as usize;
-                    let sx1 = (slash.x + 32).min(GBA_SCREEN_WIDTH as i32).max(0) as usize;
-                    if sx0 < sx1 {
-                        Some((
-                            sx0,
-                            sx1,
-                            &SLASH_MASK[(ry as usize * 64)..(ry as usize * 64 + 64)],
-                        ))
-                    } else {
-                        None
-                    }
-                } else {
-                    None
-                }
-            } else {
-                None
-            };
-
-            let logo_row = &LOGO_ART[row..row + GBA_SCREEN_WIDTH as usize];
-            let box_row = &BOX_ART[row..row + GBA_SCREEN_WIDTH as usize];
-            let field_row = &FIELD_ART[row..row + GBA_SCREEN_WIDTH as usize];
-            let copy_row = &COPY_ART[row..row + LAYER_W];
-
-            #[cfg(target_arch = "arm")]
-            unsafe {
-                let (slash_ptr, sx0, sx1) = match slash_row {
-                    Some((a, b, m)) => (m.as_ptr(), a, b),
-                    None => (core::ptr::null(), 0, 0),
-                };
-                let flags = u32::from(v.logo_shown)
-                    | (u32::from(v.lighten_bg1) << 1)
-                    | (u32::from(v.copy_lit) << 2)
-                    | (u32::from(show_bg2_all) << 3)
-                    | (u32::from(row_has_embers) << 4)
-                    | (u32::from(v.field_lit) << 5)
-                    | (u32::from(show_bg3_all) << 6);
-                title_scanline_iwram(
-                    out_row,
-                    logo_row.as_ptr(),
-                    box_row.as_ptr(),
-                    copy_row.as_ptr(),
-                    field_row.as_ptr(),
-                    ember_row.as_ptr(),
-                    logo_lut.as_ptr(),
-                    box_lut.as_ptr(),
-                    copy_lut.as_ptr(),
-                    field_lut.as_ptr(),
-                    slash_ptr,
-                    sx0,
-                    sx1,
-                    slash_ox,
-                    bg2_off,
-                    win_left,
-                    win_right,
-                    flags,
-                    lighten_u32,
-                    backdrop_u32,
-                );
-            }
-            #[cfg(not(target_arch = "arm"))]
-            for x in 0..GBA_SCREEN_WIDTH as usize {
-                if v.logo_shown {
-                    let li = logo_row[x] as usize;
-                    if li != 0 {
-                        let mut px = logo_lut[li];
-                        if let Some((sx0, sx1, mask_row)) = slash_row {
-                            if x >= sx0 && x < sx1 && mask_row[(x as i32 - slash_ox) as usize] != 0 {
-                                let c = Rgba::new(px as u8, (px >> 8) as u8, (px >> 16) as u8, 255);
-                                px = to_u32(lighten(c, 13));
-                            }
-                        }
-                        unsafe { *out_row.add(x) = px; }
-                        continue;
-                    }
-                }
-                let bi = (box_row[x] & 15) as usize;
-                if bi != 0 {
-                    let px = if v.lighten_bg1 { lighten_u32 } else { box_lut[bi] };
-                    unsafe { *out_row.add(x) = px; }
-                    continue;
-                }
-                if v.copy_lit && (show_bg2_all || ((x as i32) >= win_left && (x as i32) < win_right)) {
-                    let ci = (copy_row[(x + bg2_off) & (LAYER_W - 1)] & 15) as usize;
-                    if ci != 0 {
-                        unsafe { *out_row.add(x) = copy_lut[ci]; }
-                        continue;
-                    }
-                }
-                if row_has_embers {
-                    let em = ember_row[x];
-                    if em != 0 {
-                        unsafe { *out_row.add(x) = em; }
-                        continue;
-                    }
-                }
-                if v.field_lit && (show_bg3_all || ((x as i32) >= win_left && (x as i32) < win_right)) {
-                    let fi = (field_row[x] & 15) as usize;
-                    if fi != 0 {
-                        unsafe { *out_row.add(x) = field_lut[fi]; }
-                        continue;
-                    }
-                }
-                unsafe { *out_row.add(x) = backdrop_u32; }
-            }
-        }
-    }
 
     #[cfg(test)]
     fn ember_layer(&self) -> Vec<Option<Rgba>> {
@@ -2935,6 +2923,236 @@ impl TitleScreen {
             }
             f(&out);
         });
+    }
+}
+
+/// Exact 8 non-transparent `BGR555` colors present in `title_flames.bin` (plus slot 0 = transparent).
+const TITLE_FLAME_PAL5: [u16; 9] = [0, 703, 6808, 9055, 18126, 18399, 20204, 21259, 24575];
+
+/// Build all static Hardware `Mode 0` VRAM blocks for `TitleScreen` in place inside `scratch_u32[0..11264]`:
+/// - `0..4096`: `Charblock 0` (`16 KiB` 8bpp `LOGO_ART`, `<= 170` unique tiles)
+/// - `4096..8192`: `Charblock 1` (`16 KiB` 4bpp `BOX_ART` + `COPY_ART` + `FIELD_ART`, `<= 192` unique tiles)
+/// - `8192..10240`: `Screenblocks 28..31` (`8 KiB`: `SB28=BG1`, `SB29=BG2`, `SB30=BG3`, `SB31=BG0`)
+/// - `10240..11264`: `OBJ VRAM tiles 0..128` (`4 KiB`: `0..40` = 10 `16×16` flames, `64..128` = `64×64` Slash `OBJWIN`)
+#[cfg_attr(
+    all(target_os = "none", target_arch = "arm"),
+    instruction_set(arm::a32)
+)]
+#[inline(never)]
+fn pack_gba_title_4bpp_layer(
+    art: &[u8],
+    pal_bank: u16,
+    sb: &mut [u16],
+    cb1: &mut [u32],
+    ht: &mut [u16; 512],
+    next_id: &mut usize,
+) {
+    let pal_bits = pal_bank << 12;
+    let mut tile = [0u32; 8];
+    for ty in 0..20usize {
+        for tx in 0..32usize {
+            let mut nz = 0u32;
+            let mut h = 0x811C_9DC5u32;
+            for r in 0..8usize {
+                let off = (ty * 8 + r) * LAYER_W + tx * 8;
+                let w = u32::from(art[off] & 15)
+                    | (u32::from(art[off + 1] & 15) << 4)
+                    | (u32::from(art[off + 2] & 15) << 8)
+                    | (u32::from(art[off + 3] & 15) << 12)
+                    | (u32::from(art[off + 4] & 15) << 16)
+                    | (u32::from(art[off + 5] & 15) << 20)
+                    | (u32::from(art[off + 6] & 15) << 24)
+                    | (u32::from(art[off + 7] & 15) << 28);
+                tile[r] = w;
+                nz |= w;
+                h = (h ^ w).wrapping_mul(0x0100_0193);
+            }
+            if nz == 0 {
+                sb[ty * 32 + tx] = 0;
+                continue;
+            }
+            let mut slot = (h as usize) & 511;
+            let id = loop {
+                let entry = ht[slot];
+                if entry == 0 {
+                    let alloc = if *next_id < 512 {
+                        let id = *next_id;
+                        *next_id += 1;
+                        let base = id * 8;
+                        for k in 0..8 {
+                            cb1[base + k] = tile[k];
+                        }
+                        ht[slot] = id as u16;
+                        id
+                    } else {
+                        0
+                    };
+                    break alloc;
+                }
+                let cand = entry as usize;
+                let base = cand * 8;
+                let mut eq = true;
+                for k in 0..8 {
+                    if cb1[base + k] != tile[k] {
+                        eq = false;
+                        break;
+                    }
+                }
+                if eq {
+                    break cand;
+                }
+                slot = (slot + 1) & 511;
+            };
+            sb[ty * 32 + tx] = if id == 0 { 0 } else { pal_bits | (id as u16) };
+        }
+    }
+}
+
+#[cfg_attr(
+    all(target_os = "none", target_arch = "arm"),
+    instruction_set(arm::a32)
+)]
+#[inline(never)]
+pub(crate) fn build_gba_title_static_vram(scratch_u32: &mut [u32]) {
+    if scratch_u32.len() < 11264 {
+        return;
+    }
+    for w in &mut scratch_u32[..11264] {
+        *w = 0;
+    }
+    let (cb0, rest) = scratch_u32[..11264].split_at_mut(4096);
+    let (cb1, rest) = rest.split_at_mut(4096);
+    let (sbs_u32, obj_u32) = rest.split_at_mut(2048);
+    let sbs_u16 = unsafe { core::slice::from_raw_parts_mut(sbs_u32.as_mut_ptr() as *mut u16, 4096) };
+    let (sb28_bg1, sbs_rest) = sbs_u16.split_at_mut(1024);
+    let (sb29_bg2, sbs_rest) = sbs_rest.split_at_mut(1024);
+    let (sb30_bg3, sb31_bg0) = sbs_rest.split_at_mut(1024);
+
+    // 1. Deduplicate 8bpp `LOGO_ART` (`256×160`) into `cb0` (`16` u32 words/tile) + `sb31_bg0`:
+    {
+        let mut ht = [0u16; 512];
+        let mut next_id = 1usize;
+        let mut tile = [0u32; 16];
+        for ty in 0..20usize {
+            for tx in 0..32usize {
+                let mut nz = 0u32;
+                let mut h = 0x811C_9DC5u32;
+                for r in 0..8usize {
+                    let off = (ty * 8 + r) * LAYER_W + tx * 8;
+                    let w0 = u32::from_le_bytes([
+                        LOGO_ART[off],
+                        LOGO_ART[off + 1],
+                        LOGO_ART[off + 2],
+                        LOGO_ART[off + 3],
+                    ]);
+                    let w1 = u32::from_le_bytes([
+                        LOGO_ART[off + 4],
+                        LOGO_ART[off + 5],
+                        LOGO_ART[off + 6],
+                        LOGO_ART[off + 7],
+                    ]);
+                    tile[r * 2] = w0;
+                    tile[r * 2 + 1] = w1;
+                    nz |= w0 | w1;
+                    h = (h ^ w0).wrapping_mul(0x0100_0193);
+                    h = (h ^ w1).wrapping_mul(0x0100_0193);
+                }
+                if nz == 0 {
+                    sb31_bg0[ty * 32 + tx] = 0;
+                    continue;
+                }
+                let mut slot = (h as usize) & 511;
+                let id = loop {
+                    let entry = ht[slot];
+                    if entry == 0 {
+                        let alloc = if next_id < 256 {
+                            let id = next_id;
+                            next_id += 1;
+                            let base = id * 16;
+                            for k in 0..16 {
+                                cb0[base + k] = tile[k];
+                            }
+                            ht[slot] = id as u16;
+                            id
+                        } else {
+                            0
+                        };
+                        break alloc;
+                    }
+                    let cand = entry as usize;
+                    let base = cand * 16;
+                    let mut eq = true;
+                    for k in 0..16 {
+                        if cb0[base + k] != tile[k] {
+                            eq = false;
+                            break;
+                        }
+                    }
+                    if eq {
+                        break cand;
+                    }
+                    slot = (slot + 1) & 511;
+                };
+                sb31_bg0[ty * 32 + tx] = id as u16;
+            }
+        }
+    }
+
+    // 2. Deduplicate 4bpp `BOX_ART` (pal 13), `COPY_ART` (pal 15), `FIELD_ART` (pal 14) into `cb1` (`8` u32/tile):
+    {
+        let mut ht = [0u16; 512];
+        let mut next_id = 1usize;
+        pack_gba_title_4bpp_layer(BOX_ART, 13, sb28_bg1, cb1, &mut ht, &mut next_id);
+        pack_gba_title_4bpp_layer(COPY_ART, 15, sb29_bg2, cb1, &mut ht, &mut next_id);
+        pack_gba_title_4bpp_layer(FIELD_ART, 14, sb30_bg3, cb1, &mut ht, &mut next_id);
+    }
+
+    // 3. Pack 10 `16×16` 4bpp flame frames into OBJ tiles `0..40`:
+    const FL: &[u8] = include_bytes!("../../../assets/title_flames.bin");
+    for fi in 0..10usize {
+        let fbase = fi * 16 * 16 * 4;
+        for ty in 0..2usize {
+            for tx in 0..2usize {
+                let tid = fi * 4 + ty * 2 + tx;
+                for r in 0..8usize {
+                    let mut w = 0u32;
+                    for c in 0..8usize {
+                        let px = (fbase + ((ty * 8 + r) * 16 + (tx * 8 + c)) * 4) as usize;
+                        if FL[px + 3] != 0 {
+                            let bgr = ((FL[px] as u16) >> 3)
+                                | (((FL[px + 1] as u16) >> 3) << 5)
+                                | (((FL[px + 2] as u16) >> 3) << 10);
+                            let mut ci = 1u32;
+                            for (pi, &pc) in TITLE_FLAME_PAL5.iter().enumerate().skip(1) {
+                                if pc == bgr {
+                                    ci = pi as u32;
+                                    break;
+                                }
+                            }
+                            w |= ci << (c * 4);
+                        }
+                    }
+                    obj_u32[tid * 8 + r] = w;
+                }
+            }
+        }
+    }
+
+    // 4. Pack `64×64` `SLASH_MASK` into OBJ tiles `64..128` for `ST_OAM_OBJ_WINDOW`:
+    for ty in 0..8usize {
+        for tx in 0..8usize {
+            let tid = 64 + ty * 8 + tx;
+            for r in 0..8usize {
+                let mut w = 0u32;
+                let row_off = (ty * 8 + r) * 64 + tx * 8;
+                for c in 0..8usize {
+                    if SLASH_MASK[row_off + c] != 0 {
+                        w |= 1u32 << (c * 4);
+                    }
+                }
+                obj_u32[tid * 8 + r] = w;
+            }
+        }
     }
 }
 
