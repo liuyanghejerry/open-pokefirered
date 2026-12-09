@@ -15,6 +15,15 @@ pub(super) struct TouchUiState {
     rendered_dialogue: Option<DialoguePointer>,
     dialogue_a: Option<DialoguePointer>,
     frame_dialogue_a: Option<DialoguePointer>,
+    naming_press: Option<NamingPress>,
+    naming_b: bool,
+}
+
+struct NamingPress {
+    id: u64,
+    x: f32,
+    y: f32,
+    cancelled: bool,
 }
 
 #[cfg(all(test,feature="click-navigation"))]
@@ -494,6 +503,8 @@ impl Default for TouchUiState {
             rendered_dialogue: None,
             dialogue_a: None,
             frame_dialogue_a: None,
+            naming_press: None,
+            naming_b: false,
         }
     }
 }
@@ -503,9 +514,34 @@ impl FireRedGame {
 
     /// Prepare optional synthetic input before ReadKeys, keeping the ordinary host callback intact.
     pub(crate) fn prepare_pointer_input(&mut self,input:&InputState)->Option<InputState> {
-        if !cfg!(feature="click-navigation") {self.pointer_cancel();return None;}
+        let naming_b = if input.any_just_pressed() {
+            self.touch_ui.naming_b = false;
+            self.touch_ui.naming_press = None;
+            false
+        } else {
+            std::mem::take(&mut self.touch_ui.naming_b)
+        };
+        if !cfg!(feature="click-navigation") {
+            if naming_b || self.touch_ui.naming_press.is_none() {
+                self.pointer_cancel();
+            } else {
+                self.touch_ui.press = None;
+                self.touch_ui.dialogue_a = None;
+                self.touch_ui.frame_dialogue_a = None;
+                self.touch_ui.rendered = None;
+                self.touch_ui.rendered_dialogue = None;
+                self.cancel_navigation();
+            }
+            if naming_b {
+                let mut buttons=input.clone();
+                buttons.press(GbButton::B);
+                return Some(buttons);
+            }
+            return None;
+        }
         self.touch_pointer_keys(input);
         let mut buttons=input.clone();
+        if naming_b {buttons.press(GbButton::B);}
         if self.take_dialogue_pointer_a() {buttons.press(GbButton::A);}
         if self.pointer_controls_enabled() && self.save_dialog.is_some() {
             self.touch_save_keys(&buttons);buttons=InputState::new();
@@ -882,11 +918,57 @@ impl FireRedGame {
         ));
     }
 
+    fn active_name_entry(&self) -> Option<(&NameEntry, bool)> {
+        if let Some(intro) = &self.intro {
+            if let Some(entry) = &intro.name_entry {
+                return Some((entry, intro.naming_transition.is_none() && entry.keyboard_ready()));
+            }
+        }
+        if let Some(entry) = &self.name_entry {
+            return Some((entry, entry.keyboard_ready()));
+        }
+        if let Some(host) = &self.field_naming {
+            if let Some(naming) = host.naming() {
+                if let Some(entry) = naming.entry() {
+                    return Some((entry, naming.input_ready() && entry.keyboard_ready()));
+                }
+            }
+        }
+        if let Some(host) = &self.caught_naming {
+            if let Some(entry) = host.screen.entry() {
+                return Some((entry, host.screen.input_ready() && entry.keyboard_ready()));
+            }
+        }
+        if let Some(pc) = &self.pc_menu {
+            if let Some(entry) = &pc.renaming {
+                return Some((entry, entry.keyboard_ready()));
+            }
+        }
+        None
+    }
+
+    fn naming_back_hit(&self, x: f32, y: f32) -> bool {
+        self.active_name_entry().is_some_and(|(_, ready)| {
+            ready && (184.0..224.0).contains(&x) && (104.0..128.0).contains(&y)
+        })
+    }
+
     /// GBA framebuffer coordinates. Hosts only translate their display scaling.
     pub fn pointer_down(&mut self, id: u64, x: f32, y: f32) {
-        if !cfg!(feature="click-navigation") {self.pointer_cancel();return;}
         self.touch_ui.keyboard = false;
+        if self.naming_back_hit(x, y) {
+            if !self.touch_ui.pointers.insert(id) || self.touch_ui.pointers.len() != 1 {
+                self.touch_ui.naming_press = None;
+                self.touch_ui.press = None;
+                return;
+            }
+            self.touch_ui.press = None;
+            self.touch_ui.naming_press = Some(NamingPress {id, x, y, cancelled: false});
+            return;
+        }
+        if !cfg!(feature="click-navigation") {self.pointer_cancel();return;}
         if !self.touch_ui.pointers.insert(id) || self.touch_ui.pointers.len() != 1 {
+            self.touch_ui.naming_press = None;
             self.touch_ui.press = None;
             return;
         }
@@ -932,6 +1014,17 @@ impl FireRedGame {
         });
     }
     pub fn pointer_move(&mut self, id: u64, x: f32, y: f32) {
+        let naming_hit = self.naming_back_hit(x, y);
+        if let Some(p) = self.touch_ui.naming_press.as_mut().filter(|p| p.id == id) {
+            if !x.is_finite()
+                || !y.is_finite()
+                || (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y) > 9.0
+                || !naming_hit
+            {
+                p.cancelled = true;
+            }
+            return;
+        }
         if !cfg!(feature="click-navigation") {return;}
         if let Some(p) = self.touch_ui.press.as_mut().filter(|p| p.id == id) {
             if !x.is_finite()
@@ -946,6 +1039,18 @@ impl FireRedGame {
         }
     }
     pub fn pointer_up(&mut self, id: u64, x: f32, y: f32) -> bool {
+        if self.touch_ui.naming_press.is_some() {
+            self.pointer_move(id, x, y);
+            self.touch_ui.pointers.remove(&id);
+            let accepted = self.touch_ui.naming_press.take().is_some_and(|p| {
+                p.id == id && !p.cancelled && self.touch_ui.pointers.is_empty()
+                    && self.naming_back_hit(x, y)
+            });
+            if accepted {
+                self.touch_ui.naming_b = true;
+            }
+            return accepted;
+        }
         if !cfg!(feature="click-navigation") {self.pointer_cancel();return false;}
         self.pointer_move(id, x, y);
         self.touch_ui.pointers.remove(&id);
@@ -974,6 +1079,8 @@ impl FireRedGame {
     }
     pub fn pointer_cancel(&mut self) {
         self.touch_ui.press = None;
+        self.touch_ui.naming_press = None;
+        self.touch_ui.naming_b = false;
         self.touch_ui.pointers.clear();
         self.touch_ui.dialogue_a = None;
         self.touch_ui.frame_dialogue_a = None;
@@ -982,10 +1089,11 @@ impl FireRedGame {
         self.cancel_navigation();
     }
     pub(super) fn touch_pointer_keys(&mut self, input: &InputState) {
-        if !cfg!(feature="click-navigation") {return;}
         if input.any_just_pressed() {
             self.touch_ui.keyboard = true;
             self.touch_ui.press = None;
+            self.touch_ui.naming_press = None;
+            self.touch_ui.naming_b = false;
             self.touch_ui.dialogue_a = None;
         }
     }
@@ -1014,5 +1122,35 @@ mod traditional_frame_tests {
         assert!(g.touch_ui.dialogue_a.is_none());
         assert!(g.touch_ui.rendered_dialogue.is_none());
         assert!(g.touch_ui.rendered.is_none());
+    }
+
+    #[test]
+    fn default_build_naming_back_emits_one_normal_b_input() {
+        let mut g=FireRedGame::new("PalletTown").unwrap();
+        g.name_entry=Some(NameEntry::new_nickname("F"));
+        g.pointer_down(1,195.0,108.0);
+        for _ in 0..4 {g.update(&InputState::new());}
+        assert_eq!(g.name_entry.as_ref().unwrap().name(),"F");
+        assert!(g.pointer_up(1,195.0,108.0));
+        for _ in 0..8 {
+            g.update(&InputState::new());
+            if g.name_entry.as_ref().is_some_and(|entry|entry.name().is_empty()) {break;}
+        }
+        assert_eq!(g.name_entry.as_ref().unwrap().name(),"");
+        assert!(g.touch_ui.naming_press.is_none());
+        assert!(!g.touch_ui.naming_b);
+    }
+
+    #[test]
+    fn default_build_naming_back_rejects_drag_and_outside_release() {
+        for (x,y) in [(225.0,108.0),(195.0,130.0),(195.0,108.0)] {
+            let mut g=FireRedGame::new("PalletTown").unwrap();
+            g.name_entry=Some(NameEntry::new_nickname("F"));
+            g.pointer_down(1,195.0,108.0);
+            if (x,y)==(195.0,108.0) {g.pointer_move(1,226.0,108.0);}
+            assert!(!g.pointer_up(1,x,y));
+            for _ in 0..8 {g.update(&InputState::new());}
+            assert_eq!(g.name_entry.as_ref().unwrap().name(),"F");
+        }
     }
 }

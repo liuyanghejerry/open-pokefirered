@@ -25,7 +25,7 @@
             padding: 20px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
         }
-        #game-canvas { display: block; width: 100% !important; height: auto !important; background: #fff; border-radius: 4px; image-rendering: pixelated; touch-action: none; }
+        #game-canvas { display: block; width: 100% !important; max-width: 100%; height: auto !important; background: #fff; border-radius: 4px; image-rendering: pixelated; touch-action: none; }
         .mode-switch { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
         .mode-switch a { color: #b9d8ce; padding: 9px 16px; border: 1px solid #42645d; border-radius: 6px; text-decoration: none; }
         .mode-switch a[aria-current="page"] { background: #315f51; color: #fff0c9; }
@@ -61,6 +61,8 @@
             border-radius: 4px;
         }
         .key { background: #333; padding: 2px 8px; border-radius: 3px; font-weight: bold; }
+        .control-button { color: inherit; font: inherit; border: 0; width: 100%; cursor: pointer; }
+        .control-button:hover, .control-button:focus-visible { background: rgba(255, 255, 255, 0.12); outline: 1px solid #79a7e3; }
         .error-message {
             position: absolute; top: 50%; left: 50%;
             transform: translate(-50%, -50%);
@@ -131,10 +133,10 @@
                     <span>A Button</span>
                     <span class="key">Z</span>
                 </div>
-                <div class="control-item">
+                <button class="control-item control-button" id="control-b" type="button" aria-label="B Button，键盘 X">
                     <span>B Button</span>
                     <span class="key">X</span>
-                </div>
+                </button>
                 <div class="control-item">
                     <span id="start-label">Start</span>
                     <span class="key">Space / Return</span>
@@ -153,7 +155,7 @@
 
     <script type="module">
         import init, { click_to_move, cancel_navigation, pointer_event, click_navigation_enabled, export_gba_sav, import_gba_sav } from './firered_web.js';
-        import { installNavigationPointer } from './navigation-pointer.js';
+        import { installNavigationPointer, installControlButtons } from './navigation-pointer.js';
 
         const loading = document.getElementById('loading');
         const loadingStatus = document.getElementById('loading-status');
@@ -272,8 +274,9 @@
                 }
                 if (click_navigation_enabled()) {
                     document.getElementById('click-controls').classList.remove('hidden');
-                    installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, pointer: pointer_event, document, window });
                 }
+                installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, pointer: pointer_event, document, window });
+                installControlButtons({ document, window });
                 loadingStatus.textContent = 'Game initialized!';
                 setTimeout(() => loading.classList.add('hidden'), 500);
             } catch (e) {

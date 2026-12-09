@@ -604,6 +604,23 @@
         assert_eq!(e.entry_pos_frame+1,e.frames,"BACK starts the underline in its current sprite callback");
     }
 
+    #[test]
+    fn naming_space_keys_have_visible_markers() {
+        let config=dotzuki_engine::render_config::RenderConfig::new(240,160);
+        let col=Rgba::rgb(250,250,250);
+        let shadow=Rgba::rgb(80,80,80);
+        let mut actual=FrameBuffer::new(config,Rgba::BLACK);
+        draw_keyboard_row_glyphs(&mut actual,0,0,0,col,shadow);
+        let mut expected=FrameBuffer::new(config,Rgba::BLACK);
+        crate::battle::draw_text_shadow_ls(&mut expected,127,81,"_",col,shadow,0);
+        for y in 81..97 {
+            for x in 127..139 {
+                let i=(y*240+x)*4;
+                assert_eq!(&actual.data[i..i+4],&expected.data[i..i+4],"space marker differs at ({x},{y})");
+            }
+        }
+    }
+
     /// The cursor's button column and the flash the selected button runs —
     /// `HandleDpadMovement`'s key-row mapping and `Task_UpdateButtonFlash`'s
     /// ramp (src/naming_screen.c:1610-1003). The pixel side of the same
