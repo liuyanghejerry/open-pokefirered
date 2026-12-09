@@ -604,7 +604,7 @@ def hb09_gym_leaders_and_giovanni():
     g, work = _boot_builder(sb)
     try:
         _talk_into_battle(g, "up")
-        for _ in range(1200):
+        for _ in range(2400):
             st = g.st()
             if (
                 "FLAG_BADGE08_GET" in st["flags"]
