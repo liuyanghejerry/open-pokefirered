@@ -91,9 +91,13 @@ impl NamingScreen {
         }
     }
 
+    pub fn entry(&self) -> Option<&NameEntry> {
+        self.entry.as_deref()
+    }
+
     #[cfg(test)]
     pub fn entry_for_test(&self) -> Option<&NameEntry> {
-        self.entry.as_deref()
+        self.entry()
     }
 
     #[cfg(test)]

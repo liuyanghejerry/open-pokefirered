@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { installNavigationPointer } from './navigation-pointer.js';
+import { installNavigationPointer, installControlButtons } from './navigation-pointer.js';
 
 function harness(rect = { left: 10, top: 20, width: 720, height: 480 }, pointer) {
     const handlers = new Map(), clicks = [];
@@ -73,4 +73,24 @@ test('uses physical backing dimensions at device pixel ratio two', () => {
     h.send('pointerdown', { clientX: 191, clientY: 116.5 });
     h.send('pointerup', { clientX: 191, clientY: 116.5 });
     assert.deepEqual(h.clicks, [[136, 80]]);
+});
+
+test('maps the visible B control to one real X key press on the canvas', () => {
+    const listeners = new Map(), events = [];
+    class KeyboardEvent {
+        constructor(type, init) { this.type = type; Object.assign(this, init); events.push(this); }
+    }
+    const canvas = { tabIndex: 0, focus() { this.focused = true; }, dispatchEvent(event) { this.lastEvent = event; } };
+    const button = { addEventListener(type, fn) { listeners.set(type, fn); } };
+    const document = {
+        getElementById(id) { return id === 'control-b' ? button : id === 'game-canvas' ? canvas : null; },
+    };
+    const window = { KeyboardEvent, setTimeout(fn) { fn(); } };
+    installControlButtons({ document, window });
+    listeners.get('click')();
+    assert.equal(canvas.focused, true);
+    assert.deepEqual(events.map(e => [e.type, e.code, e.key, e.bubbles, e.cancelable]), [
+        ['keydown', 'KeyX', 'x', true, true],
+        ['keyup', 'KeyX', 'x', true, true],
+    ]);
 });
