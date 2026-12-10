@@ -251,11 +251,12 @@ pub(super) fn draw_keyboard_row_glyphs(
         rest = &rest[ch.len_utf8()..];
         let code = firered_data::LatinFont::code_char(ch);
         let mut cell = [0u8; 4];
+        let glyph = if ch == ' ' { "_" } else { ch.encode_utf8(&mut cell) };
         crate::battle::draw_text_shadow_ls(
             fb,
             24 + pen,
             y,
-            ch.encode_utf8(&mut cell),
+            glyph,
             col,
             shadow,
             0,
