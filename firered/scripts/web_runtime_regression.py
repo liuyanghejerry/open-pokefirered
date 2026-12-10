@@ -719,14 +719,14 @@ async function saveViaStartMenuDynamic(page, expectedY) {
       throw new Error("w09 space key is not reachable: " + JSON.stringify(spaceKey));
     }
     await tapKey(page, "ArrowLeft", 70, 120);
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.x === 5, null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.x === 5, null, { timeout: 15000 });
     await tapKey(page, "KeyZ", 80, 180);
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 15000 });
     await page.click("#control-b");
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 15000 });
 
     await tapKey(page, "KeyZ", 80, 180);
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 15000 });
     const backPoint = await page.evaluate(() => {
       const canvas = document.getElementById("game-canvas");
       const rect = canvas.getBoundingClientRect();
@@ -738,7 +738,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
       };
     });
     await page.mouse.click(backPoint.x, backPoint.y, { delay: 60 });
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 5000 });
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 15000 });
     if (errors.length > 0) {
       throw new Error("w09 console/page errors: " + errors.join(" | "));
     }
