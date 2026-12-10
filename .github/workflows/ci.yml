@@ -48,7 +48,7 @@ jobs:
   rust-tests:
     name: Rust Crate & Mobile Tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -161,5 +161,5 @@ jobs:
         run: make -C firered/crates/firered-web deploy-check
       - name: Check firered-web with click-navigation feature
         run: cargo check --locked -p firered-web --target wasm32-unknown-unknown --features click-navigation --manifest-path firered/Cargo.toml
-      - name: Run Playwright Web Runtime E2E suite (w01-w08)
+      - name: Run Playwright Web Runtime E2E suite (w01-w09)
         run: python3 -B firered/scripts/web_runtime_regression.py --skip-build
