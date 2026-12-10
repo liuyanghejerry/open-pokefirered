@@ -280,7 +280,6 @@ pub fn touch_ui_action(revision: u32, action: String) {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn pointer_event(phase: u32, id: u32, x: f32, y: f32) {
-    if !cfg!(feature="click-navigation") { return; }
     if phase <= 3 {
         POINTER_EVENTS.with(|q| q.borrow_mut().push((phase, id, x, y)));
     }
@@ -301,7 +300,7 @@ impl GameLoop for WebGame {
         }
         #[cfg(target_arch = "wasm32")]
         self.service_studio_debug();
-        #[cfg(all(target_arch="wasm32",feature="click-navigation"))]
+        #[cfg(target_arch = "wasm32")]
         {
         for (phase, id, x, y) in POINTER_EVENTS.with(|q| std::mem::take(&mut *q.borrow_mut())) {
             match &mut self.scene {
