@@ -47,3 +47,17 @@ export function installNavigationPointer({ click, cancel, pointer, document, win
     document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
     window.addEventListener('blur', clear);
 }
+
+export function installControlButtons({ document, window }) {
+    const button = document.getElementById('control-b');
+    if (!button) return;
+    button.addEventListener('click', () => {
+        const canvas = document.getElementById('game-canvas');
+        if (!canvas) return;
+        canvas.tabIndex = 0;
+        canvas.focus();
+        const init = { code: 'KeyX', key: 'x', bubbles: true, cancelable: true };
+        canvas.dispatchEvent(new window.KeyboardEvent('keydown', init));
+        window.setTimeout(() => canvas.dispatchEvent(new window.KeyboardEvent('keyup', init)), 60);
+    });
+}

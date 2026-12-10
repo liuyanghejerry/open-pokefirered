@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end Browser/WASM Runtime Regression Suite for `firered-web` (`w01`–`w08`).
+"""End-to-end Browser/WASM Runtime Regression Suite for `firered-web` (`w01`–`w09`).
 
 Builds the real `wasm32-unknown-unknown` bundle and drives headless muted Chromium
 (`--mute-audio`) via Playwright against a local ephemeral HTTP server to verify:
@@ -11,6 +11,7 @@ Builds the real `wasm32-unknown-unknown` bundle and drives headless muted Chromi
   w06  Isolated `--features click-navigation` WASM build in `tmp/` -> `#click-controls` visible & canvas tap-to-walk advances `(x, y)`
   w07  Retail 128 KiB GBA `.sav` import -> soft-reset to Title -> `CONTINUE` (`PalletTown (6,8)`, `money=3000`) -> walk & `SAVE` -> export `firered.sav` dual-slot checksums
   w08  Corrupt 128-byte `.sav` rejection, rich `CHARIZARD` Lv.50 `.sav` export/clear/re-import roundtrip, & `?mode=johto` / `?studio=1` toolbar isolation
+  w09  Canvas fits wrapper, naming space keys stay visible, & HTML B / canvas BACK both delete via ordinary B input
 """
 
 from __future__ import annotations
@@ -677,6 +678,71 @@ async function saveViaStartMenuDynamic(page, expectedY) {
       throw new Error("w08 console/page errors: " + errors.join(" | "));
     }
     results.push({ id: "w08-corrupt-sav-rejection-rich-roundtrip-and-mode-isolation", ms: Date.now() - t0 });
+
+    // w09: Canvas fits its wrapper, space keys stay visible, and both B click routes emit normal B input.
+    t0 = Date.now();
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${defaultUrl}/?debug=1`, { waitUntil: "domcontentloaded" });
+    await waitForTitleReady(page);
+    for (let i = 0; i < 8; i++) {
+      const st = await page.evaluate(() => window.__fireredState);
+      if (st && (st.cry || st.main_menu)) break;
+      await tapKey(page, "Enter", 90, 350);
+    }
+    await page.waitForFunction(() => window.__fireredState?.main_menu === true, null, { timeout: 15000 });
+    let namingReady = false;
+    for (let i = 0; i < 240; i++) {
+      const st = await page.evaluate(() => window.__fireredState);
+      if (st?.game?.name?.ready) { namingReady = true; break; }
+      await tapKey(page, "KeyZ", 80, 260);
+    }
+    if (!namingReady) {
+      throw new Error("w09 naming screen not reached: " + JSON.stringify(await page.evaluate(() => window.__fireredState)));
+    }
+    const canvasLayout = await page.evaluate(() => {
+      const wrapper = document.querySelector(".game-wrapper");
+      const canvas = document.getElementById("game-canvas");
+      const wr = wrapper.getBoundingClientRect();
+      const cr = canvas.getBoundingClientRect();
+      const cs = getComputedStyle(wrapper);
+      const left = wr.left + parseFloat(cs.paddingLeft);
+      const right = wr.right - parseFloat(cs.paddingRight);
+      return { left, right, canvasLeft: cr.left, canvasRight: cr.right, inlineWidth: canvas.style.width, computedWidth: getComputedStyle(canvas).width };
+    });
+    if (canvasLayout.canvasLeft < canvasLayout.left - 0.5 || canvasLayout.canvasRight > canvasLayout.right + 0.5) {
+      throw new Error("w09 canvas overflows wrapper: " + JSON.stringify(canvasLayout));
+    }
+
+    for (let i = 0; i < 6; i++) await tapKey(page, "ArrowRight", 70, 120);
+    const spaceKey = await page.evaluate(() => window.__fireredState.game.name);
+    if (spaceKey.x !== 6 || spaceKey.y !== 0) {
+      throw new Error("w09 space key is not reachable: " + JSON.stringify(spaceKey));
+    }
+    await tapKey(page, "ArrowLeft", 70, 120);
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.x === 5, null, { timeout: 15000 });
+    await tapKey(page, "KeyZ", 80, 180);
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 15000 });
+    await page.click("#control-b");
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 15000 });
+
+    await tapKey(page, "KeyZ", 80, 180);
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 15000 });
+    const backPoint = await page.evaluate(() => {
+      const canvas = document.getElementById("game-canvas");
+      const rect = canvas.getBoundingClientRect();
+      const { width, height } = canvas;
+      const scale = Math.max(1, Math.floor(Math.min(width / 240, height / 160)));
+      return {
+        x: rect.left + (204 * scale + (width - 240 * scale) / 2) * rect.width / width,
+        y: rect.top + (116 * scale + (height - 160 * scale) / 2) * rect.height / height
+      };
+    });
+    await page.mouse.click(backPoint.x, backPoint.y, { delay: 60 });
+    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 15000 });
+    if (errors.length > 0) {
+      throw new Error("w09 console/page errors: " + errors.join(" | "));
+    }
+    results.push({ id: "w09-canvas-layout-space-key-label-and-b-pointer-inputs", ms: Date.now() - t0 });
 
     await context.close();
 
