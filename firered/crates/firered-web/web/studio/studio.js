@@ -1000,8 +1000,8 @@ let refreshAfterBuild=false;
 $('build').onclick=async()=>{try{const r=await fetch('/api/editor/build',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const data=await r.json();if(!r.ok)throw Error(data.error);refreshAfterBuild=true;message('开始构建已保存内容；未保存草稿不会参与构建');pollBuild();}catch(e){message(e.message);}};
 async function pollBuild(){try{const job=await(await fetch('/api/editor/job')).json();message(job.error||job.phase);$('build').disabled=job.running;if(job.running)setTimeout(pollBuild,1200);else if(refreshAfterBuild){refreshAfterBuild=false;if(!job.error&&$('game').getAttribute('src'))refreshPlay();}}catch(e){message(e.message);}}
 const scriptDebugger=createScriptDebugger({frame:$('game'),host:$('script-debugger')});
-function refreshPlay(){$('game').src='/?mode='+$('play-mode').value+'&embedded=1&studioDebug='+scriptDebugger.reset();}
-$('play').onclick=()=>{if(!$('game').src||$('game').src==='about:blank')refreshPlay();scriptDebugger.reopen();$('play-dialog').showModal();};$('close-play').onclick=async()=>{await scriptDebugger.close();$('play-dialog').close();};$('play-dialog').addEventListener('cancel',e=>{e.preventDefault();$('close-play').click();});$('refresh-play').onclick=refreshPlay;$('play-mode').onchange=refreshPlay;
+function refreshPlay(){$('game').src='/?embedded=1&studioDebug='+scriptDebugger.reset();}
+$('play').onclick=()=>{if(!$('game').src||$('game').src==='about:blank')refreshPlay();scriptDebugger.reopen();$('play-dialog').showModal();};$('close-play').onclick=async()=>{await scriptDebugger.close();$('play-dialog').close();};$('play-dialog').addEventListener('cancel',e=>{e.preventDefault();$('close-play').click();});$('refresh-play').onclick=refreshPlay;
 $('play-dialog').addEventListener('close',()=>$('game').contentWindow?.postMessage({type:'firered-audio-visibility',hidden:true},location.origin));
 window.addEventListener('keydown',e=>{
  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.isContentEditable)return;
