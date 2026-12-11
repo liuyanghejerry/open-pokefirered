@@ -11,18 +11,16 @@ its 240×160 RGBA framebuffer with its aspect ratio preserved.
 with its MIT/Apache licenses. The shared C++ controller and UIKit package are
 unmodified. Android's `GamepadView.kt` and Harmony's control rendering/settings
 come from the release's `dotzuki-cli/templates` hosts. The Android adaptation
-changes the package, retains API 23 locale compatibility and adds a host game
-picker inside settings, with the overlay invalidated on the next frame after
-layout/inset changes; game transport,
+changes the package, retains API 23 locale compatibility and invalidates the
+overlay on the next frame after layout/inset changes; game transport,
 rendering and save storage remain FireRed's own implementations.
 
 The gear opens persistent size, opacity, position, mirrored/floating pad and
-optional haptic settings. Gameplay pauses while settings or a game picker owns
-input. Switching games, losing focus, going into the background, canceling a
-pointer or resizing releases held controls. Each frame samples pending presses
+optional haptic settings. Gameplay pauses while settings own input. Opening
+settings, losing focus, going into the background, canceling a pointer or
+resizing releases held controls. Each frame samples pending presses
 as well as held state, so a tap shorter than one frame is preserved. Pointer IDs
-retain ownership across multi-touch releases. Android and Harmony put the FireRed/Johto picker inside the gear panel, keeping
-the playfield clear. iOS currently uses a host game-picker button.
+retain ownership across multi-touch releases. All three hosts launch FireRed directly.
 
 All touch coordinates use dp/vp/pt and account for system/cutout insets. Both
 landscape directions are supported; the controller disables itself below a
@@ -67,7 +65,7 @@ xcodebuild -project mobile/ios/FireRed.xcodeproj -scheme FireRed \
 
 `GameViewController` uses `DTZTouchOverlay.consumeInput()` once per display tick,
 pauses for settings and application inactivity, and releases input before
-switching games or destroying the Rust handle. Save files live in the app's
+destroying the Rust handle. Save files live in the app's
 Application Support directory. iOS compilation and simulator/device behavior
 still require verification on macOS; Linux source checks are not an iOS build.
 

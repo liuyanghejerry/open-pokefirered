@@ -258,10 +258,6 @@ mod single_party_tests;
 #[path = "game/battle_transform_tests.rs"]
 mod battle_transform_tests;
 
-#[cfg(all(test, feature = "johto"))]
-#[path = "johto_tests.rs"]
-mod johto_mvp_tests;
-
 #[path = "help_game.rs"]
 mod help_game;
 

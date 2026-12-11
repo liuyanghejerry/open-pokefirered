@@ -28,7 +28,7 @@ def main():
         server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(pkg)));thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
             with (out/'browser.log').open('w') as log:
-                result=subprocess.run(['node',str(original/'tools/test_web_audio_browser.cjs')],env=dict(os.environ,STUDIO_GAME_URL=f'http://127.0.0.1:{server.server_port}/?mode=johto',STUDIO_EXPECT_IMPORTED='1'),stdout=log,stderr=subprocess.STDOUT)
+                result=subprocess.run(['node',str(original/'tools/test_web_audio_browser.cjs')],env=dict(os.environ),stdout=log,stderr=subprocess.STDOUT)
         finally:server.shutdown();server.server_close();thread.join()
     unchanged=all(hashlib.sha256(p.read_bytes()).hexdigest()==before[str(p)] for p in tracked)
     report=dict(passed=result.returncode==0 and unchanged,source_assets_unchanged=unchanged,scope='audio.import + map.settings saved in isolated project; compiled actual WASM starts on configured map; imported stereo sample signature verified in scheduled output and nonzero destination analyser; mute, gesture, page lifecycle verified.')

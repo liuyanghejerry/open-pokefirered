@@ -24,6 +24,27 @@ fn c_dir(path: &Path) -> CString {
     CString::new(path.to_str().expect("utf-8 path")).expect("no interior NUL")
 }
 
+fn seed_pallet_save(dir: &Path) {
+    let save = serde_json::json!({
+        "map":"PalletTown", "x":6, "y":8, "facing":0,
+        "player_name":"RED", "rival_name":"BLUE", "trainer_id":424242,
+        "flags":["FLAG_SYS_POKEMON_GET", "FLAG_SYS_POKEDEX_GET", "FLAG_OPENED_START_MENU", "FLAG_SYS_SAW_HELP_SYSTEM_INTRO"],
+        "bag":{"slots":[["POTION",5]]},
+        "party":[{
+            "species":"PIDGEY", "level":6, "hp":20, "max_hp":20,
+            "attack":11, "defense":11, "speed":12, "sp_atk":8, "sp_def":9,
+            "type_ids":[0,2], "moves":[["TACKLE",35],["SAND_ATTACK",15]], "exp":179
+        }]
+    });
+    std::fs::write(dir.join("save.json"), save.to_string()).unwrap();
+}
+
+unsafe fn enter_saved_overworld(engine: *mut Engine, buf: &mut [u8]) {
+    step_frames(engine, 0, 320, buf);
+    tap_button(engine, GbButton::Start, 4, 170, buf);
+    tap_button(engine, GbButton::A, 4, 180, buf);
+}
+
 unsafe fn step_frames(engine: *mut Engine, mask: u8, count: usize, buf: &mut [u8]) {
     for _ in 0..count {
         assert_eq!(fr_frame(engine, mask, buf.as_mut_ptr(), buf.len()), 0);
@@ -52,12 +73,12 @@ fn ffi_null_and_invalid_argument_guards_never_panic() {
     unsafe {
         assert!(fr_create(std::ptr::null(), 0).is_null());
         assert!(fr_create(rel.as_ptr(), 0).is_null());
-        assert!(fr_create(cpath.as_ptr(), 2).is_null());
+        assert!(fr_create(cpath.as_ptr(), 1).is_null());
         assert_eq!(fr_frame(std::ptr::null_mut(), 0, buf.as_mut_ptr(), FRAME_BYTES), -1);
         assert_eq!(fr_pointer(std::ptr::null_mut(), 0, 1, 10.0, 10.0), -1);
         fr_destroy(std::ptr::null_mut());
 
-        let engine = fr_create(cpath.as_ptr(), 1);
+        let engine = fr_create(cpath.as_ptr(), 0);
         assert!(!engine.is_null());
         assert_eq!(fr_frame(engine, 0, std::ptr::null_mut(), FRAME_BYTES), -1);
         assert_eq!(fr_frame(engine, 0, buf.as_mut_ptr(), FRAME_BYTES - 1), -1);
@@ -226,16 +247,20 @@ fn pointer_is_strict_noop_when_click_navigation_is_disabled_by_default() {
     let mut expected = vec![0u8; FRAME_BYTES];
     let mut actual = vec![0u8; FRAME_BYTES];
 
+    seed_pallet_save(&dir_a);
+    seed_pallet_save(&dir_b);
     unsafe {
-        // Baseline run: 52 idle frames in Johto New Bark Town (matches exact animated flower phase).
-        let base = fr_create(cpath_a.as_ptr(), 1);
+        // Baseline run: the same saved FireRed session and 52 idle overworld frames.
+        let base = fr_create(cpath_a.as_ptr(), 0);
         assert!(!base.is_null());
+        enter_saved_overworld(base, &mut expected);
         step_frames(base, 0, 52, &mut expected);
         fr_destroy(base);
 
         // Tapped run: 20 idle frames, pointer tap 2 tiles below player `(120, 112)`, 32 idle frames.
-        let tapped = fr_create(cpath_b.as_ptr(), 1);
+        let tapped = fr_create(cpath_b.as_ptr(), 0);
         assert!(!tapped.is_null());
+        enter_saved_overworld(tapped, &mut actual);
         step_frames(tapped, 0, 20, &mut actual);
         assert_eq!(fr_pointer(tapped, 0, 1, 120.0, 112.0), 0);
         step_frames(tapped, 0, 2, &mut actual);
@@ -259,14 +284,18 @@ fn pointer_tap_walks_overworld_when_click_navigation_feature_is_enabled() {
     let mut idle_67 = vec![0u8; FRAME_BYTES];
     let mut tapped_67 = vec![0u8; FRAME_BYTES];
 
+    seed_pallet_save(&dir_a);
+    seed_pallet_save(&dir_b);
     unsafe {
-        let base = fr_create(cpath_a.as_ptr(), 1);
+        let base = fr_create(cpath_a.as_ptr(), 0);
         assert!(!base.is_null());
+        enter_saved_overworld(base, &mut idle_67);
         step_frames(base, 0, 67, &mut idle_67);
         fr_destroy(base);
 
-        let engine = fr_create(cpath_b.as_ptr(), 1); // Johto New Bark Town overworld
+        let engine = fr_create(cpath_b.as_ptr(), 0);
         assert!(!engine.is_null());
+        enter_saved_overworld(engine, &mut tapped_67);
         step_frames(engine, 0, 20, &mut tapped_67);
 
         // Tap 2 tiles below player center `(120, 112)` -> click-navigation walks down!
