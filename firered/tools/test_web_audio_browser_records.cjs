@@ -39,7 +39,7 @@ const assert=require('node:assert/strict');
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));await page.waitForFunction(()=>window.__audio.contexts[0].state==='suspended');
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow')));await page.waitForFunction(()=>window.__audio.contexts[0].state==='running');
   if(!process.env.STUDIO_EXPECT_IMPORTED){
-   await page.goto('http://127.0.0.1:8081/studio/');await page.locator('#play').click();await page.locator('#play-mode').selectOption('firered');
+   await page.goto('http://127.0.0.1:8081/studio/');await page.locator('#play').click();
    const frame=page.frameLocator('#game');await frame.locator('#loading.hidden').waitFor({state:'attached',timeout:60000});
    await frame.locator('#game-canvas').click();
    await page.waitForFunction(()=>document.querySelector('#game').contentWindow.__audio.contexts[0]?.state==='running');

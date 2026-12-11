@@ -5,7 +5,7 @@ use dotzuki_engine::{
     render_config::RenderConfig,
 };
 use dotzuki_renderer::input::InputState;
-use firered_app::{boot::Root, johto::JohtoDemo};
+use firered_app::boot::Root;
 use std::{
     ffi::{c_char, CStr},
     path::PathBuf,
@@ -14,44 +14,23 @@ use std::{
 };
 
 pub const FRAME_BYTES: usize = 240 * 160 * 4;
-enum Game {
-    Kanto(Root),
-    Johto(Box<JohtoDemo>),
-}
+struct Game(Root);
 impl Game {
     fn enable_ui(&mut self) {
         if !cfg!(feature="click-navigation") { return; }
-        match self {
-            Self::Kanto(Root::Title(t)) => t.enable_touch_ui(true),
-            Self::Johto(t) => t.game.enable_touch_ui(true),
-            Self::Kanto(Root::Boot(_)) => {}
+        if let Root::Title(title) = &mut self.0 {
+            title.enable_touch_ui(true);
         }
     }
     fn pointer(&mut self, phase: u32, id: u64, x: f32, y: f32) {
         if !cfg!(feature="click-navigation") { return; }
-        match self {
-            Self::Kanto(root) => root.pointer(phase, id, x, y),
-            Self::Johto(t) => match phase {
-                0 => t.game.pointer_down(id, x, y),
-                1 => t.game.pointer_move(id, x, y),
-                2 => {
-                    t.game.pointer_up(id, x, y);
-                }
-                _ => t.game.pointer_cancel(),
-            },
-        }
+        self.0.pointer(phase, id, x, y);
     }
     fn update(&mut self, input: &InputState) {
-        match self {
-            Self::Kanto(root) => root.tick(input),
-            Self::Johto(j) => j.update(input),
-        }
+        self.0.tick(input);
     }
     fn draw(&mut self, fb: &mut FrameBuffer) {
-        match self {
-            Self::Kanto(root) => root.draw_frame(fb),
-            Self::Johto(j) => j.draw(fb),
-        }
+        self.0.draw_frame(fb);
     }
 }
 enum Request {
@@ -80,7 +59,7 @@ impl Drop for Engine {
     }
 }
 fn create(path: PathBuf, mode: u32) -> Option<Engine> {
-    if mode > 1 || !path.is_absolute() {
+    if mode != 0 || !path.is_absolute() {
         return None;
     }
     let (sender, receiver) = mpsc::sync_channel::<Request>(1);
@@ -92,11 +71,7 @@ fn create(path: PathBuf, mode: u32) -> Option<Engine> {
             let run =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<(), String> {
                     firered_app::storage::set_save_directory(&path)?;
-                    let mut game = if mode == 1 {
-                        Game::Johto(Box::new(JohtoDemo::new()?))
-                    } else {
-                        Game::Kanto(Root::for_map("PalletTown", true)?)
-                    };
+                    let mut game = Game(Root::for_map("PalletTown", true)?);
                     game.enable_ui();
                     let mut fb =
                         FrameBuffer::new(RenderConfig::new(240, 160), Rgba::new(0, 0, 0, 255));
@@ -257,8 +232,8 @@ mod tests {
         let path = std::env::temp_dir().join(format!("firered-mobile-{}", std::process::id()));
         let dir = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
         unsafe {
-            assert!(fr_create(dir.as_ptr(), 2).is_null());
-            let engine = fr_create(dir.as_ptr(), 1);
+            assert!(fr_create(dir.as_ptr(), 1).is_null());
+            let engine = fr_create(dir.as_ptr(), 0);
             assert!(!engine.is_null());
             assert_eq!(fr_pointer(std::ptr::null_mut(), 0, 1, 120.0, 80.0), -1);
             assert_eq!(fr_pointer(engine, 4, 1, 120.0, 80.0), -1);
@@ -272,9 +247,9 @@ mod tests {
             assert_eq!(fr_frame(engine, 0, pixels.as_mut_ptr(), FRAME_BYTES), 0);
             assert!(pixels.chunks_exact(4).all(|p| p[3] == 255));
             let first = pixels.clone();
-            // Start opens the trial menu, exercising the native input path.
+            // Start advances the title screen, exercising the native input path.
             assert_eq!(fr_frame(engine, 8, pixels.as_mut_ptr(), FRAME_BYTES), 0);
-            for _ in 0..30 {
+            for _ in 0..240 {
                 assert_eq!(fr_frame(engine, 0, pixels.as_mut_ptr(), FRAME_BYTES), 0);
             }
             assert_ne!(first, pixels);

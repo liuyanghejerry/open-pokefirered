@@ -79,7 +79,7 @@ dotzuki `MobileRuntime` 则由宿主串行调用并拥有 PCM／存档导入导�
 | 菜单与服务 | `ui/`、`party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 开始菜单、设置、图鉴页面、摘要、训练家卡、背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
 | 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx`、`gba_ppu`、`game/gba_field_view` | 动画解释、文字打印、窗口/调色板发布、声音请求及裸机只读 PPU 视图快照；奖状与神秘礼物共用 `native_palette` 的原生 BG／OBJ 分半更新和 PLTT 传输门禁 |
 | 持久化 | `game/save_state`、`storage`；模型与流式 `.sav` 编解码在 data 的 `save`、`gba_sav` | 游戏状态映射、兼容读档、4 KiB 扇区流式 Flash 读写、存储介质 |
-| 内容扩展与预览 | `johto`、`studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
+| 内容扩展与预览 | `studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
 
 调用原则是：**宿主驱动共享游戏，调度层调用功能所有者，所有者使用规则与表现
 组件**。功能所有者是管理该功能状态、推进及结束的模块。绘图或数值模块不应

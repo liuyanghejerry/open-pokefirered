@@ -21,7 +21,7 @@
 | 地标实际渲染与确认原画并排对照 | `firered/tools/render_johto_landmarks.py` |
 | 桧皮镇整图与原版几何对照 | `firered/tools/render_johto_azalea.py` |
 
-功能范围、运行入口和历史画面见 [城都 MVP 说明](../../../../firered/docs/johto-mvp.md)。历史截图是取景与故障案例，验收新修改时需重新生成对应画面。
+功能范围、编辑入口和历史画面见 [城都地图工坊说明](../../../../firered/docs/johto-map-editor.md)。历史截图是取景与故障案例，验收新修改时需重新生成对应画面。
 
 ## 容易遗漏的实现约束
 
@@ -120,16 +120,15 @@ make -C firered/crates/firered-web serve
 make -C firered/crates/firered-web debug
 ```
 
-入口为 <http://127.0.0.1:8080/?mode=johto>。提供链接前检查页面、`firered_web.js` 与 `firered_web_bg.wasm` 能正常读取且对应最新构建；请求 localhost 时避免被环境代理转发。
+地图编辑入口为 <http://127.0.0.1:8080/studio/>，火红试玩入口为 <http://127.0.0.1:8080/>。提供链接前检查页面、`firered_web.js` 与 `firered_web_bg.wasm` 能正常读取且对应最新构建；请求 localhost 时避免被环境代理转发。
 
 遇到连接拒绝，先检查 8080 是否监听，再检查服务日志。启动时使用能保持运行的后台进程或已有服务管理器；不要启动第二个占用相同端口的实例。此前本机使用的用户级服务名为 `open-pokefirered-dev.service`，使用前先检查其是否存在及启动命令是否仍指向当前仓库。它是环境状态，不是其他机器必备的依赖。
 
 浏览器工具可用时检查实际加载、画面和键盘响应；不可用时分别报告已完成的原生截图、交互测试和 HTTP 验证，不宣称完成浏览器操作。
 
 
-网页城都验收位置由 `JohtoDemo::review_checkpoint` / `restore_review_checkpoint` 提供，
-web shell 保存在独立的 `firered.johto.review.v1`。只记录完成移动后的地图、格子、朝向和昼夜，
-恢复时校验地图白名单，并避开新版碰撞、NPC 和传送口；不要调用火红正式存档覆盖验收位置。
+Studio 内嵌试玩统一使用火红标题与正式存档流程；独立城都试玩和
+`firered.johto.review.v1` 检查点已移除。测试使用隔离浏览器上下文，不覆盖用户存档。
 
 桔梗道馆以 `source_maps/violet-gym-crystal.json` 的折返通路为准，横向面对通道的训练家从侧面调查。
 塔外观为 7×11 格，门位于桔梗市 `(23,10)`，桥从第 11 行接到原有第 14 行石阶；
