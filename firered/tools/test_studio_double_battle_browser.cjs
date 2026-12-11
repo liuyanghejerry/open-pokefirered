@@ -29,7 +29,7 @@ const fs=require('node:fs');
  try{
   await page.addInitScript(save=>localStorage.setItem('firered.save',save),save);
   await page.goto(process.env.STUDIO_URL||'http://127.0.0.1:8080/studio/');
-  await page.locator('#play').click();await page.locator('#play-mode').selectOption('firered');
+  await page.locator('#play').click();
   const frame=page.frameLocator('#game');await frame.locator('canvas').waitFor({timeout:60000});
   await page.waitForTimeout(1500);await frame.locator('canvas').click();
   let loaded=false;

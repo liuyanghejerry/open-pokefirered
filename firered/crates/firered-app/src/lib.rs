@@ -69,8 +69,6 @@ mod native_tasks;
 mod battle_sendout;
 mod battle_reshow;
 pub mod game;
-#[cfg(feature = "johto")]
-pub mod johto;
 pub mod hall_of_fame;
 mod hall_of_fame_pc;
 mod hall_of_fame_pc_render;

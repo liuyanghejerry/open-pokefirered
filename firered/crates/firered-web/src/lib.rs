@@ -19,33 +19,6 @@ use firered_app::boot::Root;
 use firered_app::game::FireRedGame;
 use firered_data::{GBA_SCREEN_HEIGHT, GBA_SCREEN_WIDTH};
 
-struct JohtoTrial {
-    demo: firered_app::johto::JohtoDemo,
-    #[cfg(target_arch = "wasm32")]
-    last_checkpoint: Option<String>,
-}
-
-#[cfg(target_arch = "wasm32")]
-const JOHTO_REVIEW_KEY: &str = "firered.johto.review.v1";
-
-impl JohtoTrial {
-    fn update(&mut self, input: &InputState) {
-        self.demo.update(input);
-        #[cfg(target_arch = "wasm32")]
-        if let Some(checkpoint) = self.demo.review_checkpoint() {
-            if self.last_checkpoint.as_ref() != Some(&checkpoint) {
-                if let Some(storage) =
-                    web_sys::window().and_then(|w| w.local_storage().ok().flatten())
-                {
-                    if storage.set_item(JOHTO_REVIEW_KEY, &checkpoint).is_ok() {
-                        self.last_checkpoint = Some(checkpoint);
-                    }
-                }
-            }
-        }
-    }
-}
-
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::*;
 
@@ -67,10 +40,6 @@ const SCALE: u32 = 3;
 ///
 /// The web build starts on the title screen via [`Root::from_title`] and shares
 /// [`Root`]'s exact soft-reset and `TITLESCREENSCENE_RESTART` boot handoffs.
-enum WebScene {
-    Kanto(Root),
-    Johto(Box<JohtoTrial>),
-}
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(inline_js = r#"
@@ -117,10 +86,8 @@ impl WebGame {
             let raw = studio_debug_take();
             if raw.is_empty() { break; }
             let result = serde_json::from_str::<serde_json::Value>(&raw)
-                .map_err(|e| e.to_string()).and_then(|request| match &mut self.scene {
-                    WebScene::Johto(trial) => trial.demo.game.studio_script_debug(&request),
-                    WebScene::Kanto(root) => root.studio_script_debug(&request),
-                });
+                .map_err(|e| e.to_string())
+                .and_then(|request| self.scene.studio_script_debug(&request));
             let response = match result {
                 Ok(data) => serde_json::json!({"data":data}),
                 Err(error) => serde_json::json!({"error":error}),
@@ -134,7 +101,7 @@ impl WebGame {
 mod audio;
 
 struct WebGame {
-    scene: WebScene,
+    scene: Root,
     #[cfg(target_arch = "wasm32")]
     audio: Option<audio::WebAudio>,
     #[cfg(target_arch = "wasm32")]
@@ -166,7 +133,6 @@ fn gba_sav_query_allowed(search: &str) -> bool {
             None => (pair, None),
         };
         match (key, val) {
-            ("mode", Some("johto")) => return false,
             ("studio", Some("1")) => return false,
             ("embedded", _) => return false,
             ("studioDebug", _) => return false,
@@ -291,9 +257,7 @@ impl GameLoop for WebGame {
     fn update(&mut self, input: &InputState) {
         #[cfg(target_arch = "wasm32")]
         if RESET_TO_TITLE.with(|r| r.replace(false)) {
-            if let WebScene::Kanto(root) = &mut self.scene {
-                root.reset_to_title();
-            }
+            self.scene.reset_to_title();
             POINTER_EVENTS.with(|q| q.borrow_mut().clear());
             TOUCH_UI_ACTION.with(|s| *s.borrow_mut() = None);
             POINTER_REQUEST.with(|p| *p.borrow_mut() = None);
@@ -303,65 +267,31 @@ impl GameLoop for WebGame {
         #[cfg(target_arch = "wasm32")]
         {
         for (phase, id, x, y) in POINTER_EVENTS.with(|q| std::mem::take(&mut *q.borrow_mut())) {
-            match &mut self.scene {
-                WebScene::Kanto(root) => root.pointer(phase, id as u64, x, y),
-                WebScene::Johto(t) => match phase {
-                    0 => t.demo.game.pointer_down(id as u64, x, y),
-                    1 => t.demo.game.pointer_move(id as u64, x, y),
-                    2 => {
-                        t.demo.game.pointer_up(id as u64, x, y);
-                    }
-                    _ => t.demo.game.pointer_cancel(),
-                },
-            }
+            self.scene.pointer(phase, id as u64, x, y);
         }
         #[cfg(target_arch = "wasm32")]
         if let Some((revision, action)) = TOUCH_UI_ACTION.with(|s| s.borrow_mut().take()) {
-            match &mut self.scene {
-                WebScene::Kanto(root) => {
-                    root.touch_ui_action(revision, &action);
-                }
-                WebScene::Johto(t) => {
-                    t.demo.game.touch_ui_action(revision, &action);
-                }
-            }
+            self.scene.touch_ui_action(revision, &action);
         }
         #[cfg(target_arch = "wasm32")]
         if let Some(request) = POINTER_REQUEST.with(|p| p.borrow_mut().take()) {
-            match &mut self.scene {
-                WebScene::Johto(trial) => match request {
-                    Some((x, y)) => {
-                        trial.demo.click_to_move(x, y);
-                    }
-                    None => trial.demo.cancel_navigation(),
-                },
-                WebScene::Kanto(root) => match request {
-                    Some((x, y)) => {
-                        root.click_to_move(x, y);
-                    }
-                    None => root.cancel_navigation(),
-                },
+            match request {
+                Some((x, y)) => {
+                    self.scene.click_to_move(x, y);
+                }
+                None => self.scene.cancel_navigation(),
             }
         }
         }
-        match &mut self.scene {
-            WebScene::Johto(trial) => trial.update(input),
-            WebScene::Kanto(root) => root.tick(input),
-        }
+        self.scene.tick(input);
         #[cfg(target_arch = "wasm32")]
         {
-            let bus = match &mut self.scene {
-                WebScene::Kanto(root) => root.sound_bus_mut(),
-                WebScene::Johto(trial) => &mut trial.demo.game.sfx,
-            };
+            let bus = self.scene.sound_bus_mut();
             if let Some(audio) = &mut self.audio { audio.update(bus); }
             else { bus.take_audio_commands(); }
             #[cfg(feature="click-navigation")]
             {
-            let model = match &mut self.scene {
-                WebScene::Kanto(root) => root.touch_ui_snapshot(),
-                WebScene::Johto(t) => t.demo.game.touch_ui_snapshot(),
-            };
+            let model = self.scene.touch_ui_snapshot();
             TOUCH_UI_MODEL.with(|s| *s.borrow_mut() = model.to_string());
             }
         }
@@ -369,18 +299,12 @@ impl GameLoop for WebGame {
         // callback boundary here so read-only observers do not lose actions.
         #[cfg(target_arch = "wasm32")]
         if self.observation_enabled {
-            match &self.scene {
-                WebScene::Johto(_) => publish_observation("{\"scene\":\"johto\"}"),
-                WebScene::Kanto(root) => publish_observation(&root.runtime_debug_snapshot_json()),
-            }
+            publish_observation(&self.scene.runtime_debug_snapshot_json());
         }
     }
 
     fn draw(&mut self, fb: &mut FrameBuffer) {
-        match &mut self.scene {
-            WebScene::Johto(trial) => trial.demo.draw(fb),
-            WebScene::Kanto(root) => root.draw_frame(fb),
-        }
+        self.scene.draw_frame(fb);
     }
 
     fn on_user_gesture(&self) {
@@ -439,50 +363,19 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         SCALE,
     );
 
-    // The map trial keeps an independent review location alongside FireRed.
+    let game = FireRedGame::new("PalletTown")?;
     #[cfg(target_arch = "wasm32")]
-    let johto = web_sys::window()
-        .and_then(|w| w.location().search().ok())
-        .is_some_and(|s| {
-            s.trim_start_matches('?')
-                .split('&')
-                .any(|p| p == "mode=johto")
-        });
-    #[cfg(not(target_arch = "wasm32"))]
-    let johto = std::env::args().any(|s| s == "--johto");
-    let mode = if johto {
-        let demo = firered_app::johto::JohtoDemo::new()?;
-        #[cfg(target_arch = "wasm32")]
-        let mut demo = demo;
-        #[cfg(target_arch = "wasm32")]
-        if let Some(saved) = web_sys::window()
-            .and_then(|w| w.local_storage().ok().flatten())
-            .and_then(|s| s.get_item(JOHTO_REVIEW_KEY).ok().flatten())
-        {
-            demo.restore_review_checkpoint(&saved);
-        }
-        #[cfg(target_arch = "wasm32")]
-        demo.game.sfx.enable_external_audio();
-        WebScene::Johto(Box::new(JohtoTrial {
-            demo,
-            #[cfg(target_arch = "wasm32")]
-            last_checkpoint: None,
-        }))
-    } else {
-        let game = FireRedGame::new("PalletTown")?;
-        #[cfg(target_arch = "wasm32")]
-        let mut game = game;
-        #[cfg(target_arch = "wasm32")]
-        game.sfx.enable_external_audio();
-        WebScene::Kanto(Root::from_title(game))
-    };
+    let mut game = game;
+    #[cfg(target_arch = "wasm32")]
+    game.sfx.enable_external_audio();
+    let scene = Root::from_title(game);
     #[cfg(target_arch = "wasm32")]
     let audio = match audio::WebAudio::new() {
         Ok(audio) => Some(audio),
         Err(error) => { web_sys::console::warn_1(&error); None }
     };
     let game = Rc::new(RefCell::new(WebGame {
-        scene: mode,
+        scene,
         #[cfg(target_arch = "wasm32")]
         audio,
         #[cfg(target_arch = "wasm32")]
@@ -555,12 +448,12 @@ mod tests {
     use super::gba_sav_query_allowed;
 
     #[test]
-    fn gba_sav_query_guard_allows_kanto_and_rejects_non_kanto_modes() {
+    fn gba_sav_query_guard_allows_kanto_and_rejects_studio_modes() {
         assert!(gba_sav_query_allowed(""));
         assert!(gba_sav_query_allowed("?"));
         assert!(gba_sav_query_allowed("?debug=1"));
-        assert!(!gba_sav_query_allowed("?mode=johto"));
-        assert!(!gba_sav_query_allowed("?mode=johto&debug=1"));
+        assert!(gba_sav_query_allowed("?mode=johto"));
+        assert!(gba_sav_query_allowed("?mode=johto&debug=1"));
         assert!(!gba_sav_query_allowed("?studio=1"));
         assert!(!gba_sav_query_allowed("?studio=1&debug=1"));
         assert!(!gba_sav_query_allowed("?embedded"));

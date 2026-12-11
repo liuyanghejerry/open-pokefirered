@@ -190,7 +190,7 @@ export function createContentAuthoring({container,api,message,header,openDraftMa
    if(mode==='states'){record={kind:'flag',label:'新剧情开关',description:''};drawState();}
    if(mode==='texts'){record='你好！$';drawText();}
    if(mode==='scripts'){recordEntry=id.value;record={gap:null,runnable:true,stmts:{[id.value]:[['lock',[]],['faceplayer',[]],['end',[]]]}};drawScript();}
-   if(mode==='starts')editor.append(el('p','选择 firered（正式新游戏）或 johto（城都首次试玩），载入后编辑。读档和刷新位置恢复优先于出生点。'));
+   if(mode==='starts')editor.append(el('p','选择 firered（正式新游戏）或 johto（旧地图制作兼容配置），载入后编辑。读档优先于出生点；独立城都试玩入口已移除。'));
    if(mode==='heal_locations')editor.append(el('p','载入一个复活点模板，再设置目标地图、坐标与恢复剧情。脚本先恢复队伍，再设置复活点，之后全灭会返回这里。'));
    if(mode==='pokemon')editor.append(el('p','载入物种模板，统一编辑属性、图鉴、学习表、进化及资源来源。新物种追加编号，不改变已有物种的顺序。'));
    if(mode==='trainers')editor.append(el('p','选择训练师模板后载入，可修改队伍并以新标识加入游戏。'));
@@ -277,7 +277,7 @@ export function createContentAuthoring({container,api,message,header,openDraftMa
        line.append(btn('移除'+title+' '+(i+1),()=>{record[key].splice(i,1);drawStart();}));box.append(line);
      });const addRow=btn('添加'+(key==='party'?'初始队员':'初始道具'),()=>{record[key].push(key==='party'?{species:'PIDGEY',level:5,moves:null,held_item:null}:{item:'POTION',quantity:1});drawStart();});addRow.disabled=key==='party'&&record[key].length>=6;box.append(addRow,el('p','启用自定义后，空列表表示清空；取消勾选则沿用原有内容。'));}editor.append(box);
    }
-   editor.append(el('p','启用出生点配置后，正式新游戏在开场结束时应用上述设置；已有正式存档保留自己的进度。城都刷新检查点只恢复位置，不保存背包与队伍。'),btn('加入草稿',()=>{for(const mon of record.party||[])if(mon.moves)mon.moves=mon.moves.filter(Boolean);submit();}));
+   editor.append(el('p','启用出生点配置后，正式新游戏在开场结束时应用上述设置；已有正式存档保留自己的进度。'),btn('加入草稿',()=>{for(const mon of record.party||[])if(mon.moves)mon.moves=mon.moves.filter(Boolean);submit();}));
  }
  function drawHealing(){editor.replaceChildren();const fields=el('div');fields.className='fields';
    for(const [key,title]of [['map','野外定位地图'],['center','复活目标地图']]){const choice=select(mapNames(),record[key]);choice.onchange=()=>record[key]=choice.value;fields.append(field(title,choice));}

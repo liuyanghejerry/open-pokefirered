@@ -29,7 +29,6 @@
         .mode-switch { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
         .mode-switch a { color: #b9d8ce; padding: 9px 16px; border: 1px solid #42645d; border-radius: 6px; text-decoration: none; }
         .mode-switch a[aria-current="page"] { background: #315f51; color: #fff0c9; }
-        .trial-guide { text-align: center; color: #b9d8ce; margin: 0 0 14px; font: 14px/1.7 sans-serif; }
         #fps-counter {
             position: absolute; top: 8px; right: 12px;
             font-size: 11px; color: #8f8;
@@ -88,10 +87,8 @@
     <div class="container">
         <nav class="mode-switch" aria-label="游戏模式">
             <a href="./" id="firered-mode">火红</a>
-            <a href="?mode=johto" id="johto-mode">城都地图体验 · MVP</a>
             <a href="/studio/" id="map-editor-link" hidden>游戏编辑器 · 本地</a>
         </nav>
-        <p class="trial-guide hidden" id="trial-guide">若叶镇 ⇄ 29号道路 ⇄ 吉花市 ⇄ 30号道路 ⇄ 31号道路 ⇄ 桔梗市<br>Enter 打开地图菜单，可前往桧皮镇、喇叭芽之塔等地点。<br>刷新后回到上次所在位置，并保留朝向与昼夜设置。</p>
         <button id="game-audio" type="button" aria-label="游戏声音" aria-pressed="true">声音：开</button>
         <div class="sav-toolbar hidden" id="sav-toolbar">
             <button class="sav-btn" id="sav-import-btn" type="button">导入 .sav</button>
@@ -161,9 +158,7 @@
         const loadingStatus = document.getElementById('loading-status');
         const errorDiv = document.getElementById('error');
         const params = new URLSearchParams(location.search);
-        const johto = params.get('mode') === 'johto';
-        const savModeAllowed = !johto
-            && params.get('studio') !== '1'
+        const savModeAllowed = params.get('studio') !== '1'
             && !params.has('embedded')
             && !params.has('studioDebug')
             && params.get('studio_animation_preview') !== '1'
@@ -172,14 +167,7 @@
             fetch('/api/editor/projects').then(r => { if (r.ok) document.getElementById('map-editor-link').hidden = false; }).catch(() => {});
         }
         if (params.has('embedded')) document.querySelector('.mode-switch').style.display = 'none';
-        document.getElementById(johto ? 'johto-mode' : 'firered-mode').setAttribute('aria-current', 'page');
-        if (johto) {
-            document.title = '城都地图体验 · MVP — Pokémon FireRed';
-            document.getElementById('trial-guide').classList.remove('hidden');
-            document.getElementById('controls-title').textContent = '方向键移动 · Z / A 交互 · X / B 返回或奔跑';
-            document.getElementById('start-label').textContent = '地图菜单';
-            document.getElementById('select-label').textContent = '昼夜预览';
-        }
+        document.getElementById('firered-mode').setAttribute('aria-current', 'page');
 
         function refocusCanvas(el) {
             if (el && typeof el.blur === 'function') el.blur();

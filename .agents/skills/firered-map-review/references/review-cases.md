@@ -82,4 +82,4 @@
 - 刷新默认恢复用户验收地点。涉及位置恢复时覆盖室内、楼层、朝向和昼夜；旧坐标变成障碍/NPC/传送口时寻找合理安全落点，避免重置为起点或触发传送循环。
 - 测试通行不等于画面过关，截图好看不等于进出正常。明确哪些来自原作对照、哪些来自实际画面、哪些经过真实输入验证。
 
-更多资料：[城都 MVP 说明](../../../../firered/docs/johto-mvp.md)、[参考来源记录](../../../../firered/docs/references/johto/azalea-sources.md)、[地标原画来源](../../../../firered/assets/johto/source_art/provenance.json)。
+更多资料：[城都地图工坊说明](../../../../firered/docs/johto-map-editor.md)、[参考来源记录](../../../../firered/docs/references/johto/azalea-sources.md)、[地标原画来源](../../../../firered/assets/johto/source_art/provenance.json)。

@@ -23,7 +23,7 @@ public final class TouchInstrumentation extends Instrumentation {
         try {
             Intent intent = new Intent(Intent.ACTION_MAIN);
             intent.setClassName(getTargetContext(), MainActivity.class.getName());
-            intent.putExtra("mode", 1);
+            intent.putExtra("mode", 0);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             activity = (MainActivity) startActivitySync(intent);
             SystemClock.sleep(1500);
@@ -43,15 +43,13 @@ public final class TouchInstrumentation extends Instrumentation {
             progress("pointer routing passed");
             checkPlayback();
             progress("playback and options passed");
-            checkGamePicker();
             checkRotations();
-            result.putString("stream", "PASS: full-window overlay, multi-pointer routing, focus cancellation, resize cancellation, settings pause/resume, persistent options, menu input, game switching, both landscape rotations\n");
+            result.putString("stream", "PASS: full-window overlay, multi-pointer routing, focus cancellation, resize cancellation, settings pause/resume, persistent options, menu input, both landscape rotations\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             progress("pointer routing passed");
             checkPlayback();
             progress("playback and options passed");
-            checkGamePicker();
             checkRotations();
             result.putString("stream", "FAIL: " + error + "\n");
             finish(Activity.RESULT_CANCELED, result);
@@ -129,14 +127,14 @@ public final class TouchInstrumentation extends Instrumentation {
             if ((Long)field(activity, "engine") == 0) throw new AssertionError("engine not running");
             frames[0] = ((android.graphics.Bitmap)field(game, "bitmap")).copy(android.graphics.Bitmap.Config.ARGB_8888, false);
         });
-        screenshot("johto-world");
+        screenshot("firered-world");
         // Down/up in the same UI task: only native pending-press sampling can retain this tap.
         main(() -> press(3));
         SystemClock.sleep(400);
         main(() -> frames[1] = ((android.graphics.Bitmap)field(game, "bitmap")).copy(android.graphics.Bitmap.Config.ARGB_8888, false));
         if (frames[0].sameAs(frames[1])) throw new AssertionError("brief START tap did not change game frame");
         frames[0].recycle(); frames[1].recycle();
-        screenshot("johto-menu");
+        screenshot("firered-menu");
         main(() -> press(1));
         SystemClock.sleep(300);
         main(() -> press(9));
@@ -178,36 +176,6 @@ public final class TouchInstrumentation extends Instrumentation {
             }
         }
         return null;
-    }
-    private android.widget.Button findButton(android.view.View view, String title) {
-        if (view instanceof android.widget.Button && ((android.widget.Button)view).getText().toString().equals(title))
-            return (android.widget.Button)view;
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup)view;
-            for (int i = 0; i < group.getChildCount(); i++) {
-                android.widget.Button result = findButton(group.getChildAt(i), title);
-                if (result != null) return result;
-            }
-        }
-        return null;
-    }
-    private void checkGamePicker() {
-        for (String title : new String[]{"FireRed", "Johto"}) {
-            main(() -> press(9));
-            main(() -> {
-                android.app.AlertDialog dialog = (android.app.AlertDialog)field(pad, "dialog");
-                android.widget.Button button = findButton(dialog.getWindow().getDecorView(), title);
-                if (button == null) throw new AssertionError("game picker missing " + title);
-                button.performClick();
-            });
-            SystemClock.sleep(600);
-            main(() -> {
-                if ((Long)field(activity, "engine") == 0 || (Boolean)field(activity, "editing"))
-                    throw new AssertionError("game picker failed to resume " + title);
-                expect(0);
-            });
-            screenshot("picker-" + title.toLowerCase(java.util.Locale.ROOT));
-        }
     }
     private void checkRotations() {
         int[] orientations = {android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,

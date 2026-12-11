@@ -1,19 +1,25 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict');
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--mute-audio']});
  const page=await browser.newPage({viewport:{width:1500,height:1000}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.addInitScript(()=>{if(!localStorage.getItem('debug-test-seeded')){
-   localStorage.setItem('firered.johto.review.v1',JSON.stringify({version:1,map:'Johto_Cherrygrove_PokemonCenter_1F',x:7,y:4,facing:'up',night:false}));
+  await page.addInitScript(()=>{if(!['http:','https:'].includes(location.protocol))return;if(!localStorage.getItem('debug-test-seeded')){
+   localStorage.setItem('firered.save',JSON.stringify({map:'ViridianCity_PokemonCenter_1F',x:7,y:4,facing:3,player_name:'RED',rival_name:'BLUE',trainer_id:424242,flags:['FLAG_SYS_POKEMON_GET','FLAG_SYS_POKEDEX_GET','FLAG_OPENED_START_MENU','FLAG_SYS_SAW_HELP_SYSTEM_INTRO'],bag:{slots:[['POTION',5]]},party:[{species:'PIDGEY',level:6,hp:20,max_hp:20,attack:11,defense:11,speed:12,sp_atk:8,sp_def:9,type_ids:[0,2],moves:[['TACKLE',35],['SAND_ATTACK',15]],exp:179}]}));
    localStorage.setItem('debug-test-seeded','1');
   }});
-  await page.goto('http://127.0.0.1:8080/studio/');
+  await page.goto((process.env.STUDIO_BASE_URL||'http://127.0.0.1:8080')+'/studio/');
   await page.locator('#play').click();
+  await page.locator('#game').evaluate(el=>el.src+='&debug=1');
   const game=()=>page.frames().find(f=>f.url().includes('studioDebug='));
   await page.waitForFunction(()=>document.querySelector('#game').contentDocument?.querySelector('canvas'),null,{timeout:60000});
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(()=>document.querySelector('#game').contentWindow.__fireredState?.title_running===true,null,{timeout:30000});
+  await game().locator('canvas').focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#game').contentWindow.__fireredState?.main_menu===true,null,{timeout:15000});
+  await page.waitForTimeout(700);await page.keyboard.press('KeyZ');
+  await page.waitForFunction(()=>document.querySelector('#game').contentWindow.__fireredState?.game?.map==='ViridianCity_PokemonCenter_1F',null,{timeout:15000});
+  await page.waitForTimeout(2500);
   await page.getByLabel('监视变量与开关').fill('VAR_RESULT');
   await page.getByRole('button',{name:'连接 / 更新监视',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#script-debugger [role=status]').textContent.includes('已连接'),null,{timeout:15000});
@@ -29,8 +35,9 @@ const assert=require('node:assert/strict');
   await page.getByLabel('断点入口脚本').fill(root);
   await page.getByRole('button',{name:'添加断点',exact:true}).click();
   await page.getByRole('button',{name:'移除断点',exact:true}).waitFor();
-  await game().locator('canvas').click();
-  await page.keyboard.press('z');
+  await game().locator('canvas').focus();
+  await page.keyboard.press('ArrowUp');await page.waitForTimeout(300);
+  await page.keyboard.press('KeyZ');
   await page.waitForFunction(()=>document.querySelector('#script-debugger [role=status]').textContent==='脚本已暂停',null,{timeout:15000});
   assert.equal(await page.locator('.debug-history li').count(),0);
   await page.getByRole('button',{name:'单步',exact:true}).click();
