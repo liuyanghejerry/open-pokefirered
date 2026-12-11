@@ -7,10 +7,10 @@ Builds the real `wasm32-unknown-unknown` bundle and drives headless muted Chromi
   w02  WebAudio `#game-audio-toggle` mute/unmute state & `localStorage["firered.audio.muted"]` persistence
   w03  Default `click-navigation` OFF (`#click-controls.hidden`, canvas pointer tap does not move player)
   w04  Kanto `CONTINUE`, keyboard `ArrowDown` walk, Start Menu `SAVE` -> `localStorage["firered.save"]`, & cold `page.reload()` resume
-  w05  Johto `?mode=johto&debug=1` WASM entry & zero `console.error` / `pageerror`
+  w05  Legacy `?mode=johto&debug=1` URL boots FireRed with zero `console.error` / `pageerror`
   w06  Isolated `--features click-navigation` WASM build in `tmp/` -> `#click-controls` visible & canvas tap-to-walk advances `(x, y)`
   w07  Retail 128 KiB GBA `.sav` import -> soft-reset to Title -> `CONTINUE` (`PalletTown (6,8)`, `money=3000`) -> walk & `SAVE` -> export `firered.sav` dual-slot checksums
-  w08  Corrupt 128-byte `.sav` rejection, rich `CHARIZARD` Lv.50 `.sav` export/clear/re-import roundtrip, & `?mode=johto` / `?studio=1` toolbar isolation
+  w08  Corrupt 128-byte `.sav` rejection, rich `CHARIZARD` Lv.50 `.sav` export/clear/re-import roundtrip, legacy-mode FireRed toolbar & `?studio=1` toolbar isolation
   w09  Canvas fits wrapper, naming space keys stay visible, & HTML B / canvas BACK both delete via ordinary B input
 """
 
@@ -477,18 +477,21 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     }
     results.push({ id: "w04-kanto-keyboard-walk-save-and-cold-reload-continue", ms: Date.now() - t0 });
 
-    // w05: Johto mode boot & zero console/page errors
+    // w05: Retired Johto URLs fall back to the ordinary FireRed title screen.
     t0 = Date.now();
     await page.goto(`${defaultUrl}/?mode=johto&debug=1`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(
-      () => window.__fireredState && window.__fireredState.scene === "johto",
-      null,
-      { timeout: 20000 }
-    );
+    await waitForTitleReady(page);
+    const legacyMode = await page.evaluate(() => ({
+      scene: window.__fireredState?.scene,
+      johtoEntry: document.getElementById("johto-mode") !== null
+    }));
+    if (legacyMode.scene !== "title" || legacyMode.johtoEntry) {
+      throw new Error("w05 retired mode did not fall back to FireRed: " + JSON.stringify(legacyMode));
+    }
     if (errors.length > 0) {
       throw new Error("w05 console/page errors: " + errors.join(" | "));
     }
-    results.push({ id: "w05-johto-mode-boot-and-zero-console-errors", ms: Date.now() - t0 });
+    results.push({ id: "w05-legacy-mode-falls-back-to-firered-with-zero-console-errors", ms: Date.now() - t0 });
 
     // w07: Retail GBA .sav import -> soft-reset to title (no reload) -> CONTINUE -> walk & SAVE -> export 128 KiB .sav
     t0 = Date.now();
@@ -582,7 +585,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     }
     results.push({ id: "w07-retail-gba-sav-import-continue-save-and-export-checksum", ms: Date.now() - t0 });
 
-    // w08: Corrupt 128-byte .sav rejection, rich CHARIZARD Lv.50 roundtrip, & mode isolation (?mode=johto, ?studio=1)
+    // w08: Corrupt .sav rejection, rich CHARIZARD roundtrip, legacy-mode fallback and Studio toolbar isolation
     t0 = Date.now();
     const seededBeforeCorrupt = await page.evaluate(s => {
       const raw = JSON.stringify(s);
@@ -660,13 +663,15 @@ async function saveViaStartMenuDynamic(page, expectedY) {
       throw new Error("w08 rich roundtrip state mismatch: " + JSON.stringify(w08Resumed));
     }
 
-    // Verify #sav-toolbar stays .hidden on ?mode=johto&debug=1 and /?studio=1&debug=1!
+    // A retired mode query is ordinary FireRed and retains .sav import/export.
     await page.goto(`${defaultUrl}/?mode=johto&debug=1`, { waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => window.__fireredState && window.__fireredState.scene === "johto", null, { timeout: 20000 });
-    const hiddenInJohto = await page.evaluate(() => document.getElementById("sav-toolbar")?.classList.contains("hidden") === true);
-    if (!hiddenInJohto) {
-      throw new Error("w08 failed: #sav-toolbar must remain .hidden in ?mode=johto&debug=1");
+    await waitForTitleReady(page);
+    const visibleInLegacyMode = await page.evaluate(() => document.getElementById("sav-toolbar")?.classList.contains("hidden") === false);
+    if (!visibleInLegacyMode) {
+      throw new Error("w08 failed: legacy mode query must expose the ordinary FireRed .sav toolbar");
     }
+
+    // Studio preview remains isolated from the player's .sav toolbar.
 
     await page.goto(`${defaultUrl}/?studio=1&debug=1`, { waitUntil: "domcontentloaded" });
     await waitForTitleReady(page);

@@ -44,7 +44,7 @@ struct Index {
     this.mirrored = this.optionsStore.getSync('mirrored', false) as boolean;
     this.floating = this.optionsStore.getSync('floating', false) as boolean;
     this.haptics = this.optionsStore.getSync('haptics', false) as boolean;
-    this.startGame(0);
+    this.startGame();
   }
   aboutToDisappear(): void {
     this.visible = false; this.releaseAll(); this.stopTimer();
@@ -59,11 +59,11 @@ struct Index {
     this.stopTimer(); this.since = Date.now(); this.frames = 0;
     this.timer = setInterval(() => this.tick(), 17);
   }
-  startGame(mode: number): void {
+  startGame(): void {
     this.stopTimer(); this.releaseAll(); this.running = false;
     try {
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      native.initialize(ctx.filesDir, mode);
+      native.initialize(ctx.filesDir, 0);
       this.picture?.release();
       this.picture = image.createPixelMapSync(new ArrayBuffer(240 * 160 * 4), {
         editable: true, pixelFormat: image.PixelMapFormat.RGBA_8888,
@@ -211,10 +211,6 @@ struct Index {
   settingsPanel() {
     Scroll() {
       Column({ space: 8 }) {
-        Row({ space: 16 }) {
-          Button('FireRed').onClick(() => { this.startGame(0); this.editing = false; this.updatePlayback(); })
-          Button('Johto').onClick(() => { this.startGame(1); this.editing = false; this.updatePlayback(); })
-        }
         Text(this.text('Touch controls', '触控布局')).fontColor('#F0F5FA').fontSize(20).fontWeight(FontWeight.Bold)
         Text(this.text('Size', '大小')).fontColor('#F0F5FA')
         Slider({ value: this.controlScale, min: 0.85, max: 1.2, step: 0.01 }).height(48)

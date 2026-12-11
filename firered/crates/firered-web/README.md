@@ -14,7 +14,7 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   CONTINUE 与 START 菜单的 SAVE/LOAD 都经过这一抽象。
 - **资产**:全部由 `firered-data` 的 `include_bytes!` 编译期嵌入,无
   运行时文件请求。
-- **音频**:FireRed 和城都网页通过 Web Audio 输出 `firered-app` 共用的 PCM 混音器，
+- **音频**:FireRed 网页通过 Web Audio 输出 `firered-app` 共用的 PCM 混音器，
   保留音效优先级、原版叫声播放器、演奏和音乐淡入淡出；Studio 独立预览保留其 Web Audio 素材缓存。
   点击或按键后启用；右下角可静音，设置保存在 localStorage，后台标签页暂停输出。
   自制声音与背景音乐保留独立 PCM 所有权，背景音乐保留素材循环点。
@@ -70,13 +70,9 @@ make serve   # debug 构建 + 服务器一步到位
 打开 http://127.0.0.1:8080。`make serve` 只监听本机地址；修改 Rust 或地图资源后
 运行 `make debug` 重新构建，再刷新浏览器。
 
-城都独立地图 MVP 使用 `?mode=johto`，原生回退窗口使用
-`cargo run -p firered-web -- --johto`。范围、资源生成与验证方法见
-[`../../docs/johto-mvp.md`](../../docs/johto-mvp.md)。
-
 ## 点击行走
 
-火红与城都网页版均支持点击/轻点地图地面。黄色方框是目标，不可达时短暂显示红框。
+火红网页版支持点击/轻点地图地面。黄色方框是目标，不可达时短暂显示红框。
 寻路限于当前地图，复用方向阻挡、地形高差、NPC 占位和单向跳台规则；每个落脚点
 重新规划，行走仍经过普通键盘移动、剧情、门动画及遇敌流程。
 任何游戏按键接管移动；菜单、对话、战斗、地图切换和页面失焦取消导航，已开始的
@@ -223,8 +219,8 @@ cargo run -p firered-web
 Git source patch 使应用、Web 和移动端共用同一 renderer。构建要求 Rust 1.88 或更新版本。
 
 FireRed 显式设置行走/跑步速度为 1/2 像素每帧，使用引擎的速度覆盖与
-剧情位移接口。Web shell 统一缓存帧间短按并在失焦时清空输入，城都入口
-不再安装单独的键盘监听器。旧的 `third_party/dotzuki-engine` 已移除。
+剧情位移接口。Web shell 统一缓存帧间短按并在失焦时清空输入。
+旧的 `third_party/dotzuki-engine` 已移除。
 
 修改后按上面的本地预览流程验证。
 
