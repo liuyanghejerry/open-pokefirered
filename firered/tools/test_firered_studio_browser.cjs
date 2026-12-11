@@ -5,13 +5,13 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE,args:['--mute-audio']});
  const context=await browser.newContext({viewport:{width:1600,height:1000}});
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const output=process.env.STUDIO_SCREENSHOTS||'/tmp/firered-studio-review';fs.mkdirSync(output,{recursive:true});
  try{
-  await page.goto('http://127.0.0.1:8080/studio/');
+  await page.goto((process.env.STUDIO_BASE_URL||'http://127.0.0.1:8080')+'/studio/');
   await page.getByRole('button',{name:'宝可梦',exact:true}).click();
   await page.getByRole('button',{name:'BULBASAUR',exact:true}).click();
   await page.locator('.resource-cards img').first().waitFor();assert.equal(await page.locator('.resource-cards img').count(),4);
@@ -66,17 +66,13 @@ const fs=require('node:fs');
   await page.getByRole('button',{name:'编辑本地图的 NPC 与出口',exact:true}).click();await page.locator('#form').waitFor();assert.equal(await page.locator('#title').innerText(),'PalletTown');assert.match(await page.locator('#form').innerText(),/warps/);
 
   await page.getByRole('button',{name:'打开试玩',exact:true}).click();const game=page.frameLocator('#game');await game.locator('#game-canvas').waitFor({timeout:60000});await game.locator('#loading').waitFor({state:'hidden',timeout:60000});
-  await page.waitForFunction(()=>localStorage.getItem('firered.johto.review.v1'));
-  const before=await page.evaluate(()=>localStorage.getItem('firered.johto.review.v1'));
-  await game.locator('#game-canvas').click();await page.keyboard.down('ArrowDown');await page.waitForTimeout(350);await page.keyboard.up('ArrowDown');
-  await page.waitForFunction(before=>localStorage.getItem('firered.johto.review.v1')!==before,before);
-  const moved=await page.evaluate(()=>JSON.parse(localStorage.getItem('firered.johto.review.v1')));
+  assert(!(await page.locator('#game').getAttribute('src')).includes('mode=johto'));
+  await game.locator('#game-canvas').click();await page.keyboard.press('Enter');await page.waitForTimeout(3500);
   await page.getByRole('button',{name:'刷新试玩',exact:true}).click();await game.locator('#loading').waitFor({state:'hidden',timeout:60000});
-  const restored=await page.evaluate(()=>JSON.parse(localStorage.getItem('firered.johto.review.v1')));assert.equal(restored.x,moved.x);assert.equal(restored.y,moved.y);
   await page.screenshot({path:path.join(output,'studio-play.png')});
   await page.getByRole('button',{name:'关闭',exact:true}).click();
   await page.getByRole('button',{name:'构建试玩',exact:true}).click();await page.locator('#status').filter({hasText:'试玩已更新'}).waitFor({timeout:60000});
   assert.deepEqual(errors,[]);
-  console.log('Browser passed: modules, typed edits, undo/redo, refresh drafts, map drag, events, integrated map tools, game keyboard and refresh position. Screenshots:',output);
+  console.log('Browser passed: modules, typed edits, undo/redo, refresh drafts, map drag, events, integrated map tools, FireRed preview keyboard and refresh. Screenshots:',output);
  }finally{await context.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -19,7 +19,6 @@ import android.widget.TextView
 
 /** Transparent controls in window coordinates; the game keeps its own aspect ratio. */
 class GamepadView(context: Context) : View(context) {
-    var onGameSelected: (Int) -> Unit = {}
     var onInputChanged: (Int) -> Unit = {}
     var onSettingsChanged: (Boolean) -> Unit = {}
     private val prefs = context.getSharedPreferences("dotzuki-touch-v1", Context.MODE_PRIVATE)
@@ -202,14 +201,6 @@ class GamepadView(context: Context) : View(context) {
             orientation = LinearLayout.VERTICAL
             setPadding((24 * density).toInt(), 0, (24 * density).toInt(), 0)
         }
-        panel.addView(LinearLayout(context).apply {
-            for ((title, mode) in listOf("FireRed" to 0, "Johto" to 1)) {
-                addView(android.widget.Button(context).apply {
-                    text = title
-                    setOnClickListener { dialog?.dismiss(); onGameSelected(mode) }
-                }, LinearLayout.LayoutParams(0, (48 * density).toInt(), 1f))
-            }
-        })
         fun slider(title: String, initial: Float, low: Float, high: Float, changed: (Float) -> Unit) {
             val caption = TextView(context)
             fun caption(value: Float) { caption.text = "$title  ${(value * if (high <= 2) 100 else 1).toInt()}${if (high <= 2) "%" else ""}" }

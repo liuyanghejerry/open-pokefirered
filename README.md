@@ -92,7 +92,7 @@ cargo install wasm-bindgen-cli --version "=0.2.114" --locked
 make -C firered/crates/firered-web serve
 ```
 
-打开 **<http://127.0.0.1:8080>**；城都内容入口为 **<http://127.0.0.1:8080/?mode=johto>**。该命令只启动本地预览，不会发布正式网页。
+打开 **<http://127.0.0.1:8080>**。该命令只启动本地预览，不会发布正式网页。
 
 ### GBA 裸机版本
 
@@ -117,7 +117,7 @@ make -C firered/crates/firered-web serve
 
 ## 不只能玩，也能创作
 
-仓库还包含 **FireRed Studio** 与城都实验内容：可以浏览和编辑地图、NPC、出口、宝可梦、招式、训练家、道具、遭遇与剧情参数，并通过同一套游戏规则构建本地试玩。
+仓库还包含 **FireRed Studio**：可以浏览和编辑地图、NPC、出口、宝可梦、招式、训练家、道具、遭遇与剧情参数，并通过同一套游戏规则构建本地火红试玩。
 
 <p align="center">
   <img src="firered/docs/images/studio-play.png" width="900" alt="FireRed Studio 中的本地游戏试玩">
