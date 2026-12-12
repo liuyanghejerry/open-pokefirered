@@ -218,6 +218,7 @@ impl ShakeMon {
 /// does not scale a battler's picture at all, so that compensation reads as 0
 /// and the port's series is the hop alone: within 5 px of the ROM's everywhere.
 pub(in crate::move_anim) struct SplashMon {
+    height: i32,
     /// The sprite the hop moves — `GetAnimBattlerSpriteId(args[0])`.  `None`
     /// is the ROM's SPRITE_NONE (a partner id in a single battle), where the
     /// ROM writes `gSprites[255]`'s y2; the port drops the write and keeps the
@@ -243,8 +244,9 @@ impl SplashMon {
     /// The init (`gBattleAnimArgs[1] != 0` branch): data[0..4] and
     /// `PrepareAffineAnimInTaskData`, whose scale the port only needs as its
     /// frame count.
-    pub(in crate::move_anim) fn new(slot: Option<usize>, hops: i32) -> SplashMon {
+    pub(in crate::move_anim) fn new(slot: Option<usize>, hops: i32, height: i32) -> SplashMon {
         SplashMon {
+            height,
             slot,
             hops,
             case: 0,
@@ -271,8 +273,26 @@ impl SplashMon {
         false
     }
 
-    /// One `AnimTask_Splash_Step`; false once the task destroyed itself.
-    pub(in crate::move_anim) fn step(&mut self, shakes: &mut [[i32; 2]; 4]) -> bool {
+    /// The hop adds to the foot offset written by the three affine commands.
+    /// The airborne portion holds the end of the second command.
+    pub(super) fn step(&mut self, shakes: &mut [[i32; 2]; 4], battlers: &mut [BattlerAnchor; 4],
+                       matrices: &mut [Option<(i32, i32, i32, i32)>; 4]) -> bool {
+        let alive = self.step_hop(shakes);
+        if let Some(id) = self.slot {
+            let t = self.aff_frame;
+            let (x, y) = match self.aff_cmd {
+                0 => (256 - 6 * t, 256 + 4 * t),
+                1 => (208 + 10 * t, 288 - 10 * t),
+                2 => (288 - 4 * t, 208 + 6 * t),
+                _ => (256, 256),
+            };
+            matrices[id] = alive.then_some((x, 0, 0, y));
+            battlers[id].y2 = battler_affine::grounded_y(self.height, y);
+        }
+        alive
+    }
+
+    fn step_hop(&mut self, shakes: &mut [[i32; 2]; 4]) -> bool {
         if self.out {
             return false;
         }
@@ -308,8 +328,7 @@ impl SplashMon {
                 }
             }
             _ => {
-                // Case 3 runs the affine animation, which *sets* y2 from the
-                // scale — the unmodelled compensation reads as 0 here.
+                // Only the affine ground offset remains in case 3.
                 write(shakes, self.slot, 0);
                 if self.run_affine() {
                     self.hops -= 1;
@@ -430,19 +449,6 @@ impl Elliptical {
     }
 }
 
-/// `AnimTask_SmokescreenImpact` (src/battle_anim_effects_3.c:1199-1207) calls
-/// `SmokescreenImpact` (src/battle_anim_smokescreen.c:131-197): four
-/// sixteen-by-sixteen quadrants at `(x ± 16, y ± 16)` around the target's
-/// centre +8/+8, each playing the template's three four-frame steps and
-/// destroying itself from its own callback once `sprite->animEnded` — thirteen
-/// callbacks, the last one being the observation — under an invisible
-/// bookkeeping sprite that frees the sheet and then goes too.  None of the five
-/// is in `gAnimVisualTaskCount` (`CreateInvisibleSpriteWithCallback` and
-/// `CreateSprite` both skip it), and `TAG_SMOKESCREEN`'s sheet is loaded on
-/// demand from outside `gBattleAnimPicTable`, so the port has no tiles for the
-/// quadrants: M1020 left them unborn (four placeholder motes for thirteen
-/// frames measured +152 px of the move's diff) — see the task's dispatch arm.
-///
 /// CreateVoltTackleBolt (src/battle_anim_electric.c:1058-1076): a bolt
 /// sprite at the head's current x, the head advanced 16px along `sign`, the
 /// animation phase cycling 0..3, and the task's live-bolt count bumped.
@@ -481,7 +487,7 @@ pub(in crate::move_anim) fn create_volt_tackle_bolt(
         // (battle_anim_electric.c:1057).
         subpriority: 35,
         oam_priority: ANIM_OAM_PRIORITY,
-        oam_order: usize::MAX, gust_palette_rotation: 0,
+        oam_order: usize::MAX, sprite_palette_rotation: 0,
         age: 0,
         machine: SpriteMachine::VoltBolt { left: 13 },
         default_lifetime: false,
@@ -920,17 +926,10 @@ impl RotateMonToSide {
                     return false;
                 }
                 1 => {
-                    // `ResetSpriteRotScale`: `SetSpriteRotScale(sprite, 0x100,
-                    // 0x100, 0)` — an identity matrix, so the sprite draws
-                    // square again.  The ROM leaves `y2` at the last
-                    // `SetBattlerSpriteYOffsetFromRotation` write there; the
-                    // port clears it with the rotation, because the sprite that
-                    // takes it back down on the ROM (`gSlideMonToOriginalPos…`,
-                    // DOUBLE_EDGE's tail) is still a bare countdown here
-                    // (§M1030 notes).
+                    // ResetSpriteRotScale only resets the matrix. The next
+                    // movement callback reads the compensated y2 unchanged.
                     if let Some(slot) = self.slot {
                         rots[slot] = Some(0);
-                        shakes[slot][1] = 0;
                     }
                     self.rotation = 0;
                     self.out = true;
@@ -975,7 +974,7 @@ impl ElectricBolt {
                 template: "sElectricBoltSegmentSpriteTemplate".into(), kind: SpriteKind::Particle,
                 side: ANIM_TARGET, anchor_override: None, x: self.x,
                 y: self.y + 16 * (i16::from(index) + 1),
-                age: 0, subpriority: 2, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, gust_palette_rotation: 0,
+                age: 0, subpriority: 2, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, sprite_palette_rotation: 0,
                 tag: 0, variant: 0, flip: (false, false), affine: None,
                 machine: SpriteMachine::ElectricBoltSegment { tile, wide: self.wide, ticks: 1 },
                 counted: false, default_lifetime: false,
@@ -992,7 +991,11 @@ impl ElectricBolt {
 #[derive(Clone,Debug)]
 pub(crate) struct MinimizeClone {pub matrix:i32,pub offset:[i32;2],pub subpriority:i32,pub remaining:u8,pub serial:u32}
 #[derive(Clone,Debug)]
-pub(crate) struct MinimizeAnimation {pub actor:usize,pub matrix:i32,pub clones:Vec<MinimizeClone>,pub phase:u8,pub counter:u8,pub cycles:u8,pub born:u32,pub(in crate::move_anim) height:i32,pub(in crate::move_anim) base_subpriority:i32}
+pub(crate) struct MinimizeAnimation {
+    pub actor: usize, pub matrix: i32, pub clones: Vec<MinimizeClone>,
+    pub phase: u8, pub counter: u8, pub cycles: u8, pub born: u32,
+    pub(super) height: i32, pub(super) base_subpriority: i32,
+}
 impl MinimizeAnimation {
     pub(in crate::move_anim) fn children(&mut self) {self.clones.retain_mut(|c|{c.remaining-=1;c.remaining!=0});}
     pub(in crate::move_anim) fn scale(&mut self,b:&mut BattlerAnchor,value:i32) {self.matrix=value;let displayed=((self.height<<8)/value).min(128);b.y2=(self.height-displayed)/2;}
@@ -1021,12 +1024,57 @@ pub(crate) struct StatChangeMask {pub actor:usize,pub higher_partner:Option<usiz
 #[derive(Clone, Copy)]
 pub(in crate::move_anim) enum VideoWork {
     LoadWindow { resume: u32 },
-    /// CB1 has finished uploading the 512×256 wave; its CB2 tail runs after VBlank.
-    FinishWaveLoad { frame: u32 },
+    /// CB1 has finished uploading the BG. Its CB2 tail runs after VBlank.
+    FinishBgLoad { frame: u32 },
     ClearWindow { resume: u32 },
 }
 
+/// Wind-up, stationary hold and horizontal thrust share one 8.8 accumulator.
+/// The Y sine samples the previous angle. Its last sample survives the hold.
+pub(super) struct WindUpLunge {
+    pub slot: usize,
+    elapsed: i32,
+    wind: i32,
+    thrust_start: i32,
+    finish: i32,
+    amplitude: i32,
+    wind_dx: i32,
+    thrust_dx: i32,
+    x: i32,
+}
+
+impl WindUpLunge {
+    pub(super) fn new(slot: usize, wind_by: [i32; 2], wind: i32, wait: i32, thrust_by: i32, thrust: i32) -> Self {
+        let facing = if slot & 1 == 0 { 1 } else { -1 };
+        Self {
+            slot, elapsed: 0, wind, thrust_start: wind + wait,
+            finish: wind + wait + thrust, amplitude: wind_by[1],
+            wind_dx: (facing * wind_by[0] << 8) / wind.max(1),
+            thrust_dx: (facing * thrust_by << 8) / thrust.max(1), x: 0,
+        }
+    }
+
+    pub(super) fn step(&mut self, mon: &mut BattlerAnchor) -> bool {
+        if self.elapsed < self.wind {
+            self.x += self.wind_dx;
+            let phase = (self.elapsed * (0x8000 / self.wind)) >> 8;
+            mon.y2 = firered_data::trig::sin_scaled(phase as u8, self.amplitude);
+        } else if self.elapsed >= self.thrust_start {
+            self.x += self.thrust_dx;
+        }
+        mon.x2 = self.x >> 8;
+        self.elapsed += 1;
+        self.elapsed < self.finish
+    }
+}
+
+pub(super) fn slide_off_screen(mon: &mut BattlerAnchor, speed: i32) -> bool {
+    mon.x2 += speed;
+    (-32..=DISPLAY_WIDTH + 32).contains(&(mon.x + mon.x2))
+}
+
 pub(in crate::move_anim) enum TaskMachine {
+    WindUpLunge(WindUpLunge),
     Extra(Box<extra_tasks::ExtraTask>),
     MonTrace(mon_trace::MonTrace),
     TrainerBallWait,
@@ -1042,7 +1090,7 @@ pub(in crate::move_anim) enum TaskMachine {
     PsychicPalette { counter:u8, rotate_base:bool },
     SlidingBg { velocity:[i16;2], accumulator:[i16;2], stop:i16 },
     BattlePal(battle_palette::BattlePaletteTask),
-    GustPalette(gust::PaletteCycle),
+    SpritePaletteCycle(battle_palette::PaletteCycle),
     RolePlay { phase: u8, counter: u16, distortions: u8 },
     /// battle_anim_psychic.c:847: twelve emissions, seven callbacks apart;
     /// then eighteen callbacks holding the last orb's uncounted sprite life.
@@ -1074,6 +1122,7 @@ pub(in crate::move_anim) enum TaskMachine {
     /// ran; `cycles_left` loop begins alternate initial/target, the last
     /// one targeting 0 (tNumBlends == 1).
     ColorCycle {
+        by_tag: bool,
         cycles_left: u32,
         restore: bool,
         initial: i32,
@@ -1137,16 +1186,23 @@ impl TaskMachine {
                 !alpha.finished
             }
             TaskMachine::MetallicShine => {
-                let metal = ctx.metal.as_mut().expect("metallic BG1 task");
+                let metal = ctx.metal.as_mut().expect("scrolling lines BG1 task");
+                if metal.falling && metal.age == 64 {
+                    // The fourth pass ends in a VRAM clear. Curse destroys
+                    // the task as soon as the interrupted callback resumes.
+                    *ctx.metal = None;
+                    return false;
+                }
                 metal.age += 1;
                 if metal.age == 64 {
                     if metal.restore {
                         ctx.gray[metal.actor] = false;
                         ctx.mon_palette_blend[metal.actor] = None;
                     }
-                    // InitBattleAnimBg clears both tile and map VRAM. Two
-                    // refreshes interrupt this callback before RunTasks returns.
-                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 3 });
+                    // Clearing the window and resetting the character base
+                    // takes one additional VBlank for the falling lines.
+                    let delay = if metal.falling { 4 } else { 3 };
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + delay });
                 }
                 if metal.age == 96 {
                     *ctx.metal = None;
@@ -1156,7 +1212,9 @@ impl TaskMachine {
             }
             TaskMachine::BattlerAffine(task) => {
                 let id = task.slot;
-                task.step(&mut ctx.battlers[id], &mut ctx.picture_matrix[id], &mut ctx.shakes[id])
+                let alive = task.step(&mut ctx.battlers[id], &mut ctx.picture_matrix[id], &mut ctx.shakes[id]);
+                if !alive && task.hides_on_finish() { ctx.hidden[id] = true; }
+                alive
             }
             TaskMachine::SurfWave => {
                 let wave = ctx.surf.as_mut().expect("surf BG1 owner");
@@ -1174,17 +1232,19 @@ impl TaskMachine {
             }
             TaskMachine::CureBubbles => {
                 let mask = ctx.cure.as_mut().expect("scrolling BG1 task");
-                mask.age += 1;
-                if mask.age >= 90 {
+                if mask.age == 90 {
                     *ctx.cure = None;
+                    return false;
+                }
+                mask.age += 1;
+                if mask.age == 90 {
                     // ResetBattleAnimBg runs across two VBlanks inside the
                     // final callback before DestroyAnimVisualTask releases the count.
-                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 3 });
-                    return false;
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 2 });
                 }
                 true
             }
-            TaskMachine::MonTrace(trace) => trace.step(ctx.battlers, ctx.shakes),
+            TaskMachine::MonTrace(trace) => trace.run_task(ctx.battlers, ctx.shakes),
             TaskMachine::Minimize=>{
                 let view=ctx.minimize.as_mut().expect("minimize owner");let actor=view.actor;
                 if !view.step(&mut ctx.battlers[actor]) {*ctx.minimize=None;return false;}true
@@ -1229,9 +1289,9 @@ impl TaskMachine {
                 }
                 (*ctx.arg7 as u16)!=0xFFFF
             }
-            TaskMachine::GustPalette(cycle) => cycle.step(ctx.gust_palette_rotation),
+            TaskMachine::SpritePaletteCycle(cycle) => cycle.step(ctx.sprite_palette_rotation),
             TaskMachine::BattlePal(task) => task.step(ctx.bg_palette_blend, ctx.mon_palette_blend,
-                                                      ctx.raw_bg_base, ctx.raw_bg_faded),
+                                                      ctx.raw_bg_base, ctx.raw_bg_faded, ctx.tag_palette),
             TaskMachine::RolePlay { phase, counter, distortions } => {
                 if *phase == 2 {
                     *ctx.role_play = None; *ctx.blend_eva = None; *ctx.blend_evb = None;
@@ -1268,7 +1328,7 @@ impl TaskMachine {
                         template: template.into(), kind: SpriteKind::Particle, side: *role,
                         x: (start.0-origin.0) as i16, y: (start.1-origin.1) as i16,
                         anchor_override: None, tag: 0, variant: 0, flip: (false, false),
-                        subpriority: 0, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, gust_palette_rotation: 0, age: 0,
+                        subpriority: 0, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, sprite_palette_rotation: 0, age: 0,
                         machine: SpriteMachine::SkillSwapOrb(ArcFlight {
                             flight: LinearFlight::new(16, *start, *dest),
                             amplitude: *amplitude, angle_step: 0x8000/16, angle: 0,
@@ -1286,8 +1346,8 @@ impl TaskMachine {
                 match *phase {
                     0=>{*xscale=256;*yscale=256;*phase=1;}
                     1=>{
-                        *xscale+=0x60;*yscale-=0xD;ctx.picture_matrix[id]=Some((*xscale,0,0,*yscale));
-                        *count+=1;if *count==9 {ctx.picture_matrix[id]=None;ctx.picture_alpha[id]=0;*phase=2;}
+                        ctx.picture_matrix[id] = Some(substitute_scale(count, xscale, yscale));
+                        if *count==9 {ctx.picture_matrix[id]=None;ctx.picture_alpha[id]=0;*phase=2;}
                     }
                     2=>{ctx.substitute_picture[id]=Some(true);*velocity=0;*phase=3;}
                     3=>{a.y2=-200;a.x2=200;ctx.picture_alpha[id]=16;*phase=4;}
@@ -1296,14 +1356,17 @@ impl TaskMachine {
                         if a.y+if id&1==0 {17}else{16}+a.y2>=-32 {a.x2=0;}
                         a.y2=a.y2.min(0);
                         if a.y2==0 {
-                            ctx.sfx.push(SfxEvent {frame:ctx.frame,song:118,pan:if id&1==0 {-64}else{63}});
+                            ctx.emit_se(118, if id & 1 == 0 { -64 } else { 63 });
                             *velocity-=0x800;*phase=5;
                         }
                     }
                     5=>{*velocity=(*velocity-112).max(0);a.y2-=*velocity>>8;if *velocity==0 {*phase=6;}}
                     _=>{
                         *velocity+=112;a.y2=(a.y2+(*velocity>>8)).min(0);
-                        if a.y2==0 {ctx.sfx.push(SfxEvent {frame:ctx.frame,song:118,pan:if id&1==0 {-64}else{63}});return false;}
+                        if a.y2 == 0 {
+                            ctx.emit_se(118, if id & 1 == 0 { -64 } else { 63 });
+                            return false;
+                        }
                     }
                 }
                 true
@@ -1337,7 +1400,7 @@ impl TaskMachine {
                 }
             }
             TaskMachine::Shake(shake) => shake.step(ctx.shakes),
-            TaskMachine::Splash(splash) => splash.step(ctx.shakes),
+            TaskMachine::Splash(splash) => splash.step(ctx.shakes, ctx.battlers, ctx.picture_matrix),
             TaskMachine::Elliptical(ellipse) => ellipse.step(ctx.shakes),
             TaskMachine::HorizontalShake(shake) => shake.step(ctx),
             TaskMachine::ShakeBattleTerrain(shake) => shake.step(),
@@ -1360,10 +1423,9 @@ impl TaskMachine {
                         *gate = 0;
                         // CreateVoltTackleBolt twice: the head advances 16px
                         // a call and the pair stops as soon as it crosses.
-                        if create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, *anchor, x6) {
+                        if create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, *anchor, x6)
+                            || create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, *anchor, x6) {
                             *state = 2;
-                        } else {
-                            create_volt_tackle_bolt(ctx, *sign, x3, *x4, *x5, *anchor, x6);
                         }
                     }
                 } else if *ctx.awaited == 0 {
@@ -1379,13 +1441,10 @@ impl TaskMachine {
                 .hw_fade
                 .as_ref()
                 .is_some_and(|f| f.active),
-            TaskMachine::SlideOffScreen { side, speed } => {
-                let anchor = ctx.anchor_mut(*side);
-                anchor.x2 += *speed;
-                let x = anchor.x + anchor.x2;
-                x >= -32 && x <= DISPLAY_WIDTH + 32
-            }
+            TaskMachine::SlideOffScreen { side, speed } => slide_off_screen(ctx.anchor_mut(*side), *speed),
+            TaskMachine::WindUpLunge(task) => task.step(&mut ctx.battlers[task.slot]),
             TaskMachine::ColorCycle {
+                by_tag,
                 cycles_left,
                 restore,
                 initial,
@@ -1406,17 +1465,12 @@ impl TaskMachine {
                     (*initial, *target)
                 };
                 let to = if *cycles_left == 1 { 0 } else { to };
-                begin_script_fade(
-                    ctx.fade,
-                    *selector,
-                    *delay,
-                    from,
-                    to,
-                    *color,
-                    ctx.attacker_slot,
-                    ctx.target_slot,
-                    ctx.battler_count == 4,
-                );
+                if *by_tag {
+                    begin_tag_fade_range(ctx.fade, *selector, *delay, from, to, *color);
+                } else {
+                    begin_script_fade(ctx.fade, *selector, *delay, from, to, *color,
+                        ctx.attacker_slot, ctx.target_slot, ctx.battler_count == 4);
+                }
                 *restore = !*restore;
                 *cycles_left -= 1;
                 true
@@ -1443,6 +1497,14 @@ pub(in crate::move_anim) struct LiveTask {
 pub(in crate::move_anim) enum SoundTask {
     Play(TimedSound),
     Pan(sound_pan::Slide),
+    FireBlast { tick: i32, from: i32, to: i32, ring: i32, burst: i32 },
+}
+
+pub(super) fn substitute_scale(count: &mut u8, sx: &mut i32, sy: &mut i32) -> (i32, i32, i32, i32) {
+    *count += 1;
+    *sx += 0x60;
+    *sy -= 0xd;
+    (*sx, 0, 0, *sy)
 }
 
 pub(in crate::move_anim) struct TimedSound {
@@ -1451,9 +1513,29 @@ pub(in crate::move_anim) struct TimedSound {
     pub(in crate::move_anim) remaining: u32,
     pub(in crate::move_anim) song: i32,
     pub(in crate::move_anim) pan: i32,
+    /// LoopSEAdjustPanning changes the next cue's pan, not the mixer
+    /// channel of a cue already in flight.
+    pub(in crate::move_anim) slide: Option<sound_pan::Slide>,
 }
 
 impl TimedSound {
+    pub(in crate::move_anim) fn step(&mut self, frame: u32) -> Option<SfxEvent> {
+        let cue = if self.ticks_to_play == 0 && !self.done() {
+            self.remaining -= 1;
+            self.ticks_to_play = self.wait;
+            Some(SfxEvent { frame, song: self.song, pan: self.pan })
+        } else {
+            self.ticks_to_play = self.ticks_to_play.saturating_sub(1);
+            None
+        };
+        if let Some(slide) = &mut self.slide {
+            let (active, pan) = slide.step();
+            if let Some(pan) = pan { self.pan = i32::from(pan); }
+            if !active { self.slide = None; }
+        }
+        cue
+    }
+
     pub(in crate::move_anim) fn done(&self) -> bool {
         self.remaining == 0
     }

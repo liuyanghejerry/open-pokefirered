@@ -1,5 +1,16 @@
 use super::*;
 
+const SIN_TIMER_STEP: i32 = 3;
+
+// The particle spawner walks this pattern cyclically, without a random draw.
+// Positions are relative to the battler's picture, even on the opponent side.
+const CHARGE_POINTS: [(i16, i16); 16] = [
+    (58, -60), (-56, -36), (8, -56), (-16, 56),
+    (58, -10), (-58, 10), (48, -18), (-8, 56),
+    (16, -56), (-58, -42), (58, 30), (-48, 40),
+    (12, -48), (48, -12), (-56, 18), (48, 48),
+];
+
 const HAZE_BLENDS: [u8; 20] = [0, 1, 2, 2, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 6, 7, 8, 8, 8, 9];
 const MIST_BLENDS: [u8; 20] = [0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5];
 const HAIL_COORDS: [(i16, i16, u8, i8); 10] = [
@@ -38,24 +49,104 @@ fn calc_pan_increment(source: i16, target: i16, inc: i16) -> i16 {
     }
 }
 
-fn leaf_blade_pos_factor(x1: i16, x2: i16, y1: i16, y2: i16) -> i16 {
-    let dx = (i32::from(x2) - i32::from(x1)).abs();
-    let dy = (i32::from(y2) - i32::from(y1)).abs();
-    if dy == 0 {
-        0
-    } else if dx < dy {
-        -8
-    } else {
-        8
+/// Seven crossings around the picture. The next arc starts at the actual
+/// fixed-point endpoint, including any lost fraction and the last sine term.
+pub(super) struct LeafBlade {
+    tick: u32,
+    start: (i32, i32),
+    origin: (i32, i32),
+    corner: (i32, i32),
+    sub: i32,
+    path: ArcFlight,
+}
+
+impl LeafBlade {
+    fn step(&mut self, ctx: &mut AnimCtx) -> bool {
+        let t = self.tick;
+        self.tick += 1;
+        let leg = ((t + 1) / 18) as usize;
+        let phase = (t + 1) % 18;
+        // The last trail sprite blinks nine times. The task observes its
+        // removal on the following callback, after the sprite phase.
+        if t > 118 { return t < 136; }
+        let (x, y) = self.corner;
+        let (px, py) = self.origin;
+        let end = [(-x, y), (0, 0), (-x, -y), (x, y), (0, 0), (-x, y), (px, py)][leg];
+        if phase == 0 || t == 0 {
+            self.path = ArcFlight::unstepped(10, self.start, end,
+                if end.1 < self.start.1 { -8 } else { 8 });
+        }
+        // StartSpriteAnim changes the displayed tile on AnimateSprites,
+        // one tick after the task has configured the next crossing.
+        let image = if phase == 0 { leg - 1 } else { leg };
+        let priority = self.sub + if matches!(image, 0 | 3 | 6) { -1 } else { 1 };
+        let draw = |path: &ArcFlight, machine| {
+            let at = ((self.start.0 + path.flight.x2) as i16, (self.start.1 + path.flight.y2) as i16);
+            let mut leaf = AnimSprite::task_child("sLeafBladeSpriteTemplate", 10063, ANIM_TARGET,
+                at, priority, machine);
+            leaf.variant = image;
+            leaf
+        };
+        if (1..=11).contains(&phase) {
+            let parity = ((leg as u32 + phase - 1) & 1) as u8;
+            ctx.spawned.push(draw(&self.path, SpriteMachine::LeafTrail { age: parity }));
+            // OAM has already sampled the leading leaf at the same
+            // location. Only the trail remains there next callback.
+            self.path.step();
+        } else {
+            ctx.spawned.push(draw(&self.path, SpriteMachine::Fixed { total: 1, age: 0 }));
+        }
+        if phase == 17 {
+            self.start.0 += self.path.flight.x2;
+            self.start.1 += self.path.flight.y2;
+        }
+        true
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Sandstorm {
+    tick: u8,
+    reverse: bool,
+    pub tint: Option<([i32; 3], u8)>,
+}
+
+impl Sandstorm {
+    pub(crate) fn layer(self) -> Option<(i32, i32, u32)> {
+        let age = self.tick.saturating_sub(1);
+        let alpha = if age < 133 {
+            (age / 4).min(7)
+        } else {
+            // Heat Wave's target task changes which register writes make VBlank.
+            let early = if self.tint.is_some() {
+                matches!(age, 140 | 144 | 148 | 152)
+            } else { age == 156 };
+            6u8.saturating_sub((age + u8::from(early) - 133) / 4)
+        };
+        let dx = if self.reverse { 6 } else { -6 };
+        (alpha > 0).then_some((dx * i32::from(age), -i32::from(age), u32::from(alpha)))
     }
 }
 
 pub(in crate::move_anim) enum ExtraTask {
+    Sandstorm(Sandstorm),
+    HeatWave { slot: usize, paired: bool, tick: i32 },
     Calls { left: u32 },
-    WaitArg7I16 { stop: i16, scroll_bg3_y: i16 },
-    WaitArg7Eq { stop: i32, scroll_bg3_y: i16 },
+    MagicalLeaf { tick: u16 },
+    SkyUppercut { delay: i32, dx: i16 },
+    SeismicTossRise { tick: i16 },
+    SeismicTossShake { base: i16, phase: u8 },
+    SpeedImpact { slot: usize, tick: i32, dir: i32 },
+    SpeedDust { tick: u32, base_y: i16 },
+    SpeedReappear { slot: usize, tick: u8 },
     InvisibleUntilSignal { slot: usize },
+    RockMon { slot: usize, tick: i32, span: i32, cycles: i32 },
+    ShakeAndSink { slot: usize, tick: i32, amplitude: i32, period: i32, speed: i32, length: i32 },
+    PainSplit { slot: usize, tick: u8, tilt: i32 },
     FissureBg { stop: i16 },
+    GrowAndGrayscale { slot: usize, left: u8 },
+    FakeOut { tick: u8 },
+    Sketch { tick: u32, duration: u32, bottom: i32 },
     ShrinkTargetCopy {
         slot: usize,
         is_player: bool,
@@ -72,7 +163,20 @@ pub(in crate::move_anim) enum ExtraTask {
     Raindrops { tick: i16, interval: i16, total: i16, origin: (i16, i16) },
     Withdraw { slot: usize, player: bool, d0: i32, phase: u8, hold: u8 },
     CurseBlackBg { step: u8 },
+    Flash { tick: u8 },
+    FrozenIceCube { tick: u8 },
+    OdorSleuth { tick: u8 },
+    Nightmare { tick: u8 },
+    NightShade { tick: u32, hold: u32, slot: usize },
+    Teleport { tick: u8, slot: usize, height: i32 },
+    GrudgeFlames { tick: u8, dy: i16 },
+    Flail(battler_affine::Flail),
+    SquishAndSweat { tick: u32, cycles: u32, side: i32, slot: usize, height: i32 },
+    SmellingSalts { tick: u32, cycles: u32, slot: usize, height: i32 },
+    FacadeBlend { tick: u32, duration: u32, slot: usize },
+    ImprisonOrbs { tick: u8 },
     FlashAnimTag {
+        tag: i32,
         timer: i16,
         delay_flags: i16,
         flashes_left: i16,
@@ -83,7 +187,7 @@ pub(in crate::move_anim) enum ExtraTask {
         phase: u8,
     },
     MoonlightEndFade { phase: u8, timer: i16, step: i16 },
-    MorningSun { phase: u8, alpha: i16, beam: u8, delay: u8, pan: i32 },
+    MorningSun { phase: u8, alpha: i16, uploaded: u8, beam: u8, delay: u8, pan: i32 },
     DrillPeckSplats { angle: i16 },
     AirCutter {
         phase: u8,
@@ -92,9 +196,11 @@ pub(in crate::move_anim) enum ExtraTask {
         spawned_count: u8,
         pan: i32,
         child_timers: Vec<i16>,
-        first_leg: i16,
+        wave: AirWave,
     },
     ElectricCharging {
+        side: i32,
+        point: usize,
         left_to_spawn: i16,
         timer: i16,
         interval: i16,
@@ -104,6 +210,8 @@ pub(in crate::move_anim) enum ExtraTask {
         children: Vec<i16>,
     },
     ShockWaveBolt {
+        start_y: i16,
+        stride: i16,
         state: u8,
         timer: i16,
         leg: i16,
@@ -117,6 +225,7 @@ pub(in crate::move_anim) enum ExtraTask {
         children: Vec<i16>,
     },
     ShockWaveLightning {
+        anchor_y: i16,
         state: u8,
         timer: i16,
         y: i16,
@@ -137,6 +246,9 @@ pub(in crate::move_anim) enum ExtraTask {
         pan: i16,
         pan_step: i16,
         rollout_val: u8,
+        start_y: i16,
+        elapsed: i16,
+        right: bool,
         children: Vec<i16>,
     },
     Torment {
@@ -151,14 +263,7 @@ pub(in crate::move_anim) enum ExtraTask {
         pan: i32,
         bubbles_timer: i16,
     },
-    LeafBlade {
-        state: u16,
-        next_state: u16,
-        pause_timer: i16,
-        trail_toggle: i16,
-        arc_left: i16,
-        children: Vec<(i16, i16)>,
-    },
+    LeafBlade(LeafBlade),
     Hail {
         state: u8,
         wait: i16,
@@ -169,44 +274,11 @@ pub(in crate::move_anim) enum ExtraTask {
         coords: [(i16, i16); 4],
         sizes: [(i16, i16); 4],
         double: bool,
-        children: Vec<(i16, i16, i16, i16, bool, u8, i16)>,
+        origin: (i16, i16),
     },
-    WaterSport {
-        state: u8,
-        slot_sign: i16,
-        timer: i16,
-        spawn_toggle: i16,
-        x: i16,
-        passes: i16,
-        landed_any: bool,
-        children: Vec<(u8, i16)>,
-    },
-    WaterSpoutLaunch {
-        state: u8,
-        slot: usize,
-        power: i16,
-        timer: i16,
-        wobble: i16,
-        squash_left: i16,
-        base_x: i16,
-        base_y: i16,
-        children: Vec<(u8, i16, i16, i16, i16, i16)>,
-    },
-    WaterSpoutRain {
-        state: u8,
-        timer: i16,
-        spawned: i16,
-        total: i16,
-        x_base: i16,
-        x_span: i16,
-        y_base: i16,
-        x_seed: i16,
-        sine_idx: u8,
-        hit_any: bool,
-        shook: bool,
-        falls: Vec<(i16, i16)>,
-        splats: Vec<(i16, i16)>,
-    },
+    WaterSport(water::Sport),
+    WaterSpoutLaunch(water::Launch),
+    WaterSpoutRain(water::Rain),
     DigDown {
         slot: usize,
         state: u8,
@@ -214,6 +286,7 @@ pub(in crate::move_anim) enum ExtraTask {
         rise: i16,
         sub: i16,
     },
+    PatternShake { slot: usize, tick: u16, total: u16, vertical: bool, alternate: bool },
     ShakeTargetPowerDmg {
         slot: usize,
         timer: i32,
@@ -264,6 +337,21 @@ pub(in crate::move_anim) enum ExtraTask {
         x2: i16,
         step_x: i16,
     },
+    Barrage { tick: u8, arc: ArcFlight },
+    HelpingHand { tick: i32, slot: usize },
+    ScaryFace { tick: u8 },
+    Fog { tick: u8, mist: bool, reverse: bool },
+    Memento(mon_trace::Memento),
+    SpiteShadow { tick: u8, slot: usize },
+    DragonWave { top: i32, tick: i32 },
+    RapidSpin { tick: i32, duration: i32, top: i32, bottom: i32, step: i32, reveal: bool },
+    AttackerFade { slot: usize, tick: i32, period: i32, entering: bool, camouflage: bool },
+    AcidArmor { slot: usize, bottom: i32, tick: i32 },
+    PulseTag { tick: i32, tag: i32, color: [i32; 3], amplitude: i32, delay: i32, total: i32 },
+    DoubleTeam { slot: usize, tick: u8, angle: u8, offsets: [i32; 2] },
+    TeeterDance { slot: usize, tick: i32 },
+    Thrash { slot: usize, tick: i32 },
+    GlareEyeDots { tick: u8, origin: (i32, i32), delta: (i32, i32) },
     HeartsBackground {
         phase: u8,
         timer: u8,
@@ -271,9 +359,211 @@ pub(in crate::move_anim) enum ExtraTask {
     },
 }
 
+pub(super) fn dragon_wave(rows: &mut [i16; 112], top: i32, tick: i32) {
+    let amp = (tick / 2).min(3).min((74 - tick) / 2);
+    for row in top.max(0)..=(top + 64).min(111) {
+        let phase = (9 * (tick - 1) + 8 * (row - top)) as u8;
+        rows[row as usize] = firered_data::trig::sin_scaled(phase, 2 * amp) as i16;
+    }
+}
+
 impl ExtraTask {
+    pub(super) fn fog(&self) -> Option<(i32, u32, u32)> {
+        let Self::Fog { tick, mist, reverse } = *self else { return None };
+        let age = tick.saturating_sub(1);
+        let dx = if reverse { i32::from(age) } else { -i32::from(age) };
+        let (eva, evb) = if mist && age < 104 {
+            let a = MIST_BLENDS[usize::from(age.min(19))];
+            (a, 16.min(17 - a))
+        } else if mist {
+            let a = 4u8.saturating_sub((age - 104) / 4);
+            (a, 16 - a)
+        } else if age < 161 {
+            let a = HAZE_BLENDS[usize::from((age / 4).min(19))];
+            (a, 16 - a)
+        } else {
+            let early = u8::from((172..=184).contains(&age));
+            let a = 8u8.saturating_sub((age + early - 161) / 4);
+            (a, 16 - a)
+        };
+        (eva != 0).then_some((dx, u32::from(eva), u32::from(evb)))
+    }
+
+    /// The pattern is stored in the task. Its amplitude comes from the
+    /// current argument array each time the callback writes the offset.
+    pub(super) fn pattern_offset(tick: u16, alternate: bool, vertical: bool, strength: i32) -> [i32; 2] {
+        const PATTERNS: [[i32; 10]; 2] = [
+            [-1, -1, 0, 1, 1, 0, 0, -1, -1, 1],
+            [-1, 0, 1, 0, -1, 1, 0, -1, 0, 1],
+        ];
+        let value = PATTERNS[usize::from(alternate)][usize::from(tick % 10)] * strength;
+        if vertical { [0, value.abs()] } else { [value, 0] }
+    }
+
     pub(in crate::move_anim) fn step(&mut self, ctx: &mut AnimCtx) -> bool {
         match self {
+            ExtraTask::HelpingHand { tick, slot } => {
+                *tick += 1;
+                let dx = match *tick {
+                    14..=39 => (18 - 3 * (((*tick - 14) % 14) - 5).abs()).max(0),
+                    42..=50 => (41 - *tick).max(-3),
+                    51..=60 => 17 - 4 * (*tick - 55).abs(),
+                    _ => 0,
+                };
+                ctx.battlers[*slot].x2 = if *slot & 1 == 0 { dx } else { -dx };
+                *tick < 61
+            }
+            ExtraTask::GlareEyeDots { tick, origin, delta } => {
+                *tick += 1;
+                if *tick <= 52 && *tick % 4 == 0 {
+                    // Twelve interpolated points, followed by one at the
+                    // exact target. The last two can be a pixel apart.
+                    let index = i32::from(*tick / 4 - 1);
+                    let lerp = |offset: i32, distance: i32| -> i16 {
+                        let step = if index == 12 { distance } else { ((distance * 256 / 11) * index) >> 8 };
+                        (offset + step) as i16
+                    };
+                    let x = lerp(origin.0, delta.0);
+                    let y = lerp(origin.1, delta.1);
+                    for d in [-3, 3] {
+                        ctx.spawned.push(AnimSprite::task_child("sGlareEyeDotSpriteTemplate", 10248,
+                            ANIM_ATTACKER, (x + d, y + d), 35, SpriteMachine::Fixed { total: 37, age: 0 }));
+                    }
+                }
+                *tick < 52 + 37
+            }
+            ExtraTask::DragonWave { top, tick } => {
+                *tick += 1;
+                if *tick >= 74 {
+                    *ctx.scanline_dx = None;
+                    return *tick < 75;
+                }
+                let rows = ctx.scanline_dx.get_or_insert_with(|| Box::new([0; 112]));
+                dragon_wave(rows, *top, *tick);
+                true
+            }
+            ExtraTask::RapidSpin { tick, duration, top, bottom, step, reveal } => {
+                *tick += 1;
+                // Two boundaries sweep upwards eight callbacks apart. The
+                // strip between them flickers, alternating every two ticks.
+                // Both DMA buffers receive the write before the next scan.
+                let visible = *tick + 1;
+                let start = (*bottom - visible * *step).max(*top);
+                let end = (*bottom - (visible - 8).max(0) * *step).max(*top);
+                let rows = ctx.scanline_dx.get_or_insert_with(|| Box::new([0; 112]));
+                for (y, dx) in rows.iter_mut().enumerate() {
+                    let y = y as i32;
+                    let show = if y < start { !*reveal } else if y < end { visible & 2 != 0 } else { *reveal };
+                    *dx = if show { 0 } else { 240 };
+                }
+                if *tick < *duration { return true; }
+                if *reveal { *ctx.scanline_dx = None; }
+                false
+            }
+            ExtraTask::AttackerFade { slot, tick, period, entering, camouflage } => {
+                *tick += 1;
+                // The alpha registers are sampled separately from OAM. A
+                // write that completes before the upload appears one frame early.
+                let early = match (*camouflage, *entering) {
+                    (true, false) => matches!(*tick, 49..=69 | 79),
+                    (true, true) => !matches!(*tick, 3 | 13),
+                    (false, true) => (3..=9).contains(tick),
+                    _ => false,
+                };
+                let level = ((*tick + i32::from(early)) / *period).min(16) as u8;
+                ctx.picture_alpha[*slot] = if *entering { level } else { 16 - level };
+                *tick < 16 * *period
+            }
+            ExtraTask::AcidArmor { tick, .. } => {
+                *tick += 1;
+                *tick < 109
+            }
+            ExtraTask::PulseTag { tick, tag, color, amplitude, delay, total } => {
+                *tick += 1;
+                let phase = (*tick / *delay) % (2 * *amplitude);
+                let value = *amplitude - (phase - *amplitude).abs();
+                ctx.tag_palette.pending = (value > 0).then_some((*tag, value as u8, *color));
+                *tick < *total
+            }
+            ExtraTask::DoubleTeam { tick, angle, offsets, .. } => {
+                let envelope = firered_data::trig::sin_scaled((*tick + 1) / 2, 256);
+                *angle = angle.wrapping_add((envelope / 13) as u8);
+                *offsets = [*angle, angle.wrapping_add(128)].map(|a|
+                    firered_data::trig::sin_scaled(a, envelope / 6));
+                *tick += 1;
+                *tick < 130
+            }
+            ExtraTask::Sandstorm(storm) => {
+                storm.tick += 1;
+                if storm.tick == 158 {
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 3 });
+                }
+                storm.tick < 159
+            }
+            ExtraTask::HeatWave { slot, paired, tick } => {
+                *tick += 1;
+                let x = match *tick {
+                    1 => 2,
+                    2..=16 => 2 * *tick + if *tick & 2 != 0 { 2 } else { -2 },
+                    17..=112 => if (*tick - 16) / 5 % 2 == 0 { 30 } else { 34 },
+                    113..=128 => 2 * (128 - *tick) + if (*tick - 113) & 2 != 0 { 2 } else { -2 },
+                    _ => 0,
+                };
+                ctx.shakes[*slot][0] = if *slot & 1 == 0 { -x } else { x };
+                if *paired { ctx.shakes[*slot ^ 2][0] = ctx.shakes[*slot][0]; }
+                *tick <= 128
+            }
+            ExtraTask::TeeterDance { slot, tick } => {
+                *tick += 1;
+                ctx.shakes[*slot][0] = if *tick <= 160 {
+                    // The fast wobble continues for one cycle after the large arc.
+                    firered_data::trig::sin_scaled((*tick * 8) as u8, 8)
+                        + firered_data::trig::sin_scaled(((*tick).min(128) * 2) as u8, 32)
+                } else { 0 };
+                *tick <= 160
+            }
+            ExtraTask::Thrash { slot, tick } => {
+                *tick += 1;
+                let phase = *tick % 28;
+                let x = match phase {
+                    0..=7 => phase,
+                    8..=21 => 14 - phase,
+                    _ => phase - 28,
+                };
+                let direction = if *slot & 1 == 0 { 4 } else { -4 };
+                ctx.shakes[*slot] = [direction * x, (*tick / 3 & 1) * 2];
+                *tick < 84
+            }
+            ExtraTask::Memento(shadow) => shadow.step(),
+            ExtraTask::SpiteShadow { tick, .. } => {
+                *tick += 1;
+                *tick < 134
+            }
+            ExtraTask::Fog { tick, mist, .. } => {
+                *tick += 1;
+                let clear = if *mist { 121 } else { 194 };
+                if *tick == clear {
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 4 });
+                }
+                *tick <= clear
+            }
+            ExtraTask::ScaryFace { tick } => {
+                *tick += 1;
+                if *tick == 78 {
+                    // Clearing both screen blocks spans four VBlanks. The
+                    // visual counter is released when the clear completes.
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 4 });
+                }
+                *tick <= 78
+            }
+            ExtraTask::Barrage { tick, arc } => {
+                *tick += 1;
+                if *tick == 1 {
+                    ctx.spawned.push(AnimSprite::task_child("sBarrageBallSpriteTemplate", 10254,
+                        ANIM_ATTACKER, (0, 0), 35, SpriteMachine::Barrage { arc: *arc, tick: 0 }));
+                }
+                *tick < 58
+            }
             ExtraTask::Calls { left } => {
                 if *left <= 1 {
                     false
@@ -281,6 +571,19 @@ impl ExtraTask {
                     *left -= 1;
                     true
                 }
+            }
+            ExtraTask::PatternShake { slot, tick, total, vertical, alternate } => {
+                *tick += 1;
+                let offset = &mut ctx.shakes[*slot];
+                if *tick >= *total {
+                    *offset = [0; 2];
+                    return false;
+                }
+                // The callback reads the live gBattleAnimArgs[1] every
+                // time. Thunder's later palette commands replace the
+                // original strength with 257 and then 2.
+                *offset = Self::pattern_offset(*tick, *alternate, *vertical, ctx.arg1);
+                true
             }
             ExtraTask::ShakeTargetPowerDmg {
                 slot,
@@ -346,14 +649,17 @@ impl ExtraTask {
                         buf.fill(0);
                         let mut sine_idx = *base_idx;
                         let table = firered_data::trig::sine_table();
+                        // The first HBlank transfer starts on the second
+                        // callback. The final buffer repeats during release.
+                        let jitter = (*timer + 1).min(23) & 3;
                         let s = (*y_start).clamp(0, 111) as usize;
                         let e = (*y_end).clamp(0, 111) as usize;
                         for y in s..=e {
                             let mut var2 = table[(sine_idx as usize) & 0xFF] >> *shift;
                             if var2 > 0 {
-                                var2 += *timer & 3;
+                                var2 += jitter;
                             } else if var2 < 0 {
-                                var2 -= *timer & 3;
+                                var2 -= jitter;
                             }
                             buf[y] = var2;
                             sine_idx = sine_idx.wrapping_add(*step);
@@ -377,10 +683,8 @@ impl ExtraTask {
                     0 | 1 => {
                         if *state == 0 { *d1 += 4; } else { *d1 -= 4; }
                         let table = firered_data::trig::sine_table();
-                        let scale = 256 - (i32::from(table[(*d1 as usize) & 0xFF]) >> 1);
-                        let matrix = if scale != 0 { 0x10000 / scale } else { 256 };
-                        let displayed = ((*height << 8) / matrix).min(128);
-                        let y_off = (*height - displayed) / 2;
+                        let matrix = 256 - (i32::from(table[(*d1 as usize) & 0xFF]) >> 1);
+                        let y_off = battler_affine::grounded_y(*height, matrix);
                         *ctx.role_play = Some(RolePlaySilhouette {
                             species: species.clone(),
                             back: *back,
@@ -486,38 +790,172 @@ impl ExtraTask {
                     _ => false,
                 }
             }
-            ExtraTask::WaitArg7I16 { stop, scroll_bg3_y } => {
-                if *scroll_bg3_y != 0 {
-                    ctx.bg_scroll[1] = ctx.bg_scroll[1].wrapping_add(*scroll_bg3_y);
-                }
-                if *ctx.arg7 as i16 == *stop {
-                    if *scroll_bg3_y != 0 {
-                        ctx.bg_scroll[1] = 0;
-                    }
-                    false
-                } else {
-                    true
-                }
+            ExtraTask::MagicalLeaf { tick } => {
+                const COLORS: [[i32; 3]; 7] = [
+                    [31, 0, 0], [31, 19, 0], [31, 31, 0], [0, 31, 0],
+                    [5, 14, 31], [22, 10, 31], [22, 21, 31],
+                ];
+                let level = (*tick % 17) as u8;
+                let color = COLORS[usize::from(*tick / 17) % COLORS.len()];
+                ctx.tag_palette.pending = (level != 0).then_some((10063, level, color));
+                *tick = tick.wrapping_add(1);
+                *ctx.arg7 as i16 != -1
             }
-            ExtraTask::WaitArg7Eq { stop, scroll_bg3_y } => {
-                ctx.bg_scroll[1] = ctx.bg_scroll[1].wrapping_add(*scroll_bg3_y);
-                if *ctx.arg7 == *stop {
-                    ctx.bg_scroll[1] = 0;
-                    false
-                } else {
-                    true
+            ExtraTask::SkyUppercut { delay, dx } => {
+                if *ctx.arg7 as i16 == -1 {
+                    *ctx.bg_scroll = [0; 2];
+                    *ctx.bg_small_screen = false;
+                    return false;
                 }
+                *ctx.bg_small_screen = true;
+                if *delay >= 0 {
+                    *delay -= 1;
+                } else {
+                    ctx.bg_scroll[0] = ctx.bg_scroll[0].wrapping_add(*dx);
+                }
+                // Vertical travel starts immediately. Only the horizontal
+                // kick waits for the script delay to expire.
+                ctx.bg_scroll[1] = ctx.bg_scroll[1].wrapping_add(11);
+                true
+            }
+            ExtraTask::SeismicTossRise { tick } => {
+                // Add the signed velocity before decelerating. Division
+                // truncates towards zero on the downward leg as well.
+                *ctx.bg_small_screen = true;
+                ctx.bg_scroll[1] = ctx.bg_scroll[1].wrapping_add((200 - *tick * 3) / 10);
+                *tick += 1;
+                *tick <= 120
+            }
+            ExtraTask::SeismicTossShake { base, phase } => {
+                if *ctx.arg7 == 0xfff {
+                    ctx.bg_scroll[1] = 0;
+                    *ctx.bg_small_screen = false;
+                    return false;
+                }
+                // The angle stays fixed. The amplitude wraps every 256.
+                *phase = phase.wrapping_add(80);
+                ctx.bg_scroll[1] = base.wrapping_add(firered_data::trig::cos_scaled(4, i32::from(*phase)) as i16);
+                true
+            }
+            ExtraTask::SpeedImpact { slot, tick, dir } => {
+                let t = *tick;
+                *tick += 1;
+                // Three impacts displace the target by eight pixels each.
+                // The two-frame recoil perturbs the position used by each splat.
+                ctx.battlers[*slot].x2 = *dir * if t < 36 {
+                    8 * (t / 12 + 1) - if matches!(t % 12, 2 | 3 | 6 | 7) { 6 } else { 0 }
+                } else { 59 - t };
+                t < 59
+            }
+            ExtraTask::SpeedDust { tick, base_y } => {
+                const OFFSETS: [(i16, i16); 4] = [(30, 28), (-20, 24), (16, 26), (-10, 28)];
+                if *tick < 120 && *tick % 5 == 0 {
+                    let (x, y) = OFFSETS[(*tick / 5 % 4) as usize];
+                    ctx.spawned.push(AnimSprite::task_child("sSpeedDustSpriteTemplate", 10207,
+                        ANIM_ATTACKER, (x, *base_y + y), 0, SpriteMachine::SpeedDust { age: 0, phase: *tick as u8 }));
+                }
+                *tick += 1;
+                *tick < 133
+            }
+            ExtraTask::SpeedReappear { slot, tick } => {
+                *tick += 1;
+                ctx.hidden[*slot] = (*tick / 2) % 2 == 0 && *tick < 26;
+                *tick < 28
             }
             ExtraTask::InvisibleUntilSignal { slot } => {
                 if *ctx.arg7 == 0x1000 {
                     ctx.hidden[*slot] = false;
                     false
                 } else {
-                    ctx.hidden[*slot] = true;
+                    // The initializer hides the attacker. A reappearance
+                    // task may take ownership before the signal arrives.
                     true
                 }
             }
-            ExtraTask::FissureBg { stop } => *ctx.arg7 as i16 != *stop,
+            ExtraTask::RockMon { slot, tick, span, cycles } => {
+                *tick += 1;
+                let id = *slot;
+                if *tick > *span * 4 * *cycles {
+                    ctx.picture_matrix[id] = None;
+                    return false;
+                }
+                // The angle advances in half-turn units of 0x8000. Discard
+                // the low byte after applying the direction to the angle.
+                let q = *tick % (*span * 4);
+                let displacement = (*span - (q - *span).abs())
+                    + 2 * (q - *span * 3).max(0);
+                let sign = if id & 1 == 0 { 1 } else { -1 };
+                let x = sign * displacement * (6 - *span / 2);
+                let angle = ((-x * 128) >> 8) as u8;
+                let sin = firered_data::trig::sin_scaled(angle, 256);
+                let cos = firered_data::trig::cos_scaled(angle, 256);
+                ctx.picture_matrix[id] = Some((cos, -sin, sin, cos));
+                ctx.battlers[id].x2 = x;
+                ctx.battlers[id].y2 = sin.abs() >> 3;
+                true
+            }
+            ExtraTask::ShakeAndSink { slot, tick, amplitude, period, speed, length } => {
+                *tick += 1;
+                let mon = &mut ctx.battlers[*slot];
+                mon.x2 = [*amplitude, 0, -*amplitude, 0][((*tick / *period) & 3) as usize];
+                mon.y2 = *tick * *speed >> 8;
+                *tick < *length
+            }
+            ExtraTask::PainSplit { slot, tick, tilt } => {
+                *tick += 1;
+                let id = *slot;
+                let mon = &mut ctx.battlers[id];
+                if *tick == 13 {
+                    mon.x2 = 0;
+                    mon.y2 = 0;
+                    ctx.picture_matrix[id] = None;
+                    return false;
+                }
+                let s = match *tilt { 1 => 1, 2 => -1, _ => 0 };
+                ctx.picture_matrix[id] = Some(if s == 0 {
+                    (224, 0, 0, 320)
+                } else {
+                    (194, -74 * s, 109 * s, 283)
+                });
+                mon.x2 = if (*tick / 3) & 1 == 0 { 2 } else { -2 };
+                mon.y2 = if s == 0 { 4 } else if id & 1 == 0 { 18 } else { 2 };
+                true
+            }
+            ExtraTask::FissureBg { stop } => {
+                if *ctx.arg7 as i16 == *stop {
+                    *ctx.bg_scroll = [0; 2];
+                    *ctx.bg_small_screen = false;
+                    return false;
+                }
+                true
+            }
+            ExtraTask::Sketch { tick, duration, bottom } => {
+                *tick += 1;
+                if *tick >= *duration {
+                    *ctx.scanline_dx = None;
+                    return false;
+                }
+                // Displace the undrawn rows offscreen. Each stroke reveals
+                // one row, interlacing groups of four from the bottom up.
+                let lines = ctx.scanline_dx.get_or_insert_with(|| Box::new([240; 112]));
+                if *tick >= 21 && (*tick - 21) % 4 == 0 {
+                    let stroke = (*tick - 21) / 4;
+                    let y = *bottom - (stroke & !3) as i32 - [0, 3, 1, 2][(stroke & 3) as usize];
+                    if let Some(dx) = lines.get_mut(y as usize) {
+                        *dx = 0;
+                    }
+                }
+                true
+            }
+            ExtraTask::GrowAndGrayscale { slot, left } => {
+                *left -= 1;
+                if *left == 0 {
+                    ctx.gray[*slot] = false;
+                    ctx.picture_matrix[*slot] = None;
+                    ctx.picture_alpha[*slot] = 16;
+                }
+                *left != 0
+            }
             ExtraTask::ShrinkTargetCopy {
                 slot,
                 is_player,
@@ -543,6 +981,7 @@ impl ExtraTask {
                 } else if *phase == 1 {
                     if (*ctx.arg7 as u16) == 0xFFFF {
                         ctx.picture_matrix[*slot] = None;
+                        ctx.picture_alpha[*slot] = 16;
                         ctx.battlers[*slot].x2 = 0;
                         ctx.battlers[*slot].y2 = 0;
                         *phase = 2;
@@ -550,7 +989,7 @@ impl ExtraTask {
                     true
                 } else {
                     *phase += 1;
-                    *phase < 4
+                    *phase < 3
                 }
             }
             ExtraTask::ConversionAlpha { tick, alpha, phase } => {
@@ -575,9 +1014,9 @@ impl ExtraTask {
                 }
             }
             ExtraTask::StartSinTimer { left } => {
-                *ctx.arg7 = (*ctx.arg7 + 3) & 0xFF;
+                *ctx.arg7 = (*ctx.arg7 + SIN_TIMER_STEP) & 0xFF;
                 *left -= 1;
-                *left >= 0
+                *left > 0
             }
             ExtraTask::AdjustPan { cur, target, inc, wait, timer } => {
                 let old_timer = *timer;
@@ -595,26 +1034,14 @@ impl ExtraTask {
                 if *interval > 0 && (*tick % *interval) == 1 {
                     let rx = ((ctx.random() as u16 as i32) % DISPLAY_WIDTH) as i16;
                     let ry = ((ctx.random() as u16 as i32) % (DISPLAY_HEIGHT / 2)) as i16;
-                    ctx.spawned.push(AnimSprite {
-                        template: "gRainDropSpriteTemplate".into(),
-                        kind: SpriteKind::Particle,
-                        side: ANIM_ATTACKER,
-                        x: rx - origin.0,
-                        y: ry - origin.1,
-                        anchor_override: Some(ANIM_ATTACKER),
-                        tag: 0,
-                        variant: 0,
-                        flip: (false, false),
-                        subpriority: 4,
-                        oam_priority: ANIM_OAM_PRIORITY,
-                        oam_order: usize::MAX,
-                        gust_palette_rotation: 0,
-                        age: 0,
-                        machine: SpriteMachine::Raindrop { steps: 0, x2: 0, y2: 0 },
-                        default_lifetime: false,
-                        affine: None,
-                        counted: false,
-                    });
+                    // The initializer runs in CB1, before AnimateSprites.
+                    // Subsequent drops are created by RunTasks, after OAM.
+                    let steps = u8::from(*tick == 1);
+                    let mut drop = AnimSprite::task_child("gRainDropSpriteTemplate", 10115,
+                        ANIM_ATTACKER, (rx - origin.0, ry - origin.1), 4,
+                        SpriteMachine::Raindrop { steps, x2: 0, y2: 0 });
+                    drop.age = u32::from(steps);
+                    ctx.spawned.push(drop);
                 }
                 *tick != *total
             }
@@ -667,7 +1094,228 @@ impl ExtraTask {
                     ctx.fade_active()
                 }
             }
+            ExtraTask::OdorSleuth { tick } => {
+                *tick += 1;
+                if *tick >= 73 { return false; }
+                ctx.traces.push(mon_trace::odor_sleuth(ctx.target_slot, *tick));
+                true
+            }
+            ExtraTask::NightShade { tick, hold, slot } => {
+                *tick += 1;
+                let shrink = tick.saturating_sub(27 + *hold);
+                if shrink == 16 {
+                    ctx.picture_matrix[*slot] = None;
+                    ctx.picture_alpha[*slot] = 16;
+                    return false;
+                }
+                let matrix = 128 + 8 * shrink as i32;
+                ctx.picture_matrix[*slot] = Some((matrix, 0, 0, matrix));
+                ctx.picture_alpha[*slot] = (*tick / 3).min(9) as u8;
+                true
+            }
+            ExtraTask::Nightmare { tick } => {
+                *tick += 1;
+                if *tick <= 80 {
+                    let t = i32::from(*tick);
+                    let dx = if ctx.target_slot & 1 == 0 { -144 } else { 144 };
+                    ctx.traces.push(mon_trace::TracePicture::target(ctx.target_slot,
+                        [dx * t >> 8, -112 * t >> 8]));
+                }
+                if *tick < 84 {
+                    // The two writes at the VBlank boundary become visible
+                    // one field earlier than the regular two-tick fade.
+                    let step = (tick.saturating_sub(2) + u8::from(matches!(*tick, 19 | 33))) / 2;
+                    *ctx.blend_eva = Some(14u8.saturating_sub(step / 2));
+                    *ctx.blend_evb = Some((2 + (step + 1) / 2).min(16));
+                    true
+                } else {
+                    *ctx.blend_eva = None;
+                    *ctx.blend_evb = None;
+                    false
+                }
+            }
+            ExtraTask::Flail(task) => task.step(
+                &mut ctx.battlers[task.slot], &mut ctx.picture_matrix[task.slot]),
+            ExtraTask::FrozenIceCube { tick } => {
+                *tick += 1;
+                if *tick == 1 {
+                    for (template, x, y) in [
+                        ("sIceCubeTopLeftSpriteTemplate", -16, -20),
+                        ("sIceCubeBottomLeftSpriteTemplate", -16, 28),
+                        ("sIceCubeTopRightSpriteTemplate", 32, -20),
+                        ("sIceCubeBottomRightSpriteTemplate", 32, 28),
+                    ] {
+                        ctx.spawned.push(AnimSprite::task_child(template, 10010, ANIM_TARGET,
+                            (x, y), 4, SpriteMachine::Fixed { total: 102, age: 0 }));
+                    }
+                }
+                if *tick == 105 {
+                    *ctx.blend_eva = None;
+                    *ctx.blend_evb = None;
+                    return false;
+                }
+                // Two highlights cycle the last three OBJ colors. On the way
+                // out, two alpha writes meet the same display interrupt.
+                *ctx.sprite_palette_rotation = match *tick {
+                    27..=32 => (*tick - 27) / 3 + 1,
+                    50..=55 => (*tick - 50) / 3 + 1,
+                    _ => 0,
+                };
+                let age = *tick - 1;
+                let fade = age.saturating_sub(56) + u8::from(age >= 60);
+                let alpha = age.min(9).saturating_sub(fade);
+                *ctx.blend_eva = Some(alpha);
+                *ctx.blend_evb = Some(16 - alpha);
+                true
+            }
+            ExtraTask::GrudgeFlames { tick, dy } => {
+                *tick += 1;
+                if *tick == 1 {
+                    for index in 0..6 {
+                        ctx.spawned.push(AnimSprite::task_child(
+                            "sGrudgeFlameSpriteTemplate", 10253, ANIM_ATTACKER, (0, *dy), 28,
+                            SpriteMachine::GrudgeFlame { angle: 42 * index, bob: 48 * index, tick: 0 },
+                        ));
+                    }
+                }
+                if *tick == 88 {
+                    *ctx.blend_eva = None;
+                    *ctx.blend_evb = None;
+                    return false;
+                }
+                // Alternate the two BLDALPHA fields. The background stops at
+                // four. Both writes make the same VBlank halfway through exit.
+                let enter = tick.saturating_sub(2).min(28);
+                let exit = tick.saturating_sub(60);
+                *ctx.blend_eva = Some((enter + 1) / 2 - (exit + 1) / 2);
+                *ctx.blend_evb = Some(16 - (enter / 2).min(12) + ((exit + u8::from(exit == 13)) / 2).min(12));
+                true
+            }
+            ExtraTask::SmellingSalts { tick, cycles, slot, height } => {
+                *tick += 1;
+                if *tick == 13 * *cycles {
+                    ctx.picture_matrix[*slot] = None;
+                    ctx.battlers[*slot].x2 = 0;
+                    ctx.battlers[*slot].y2 = 0;
+                    return false;
+                }
+                let t = (*tick % 13) as i32;
+                let y = 256 - 16 * t.min(12 - t);
+                ctx.picture_matrix[*slot] = Some((256, 0, 0, y));
+                ctx.battlers[*slot].x2 = if t >= 2 { 2 } else { 0 };
+                ctx.battlers[*slot].y2 = battler_affine::grounded_y(*height, y);
+                true
+            }
+            ExtraTask::SquishAndSweat { tick, cycles, side, slot, height } => {
+                let id = *slot;
+                if *tick == 25 * *cycles {
+                    ctx.picture_matrix[id] = None;
+                    ctx.battlers[id].y2 = 0;
+                    return false;
+                }
+                let t = (*tick % 25) as i32 + 1;
+                *tick += 1;
+                let k = match t { 1..=6 => t, 7..=18 => 12 - t, 19..=24 => t - 24, _ => 0 };
+                let y = 256 + 16 * k;
+                ctx.picture_matrix[id] = Some((256 - 16 * k, 0, 0, y));
+                ctx.battlers[id].y2 = battler_affine::grounded_y(*height, y);
+                if matches!(t, 6 | 18) {
+                    let (x, y) = if t == 6 { (30, 2) } else { (18, -38) };
+                    for dir in [-1, 1] {
+                        for row in 0..2 {
+                            let init = (dir * (x + 4 * row), y + 6 * row);
+                            ctx.spawned.push(AnimSprite::task_child(
+                                "sSweatDropSpriteTemplate", 10243, *side, init, 25,
+                                SpriteMachine::SweatDrop { tick: 0, dx: 2 * i32::from(dir) },
+                            ));
+                        }
+                    }
+                }
+                true
+            }
+            ExtraTask::FacadeBlend { tick, duration, slot } => {
+                // One 24-tick RGB555 cycle, blended at half strength with the
+                // original battler palette on every pass.
+                const HUES: [[i32; 3]; 24] = [
+                    [28,25,1], [28,21,5], [27,18,8], [27,14,11], [26,10,15], [26,7,18], [25,3,21], [25,0,25],
+                    [25,0,23], [25,0,20], [25,0,16], [25,0,13], [26,0,10], [26,0,6], [26,0,3], [27,0,0],
+                    [27,1,0], [27,5,0], [27,9,0], [27,12,0], [28,16,0], [28,19,0], [28,23,0], [29,27,0],
+                ];
+                if *tick == *duration {
+                    ctx.mon_palette_blend[*slot] = None;
+                    return false;
+                }
+                ctx.mon_palette_blend[*slot] = Some((8, HUES[(*tick % 24) as usize]));
+                *tick += 1;
+                true
+            }
+            ExtraTask::Teleport { tick, slot, height } => {
+                *tick += 1;
+                let id = *slot;
+                if *tick <= 20 {
+                    let x = 256 + 64 * i32::from(*tick);
+                    let y = 256 - 4 * i32::from(*tick);
+                    ctx.picture_matrix[id] = Some((x, 0, 0, y));
+                    ctx.battlers[id].y2 = battler_affine::grounded_y(*height, y);
+                } else if *tick < if id & 1 == 0 { 29 } else { 25 } {
+                    ctx.battlers[id].y2 -= 8;
+                } else {
+                    ctx.hidden[id] = true;
+                    ctx.picture_matrix[id] = None;
+                    return false;
+                }
+                true
+            }
+            ExtraTask::FakeOut { tick } => {
+                *tick += 1;
+                if *tick == 15 {
+                    for bank in 1..=3 {
+                        let value = Some((16, [31; 3]));
+                        ctx.bg_palette_blend[bank] = value;
+                        sync_raw_palette(bank, value, ctx.raw_bg_base, ctx.raw_bg_faded);
+                    }
+                }
+                *tick < 16
+            }
+            ExtraTask::Flash { tick } => {
+                *tick += 1;
+                let amount = 16 - tick.saturating_sub(7) / 2;
+                for bank in 1..=3 {
+                    let value = Some((amount, [31; 3]));
+                    ctx.bg_palette_blend[bank] = value;
+                    sync_raw_palette(bank, value, ctx.raw_bg_base, ctx.raw_bg_faded);
+                }
+                for slot in 0..ctx.battler_count {
+                    ctx.mon_palette_blend[slot] = Some((amount, [0; 3]));
+                }
+                *tick < 40
+            }
+            ExtraTask::ImprisonOrbs { tick } => {
+                *tick += 1;
+                let offsets = [(16, -16), (-16, 16), (16, 16), (-16, -16), (0, 0)];
+                if *tick % 9 == 0 && *tick <= 45 {
+                    let offset = offsets[usize::from(*tick / 9 - 1)];
+                    ctx.spawned.push(AnimSprite::task_child(
+                        "sImprisonOrbSpriteTemplate", 10249, ANIM_ATTACKER, offset, 0,
+                        SpriteMachine::Fixed { age: 0, total: u32::from(77 - *tick) },
+                    ));
+                }
+                if *tick < 79 {
+                    // The alternating writes straddle VBlank. BPRE's
+                    // BLDALPHA reads include both writes on these passes.
+                    let phase = tick.saturating_sub(46).min(32);
+                    let fade = phase + u8::from(matches!(phase, 2 | 17..=18 | 25..=29));
+                    *ctx.blend_eva = Some(16 - fade / 2);
+                    *ctx.blend_evb = Some((fade + 1) / 2);
+                    true
+                } else {
+                    *ctx.blend_eva = None;
+                    *ctx.blend_evb = None;
+                    false
+                }
+            }
             ExtraTask::FlashAnimTag {
+                tag,
                 timer,
                 delay_flags,
                 flashes_left,
@@ -694,33 +1342,13 @@ impl ExtraTask {
                     } else {
                         (*amt2, *color2)
                     };
-                    begin_script_fade(
-                        ctx.fade,
-                        0,
-                        0,
-                        amt,
-                        amt,
-                        col,
-                        ctx.attacker_slot,
-                        ctx.target_slot,
-                        ctx.battler_count == 4,
-                    );
+                    begin_tag_fade(ctx.fade, *tag, amt, col);
                     *delay_flags ^= 0x100;
                     *timer = *delay_flags & 0xFF;
                     *flashes_left -= 1;
                     true
                 } else if !ctx.fade_active() {
-                    begin_script_fade(
-                        ctx.fade,
-                        0,
-                        0,
-                        0,
-                        0,
-                        0,
-                        ctx.attacker_slot,
-                        ctx.target_slot,
-                        ctx.battler_count == 4,
-                    );
+                    begin_tag_fade(ctx.fade, *tag, 0, 0);
                     false
                 } else {
                     true
@@ -728,14 +1356,16 @@ impl ExtraTask {
             }
             ExtraTask::MoonlightEndFade { phase, timer, step } => match *phase {
                 0 => {
-                    *timer += 1;
-                    if *timer > 0 {
-                        *timer = 0;
-                        *step += 1;
-                        if *step > 15 {
-                            *phase = 1;
-                        }
-                    }
+                    // BG starts at black. OBJ uses the regular palette fade in parallel.
+                    *step += 1;
+                    let level = i32::from(*step);
+                    let color = if level == 16 {
+                        *phase = 1;
+                        [27, 29, 31]
+                    } else {
+                        [26, 28, 30].map(|c| c * level >> 4)
+                    };
+                    if level > 1 { ctx.bg_palette_blend[1..=3].fill(Some((16, color))); }
                     true
                 }
                 1 => {
@@ -754,9 +1384,9 @@ impl ExtraTask {
                             0,
                             16,
                             0,
-                            0x7FBD,
+                            0x7FBB,
                             ctx.attacker_slot,
-                            ctx.target_slot,
+                            ctx.attacker_slot ^ 1,
                             ctx.battler_count == 4,
                         );
                         *phase = 3;
@@ -765,56 +1395,79 @@ impl ExtraTask {
                 }
                 _ => ctx.fade_active(),
             },
-            ExtraTask::MorningSun { phase, alpha, beam, delay, pan } => match *phase {
-                0 => {
-                    ctx.emit_se(172, *pan);
-                    *phase = 1;
-                    true
-                }
-                1 => {
-                    let old = *delay;
-                    *delay += 1;
-                    if old > 0 {
-                        *delay = 0;
-                        *alpha = (*alpha + 1).min(12);
+            ExtraTask::MorningSun { phase, alpha, uploaded, beam, delay, pan } => {
+                *uploaded = *alpha as u8;
+                match *phase {
+                    0 => {
+                        ctx.emit_se(221, *pan);
+                        *phase = 1;
+                        true
+                    }
+                    1 => {
+                        let old = *delay;
+                        *delay += 1;
+                        if old > 0 {
+                            *delay = 0;
+                            *alpha = (*alpha + 1).min(12);
+                            // Only the first pulse starts before VBlank on the load frame.
+                            if *beam == 0 && *alpha == 1 { *uploaded = 1; }
+                            *ctx.blend_eva = Some(*alpha as u8);
+                            *ctx.blend_evb = Some((16 - *alpha) as u8);
+                            if *alpha == 12 {
+                                *phase = 2;
+                            }
+                        }
+                        true
+                    }
+                    2 => {
+                        *alpha = (*alpha - 1).max(0);
                         *ctx.blend_eva = Some(*alpha as u8);
                         *ctx.blend_evb = Some((16 - *alpha) as u8);
-                        if *alpha == 12 {
-                            *phase = 2;
+                        if *alpha == 0 {
+                            *beam += 1;
+                            *phase = if *beam == 4 { 4 } else { 3 };
                         }
+                        true
                     }
-                    true
-                }
-                2 => {
-                    *alpha = (*alpha - 1).max(0);
-                    *ctx.blend_eva = Some(*alpha as u8);
-                    *ctx.blend_evb = Some((16 - *alpha) as u8);
-                    if *alpha == 0 {
-                        *beam += 1;
-                        *phase = if *beam == 4 { 4 } else { 3 };
+                    3 => {
+                        *delay += 1;
+                        if *delay == 4 {
+                            *delay = 0;
+                            *phase = 1;
+                            ctx.emit_se(221, *pan);
+                        }
+                        true
                     }
-                    true
-                }
-                3 => {
-                    *delay += 1;
-                    if *delay == 4 {
-                        *delay = 0;
-                        *phase = 1;
-                        ctx.emit_se(172, *pan);
+                    4 => {
+                        *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 2 });
+                        *phase = 5;
+                        true
                     }
-                    true
+                    _ => {
+                        *ctx.blend_eva = None;
+                        *ctx.blend_evb = None;
+                        false
+                    }
                 }
-                _ => {
-                    *ctx.blend_eva = None;
-                    *ctx.blend_evb = None;
-                    false
-                }
-            },
+            }
             ExtraTask::DrillPeckSplats { angle } => {
                 if (*angle % 32) == 0 {
                     let u = (*angle & 0xFF) as u8;
                     let sx = firered_data::trig::sin_scaled(u, -13) as i16;
                     let sy = firered_data::trig::cos_scaled(u, -13) as i16;
+                    // The initializer creates the first hit before AnimateSprites.
+                    // Later children are born in RunTasks and wait one callback.
+                    let first = *angle == 0;
+                    let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+                        .template("gFlashingHitSplatSpriteTemplate")
+                        .and_then(|t| t.affine.as_ref())
+                        .and_then(|table| table.variants.get(3))
+                        .map(|ops| {
+                            let mut a = AffineAnim::new_variant(*ops, 3);
+                            a.tick();
+                            if first { a.tick(); }
+                            a
+                        });
                     ctx.spawned.push(AnimSprite {
                         template: "gFlashingHitSplatSpriteTemplate".into(),
                         kind: SpriteKind::HitSplat,
@@ -828,11 +1481,13 @@ impl ExtraTask {
                         subpriority: 3,
                         oam_priority: ANIM_OAM_PRIORITY,
                         oam_order: usize::MAX,
-                        gust_palette_rotation: 0,
+                        sprite_palette_rotation: 0,
                         age: u32::from(*angle == 0),
-                        machine: SpriteMachine::Fixed { total: 13 - u32::from(*angle == 0), age: 0 },
+                        machine: SpriteMachine::FlashingHitSplat {
+                            age: u8::from(first), hidden: first, init: (sx, sy),
+                        },
                         default_lifetime: false,
-                        affine: None,
+                        affine,
                         counted: true,
                     });
                 }
@@ -846,7 +1501,7 @@ impl ExtraTask {
                 spawned_count,
                 pan,
                 child_timers,
-                first_leg,
+                wave,
             } => {
                 child_timers.retain_mut(|t| {
                     *t -= 1;
@@ -857,7 +1512,11 @@ impl ExtraTask {
                     *timer -= 1;
                     if prev <= 0 {
                         // AnimAirWaveProjectile: (first_leg + 1) + 9 (Step1: 8..0) + 31 (Step2: 30..0)
-                        child_timers.push(*first_leg + 41);
+                        child_timers.push(wave.lifetime());
+                        ctx.spawned.push(AnimSprite::task_child(
+                            "sAirCutterProjectileSpriteTemplate", 10003, ANIM_ATTACKER, (0, wave.init_y),
+                            wave.subpriority - i32::from(*spawned_count), SpriteMachine::AirWave(*wave),
+                        ));
                         *timer = *delay;
                         *spawned_count += 1;
                         ctx.emit_se(198, *pan);
@@ -871,6 +1530,8 @@ impl ExtraTask {
                 }
             }
             ExtraTask::ElectricCharging {
+                side,
+                point,
                 left_to_spawn,
                 timer,
                 interval,
@@ -887,8 +1548,18 @@ impl ExtraTask {
                     *timer += 1;
                     if *timer > *interval {
                         *timer = 0;
-                        // 6 (anim0 [1,1,1,1,END] + swap) + 1 (AnimElectricChargingParticles) + (40 - stage*5 + 1)
-                        children.push(48 - *stage * 5);
+                        let offset = CHARGE_POINTS[*point];
+                        *point = (*point + 1) % CHARGE_POINTS.len();
+                        let duration = 40 - *stage * 5;
+                        let flight = LinearFlight::new(i32::from(duration),
+                            (i32::from(offset.0), i32::from(offset.1)), (0, 0));
+                        // Four cells, END, callback swap and animation restart
+                        // precede translation. Its final callback releases the child.
+                        ctx.spawned.push(AnimSprite::task_child(
+                            "sChargingParticleSpriteTemplate", 10211, *side, offset, 2,
+                            SpriteMachine::ChargingParticle { delay: 7, flight },
+                        ));
+                        children.push(duration + 8);
                         *stage_count += 1;
                         if *stage_count >= *stage_limit {
                             *stage_count = 0;
@@ -904,6 +1575,7 @@ impl ExtraTask {
                 }
             }
             ExtraTask::ShockWaveBolt {
+                start_y, stride,
                 state,
                 timer,
                 leg,
@@ -929,6 +1601,11 @@ impl ExtraTask {
                         *timer += 1;
                         if *timer > 0 {
                             *timer = 0;
+                            let mut spark = AnimSprite::task_child("sElectricBoltSegmentSpriteTemplate",
+                                10001, ANIM_ATTACKER, (*leg * *stride, *y - *start_y), 35,
+                                SpriteMachine::Fixed { total: 13, age: 0 });
+                            spark.variant = *tile as usize;
+                            ctx.spawned.push(spark);
                             children.push(13); // ++data[0] > 12
                             *tile += *dir;
                             if *tile < 0 {
@@ -985,7 +1662,7 @@ impl ExtraTask {
                     }
                 }
             }
-            ExtraTask::ShockWaveLightning { state, timer, y, end_y, children } => {
+            ExtraTask::ShockWaveLightning { anchor_y, state, timer, y, end_y, children } => {
                 children.retain_mut(|t| {
                     *t -= 1;
                     *t > 0
@@ -1000,6 +1677,10 @@ impl ExtraTask {
                         if *timer > 1 {
                             *timer = 0;
                             // sAnim_Lightning: 5 + 5 + 8 + 5 + 5 = 28 frames + 2 (END + observe) = 30
+                            ctx.spawned.push(AnimSprite::task_child(
+                                "gLightningSpriteTemplate", 10037, ANIM_TARGET,
+                                (0, *y - *anchor_y), 38, SpriteMachine::Fixed { total: 30, age: 0 },
+                            ));
                             children.push(30);
                             if *y >= *end_y {
                                 *state = 2;
@@ -1025,7 +1706,7 @@ impl ExtraTask {
                 acc_y,
                 pan,
                 pan_step,
-                rollout_val,
+                rollout_val, start_y, elapsed, right,
                 children,
             } => {
                 children.retain_mut(|t| {
@@ -1068,11 +1749,21 @@ impl ExtraTask {
                         true
                     }
                     3 => {
+                        *elapsed += 1;
                         *counter += 1;
                         if *counter >= *dirt_interval {
                             *counter = 0;
                             if (1..=5).contains(rollout_val) {
-                                // TranslateAnimHorizontalArc with data[0] = 18 -> 19 callbacks
+                                let side = if *right { 1 } else { -1 };
+                                *right = !*right;
+                                let x = (*dx * *elapsed >> 3) + side * 4;
+                                let y = *start_y + (*dy * *elapsed >> 3);
+                                let distance = if side > 0 { 23 } else { -17 };
+                                let arc = ArcFlight::unstepped(18, (0, 0), (distance, 0), -18);
+                                ctx.spawned.push(AnimSprite::task_child(
+                                    "gDirtPlumeSpriteTemplate", 10074, ANIM_ATTACKER, (x, y), 35,
+                                    SpriteMachine::ArcFlight(arc),
+                                ));
                                 children.push(19);
                             }
                             *pan = pan.wrapping_add(*pan_step);
@@ -1105,6 +1796,19 @@ impl ExtraTask {
                 match *state {
                     0 => {
                         ctx.emit_se(221, *pan);
+                        // The six bubbles start in alternating pairs. Each
+                        // clap adds one at a higher subpriority. The task
+                        // releases them together after the sixth squish.
+                        let pair = i16::from(*count / 2);
+                        let left = *count & 1 != 0;
+                        let x = (32 - 6 * pair) * if left { -1 } else { 1 };
+                        let pos = (x, -20 - 6 * pair);
+                        let wait = [110, 85, 60, 45, 30, 15][usize::from(*count)];
+                        let mut bubble = AnimSprite::task_child("gThoughtBubbleSpriteTemplate", 10087,
+                            ANIM_ATTACKER, pos, 6 - i32::from(*count),
+                            SpriteMachine::ThoughtBubble { tick: 0, wait, init: pos, task_child: true });
+                        bubble.variant = usize::from(left);
+                        ctx.spawned.push(bubble);
                         *aff_step = 0;
                         *xscale = 256;
                         *yscale = 256;
@@ -1162,71 +1866,7 @@ impl ExtraTask {
                     _ => *bubbles_timer > 0,
                 }
             }
-            ExtraTask::LeafBlade {
-                state,
-                next_state,
-                pause_timer,
-                trail_toggle,
-                arc_left,
-                children,
-            } => {
-                children.retain_mut(|(d0, d1)| {
-                    *d0 += 1;
-                    if *d0 > 1 {
-                        *d0 = 0;
-                        *d1 += 1;
-                        if *d1 > 8 {
-                            return false;
-                        }
-                    }
-                    true
-                });
-                match *state {
-                    0 | 2 | 4 | 6 | 8 | 10 => {
-                        *trail_toggle += 1;
-                        if *trail_toggle > 0 {
-                            let parity = (children.len() as i16) & 1; // matches data[13] & 1
-                            let _ = parity;
-                            children.push(((*arc_left & 1) ^ 1, 0));
-                            *trail_toggle = 0;
-                        }
-                        if *arc_left <= 0 {
-                            *next_state = *state + 1;
-                            *state = 0xFF;
-                        } else {
-                            *arc_left -= 1;
-                        }
-                        true
-                    }
-                    1 | 3 | 5 | 7 | 9 | 11 => {
-                        *arc_left = 10;
-                        *state += 1;
-                        true
-                    }
-                    12 => {
-                        *trail_toggle += 1;
-                        if *trail_toggle > 0 {
-                            children.push(((*arc_left & 1) ^ 1, 0));
-                            *trail_toggle = 0;
-                        }
-                        if *arc_left <= 0 {
-                            *state = 13;
-                        } else {
-                            *arc_left -= 1;
-                        }
-                        true
-                    }
-                    13 => !children.is_empty(),
-                    _ => {
-                        *pause_timer += 1;
-                        if *pause_timer > 5 {
-                            *pause_timer = 0;
-                            *state = *next_state;
-                        }
-                        true
-                    }
-                }
-            }
+            ExtraTask::LeafBlade(leaves) => leaves.step(ctx),
             ExtraTask::Hail {
                 state,
                 wait,
@@ -1237,25 +1877,8 @@ impl ExtraTask {
                 coords,
                 sizes,
                 double,
-                children,
+                origin,
             } => {
-                children.retain_mut(|(x, y, tx, ty, possible, aff, cont)| {
-                    if *cont > 0 {
-                        *cont += 1;
-                        return *cont <= 20;
-                    }
-                    *x += 4;
-                    *y += 8;
-                    if *x < *tx && *y < *ty {
-                        return true;
-                    }
-                    if *possible && *aff == 0 {
-                        *cont = 1;
-                        true
-                    } else {
-                        false
-                    }
-                });
                 match *state {
                     0 => {
                         *wait += 1;
@@ -1286,7 +1909,14 @@ impl ExtraTask {
                                 }
                             }
                             let sx = bx - ((by + 8) / 2);
-                            children.push((sx, -8, bx, by, possible, *sub, 0));
+                            let impact = (possible && *sub == 0).then_some((bx - origin.0, by - origin.1));
+                            let steps = ((bx - sx + 3) / 4).min((by + 15) / 8);
+                            let mut stone = AnimSprite::task_child("sHailParticleSpriteTemplate", 10263,
+                                ANIM_ATTACKER, (sx - origin.0, -8 - origin.1), 18,
+                                SpriteMachine::Hailstone { tick: 0, steps, impact });
+                            stone.start_task_affine(usize::from(*sub));
+                            ctx.spawned.push(stone);
+                            *ctx.awaited += 1;
                             *sub += 1;
                             if *sub == 3 {
                                 *idx += 1;
@@ -1299,322 +1929,12 @@ impl ExtraTask {
                         }
                         true
                     }
-                    _ => !children.is_empty(),
+                    _ => *ctx.awaited != 0,
                 }
             }
-            ExtraTask::WaterSport {
-                state,
-                slot_sign,
-                timer,
-                spawn_toggle,
-                x,
-                passes,
-                landed_any,
-                children,
-            } => {
-                for (cstate, cleft) in children.iter_mut() {
-                    if *cleft <= 0 {
-                        if *cstate == 0 {
-                            let _ = ctx.random();
-                            let _ = ctx.random();
-                            let _ = ctx.random();
-                            *cstate = 1;
-                            *cleft = 6;
-                        } else {
-                            *landed_any = true;
-                            *cstate = 2;
-                        }
-                    } else {
-                        *cleft -= 1;
-                    }
-                }
-                children.retain(|(cstate, _)| *cstate < 2);
-
-                let mut spawn = || {
-                    *spawn_toggle += 1;
-                    if *spawn_toggle > 1 {
-                        *spawn_toggle = 0;
-                        children.push((0, 16));
-                    }
-                };
-
-                match *state {
-                    0 => {
-                        spawn();
-                        if *landed_any {
-                            *state = 1;
-                        }
-                        true
-                    }
-                    1 => {
-                        spawn();
-                        *timer += 1;
-                        if *timer > 16 {
-                            *timer = 0;
-                            *state = 2;
-                        }
-                        true
-                    }
-                    2 => {
-                        spawn();
-                        *x += *slot_sign * 6;
-                        if !(-16..=256).contains(x) {
-                            *passes += 1;
-                            *timer = 0;
-                            *state = if *passes > 2 { 6 } else { 3 };
-                        }
-                        true
-                    }
-                    3 => {
-                        spawn();
-                        *timer += 1;
-                        if *timer > 7 {
-                            *state = 4;
-                        }
-                        true
-                    }
-                    4 => {
-                        spawn();
-                        *x -= *slot_sign * 6;
-                        if !(-16..=256).contains(x) {
-                            *passes += 1;
-                            *timer = 0;
-                            *state = 5;
-                        }
-                        true
-                    }
-                    5 => {
-                        spawn();
-                        *timer += 1;
-                        if *timer > 7 {
-                            *state = 2;
-                        }
-                        true
-                    }
-                    6 => {
-                        if children.is_empty() {
-                            *state = 7;
-                        }
-                        true
-                    }
-                    _ => false,
-                }
-            }
-            ExtraTask::WaterSpoutLaunch {
-                state,
-                slot,
-                power,
-                timer,
-                wobble,
-                squash_left,
-                base_x,
-                base_y,
-                children,
-            } => {
-                children.retain_mut(|(st, idx, px, py, vx, vy)| {
-                    if *st == 0 {
-                        *vx += (*idx % 6) * 3;
-                        *vy += (*idx % 3) * 3;
-                        *st = 1;
-                    }
-                    *px += *vx;
-                    *py += *vy;
-                    let sx = *px >> 4;
-                    let sy = *py >> 4;
-                    (-8..=248).contains(&sx) && (-8..=120).contains(&sy)
-                });
-                match *state {
-                    0 => {
-                        *squash_left = 32;
-                        *state = 1;
-                        // fall through to case 1!
-                        *timer += 1;
-                        *squash_left -= 1;
-                        true
-                    }
-                    1 => {
-                        *timer += 1;
-                        if *timer > 1 {
-                            *timer = 0;
-                            *wobble += 1;
-                            ctx.battlers[*slot].x2 = if (*wobble & 1) != 0 { 3 } else { -3 };
-                        }
-                        *squash_left -= 1;
-                        if *squash_left <= 0 {
-                            ctx.battlers[*slot].x2 = 0;
-                            *timer = 0;
-                            *wobble = 0;
-                            *state = 2;
-                        }
-                        true
-                    }
-                    2 => {
-                        *timer += 1;
-                        if *timer > 4 {
-                            *squash_left = 8;
-                            *timer = 0;
-                            *state = 3;
-                        }
-                        true
-                    }
-                    3 => {
-                        *squash_left -= 1;
-                        if *squash_left <= 0 {
-                            *timer = 0;
-                            *wobble = 0;
-                            *state = 4;
-                        }
-                        true
-                    }
-                    4 => {
-                        let inc = (4 - *power).max(1);
-                        let mut trig: u8 = 172;
-                        let mut count = 0i16;
-                        let mut i = 0i16;
-                        while i < 20 {
-                            let mut orb = (
-                                0u8,
-                                i,
-                                *base_x * 16,
-                                *base_y * 16,
-                                firered_data::trig::cos_scaled(trig, 64) as i16,
-                                firered_data::trig::sin_scaled(trig, 64) as i16,
-                            );
-                            if (count & 1) != 0 {
-                                orb.4 += (orb.1 % 6) * 3;
-                                orb.5 += (orb.1 % 3) * 3;
-                                orb.0 = 1;
-                                orb.2 += orb.4;
-                                orb.3 += orb.5;
-                            }
-                            let sx = orb.2 >> 4;
-                            let sy = orb.3 >> 4;
-                            if (-8..=248).contains(&sx) && (-8..=120).contains(&sy) {
-                                children.push(orb);
-                            }
-                            count += 1;
-                            trig = trig.wrapping_add((inc * 2) as u8);
-                            i += inc;
-                        }
-                        *state = 5;
-                        // fall through to case 5!
-                        *timer += 1;
-                        true
-                    }
-                    5 => {
-                        *timer += 1;
-                        if *timer > 1 {
-                            *timer = 0;
-                            *wobble += 1;
-                            if *wobble == 10 {
-                                *squash_left = 8;
-                                *timer = 0;
-                                *wobble = 0;
-                                *state = 6;
-                            }
-                        }
-                        true
-                    }
-                    6 => {
-                        *squash_left -= 1;
-                        if *squash_left <= 0 {
-                            ctx.battlers[*slot].y2 = 0;
-                            *state = 7;
-                        }
-                        true
-                    }
-                    _ => !children.is_empty(),
-                }
-            }
-            ExtraTask::WaterSpoutRain {
-                state,
-                timer,
-                spawned,
-                total,
-                x_base,
-                x_span,
-                y_base,
-                x_seed,
-                sine_idx,
-                hit_any,
-                shook,
-                falls,
-                splats,
-            } => {
-                splats.retain_mut(|(d1, d2)| {
-                    *d1 += 1;
-                    if *d1 > 1 {
-                        *d1 = 0;
-                        *d2 += 1;
-                        if *d2 == 12 {
-                            return false;
-                        }
-                    }
-                    true
-                });
-                let mut newly_splat = 0usize;
-                falls.retain_mut(|(y, target_y)| {
-                    *y += 8;
-                    if *y >= *target_y {
-                        *hit_any = true;
-                        newly_splat += 1;
-                        false
-                    } else {
-                        true
-                    }
-                });
-                for _ in 0..newly_splat {
-                    splats.push((0, 0));
-                }
-                if *state == 0 {
-                    *timer += 1;
-                    if *timer > 2 {
-                        *timer = 0;
-                        let sine = firered_data::trig::sine_table()[usize::from(*sine_idx)];
-                        let target_y = ((sine + 3) >> 4) + *y_base;
-                        falls.push((0, target_y));
-                        *spawned += 1;
-                        *sine_idx = sine_idx.wrapping_add(39);
-                        let rnd = (1_103_515_245u32
-                            .wrapping_mul(*x_seed as u16 as u32)
-                            .wrapping_add(12_345)
-                            >> 16) as i32;
-                        *x_seed = ((rnd % i32::from(*x_span)) + i32::from(*x_base)) as i16;
-                    }
-                    if *hit_any && !*shook {
-                        *shook = true;
-                        let amp = i32::from(ctx.move_power) / 10 + 3;
-                        for side in [ANIM_TARGET, 3] {
-                            if side == ANIM_TARGET || ctx.battler_count == 4 {
-                                let mut shake = HorizontalShake::new(
-                                    HShakeKind::Battlers { all: false, side },
-                                    ctx.cpu_terrain_x,
-                                    amp,
-                                    12,
-                                );
-                                shake.delay = 1;
-                                let life = shake.lifetime();
-                                *ctx.next_task_serial += 1;
-                                ctx.spawned_tasks.push(LiveTask {
-                                    counted: true,
-                                    priority: 80,
-                                    serial: *ctx.next_task_serial,
-                                    machine: TaskMachine::HorizontalShake(shake),
-                                    lifetime: life,
-                                    name: "AnimTask_HorizontalShake".into(),
-                                    default_lifetime: false,
-                                });
-                            }
-                        }
-                    }
-                    if *spawned >= *total {
-                        *state = 1;
-                    }
-                    true
-                } else {
-                    !falls.is_empty() || !splats.is_empty()
-                }
-            }
+            ExtraTask::WaterSport(sport) => sport.step(ctx),
+            ExtraTask::WaterSpoutLaunch(launch) => launch.step(ctx),
+            ExtraTask::WaterSpoutRain(rain) => rain.step(ctx),
             ExtraTask::DigDown { slot, state, sine_idx, rise, sub } => match *state {
                 0 => {
                     ctx.hidden[*slot] = true;
@@ -1633,6 +1953,9 @@ impl ExtraTask {
                         *rise += 1;
                     }
                     let offset = *rise + (firered_data::trig::sine_table()[usize::from(*sine_idx)] >> 4);
+                    if let Some(copy) = ctx.mon_bg_copies.iter_mut().flatten().find(|c| c.id == *slot) {
+                        copy.offset[1] = i32::from(offset);
+                    }
                     if offset > 63 {
                         *state = 3;
                     }
@@ -1652,6 +1975,14 @@ impl ExtraTask {
 }
 
 impl<'a> MoveAnim<'a> {
+    /// Main initializes projectiles before the timer's RunTasks callback.
+    /// The combined tick has already run that callback, including on birth.
+    pub(super) fn sine_timer_phase(&self) -> u8 {
+        let advanced = self.main_move_controller && !self.native_frame_open
+            && self.visual_tasks.iter().any(|t| t.name == "AnimTask_StartSinAnimTimer");
+        (self.args[7] - if advanced { SIN_TIMER_STEP } else { 0 }) as u8
+    }
+
     pub(in crate::move_anim) fn push_extra_task(&mut self, name: &str, mut task: ExtraTask, cb1_steps: bool) {
         let mut fade = self.palette_fade.take();
         let mut hw_fade = self.hw_fade;
@@ -1691,7 +2022,9 @@ impl<'a> MoveAnim<'a> {
                 mon_bg_copies: &mut self.mon_bg_copies,
                 drawn_mon_palette_blend: &mut self.drawn_mon_palette_blend,
                 drawn_bg_palette_blend: &mut self.drawn_bg_palette_blend,
-                gust_palette_rotation: &mut self.gust_palette_rotation,
+                sprite_palette_rotation: &mut self.sprite_palette_rotation,
+                tag_palette: &mut self.tag_palette,
+                traces: &mut self.buffered_traces,
                 raw_bg_base: &mut self.raw_bg_base,
                 raw_bg_faded: &mut self.raw_bg_faded,
                 drawn_raw_bg: &mut self.drawn_raw_bg,
@@ -1706,6 +2039,7 @@ impl<'a> MoveAnim<'a> {
                 gray: &mut self.gray,
                 video_work: &mut self.video_work,
                 form_change: &mut self.form_change,
+                arg1: self.args[1] as i16 as i32,
                 arg7: &mut self.args[7],
                 custom_pan: &mut self.custom_pan,
                 hidden: &mut self.hidden,
@@ -1808,12 +2142,34 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
                 return true;
             }
-            "AnimTask_BlendBackground"
-            | "AnimTask_CopyPalFadedToUnfaded"
-            | "AnimTask_CopyPalUnfadedToBackup"
-            | "AnimTask_InitMementoShadow"
+            "AnimTask_BlendBackground" => {
+                for task in &mut self.visual_tasks {
+                    if let TaskMachine::Extra(extra) = &mut task.machine {
+                        if let ExtraTask::Sandstorm(storm) = &mut **extra {
+                            storm.tint = Some((rgb555_target(arg(1)), arg(0).clamp(0, 16) as u8));
+                        }
+                    }
+                }
+                self.pc += 1;
+                return true;
+            }
+            "AnimTask_CopyPalFadedToUnfaded" => {
+                // Overheat snapshots the field first, then the red attacker.
+                // Only the latter is faded a second time before restoration.
+                if arg(0) == 1 {
+                    let slot = self.attacker_slot();
+                    self.mon_unfaded = self.mon_palette_blend[slot].map(|(amount, target)| (slot, amount, target));
+                }
+                self.pc += 1;
+                return true;
+            }
+            "AnimTask_CopyPalUnfadedFromBackup" => {
+                if arg(0) == 1 { self.mon_unfaded = None; }
+                self.pc += 1;
+                return true;
+            }
+            "AnimTask_CopyPalUnfadedToBackup"
             | "AnimTask_LoadMusicNotesPals"
-            | "AnimTask_MementoHandleBg"
             | "AnimTask_SporeDoubleBattle" => {
                 self.pc += 1;
                 return true;
@@ -1828,9 +2184,19 @@ impl<'a> MoveAnim<'a> {
                 self.pc += 1;
                 return true;
             }
+            "AnimTask_PainSplitMovement" => {
+                let slot = self.battler_slot_of(arg(0));
+                self.push_extra_task(name, ExtraTask::PainSplit { slot, tick: 0, tilt: arg(1) }, false);
+                return true;
+            }
             "AnimTask_PositionFissureBgOnBattler" => {
                 let stop = arg(2) as i16;
                 if self.args[7] as i16 != stop {
+                    // The crack occupies the first 64 by 128 area of BG3.
+                    // Align its midpoint with the battler's picture.
+                    self.bg_scroll = [(32 - self.anchor(arg(0)).coord_x()) as i16,
+                                      (64 - self.pic_offset_y_side(arg(0))) as i16];
+                    self.bg_small_screen = true;
                     self.current_task_priority = arg(1).clamp(0, 255) as u8;
                     self.push_task(name, (TaskMachine::Extra(Box::new(ExtraTask::FissureBg { stop })), 0), false);
                     self.visual_tasks.last_mut().unwrap().counted = false;
@@ -1851,7 +2217,7 @@ impl<'a> MoveAnim<'a> {
                 };
                 let mask = self.selected_palette_mask(arg(0));
                 let mut task = battle_palette::BattlePaletteTask {
-                    mask,
+                    tag: None, mask,
                     delay: arg(1).max(0) as u16,
                     counter: 0,
                     amount: arg(2) as i16,
@@ -1863,8 +2229,16 @@ impl<'a> MoveAnim<'a> {
                     &mut self.mon_palette_blend,
                     &self.raw_bg_base,
                     &mut self.raw_bg_faded,
+                    &mut self.tag_palette,
                 ) {
                     self.push_task(name, (TaskMachine::BattlePal(task), 0), false);
+                } else if self.main_move_controller && !self.native_frame_open {
+                    // A zero-step palette restore has no live task to visit
+                    // in finish_new_palette_callbacks. BG copies still follow
+                    // the restored OBJ palette in this RunTasks pass.
+                    for copy in self.mon_bg_copies.iter_mut().flatten().filter(|c| c.follow) {
+                        copy.follow_palette(&self.mon_palette_blend, &mut self.bg_palette_blend);
+                    }
                 }
                 self.pc += 1;
                 return true;
@@ -1878,7 +2252,7 @@ impl<'a> MoveAnim<'a> {
                     }
                 }
                 let mut task = battle_palette::BattlePaletteTask {
-                    mask,
+                    tag: None, mask,
                     delay: arg(0).max(0) as u16,
                     counter: 0,
                     amount: arg(1) as i16,
@@ -1890,6 +2264,7 @@ impl<'a> MoveAnim<'a> {
                     &mut self.mon_palette_blend,
                     &self.raw_bg_base,
                     &mut self.raw_bg_faded,
+                    &mut self.tag_palette,
                 ) {
                     self.push_task(name, (TaskMachine::BattlePal(task), 0), false);
                 }
@@ -1902,27 +2277,41 @@ impl<'a> MoveAnim<'a> {
                     self.pc += 1;
                     return true;
                 }
-                self.push_extra_task(name, ExtraTask::Calls { left: total }, false);
+                self.push_extra_task(name, ExtraTask::PulseTag {
+                    tick: 0, tag: arg(0), color: rgb555_target(arg(1)),
+                    amplitude: arg(2), delay: arg(3).max(1), total: total as i32,
+                }, false);
                 return true;
             }
             "AnimTask_CycleMagicalLeafPal" => {
-                self.push_extra_task(name, ExtraTask::WaitArg7I16 { stop: -1, scroll_bg3_y: 0 }, true);
+                self.push_extra_task(name, ExtraTask::MagicalLeaf { tick: 0 }, false);
                 return true;
             }
             "AnimTask_MoveSkyUppercutBg" => {
-                self.push_extra_task(name, ExtraTask::WaitArg7I16 { stop: -1, scroll_bg3_y: -4 }, true);
+                let dx = if self.target_is_player { 5 } else { -5 };
+                // The initializer also scrolls, before the first countdown step.
+                self.push_extra_task(name, ExtraTask::SkyUppercut { delay: arg(0) + 1, dx }, true);
+                return true;
+            }
+            "AnimTask_MoveSeismicTossBg" => {
+                self.push_extra_task(name, ExtraTask::SeismicTossRise { tick: 0 }, true);
                 return true;
             }
             "AnimTask_SeismicTossBgAccelerateDownAtEnd" => {
-                self.push_extra_task(name, ExtraTask::WaitArg7Eq { stop: 0xFFF, scroll_bg3_y: -24 }, true);
+                self.push_extra_task(name, ExtraTask::SeismicTossShake { base: self.bg_scroll[1], phase: 0 }, true);
                 return true;
             }
             "AnimTask_ShrinkTargetCopy" => {
                 let slot = self.battler_slot_of(ANIM_TARGET);
-                if self.battler_hidden(slot) {
+                if self.hidden[slot] {
                     self.pc += 1;
                     return true;
                 }
+                self.mon_bg_hidden[slot] = false;
+                self.picture_matrix[slot] = Some((256, 0, 0, 256));
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                self.picture_alpha[slot] = self.blend_eva.unwrap_or(16);
                 let height = 64 - 2 * self.picture_y_delta(slot, false);
                 self.push_extra_task(
                     name,
@@ -1990,22 +2379,11 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_FlashAnimTagWithColor" => {
-                let attacker = self.attacker_slot();
-                let target = self.battler_slot_of(ANIM_TARGET);
-                begin_script_fade(
-                    &mut self.palette_fade,
-                    0,
-                    0,
-                    arg(4),
-                    arg(4),
-                    arg(3),
-                    attacker,
-                    target,
-                    self.double_participants.is_some(),
-                );
+                begin_tag_fade(&mut self.palette_fade, arg(0), arg(4), arg(3));
                 self.push_extra_task(
                     name,
                     ExtraTask::FlashAnimTag {
+                        tag: arg(0),
                         timer: arg(1) as i16,
                         delay_flags: arg(1) as i16,
                         flashes_left: arg(2) as i16,
@@ -2020,15 +2398,16 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_MoonlightEndFade" => {
+                // A self-targeted move still lights both sides of the field.
                 let attacker = self.attacker_slot();
-                let target = self.battler_slot_of(ANIM_TARGET);
+                let target = attacker ^ 1;
                 begin_script_fade(
                     &mut self.palette_fade,
                     F_PAL_ATTACKER | F_PAL_TARGET | F_PAL_ATK_PARTNER | F_PAL_DEF_PARTNER,
                     0,
                     0,
                     16,
-                    0x7FBD,
+                    0x7FBB,
                     attacker,
                     target,
                     self.double_participants.is_some(),
@@ -2037,11 +2416,16 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_MorningSunLightBeam" => {
+                if !matches!(self.video_work, Some(VideoWork::LoadWindow { .. })) {
+                    self.video_work = Some(VideoWork::LoadWindow { resume: self.frame + 1 });
+                    return true;
+                }
+                self.video_work = Some(VideoWork::FinishBgLoad { frame: self.frame });
                 let pan = self.adjust_pan(SOUND_PAN_ATTACKER);
                 self.push_extra_task(
                     name,
-                    ExtraTask::MorningSun { phase: 0, alpha: 0, beam: 0, delay: 0, pan },
-                    true,
+                    ExtraTask::MorningSun { phase: 0, alpha: 0, uploaded: 0, beam: 0, delay: 0, pan },
+                    self.native_frame_open,
                 );
                 return true;
             }
@@ -2059,7 +2443,7 @@ impl<'a> MoveAnim<'a> {
                     a2 = if (a2 & 1) != 0 { a2 & !1 } else { a2 | 1 };
                 }
                 let ax = self.anchor(ANIM_ATTACKER).coord_x() as i16;
-                let (tx0, _) = if self.double_participants.is_some()
+                let (tx0, ty0) = if self.double_participants.is_some()
                     && self.visible_anim_battler(self.battler_slot_of(3))
                 {
                     self.average_target_position(false)
@@ -2071,6 +2455,12 @@ impl<'a> MoveAnim<'a> {
                 let x_diff = (tx - ax).abs();
                 let d5 = q8_8_mul(x_diff, q8_8_inv(a2 & !1));
                 let d6 = q8_8_mul(d5, 0x80);
+                let ay = self.anchor(ANIM_ATTACKER).coord_y();
+                let dx = i32::from(tx) - i32::from(ax);
+                let dy = ty0 + i32::from(a1) - ay;
+                let speed = [dx.signum() * i32::from(a2 & !1), (dy << 8) / i32::from(d5.max(1))];
+                let wave = AirWave::new(d5.wrapping_sub(d6), (ay - self.pic_offset_y_side(ANIM_ATTACKER)) as i16,
+                    self.picture_subpriority(ANIM_TARGET), [dx, dy], speed);
                 let pan = self.adjust_pan(-SOUND_PAN_TARGET);
                 self.push_extra_task(
                     name,
@@ -2081,7 +2471,7 @@ impl<'a> MoveAnim<'a> {
                         spawned_count: 0,
                         pan,
                         child_timers: Vec::new(),
-                        first_leg: d5.wrapping_sub(d6),
+                        wave,
                     },
                     false,
                 );
@@ -2091,6 +2481,8 @@ impl<'a> MoveAnim<'a> {
                 self.push_extra_task(
                     name,
                     ExtraTask::ElectricCharging {
+                        side: arg(0),
+                        point: 0,
                         left_to_spawn: arg(1) as i16,
                         timer: 0,
                         interval: arg(2) as i16,
@@ -2110,6 +2502,8 @@ impl<'a> MoveAnim<'a> {
                 self.push_extra_task(
                     name,
                     ExtraTask::ShockWaveBolt {
+                        start_y: ay,
+                        stride: ((self.anchor(ANIM_TARGET).coord_x() - self.anchor(ANIM_ATTACKER).coord_x()) / 5) as i16,
                         state: 0,
                         timer: 0,
                         leg: 0,
@@ -2135,6 +2529,7 @@ impl<'a> MoveAnim<'a> {
                 self.push_extra_task(
                     name,
                     ExtraTask::ShockWaveLightning {
+                        anchor_y: self.pic_offset_y_side(ANIM_TARGET) as i16,
                         state: 0,
                         timer: 0,
                         y,
@@ -2147,6 +2542,8 @@ impl<'a> MoveAnim<'a> {
             }
             "AnimTask_Rollout" => {
                 let slot = self.attacker_slot();
+                self.queued_shake_oam_x[slot] = Some(self.battlers[slot].x2);
+                self.queued_shake_oam_y[slot] = Some(self.battlers[slot].y2);
                 let ax = self.anchor(ANIM_ATTACKER).coord_x() as i16;
                 let ay = (self.anchor(ANIM_ATTACKER).coord_y() + 24) as i16;
                 let tx = self.anchor(ANIM_TARGET).coord_x() as i16;
@@ -2186,6 +2583,9 @@ impl<'a> MoveAnim<'a> {
                         pan: pan1,
                         pan_step,
                         rollout_val: rc,
+                        start_y: ay - self.pic_offset_y_side(ANIM_ATTACKER) as i16,
+                        elapsed: 0,
+                        right: true,
                         children: Vec::new(),
                     },
                     false,
@@ -2215,19 +2615,14 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_LeafBlade" => {
-                let _ = leaf_blade_pos_factor(0, 0, 0, 0);
-                self.push_extra_task(
-                    name,
-                    ExtraTask::LeafBlade {
-                        state: 0,
-                        next_state: 0,
-                        pause_timer: 0,
-                        trail_toggle: 0,
-                        arc_left: 10,
-                        children: Vec::new(),
-                    },
-                    false,
-                );
+                let (w, h) = self.mon_pic_size_side(ANIM_TARGET);
+                let dir = if self.battler_slot_of(ANIM_TARGET) & 1 == 1 { 1 } else { -1 };
+                let dy = 56 - 64 * dir - self.pic_offset_y_side(ANIM_TARGET);
+                self.push_extra_task(name, ExtraTask::LeafBlade(LeafBlade {
+                    tick: 0, start: (-dy, dy), origin: (-dy, dy),
+                    corner: ((w / 2 + 10) * dir, h / 2 + 10),
+                    sub: self.picture_subpriority(ANIM_TARGET), path: ArcFlight::default(),
+                }), false);
                 return true;
             }
             "AnimTask_Hail" => {
@@ -2261,76 +2656,26 @@ impl<'a> MoveAnim<'a> {
                         coords,
                         sizes,
                         double,
-                        children: Vec::new(),
+                        origin: coords[self.attacker_slot()],
                     },
                     false,
                 );
                 return true;
             }
             "AnimTask_WaterSport" => {
-                let ax = self.anchor(ANIM_ATTACKER).coord_x() as i16;
-                let sign = if self.attacker_slot() & 1 == 0 { 1i16 } else { -1i16 };
-                self.push_extra_task(
-                    name,
-                    ExtraTask::WaterSport {
-                        state: 0,
-                        slot_sign: sign,
-                        timer: 0,
-                        spawn_toggle: 0,
-                        x: ax + sign * 8,
-                        passes: 0,
-                        landed_any: false,
-                        children: Vec::new(),
-                    },
-                    false,
-                );
+                self.push_extra_task(name, ExtraTask::WaterSport(water::Sport::new(self)), false);
                 return true;
             }
             "AnimTask_WaterSpoutLaunch" => {
-                let slot = self.attacker_slot();
-                let bx = self.anchor(ANIM_ATTACKER).coord_x() as i16;
-                let by = self.pic_offset_y_side(ANIM_ATTACKER) as i16;
-                self.push_extra_task(
-                    name,
-                    ExtraTask::WaterSpoutLaunch {
-                        state: 0,
-                        slot,
-                        power: i16::from(self.water_spout_power),
-                        timer: 0,
-                        wobble: 0,
-                        squash_left: 0,
-                        base_x: bx,
-                        base_y: by,
-                        children: Vec::new(),
-                    },
-                    false,
-                );
+                let launch = water::Launch::new(self);
+                let slot = launch.slot;
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                self.push_extra_task(name, ExtraTask::WaterSpoutLaunch(launch), false);
                 return true;
             }
             "AnimTask_WaterSpoutRain" => {
-                let player = self.attacker_slot() & 1 == 0;
-                let x_base = if player { 136i16 } else { 16i16 };
-                let y_base = if player { 40i16 } else { 80i16 };
-                let pwr = i16::from(self.water_spout_power);
-                self.push_extra_task(
-                    name,
-                    ExtraTask::WaterSpoutRain {
-                        state: 0,
-                        timer: 0,
-                        spawned: 0,
-                        total: pwr * 5 + 5,
-                        x_base,
-                        x_span: 98,
-                        y_base,
-                        x_seed: x_base + 49,
-                        sine_idx: 0,
-                        hit_any: false,
-                        shook: false,
-                        falls: Vec::new(),
-                        splats: Vec::new(),
-                    },
-                    false,
-                );
+                self.push_extra_task(name, ExtraTask::WaterSpoutRain(water::Rain::new(self)), false);
                 return true;
             }
             "AnimTask_DigDownMovement" => {
@@ -2361,10 +2706,10 @@ impl<'a> MoveAnim<'a> {
                 }
                 return true;
             }
-            // Pure deterministic call-count visual tasks:
             "AnimTask_AcidArmor" => {
-                // case 0: 31 + 32 = 63, case 1: 13, case 2: 32, case 3: 1 = 109 calls.
-                self.push_extra_task(name, ExtraTask::Calls { left: 109 }, false);
+                let slot = self.attacker_slot();
+                let bottom = self.anchor(ANIM_ATTACKER).coord_y() + 32;
+                self.push_extra_task(name, ExtraTask::AcidArmor { slot, bottom, tick: 0 }, false);
                 return true;
             }
             "AnimTask_AlphaFadeIn" => {
@@ -2375,34 +2720,55 @@ impl<'a> MoveAnim<'a> {
                 self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
                 return true;
             }
-            "AnimTask_AttackerFadeToInvisible" => {
-                let calls = 16 * (arg(0).max(0) as u32 + 1);
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
-                return true;
-            }
-            "AnimTask_AttackerPunchWithTrace" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 17 }, false);
+            "AnimTask_AttackerFadeToInvisible" | "AnimTask_AttackerFadeFromInvisible" => {
+                let slot = self.attacker_slot();
+                let entering = name == "AnimTask_AttackerFadeFromInvisible";
+                let camouflage = self.entry_name == "Move_CAMOUFLAGE";
+                self.picture_alpha[slot] = if entering { 0 } else { 16 };
+                // Ordinary OBJ alpha changes leave the BG copy opaque.
+                // This task explicitly targets the attacker's BG layer.
+                for copy in self.mon_bg_copies.iter_mut().flatten().filter(|c| c.id == slot) {
+                    copy.fade_with_actor = true;
+                }
+                self.push_extra_task(name, ExtraTask::AttackerFade {
+                    slot, tick: 0, period: arg(0).max(0) + 1, entering, camouflage,
+                }, false);
                 return true;
             }
             "AnimTask_BarrageBall" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 58 }, false);
+                let origin = (self.anchor(ANIM_ATTACKER).coord_x(), self.pic_offset_y_side(ANIM_ATTACKER));
+                let (x, y) = self.projectile_target(false);
+                let arc = ArcFlight::unstepped(16, origin, (x, y + 10), -32);
+                self.push_extra_task(name, ExtraTask::Barrage { tick: 0, arc }, false);
                 return true;
             }
             "AnimTask_DestinyBondWhiteShadow" => {
+                let attacker = self.anchor(ANIM_ATTACKER);
+                // Destiny Bond targets the user in the battle script. The
+                // white shadow flies to the battler directly across the field.
+                let target = &self.battlers[self.attacker_slot() ^ 1];
+                let start_y = self.picture_bottom(self.attacker_slot());
+                let end_y = self.picture_bottom(self.attacker_slot() ^ 1);
+                let frames = arg(1).max(1);
+                let velocity = ((target.coord_x() - attacker.coord_x()) * 16 / frames, (end_y - start_y) * 16 / frames);
+                self.sprites.push(AnimSprite::task_child(
+                    "sDestinyBondWhiteShadowSpriteTemplate", 10188, ANIM_ATTACKER,
+                    (0, (start_y - self.pic_offset_y_side(ANIM_ATTACKER)) as i16), 55,
+                    SpriteMachine::DestinyShadow { tick: i32::from(!self.native_frame_open), velocity },
+                ));
                 let c0 = 48u32.max(arg(0).max(0) as u32 + 1);
                 self.push_extra_task(name, ExtraTask::Calls { left: c0 + 50 }, false);
                 return true;
             }
             "AnimTask_DoubleTeam" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 130 }, false);
+                self.push_extra_task(name, ExtraTask::DoubleTeam {
+                    slot: self.attacker_slot(), tick: 0, angle: 0, offsets: [0; 2],
+                }, false);
                 return true;
             }
             "AnimTask_DragonDanceWaver" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 75 }, false);
-                return true;
-            }
-            "AnimTask_DrawFallingWhiteLinesOnAttacker" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 64 }, false);
+                let top = self.anchor(ANIM_ATTACKER).coord_y() - 32;
+                self.push_extra_task(name, ExtraTask::DragonWave { top, tick: 0 }, false);
                 return true;
             }
             "AnimTask_ExtrasensoryDistortion" => {
@@ -2428,20 +2794,25 @@ impl<'a> MoveAnim<'a> {
                 return true;
             }
             "AnimTask_ExtremeSpeedImpact" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 60 }, false);
+                let slot = self.battler_slot_of(ANIM_TARGET);
+                let dir = if slot & 1 == 0 { 1 } else { -1 };
+                self.push_extra_task(name, ExtraTask::SpeedImpact { slot, tick: 0, dir }, false);
                 return true;
             }
             "AnimTask_ExtremeSpeedMonReappear" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 28 }, false);
+                let slot = self.attacker_slot();
+                self.queued_visibility[slot] = Some(self.hidden[slot]);
+                self.push_extra_task(name, ExtraTask::SpeedReappear { slot, tick: 0 }, false);
                 return true;
             }
             "AnimTask_FacadeColorBlend" => {
-                let calls = arg(1).max(0) as u32 + 1;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
+                let slot = self.battler_slot_of(arg(0));
+                let duration = arg(1).max(0) as u32;
+                self.push_extra_task(name, ExtraTask::FacadeBlend { tick: 0, duration, slot }, false);
                 return true;
             }
             "AnimTask_FakeOut" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 16 }, false);
+                self.push_extra_task(name, ExtraTask::FakeOut { tick: 0 }, false);
                 return true;
             }
             "AnimTask_FlailMovement" => {
@@ -2449,104 +2820,130 @@ impl<'a> MoveAnim<'a> {
                     self.pc += 1;
                     return true;
                 }
-                self.push_extra_task(name, ExtraTask::Calls { left: 42 }, false);
+                let slot = self.battler_slot_of(arg(0));
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                self.picture_matrix[slot] = Some((256, 0, 0, 256));
+                self.push_extra_task(name, ExtraTask::Flail(battler_affine::Flail::new(slot)), false);
                 return true;
             }
             "AnimTask_Flash" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 40 }, false);
+                self.push_extra_task(name, ExtraTask::Flash { tick: 0 }, false);
                 return true;
             }
             "AnimTask_FrozenIceCube" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 106 }, false);
+                self.push_extra_task(name, ExtraTask::FrozenIceCube { tick: 0 }, false);
                 return true;
             }
             "AnimTask_GlareEyeDots" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 89 }, false);
+                let quarter = self.mon_pic_size_side(ANIM_ATTACKER).0 / 4;
+                let dx = if self.attacker_slot() & 1 == 0 { quarter } else { -quarter };
+                let delta = (
+                    self.anchor(ANIM_TARGET).coord_x() - self.anchor(ANIM_ATTACKER).coord_x() - dx,
+                    self.pic_offset_y_side(ANIM_TARGET) - self.pic_offset_y_side(ANIM_ATTACKER) + quarter,
+                );
+                self.push_extra_task(name, ExtraTask::GlareEyeDots { tick: 0, origin: (dx, -quarter), delta }, false);
                 return true;
             }
             "AnimTask_GrowAndGrayscale" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 81 }, false);
+                let slot = self.battler_slot_of(ANIM_TARGET);
+                self.mon_bg_hidden[slot] = false;
+                self.gray[slot] = true;
+                self.picture_matrix[slot] = Some((208, 0, 0, 208));
+                self.picture_alpha[slot] = self.blend_eva.unwrap_or(16);
+                self.push_extra_task(name, ExtraTask::GrowAndGrayscale { slot, left: 81 }, false);
                 return true;
             }
             "AnimTask_GrudgeFlames" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 88 }, false);
+                let dy = (self.anchor(ANIM_ATTACKER).coord_y() - self.pic_offset_y_side(ANIM_ATTACKER)) as i16;
+                self.push_extra_task(name, ExtraTask::GrudgeFlames { tick: 0, dy }, false);
                 return true;
             }
-            "AnimTask_HazeScrollingFog" => {
-                let _ = HAZE_BLENDS;
-                self.push_extra_task(name, ExtraTask::Calls { left: 194 }, false);
-                return true;
-            }
-            "AnimTask_HeartsBackground" => {
+            "AnimTask_HeartsBackground" | "AnimTask_ScaryFace" |
+            "AnimTask_HazeScrollingFog" | "AnimTask_MistBallFog" | "AnimTask_LoadSandstormBackground" => {
                 if !matches!(self.video_work, Some(VideoWork::LoadWindow { .. })) {
-                    self.sound_paused_through = self.frame + 3;
-                    self.video_work = Some(VideoWork::LoadWindow { resume: self.frame + 3 });
+                    // VBlank transfers the preceding palette fade even
+                    // while the background upload is still in progress.
+                    *self.drawn_bg_palette_blend = *self.bg_palette_blend;
+                    *self.drawn_raw_bg = *self.raw_bg_faded;
+                    // Heat Wave starts its pan only after the load returns.
+                    if name != "AnimTask_LoadSandstormBackground" {
+                        self.sound_paused_through = self.frame + 3;
+                    }
+                    self.video_work = Some(VideoWork::LoadWindow { resume: self.frame + 2 });
                     return true;
                 }
                 self.video_work = None;
-                self.push_extra_task(name, ExtraTask::HeartsBackground { phase: 0, timer: 0, alpha: 0 }, false);
+                let task = match name {
+                    "AnimTask_LoadSandstormBackground" => ExtraTask::Sandstorm(Sandstorm {
+                        tick: 0, reverse: arg(0) != 0 && !self.attacker_is_player, tint: None,
+                    }),
+                    "AnimTask_ScaryFace" => ExtraTask::ScaryFace { tick: 0 },
+                    "AnimTask_HeartsBackground" => ExtraTask::HeartsBackground { phase: 0, timer: 0, alpha: 0 },
+                    _ => {
+                        let mist = name == "AnimTask_MistBallFog";
+                        ExtraTask::Fog { tick: 0, mist, reverse: mist && !self.attacker_is_player }
+                    }
+                };
+                self.push_extra_task(name, task, false);
                 return true;
             }
             "AnimTask_HelpingHandAttackerMovement" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 61 }, false);
+                let slot = self.attacker_slot();
+                self.push_extra_task(name, ExtraTask::HelpingHand { tick: 0, slot }, false);
                 return true;
             }
             "AnimTask_ImprisonOrbs" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 79 }, false);
+                self.push_extra_task(name, ExtraTask::ImprisonOrbs { tick: 0 }, false);
                 return true;
             }
-            "AnimTask_LoadSandstormBackground" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 159 }, false);
+            "AnimTask_InitMementoShadow" => {
+                self.install_mon_bg(ANIM_ATTACKER, false);
+                // Only the shadow uses the BG. The attacking OBJ stays
+                // visible in front of it while the scanlines are stretched.
+                self.mon_bg_hidden[self.attacker_slot()] = false;
+                self.pc += 1;
                 return true;
             }
-            "AnimTask_MistBallFog" => {
-                let _ = MIST_BLENDS;
-                self.push_extra_task(name, ExtraTask::Calls { left: 121 }, false);
+            "AnimTask_MementoHandleBg" => {
+                self.mon_bg_copies = [None, None];
+                self.video_work = Some(VideoWork::ClearWindow { resume: self.frame + 2 });
+                self.pc += 1;
                 return true;
             }
-            "AnimTask_MoveAttackerMementoShadow" => {
-                let slot = self.attacker_slot();
-                let (_, h) = self.mon_pic_size_side(ANIM_ATTACKER);
-                let top = self.pic_offset_y_side(ANIM_ATTACKER) - h / 2 - 7;
-                let limit = if slot & 1 == 0 { -12 } else { -64 };
-                let c1 = ((top - limit) / 8 + 1).max(1) as u32;
-                // case 0: 46 calls (data[11]: 0->12 takes 12 odd steps = 23 pairs = 46 calls, wait:
-                // ++data[2] & 1: 1..23 -> 12 odd, 11 even (data[12]: 16->5? No, data[12]!=8 stops at 8 after 8 even = 16!).
-                // At 23rd pair (46th call), data[11]==12 and data[12]==8!
-                // case 2: (x+32) - (x-32) = 64; shrinks by 8/call -> 8 calls!
-                // case 3: 1, case 4: 1 -> 46 + c1 + 8 + 2 = 56 + c1.
-                self.push_extra_task(name, ExtraTask::Calls { left: 56 + c1 }, false);
-                return true;
-            }
-            "AnimTask_MoveTargetMementoShadow" => {
-                let slot = self.battler_slot_of(ANIM_TARGET);
-                let y_bot = self.battlers[slot].y + 31;
-                let (_, h) = self.mon_pic_size_side(ANIM_TARGET);
-                let top = self.pic_offset_y_side(ANIM_TARGET) - h / 2 - 7;
-                let start = if slot & 1 == 0 { -12 } else { -64 };
-                let c0 = ((y_bot - start + 7) / 8).max(1) as u32;
-                let c1_top = ((top - start + 7) / 8).max(1) as u32;
-                // width goes 8 -> 64 (+8 per call for 7 calls, 8th call sets data[1]=1) = 8 calls; need both!
-                let c1 = c1_top.max(8);
-                // Init runs 5 calls (cases 0..=4, 1st in CB1), Step runs c0 + c1 + 46 + 2!
-                self.push_extra_task(name, ExtraTask::Calls { left: 5 + c0 + c1 + 48 }, true);
+            "AnimTask_MoveAttackerMementoShadow" | "AnimTask_MoveTargetMementoShadow" => {
+                let target = name == "AnimTask_MoveTargetMementoShadow";
+                let role = if target { ANIM_TARGET } else { ANIM_ATTACKER };
+                let shadow = mon_trace::Memento::new(self, role);
+                self.push_extra_task(name, ExtraTask::Memento(shadow), target);
                 return true;
             }
             "AnimTask_MoveHeatWaveTargets" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 129 }, false);
+                let slot = self.battler_slot_of(ANIM_TARGET);
+                let paired = self.double_participants.is_some();
+                self.queued_task_oam[slot] = Some(self.shakes[slot]);
+                if paired { self.queued_task_oam[slot ^ 2] = Some(self.shakes[slot ^ 2]); }
+                self.push_extra_task(name, ExtraTask::HeatWave { slot, paired, tick: 0 }, false);
                 return true;
             }
             "AnimTask_NightShadeClone" => {
-                let calls = 44 + arg(0).max(0) as u32;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
+                // Keep the normal-sized picture on its BG. The real OBJ
+                // grows over that copy and returns to unit scale.
+                let slot = self.attacker_slot();
+                self.mon_bg_hidden[slot] = false;
+                self.picture_alpha[slot] = 0;
+                self.picture_matrix[slot] = Some((128, 0, 0, 128));
+                self.push_extra_task(name, ExtraTask::NightShade {
+                    tick: 0, hold: arg(0).max(0) as u32, slot,
+                }, false);
                 return true;
             }
             "AnimTask_NightmareClone" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 84 }, false);
+                self.push_extra_task(name, ExtraTask::Nightmare { tick: 0 }, false);
                 return true;
             }
             "AnimTask_OdorSleuthMovement" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 73 }, false);
+                self.push_extra_task(name, ExtraTask::OdorSleuth { tick: 0 }, false);
                 return true;
             }
             "AnimTask_RapinSpinMonElevation" => {
@@ -2559,7 +2956,21 @@ impl<'a> MoveAnim<'a> {
                 let step = arg(1).max(1);
                 // 8 delay calls, then ceil((d0 - d2 + 1) / step) calls until d1 < d2!
                 let shrink = ((d0 - d2) / step + 1).max(1) as u32;
-                self.push_extra_task(name, ExtraTask::Calls { left: 8 + shrink }, false);
+                self.push_extra_task(name, ExtraTask::RapidSpin {
+                    tick: 0, duration: 8 + shrink as i32, top: d2, bottom: d0, step, reveal: arg(2) != 0,
+                }, false);
+                return true;
+            }
+            "AnimTask_ShakeAndSinkMon" => {
+                let slot = self.battler_slot_of(arg(0));
+                if !self.native_frame_open {
+                    self.queued_shake_oam_x[slot] = Some(self.battlers[slot].x2);
+                    self.queued_shake_oam_y[slot] = Some(self.battlers[slot].y2);
+                }
+                self.push_extra_task(name, ExtraTask::ShakeAndSink {
+                    slot, tick: 0, amplitude: arg(1), period: arg(2).max(0) + 1,
+                    speed: arg(3), length: arg(4).max(1),
+                }, true);
                 return true;
             }
             "AnimTask_RockMonBackAndForth" => {
@@ -2567,25 +2978,21 @@ impl<'a> MoveAnim<'a> {
                     self.pc += 1;
                     return true;
                 }
-                let a2 = arg(2).clamp(0, 2) as u32;
-                let d3 = 8 - 2 * a2;
-                let calls = arg(1).max(1) as u32 * (4 * d3) + 1;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
-                return true;
-            }
-            "AnimTask_RotateAuroraRingColors" => {
-                let calls = arg(0).max(1) as u32;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
-                return true;
-            }
-            "AnimTask_ScaryFace" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 78 }, false);
+                let slot = self.battler_slot_of(arg(0));
+                if !self.native_frame_open {
+                    self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                        &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                }
+                self.push_extra_task(name, ExtraTask::RockMon {
+                    slot, tick: 0, span: 8 - 2 * arg(2).clamp(0, 2), cycles: arg(1).max(1),
+                }, false);
                 return true;
             }
             "AnimTask_SketchDrawMon" => {
                 let (_, h) = self.mon_pic_size_side(ANIM_TARGET);
-                let calls = 22 + (h.max(1) as u32 - 1) * 4;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
+                let duration = 22 + (h.max(1) as u32 - 1) * 4;
+                let bottom = self.anchor(ANIM_TARGET).coord_y() + 32;
+                self.push_extra_task(name, ExtraTask::Sketch { tick: 0, duration, bottom }, false);
                 return true;
             }
             "AnimTask_SkullBashPosition" => {
@@ -2601,17 +3008,24 @@ impl<'a> MoveAnim<'a> {
                     self.pc += 1;
                     return true;
                 }
-                let calls = 13 * arg(1) as u32;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
+                let slot = self.battler_slot_of(arg(0));
+                let height = 64 - 2 * self.picture_y_delta(slot, false);
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                self.picture_matrix[slot] = Some((256, 0, 0, 256));
+                self.push_extra_task(name, ExtraTask::SmellingSalts {
+                    tick: 0, cycles: arg(1) as u32, slot, height,
+                }, false);
                 return true;
             }
             "AnimTask_SpeedDust" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 133 }, false);
+                let base_y = self.anchor(ANIM_ATTACKER).coord_y() - self.pic_offset_y_side(ANIM_ATTACKER);
+                self.push_extra_task(name, ExtraTask::SpeedDust { tick: 0, base_y: base_y as i16 }, false);
                 return true;
             }
             "AnimTask_SpiteTargetShadow" => {
-                // Chained case 0 runs in init; remaining: Step1 cases 1..=4 (4) + Step2 (128, chains Step3 case 0) + Step3 cases 1..=2 (2) = 134 calls.
-                self.push_extra_task(name, ExtraTask::Calls { left: 134 }, false);
+                let slot = self.battler_slot_of(ANIM_TARGET);
+                self.push_extra_task(name, ExtraTask::SpiteShadow { tick: 0, slot }, false);
                 return true;
             }
             "AnimTask_SquishAndSweatDroplets" => {
@@ -2619,21 +3033,35 @@ impl<'a> MoveAnim<'a> {
                     self.pc += 1;
                     return true;
                 }
-                let calls = 25 * arg(1) as u32 + 1;
-                self.push_extra_task(name, ExtraTask::Calls { left: calls }, false);
+                let side = arg(0);
+                let slot = self.battler_slot_of(side);
+                let height = 64 - 2 * self.picture_y_delta(slot, false);
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                self.picture_matrix[slot] = Some((256, 0, 0, 256));
+                self.push_extra_task(name, ExtraTask::SquishAndSweat {
+                    tick: 0, cycles: arg(1) as u32, side, slot, height,
+                }, false);
                 return true;
             }
             "AnimTask_TeeterDanceMovement" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 161 }, false);
+                let slot = self.attacker_slot();
+                self.queued_task_oam[slot] = Some(self.shakes[slot]);
+                self.push_extra_task(name, ExtraTask::TeeterDance { slot, tick: 0 }, false);
                 return true;
             }
             "AnimTask_Teleport" => {
-                let c1 = if self.attacker_slot() & 1 == 0 { 9 } else { 5 };
-                self.push_extra_task(name, ExtraTask::Calls { left: 20 + c1 }, false);
+                let slot = self.attacker_slot();
+                let height = 64 - 2 * self.picture_y_delta(slot, false);
+                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                    &self.battlers[slot], self.picture_matrix[slot], self.shakes[slot]));
+                self.picture_matrix[slot] = Some((256, 0, 0, 256));
+                self.push_extra_task(name, ExtraTask::Teleport { tick: 0, slot, height }, false);
                 return true;
             }
             "AnimTask_ThrashMoveMonVertical" => {
-                self.push_extra_task(name, ExtraTask::Calls { left: 84 }, false);
+                let slot = self.attacker_slot();
+                self.push_extra_task(name, ExtraTask::Thrash { slot, tick: 0 }, false);
                 return true;
             }
             "AnimTask_TransparentCloneGrowAndShrink" => {
@@ -2673,15 +3101,14 @@ impl<'a> MoveAnim<'a> {
             "AnimTask_VoltTackleAttackerReappear" => {
                 let slot = self.attacker_slot();
                 let (x2, step_x) = if slot & 1 == 0 { (-32, 2) } else { (32, -2) };
+                // Reappearance changes the hidden bit after the current
+                // OAM has been built. Save it alongside the old position.
+                if self.native_frame_open { self.queued_visibility[slot] = Some(self.hidden[slot]); }
                 self.push_extra_task(
                     name,
                     ExtraTask::VoltTackleReappear { slot, state: 0, timer: 0, blinks: 0, x2, step_x },
                     true,
                 );
-                self.drawn_hidden[slot] = self.hidden[slot];
-                self.drawn_battler_offsets[slot][0] = self.battlers[slot].x2;
-                let [[px, py], [ex, ey], ..] = self.drawn_battler_offsets;
-                self.drawn_offsets = (ex, ey, px, py);
                 return true;
             }
             "AnimTask_Withdraw" => {

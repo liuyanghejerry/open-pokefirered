@@ -3,6 +3,23 @@
 use super::*;
 
 impl Battle {
+    pub(super) fn preparing_move(&self, player: bool, name: &str) -> bool {
+        let charged = if player { &self.player_chargeup } else { &self.enemy_chargeup };
+        charged.as_deref() == Some(name) || semi_target_move(self, !player) == Some(name)
+    }
+
+    /// Hit testing starts using the lock as soon as the action is selected.
+    /// During takeoff the move's callback owns the picture's visibility.
+    pub(super) fn semi_picture_hidden(&self, player: bool) -> bool {
+        let Some(name) = semi_target_move(self, !player) else { return false; };
+        // A goto changes the script label to FlySetUp, DiveSetUp, etc.
+        // The active action retains the selected move through those jumps.
+        let owns_picture = self.move_anim.as_ref().is_some_and(|anim| anim.attacker_is_player() == player)
+            && matches!(self.script.get(self.script_pos),
+                Some(Step::Attack { move_name, .. } | Step::CallerAnimation { move_name, .. }) if move_name == name);
+        !owns_picture
+    }
+
     pub(super) fn start_strike_animation(&mut self, command: PendingAnim) -> bool {
         self.strike = Some(StrikeBeat::Anim);
         match command {
@@ -90,7 +107,8 @@ impl Battle {
     /// `BtlController_EmitMoveAnimation` exactly that (battle_script_commands.c:
     /// 1688).  `None` leaves `gAnimMovePower` at the move table's own power.
     #[cfg(feature = "studio-preview")]
-    pub fn prepare_studio_animation_preview(&mut self, anim: crate::move_anim::MoveAnim<'static>) {
+    pub fn prepare_studio_animation_preview(&mut self, mut anim: crate::move_anim::MoveAnim<'static>) {
+        anim.bind_field(self.terrain, self.eff_weather());
         self.phase = BattlePhase::Resolving { t: 0 };
         self.message = vec![String::new()];self.typing = false;
         self.sendout_t = None;self.foe_sendout_t = None;
@@ -108,18 +126,29 @@ impl Battle {
         let db = firered_data::move_anims::MoveAnimsDb::shared();
         let target_is_player = match self.script.get(self.script_pos) {
             Some(Step::CallerAnimation { target, .. }) => *target == 0,
-            _ => !attacker_is_player,
+            _ => {
+                let data = self.studio_moves.get(move_name).map(|(data, _)| data)
+                    .or_else(|| Pokedex::shared().move_(move_name));
+                if data.is_some_and(|m| m.target_user) { attacker_is_player } else { !attacker_is_player }
+            }
         };
+        let two_turn = Pokedex::shared().move_(move_name).is_some_and(|m| matches!(
+            move_effect(m), MoveEffect::ChargeUp | MoveEffect::SemiInvul | MoveEffect::SolarBeam));
+        let turn = u32::from(two_turn && !self.preparing_move(attacker_is_player, move_name));
         let animation = if let Some((owned, sprites)) = self.studio_animations.get(move_name) {
-            crate::move_anim::MoveAnim::from_owned(owned.clone(), "PREVIEW", attacker_is_player, target_is_player, 0)
+            crate::move_anim::MoveAnim::from_owned(owned.clone(), "PREVIEW", attacker_is_player, target_is_player, turn)
                 .map(|mut anim| { anim.preview_sprites = Some(sprites.clone()); anim })
-        } else { crate::move_anim::MoveAnim::new(db, self.move_animation_source(move_name), attacker_is_player, target_is_player, 0) };
+        } else { crate::move_anim::MoveAnim::new(db, self.move_animation_source(move_name), attacker_is_player, target_is_player, turn) };
         match animation
         {
             Some(mut anim) => {
+                let user = if attacker_is_player { &self.player } else { &self.enemy };
+                anim.bind_user_types(&user.type_ids);
+                anim.bind_field(self.terrain, self.eff_weather());
                 // The anchor model's picture offsets need the species (M583).
                 anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = std::array::from_fn(|id| self.single_animation_species(id));
+                if self.is_trainer { anim.bind_single_trainer_slots(); }
                 anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
                 // `gAnimMovePower`: the scripts that shake with an amplitude
                 // of 0 fall back to the move's own power
@@ -144,6 +173,11 @@ impl Battle {
                         .map(|m| m.power))
                         .unwrap_or(0)
                 });
+                // Endeavor sets the HP difference directly. The shake still
+                // reads the power left by the last damage calculation.
+                if move_name == "ENDEAVOR" {
+                    anim.move_power = self.last_calculated_power.min(255) as u8;
+                }
                 let id=usize::from(!attacker_is_player);
                 anim.fury_cutter_count = self.fury_count[id] as u8;
                 let behind=move_name!="SUBSTITUTE" && (self.shown_substitute(attacker_is_player) || self.substitute_move_body[id] && if attacker_is_player {self.player_sub>0}else{self.enemy_sub>0});
@@ -220,8 +254,10 @@ impl Battle {
                 // The anchor model's picture offsets need the species (M583).
                 anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = std::array::from_fn(|id| self.single_animation_species(id));
+                if self.is_trainer { anim.bind_single_trainer_slots(); }
                 anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
                 anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
+                anim.bind_field(self.terrain, self.eff_weather());
                 anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or(0);
                 self.move_anim = Some(Box::new(anim));
                 true

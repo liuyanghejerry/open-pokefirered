@@ -6,9 +6,9 @@ use crate::field_tasks::Function;
 const GHOST_TILES: &[u8] = include_bytes!("../../../../assets/battle_anim_native/ghost.4bpp");
 const GHOST_MAP: &[u8] = include_bytes!("../../../../assets/battle_anim_native/ghost.bin");
 const GHOST_PAL: &[u8] = include_bytes!("../../../../assets/battle_anim_native/ghost.gbapal");
-const FACE_TILES: &[u8] = include_bytes!("../../../../assets/battle_anim_native/scary_face.4bpp");
-const FACE_MAP: &[u8] = include_bytes!("../../../../assets/battle_anim_native/scary_face.bin");
-const FACE_PAL: &[u8] = include_bytes!("../../../../assets/battle_anim_native/scary_face.gbapal");
+use firered_data::battle_bg::{
+    SCARY_FACE_TILES as FACE_TILES, SCARY_FACE_MAP as FACE_MAP, SCARY_FACE_PAL as FACE_PAL,
+};
 const BLUE: u16 = (23 << 5) | (25 << 10);
 
 fn palette(bytes: &[u8]) -> Vec<u16> {

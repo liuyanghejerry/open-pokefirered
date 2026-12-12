@@ -905,7 +905,7 @@ fn move_anim_band_tile_bounds(
         } else {
             gfx.template(&sp.template)
         };
-        let is_blended = has_alpha && tg_opt.is_some_and(|tg| tg.blend);
+        let is_blended = has_alpha && tg_opt.is_some_and(|tg| sp.blends(tg.blend));
         if is_blended != want_blend {
             continue;
         }
@@ -1102,6 +1102,27 @@ impl Battle {
                 || ma.has_extrasensory_scanline()
                 || ma.drawn_minimize().is_some()
                 || ma.drawn_role_play().is_some()
+                // Mode 0 stages a single terrain BG and shares the actor's
+                // 8bpp OBJ tiles with its traces. Use the existing software
+                // compositor for additional layers and recolored copies.
+                || ma.traces().iter().any(|trace| trace.palette.is_some())
+                || ma.morning_sun().is_some()
+                || ma.curse_window().is_some()
+                || ma.sandstorm().is_some()
+                || ma.scrolling_fog().is_some()
+                || ma.scary_face_alpha() != 0
+                || ma.fake_out_inset() != 0
+                || ma.spotlight_window
+                || ma.field_fade_first_line != 0
+                || ma.resetting_falling_lines().is_some()
+                || ma.resetting_cure_window().is_some()
+                || ma.drawn_double_team.is_some()
+                || ma.drawn_mon_bg_copies().any(|copy| {
+                    ma.acid_armor(copy.id).is_some()
+                        || ma.spite_shadow(copy.id).is_some()
+                        || ma.memento_window(copy.id).is_some()
+                        || ma.memento_behind_actor(copy.id)
+                })
             {
                 return false;
             }
@@ -3985,12 +4006,7 @@ impl Battle {
                     );
                 }
                 if bg_fade > 0 {
-                    let f = |v: u8| {
-                        let c5 = (v >> 3) as u32;
-                        let out5 = c5 - ((c5 * bg_fade) >> 4);
-                        ((out5 << 3) | (out5 >> 2)) as u8
-                    };
-                    m = Rgba::new(f(m.r), f(m.g), f(m.b), 255);
+                    m = crate::fade::darken_rgb555(m, bg_fade);
                 }
                 if dark_bg_keep < 8 {
                     m = Rgba::new(
@@ -5053,6 +5069,34 @@ mod tests {
     use super::*;
     use dotzuki_engine::render_config::RenderConfig;
     use dotzuki_renderer::input::{GbButton, InputState};
+
+    #[test]
+    fn unsupported_layers_use_the_same_compositor_as_the_hosted_battle() {
+        let dex = firered_data::Pokedex::shared();
+        let player = firered_data::Mon::new(dex, "CHARMANDER", 5, &["SCRATCH"]);
+        let enemy = firered_data::Mon::new(dex, "SQUIRTLE", 5, &["TACKLE"]);
+        let mut battle = Battle::new_trainer(dex, vec![player], vec![enemy], "RIVAL BLUE".into(), 41);
+        battle.phase = BattlePhase::Menu;
+        assert!(battle.can_use_gba_mode0());
+        for name in [
+            "MORNING_SUN", "SANDSTORM", "HAZE", "SCARY_FACE", "FAKE_OUT",
+            "FLATTER", "SHADOW_PUNCH", "MACH_PUNCH", "DOUBLE_TEAM", "ACID_ARMOR",
+        ] {
+            let mut anim = crate::move_anim::MoveAnim::new(
+                firered_data::move_anims::MoveAnimsDb::shared(), name, true, false, 0,
+            ).unwrap();
+            anim.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            battle.move_anim = Some(Box::new(anim));
+            let mut composited = 0;
+            for _ in 0..400 {
+                if !battle.move_anim.as_mut().unwrap().tick() { break; }
+                if !battle.can_use_gba_mode0() { composited += 1; }
+            }
+            assert!(composited > 0, "{name}");
+            battle.move_anim = None;
+            assert!(battle.can_use_gba_mode0(), "{name}");
+        }
+    }
 
     #[test]
     fn gba_battle_mode0_stages_early_rival_and_wild_battles_without_fallback() {

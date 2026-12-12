@@ -13,6 +13,8 @@
 --align 控制 report.json 里供诊断的偏移对照，--calibrate 使用历史定点校准它。
 --rom-only 和 --port-only 验证单侧采样的完整性。--monprobe 与 --gateprobe 在原版
 记录精灵或任务状态。完整对照发现画面差异、缺帧、错招或截断时返回非零。
+--screen-and-gates 在同一帧采样画面和任务计数，也可复用含 gates.tsv 的原版录像。
+--sync-entry-rng 仅用于隔离随机粒子问题。在第一帧同步一次原版 RNG，随后逐帧检查状态。
 """
 
 import argparse
@@ -120,13 +122,16 @@ class LabParty:
     enemy_move: str | None = None
     wild_battle: bool = False
     double_battle: bool = False
+    setup_enemy_move: str | None = None
+    ghost_user: bool = False
 
     @classmethod
     def from_report(cls, report):
         party = cls(**report.get("lab_party", {}))
         if (party.starting_status is not None or party.friendship is not None
                 or party.use_second_move_first or party.held_item or party.reserve_move or party.female_starter
-                or party.enemy_reserve or party.enemy_move or party.wild_battle or party.double_battle):
+                or party.enemy_reserve or party.enemy_move or party.wild_battle or party.double_battle
+                or party.ghost_user):
             require(report.get("rom_move_menu_checked") is True,
                     "re-record this fixture to verify the original party at the move menu")
         return party
@@ -351,7 +356,20 @@ def rom_drive_tail(work, tag, party=LabParty()):
     check = f"check_party 0 {party.hp_at_move_menu} {bits}"
     if party.friendship is not None:
         check += f" {party.friendship}"
-    tail = drive[1:-4] + [check]
+    tail = drive[1:-4]
+    if party.setup_enemy_move:
+        require(party.use_second_move_first, "--setup-enemy-move requires a setup turn")
+        require(tail[-3:] == ["wait 84", "hold A 4", "wait 90"], "unexpected lab menu timing")
+        name = party.setup_enemy_move
+        tail.insert(-3, f"set_enemy_move {_MOVE_ID[name]} {_MOVE_PP[name]}")
+    if party.enemy_move:
+        override = f"set_enemy_move {_MOVE_ID[party.enemy_move]} {_MOVE_PP[party.enemy_move]}"
+        if not party.use_second_move_first:
+            # The rival chooses a slot before FIGHT opens. Set the move
+            # after battle data loads, during the preceding dialogue.
+            require(tail[-3:] == ["wait 84", "hold A 4", "wait 90"], "unexpected lab menu timing")
+            tail.insert(-3, override)
+    tail.append(check)
     if party.reserve_move:
         tail.append(f"check_lab_reserve {_MOVE_ID[party.reserve_move]} {_MOVE_PP[party.reserve_move]}")
     if party.female_starter:
@@ -364,8 +382,10 @@ def rom_drive_tail(work, tag, party=LabParty()):
         if party.setup_wait:
             tail.append(f"wait {party.setup_wait}")
         tail.append(f"prepareturn {_MOVE_ID[party.second_move]} {work}/rom/" + (" items" if party.held_item else ""))
-    if party.enemy_move:
-        tail.append(f"set_enemy_move {_MOVE_ID[party.enemy_move]} {_MOVE_PP[party.enemy_move]}")
+        if party.enemy_move:
+            tail.append(override)
+    if party.ghost_user:
+        tail.append("set_ghost_user")
     if party.menu_wait:
         tail.append(f"wait {party.menu_wait}")
     return tail
@@ -428,7 +448,7 @@ def prepare_port_turn(game, initial, move, watch_items=False):
 
 
 def capture_port_move(work, move, frames, states=None, capture=None, capture_pixels=True, binary=None,
-                      party=LabParty()):
+                      party=LabParty(), entry_rng=None):
     """Follow the player's selected animation from frame zero to its falling edge."""
     from frlg import Game
     shots = work / "ours"
@@ -559,11 +579,15 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
                     f"expected {party.hp_at_move_menu} and {expected_status!r}")
             capture = {} if capture is None else capture
             if party.use_second_move_first:
+                if party.setup_enemy_move:
+                    g.cmd(cmd="set_battle_fixture", enemy_move=party.setup_enemy_move)
                 if party.setup_wait:
                     g.step(party.setup_wait)
                 capture["setup_turn"] = prepare_port_turn(g, menu["battle"], party.second_move, party.held_item is not None)
             if party.enemy_move:
                 g.cmd(cmd="set_battle_fixture", enemy_move=party.enemy_move)
+            if party.ghost_user:
+                g.cmd(cmd="set_battle_fixture", ghost_user=True)
             if party.menu_wait:
                 g.step(party.menu_wait)
             retaliating = move in RETALIATION_MOVES
@@ -602,6 +626,14 @@ def capture_port_move(work, move, frames, states=None, capture=None, capture_pix
         if first not in (0, 1):
             capture["status"] = "missed_start"
             return pngs, labels, f"first observed internal frame {first}"
+        if entry_rng is not None:
+            # One boundary condition, never a per-frame correction. Keep
+            # the unmodified state for diagnosis and validate the handoff.
+            capture["rng_before_sync"] = anim["rng_state"]
+            g.cmd(cmd="set_rng", seed=entry_rng)
+            anim = current()
+            require(anim and anim["frame"] == first and anim["rng_state"] == entry_rng,
+                    f"{move}: setting the initial RNG advanced the animation or failed")
         while len(pngs) < frames:
             number = len(pngs)
             png = shots / f"{move}_f{number:03d}.png"
@@ -638,7 +670,16 @@ def diff_px(a, b):
     return sum(hist[1:]), m.getbbox()
 
 
-def compare_gate_counts(path, states):
+def entry_rng_state(path):
+    with path.open() as stream:
+        header = stream.readline().lstrip("# ").split()
+        row = stream.readline().split()
+    require("rng_state" in header and len(row) == len(header) and row[:2] == ["0", "1"],
+            "missing original entry RNG, re-record with --screen-and-gates")
+    return int(row[header.index("rng_state")])
+
+
+def compare_gate_counts(path, states, *, check_rng=False):
     """Compare the two live counters after the same indexed callback on each side."""
     lines = path.read_text().splitlines()
     rows = [line.split() for line in lines if line and not line.startswith("#")]
@@ -655,6 +696,11 @@ def compare_gate_counts(path, states):
     require(rows and all(int(row[0]) == i and int(row[1]) == 1 for i, row in enumerate(rows)),
             "missing or discontinuous original gate sample")
     require(set(states) == set(range(len(states))), "discontinuous port gate sample")
+    if check_rng:
+        require("rng_state" in header, "missing original RNG trace")
+        column = header.index("rng_state")
+        clock["rng_differences"] = [
+            i for i in range(min(len(rows), len(states))) if int(rows[i][column]) != states[i]["rng_state"]]
     different = []
     for frame in range(min(len(rows), len(states))):
         native = [int(v) for v in rows[frame][2:4]]
@@ -662,7 +708,7 @@ def compare_gate_counts(path, states):
         if port != native:
             different.append({"frame": frame, "rom": native, "port": port})
     return {**clock, "rom_frames": len(rows), "port_frames": len(states), "differences": different,
-            "passed": len(rows) == len(states) and not different}
+            "passed": len(rows) == len(states) and not different and not clock.get("rng_differences")}
 
 
 # ── 主流程 ──────────────────────────────────────────────────────────────
@@ -734,8 +780,11 @@ def retaliation_matches(rom, port):
 
 def frame_exact(rom, port, compared, total_px, party=LabParty()):
     frames = rom["frames"]
-    if rom.get("move_id") in (_MOVE_ID["COUNTER"], _MOVE_ID["MIRROR_COAT"]) and not retaliation_matches(rom, port):
-        return False
+    if rom.get("move_id") in (_MOVE_ID["COUNTER"], _MOVE_ID["MIRROR_COAT"]):
+        if not retaliation_matches(rom, port):
+            return False
+        if party.enemy_move and rom["retaliation"]["enemy_move"] != _MOVE_ID[party.enemy_move]:
+            return False
     setup = compare_setup_turn(rom, port)
     if party.use_second_move_first and setup is None:
         return False
@@ -819,8 +868,12 @@ def run(files):
     ap.add_argument("--reserve-move", choices=real_moves, metavar="MOVE",
                     help="add a healthy second Charmander with this single move before the lab battle")
     ap.add_argument("--female-starter", action="store_true", help="use a female Charmander against the male Squirtle")
+    ap.add_argument("--ghost-user", action="store_true",
+                    help="give the lab starter the Ghost type at the move menu, e.g. for Curse")
     ap.add_argument("--enemy-reserve", action="store_true", help="add a healthy reserve Squirtle to the rival party")
     ap.add_argument("--enemy-move", choices=real_moves, metavar="MOVE", help="override active enemy move 0 at FIGHT")
+    ap.add_argument("--setup-enemy-move", choices=real_moves, metavar="MOVE",
+                    help="give the opposing battler a single move before the setup turn")
     battle_mode = ap.add_mutually_exclusive_group()
     battle_mode.add_argument("--wild-battle", action="store_true", help="run in Route 1 wild battle instead of Oak's Lab")
     battle_mode.add_argument("--double-battle", action="store_true", help="run in Route 12 double battle instead of Oak's Lab")
@@ -858,6 +911,10 @@ def run(files):
                     help="`--gateprobe` 每帧额外读的 u32 地址（逗号分隔的十六进制）")
     ap.add_argument("--compare-gates", action="store_true",
                     help="compare the ROM gate probe against live visual and sound counters in the port")
+    ap.add_argument("--screen-and-gates", action="store_true",
+                    help="require both same-frame screen pixels and matching visual and sound task counters")
+    ap.add_argument("--sync-entry-rng", action="store_true",
+                    help="diagnostic only: initialize the port RNG once at animation entry and check every subsequent state")
     args = ap.parse_args()
     if args.index:
         index = screen_index(args.index)
@@ -885,6 +942,10 @@ def run(files):
         return 0
 
     require(args.frames > 0, "--frames must be positive")
+    require(not args.sync_entry_rng or args.screen_and_gates, "--sync-entry-rng needs --screen-and-gates")
+    require(not args.screen_and_gates or not any((args.rom_only, args.port_only, args.calibrate,
+                args.monprobe, args.gateprobe, args.compare_gates)),
+            "--screen-and-gates requires a two-sided screen comparison")
     require(not (args.port_only and (args.calibrate or args.gateprobe or args.compare_gates or args.monprobe)),
             "these ROM probes require the original game")
     require(not (args.rom_only and args.compare_gates), "--compare-gates needs both sides")
@@ -897,13 +958,21 @@ def run(files):
     party = LabParty(args.starting_hp, args.setup_move or args.second_move or "GROWL", args.starting_status,
                      args.friendship, args.setup_move is not None, args.setup_wait or 0, args.held_item,
                      args.reserve_move, args.female_starter, args.menu_wait or 0,
-                     args.enemy_reserve, args.enemy_move, args.wild_battle, args.double_battle)
+                     args.enemy_reserve, args.enemy_move, args.wild_battle, args.double_battle, args.setup_enemy_move,
+                     args.ghost_user)
+    require(not args.ghost_user or not (args.double_battle or args.wild_battle),
+            "--ghost-user is for the lab battle")
+    require(not args.setup_enemy_move or args.setup_move or args.reference_run,
+            "--setup-enemy-move requires a setup turn")
     if args.reference_run:
         source = json.loads((args.reference_run / "report.json").read_text())
         saved = LabParty.from_report(source)
         require(not args.female_starter or saved.female_starter, "--female-starter differs from the recorded party")
+        require(not args.ghost_user or saved.ghost_user, "--ghost-user differs from the recorded party")
         require(not args.enemy_reserve or saved.enemy_reserve, "--enemy-reserve differs from the recorded party")
         require(args.enemy_move is None or args.enemy_move == saved.enemy_move, "--enemy-move differs from the recorded party")
+        require(args.setup_enemy_move is None or args.setup_enemy_move == saved.setup_enemy_move,
+                "--setup-enemy-move differs from the recorded party")
         require(not args.wild_battle or saved.wild_battle, "--wild-battle differs from the recorded party")
         require(not args.double_battle or saved.double_battle, "--double-battle differs from the recorded party")
         require(args.menu_wait is None or args.menu_wait == saved.menu_wait, "--menu-wait differs from the recorded turn")
@@ -1138,6 +1207,9 @@ def run(files):
 
     # ── 端口 + 差分 ──
     results = {}
+    if args.screen_and_gates:
+        report["gate_comparisons"] = {}
+        report["sync_entry_rng"] = args.sync_entry_rng
     for mv in moves:
         entry = {}
         results[mv] = entry
@@ -1148,7 +1220,10 @@ def run(files):
             continue
         print(f"[port] {mv}…", flush=True)
         captured = {}
-        pngs, labels, note = capture_port_move(output, mv, args.frames, capture=captured, binary=binary, party=party)
+        states = {} if args.screen_and_gates else None
+        seed = entry_rng_state(reference / "rom" / mv / "gates.tsv") if args.sync_entry_rng else None
+        pngs, labels, note = capture_port_move(output, mv, args.frames, states=states,
+                                               capture=captured, binary=binary, party=party, entry_rng=seed)
         entry.update(port_frames=len(pngs), port_capture=captured, port_note=note,
                      port_labels=sorted({v for v in labels.values() if v}))
         if args.port_only:
@@ -1202,6 +1277,16 @@ def run(files):
         entry["same_index"] = {"compared": len(raw), "different": [i for i, px in enumerate(raw) if px],
                                "total_px": sum(raw)}
         entry["frame_exact"] = frame_exact(rom_captures[mv], captured, len(raw), sum(raw), party)
+        if args.screen_and_gates:
+            entry["aligned"] = False
+            if entry["rom_frames"]:
+                path = reference / "rom" / mv / "gates.tsv"
+                require(path.is_file(), f"{mv}: missing original counters, re-record the reference")
+                gates = compare_gate_counts(path, states, check_rng=args.sync_entry_rng)
+                require(gates["rom_frames"] == entry["rom_frames"], f"{mv}: incomplete counter sample")
+                gates["passed"] &= rom_captures[mv]["status"] == captured["status"] == "complete"
+                report["gate_comparisons"][mv] = gates
+                entry["aligned"] = entry["frame_exact"] and gates["passed"]
     report["results"] = results
     report["wall_seconds"] = round(time.monotonic() - started, 1)
     (output / "report.json").write_text(json.dumps(report, indent=2))
@@ -1221,10 +1306,14 @@ def run(files):
             outcome = f"ROM {rom_status}, port {port_status}"
         else:
             outcome = "exact" if entry["frame_exact"] else "different"
+            if args.screen_and_gates:
+                gates = report["gate_comparisons"][mv]
+                outcome += f", counters {'exact' if gates['passed'] else 'different'}"
         print(f"{mv:16} {entry['rom_frames']:5} {entry['port_frames']:5} {raw['compared']:8} "
               f"{len(raw['different']):9} {raw['total_px']:10}   {outcome}")
-    bad = [mv for mv in moves if not results[mv]["frame_exact"]]
-    print(f"\n{len(moves) - len(bad)}/{len(moves)} moves frame-exact; "
+    check = "aligned" if args.screen_and_gates else "frame_exact"
+    bad = [mv for mv in moves if not results[mv][check]]
+    print(f"\n{len(moves) - len(bad)}/{len(moves)} moves {check.replace('_', '-')}; "
           f"incomplete or different: {','.join(bad) if bad else '-'}")
     print(f"Report: {output / 'report.json'}  ({report['wall_seconds']}s)")
     return 1 if bad else 0

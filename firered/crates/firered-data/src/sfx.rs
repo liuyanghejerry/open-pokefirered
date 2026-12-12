@@ -1048,6 +1048,7 @@ mod tests {
             (132, 24, 25, "SE_M_COMET_PUNCH"),  // TACKLE's own SE
             (127, 24, 25, "SE_M_DOUBLE_SLAP"),  // POUND's
             (160, 24, 25, "SE_M_TAIL_WHIP"),
+            (177, 42, 43, "SE_M_SUPERSONIC"),
             (141, 24, 25, "SE_M_TOXIC"),        // POISON_STING's last
             (116, 24, 18, "SE_M_VITAL_THROW2"), // QUICK_ATTACK's last (220 BPM)
             (148, 24, 18, "SE_M_SCRATCH"),      // VINE_WHIP's last (220 BPM)

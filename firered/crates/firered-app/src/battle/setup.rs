@@ -520,6 +520,7 @@ impl Battle {
             present_trace:None,
             next_attack_printed:false,
             next_animation_damage:None,
+            last_calculated_power: 0,
             move_heal_main_tail:None,
             present_main_tail:None,
             live_endturn_execution:false,

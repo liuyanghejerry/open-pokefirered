@@ -685,6 +685,7 @@ impl FireRedGame {
                         "frame": a.frame,
                         "visual_count": visual_count,
                         "sound_count": sound_count,
+                        "rng_state": b.rng.state(),
                         "terrain_x": a.terrain_x(),
                         "cpu_terrain_x": a.cpu_terrain_x(),
                         // `AnimTask_ShakeBattleTerrain`'s own register
@@ -1958,6 +1959,9 @@ impl FireRedGame {
         self.rng = firered_data::EncounterRng::from_native_state(seed);
         self.wild_encounter = Default::default();
         if let Some(b) = self.battle.as_mut() {
+            b.rng = firered_data::EncounterRng::from_native_state(seed);
+        }
+        if let Some(b) = self.double_battle.as_mut() {
             b.rng = firered_data::EncounterRng::from_native_state(seed);
         }
     }

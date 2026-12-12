@@ -55,10 +55,14 @@ impl Battle {
             )
             .expect("original status animation")
         };
+        let user = if actor { &self.player } else { &self.enemy };
+        anim.bind_user_types(&user.type_ids);
+        anim.bind_field(self.terrain, self.eff_weather());
         anim.preview_icons = self.studio_icons.clone();
         anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
         anim.bind_picture_forms(self.animation_forms());
         anim.species = [self.player.species.clone(), self.enemy.species.clone()];
+        if self.is_trainer { anim.bind_single_trainer_slots(); }
         anim.bind_substitute_pictures([
             self.shown_substitute(true),
             self.shown_substitute(false),

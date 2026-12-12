@@ -678,7 +678,13 @@ impl Battle {
             )
         };
         self.last_attack_is_player = *attacker_is_player;
-        if std::mem::take(&mut self.next_attack_printed) {
+        let printed = std::mem::take(&mut self.next_attack_printed);
+        if self.preparing_move(*attacker_is_player, move_name) {
+            // The first turn plays its animation before the charge caption.
+            self.message.clear();
+            self.typing = false;
+            self.typed_frames = 0;
+        } else if printed {
             self.typing = false;
             self.typed_frames = self.typed_cost();
         } else if caller_animation {

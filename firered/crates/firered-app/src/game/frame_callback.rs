@@ -52,9 +52,17 @@ impl FireRedGame {
             self.quest_log_playback_vblank();
             self.pokedex_vblank();
             let battle_vblank_allowed=self.native_learning_battle_vblank_allowed() && self.caught_naming.is_none();
+            // During move playback, VBlankCB_Battle first calls Random
+            // (BPRE 080116F6) in addition to VBlankIntr's shared call
+            // (08000788). Hand this same stream to the next CB1 and CB2.
             if let Some(battle) = &mut self.battle {
                 battle.single_party_vblank();
-                if battle_vblank_allowed && battle.single_party_battle_vblank(){battle.native_sendout_vblank();}else{battle.native_reshow_global_dma();}
+                if battle_vblank_allowed && battle.single_party_battle_vblank() {
+                    if battle.move_anim.is_some() { self.rng.next(0x1_0000); }
+                    battle.native_sendout_vblank();
+                } else {
+                    battle.native_reshow_global_dma();
+                }
                 battle.dex_registration_vblank();
             }
             if battle_vblank_allowed {
@@ -62,6 +70,7 @@ impl FireRedGame {
                 if let Some(battle) = &mut self.double_battle {
                     battle.native_opening_vblank();
                     battle.native_replacement_vblank();
+                    if battle.move_animation_vblank() { self.rng.next(0x1_0000); }
                 }
             } else if let Some(battle) = &mut self.double_battle {
                 battle.learning_reshow_global_dma();

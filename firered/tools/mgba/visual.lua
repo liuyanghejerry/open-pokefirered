@@ -935,18 +935,6 @@ local function waitanim(max_spec, move_spec, retaliation_path)
   emit(string.format("waitanim: TIMEOUT move %s after %d frames", tostring(expected), max))
 end
 
-local function animshots(count_spec, stem)
-  local count = assert(tonumber(count_spec))
-  local n = 0
-  while same_animation() and n < count do
-    emu:screenshot(string.format("%s%03d.png", stem, n))
-    n = n + 1
-    emu:runFrame()
-  end
-  local status = record_capture(stem .. "capture.tsv", n)
-  emit(string.format("animshots: %d frames to %s (%s)", n, stem, status))
-end
-
 -- `monsprites <count> <path>`: the same frames as `animshots` (it stops on the
 -- frame `gAnimScriptActive` drops) but instead of a PNG it appends one TSV row
 -- per *live* sprite per frame — `struct Sprite`'s x/y (+0x20/+0x22), x2/y2
@@ -1185,6 +1173,41 @@ local function delta_emit(h, frame, tag, base, old, new)
   end
 end
 
+-- The frame, task counters and VBlank stamp must describe one emu:runFrame.
+local function open_counts(path, watch, with_rng)
+  local gh = assert(io.open(path, "w"))
+  local header = { "frame", "active", "vtc", "stc" }
+  for i = 1, #watch do header[#header + 1] = string.format("%08X", watch[i]) end
+  header[#header + 1] = "vblank"
+  header[#header + 1] = "play_ticks"
+  if with_rng then header[#header + 1] = "rng_state" end
+  gh:write("# " .. table.concat(header, "\t") .. "\n")
+  local function write_counts(frame)
+    local row = { frame, read8(GATE_ACTIVE), read8(GATE_VTC), read8(GATE_STC) }
+    for i = 1, #watch do row[#row + 1] = string.format("%08X", read32(watch[i])) end
+    row[#row + 1] = read32(0x03003114)
+    row[#row + 1] = play_ticks()
+    if with_rng then row[#row + 1] = read32(0x03005000) end
+    gh:write(table.concat(row, "\t") .. "\n")
+  end
+  return gh, write_counts
+end
+
+local function animshots(count_spec, stem)
+  local count = assert(tonumber(count_spec))
+  local gates, write_counts = open_counts(stem .. "gates.tsv", {}, true)
+  local n = 0
+  while same_animation() and n < count do
+    write_counts(n)
+    emu:screenshot(string.format("%s%03d.png", stem, n))
+    n = n + 1
+    emu:runFrame()
+  end
+  gates:close()
+  local status = record_capture(stem .. "capture.tsv", n)
+  emit(string.format("animshots: %d frames to %s (%s)", n, stem, status))
+end
+
 local function endgates(count_spec, stem, watches, compact)
   local count = tonumber(count_spec) or error("endgates: frame count required")
   if not anim_ready then
@@ -1197,19 +1220,7 @@ local function endgates(count_spec, stem, watches, compact)
     watch[i] = tonumber(watches[i]:gsub("^0[xX]", ""), 16)
       or error("endgates: bad watch address " .. tostring(watches[i]))
   end
-  local gh = assert(io.open(stem .. ".gates.tsv", "w"))
-  local header = { "frame", "active", "vtc", "stc" }
-  for i = 1, #watch do header[#header + 1] = string.format("%08X", watch[i]) end
-  header[#header + 1] = "vblank"
-  header[#header + 1] = "play_ticks"
-  gh:write("# " .. table.concat(header, "\t") .. "\n")
-  local function write_counts(frame)
-    local row = { frame, read8(GATE_ACTIVE), read8(GATE_VTC), read8(GATE_STC) }
-    for i = 1, #watch do row[#row + 1] = string.format("%08X", read32(watch[i])) end
-    row[#row + 1] = read32(0x03003114)
-    row[#row + 1] = play_ticks()
-    gh:write(table.concat(row, "\t") .. "\n")
-  end
+  local gh, write_counts = open_counts(stem .. ".gates.tsv", watch)
   if compact then
     local n = 0
     while same_animation() and n < count do
@@ -1405,6 +1416,14 @@ for line in f:lines() do
       check_lab_reserve(assert(tonumber(a)), assert(tonumber(b)))
     elseif cmd == "set_lab_starter_female" then
       set_lab_starter_female()
+    elseif cmd == "set_ghost_user" then
+      -- Only the current BattlePokemon's two type fields. Keep the
+      -- starter's graphics, HP, species and saved party unchanged.
+      local types = 0x02023BE4 + 0x21
+      assert(read8(types) == 10 and read8(types + 1) == 10, "expected the Fire starter")
+      emu:write8(types, 7)
+      emu:write8(types + 1, 7)
+      assert(read8(types) == 7 and read8(types + 1) == 7, "Ghost type assignment failed")
     elseif cmd == "set_enemy_reserve" then
       local e0, e1 = 0x0202402C, 0x0202402C + 0x64
       assert(read8(e0 + 0x54) == 5 and read16(e0 + 0x56) > 0, "expected active Squirtle in enemy slot 0")

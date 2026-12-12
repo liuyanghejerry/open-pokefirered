@@ -349,7 +349,7 @@ impl DoubleBattle {
         }
     }
 
-    pub(super) fn required_party_battle_vblank(&self) -> bool {
+    pub(in crate::double_battle) fn required_party_battle_vblank(&self) -> bool {
         self.replacement.menu.as_ref().is_none_or(|m| {
             matches!(m.phase, Phase::Requested | Phase::BattleOut)
                 || (m.phase == Phase::BattleIn && m.video.vblank == VBlank::Battle)

@@ -76,15 +76,15 @@ use ai_moves::{
 };
 pub use ai_moves::AiHoldEffect;
 use animation_render::{
-    draw_anim_sprite_blended_with_mix, blend_alpha, obj_affine_matrix, mon_affine_matrix,
+    blend_alpha, obj_affine_matrix, mon_affine_matrix,
     move_anim_tag_color,
 };
 pub use animation_render::draw_anim_sprite;
 pub(crate) use animation_render::{
-    draw_studio_particle, draw_anim_sprite_blended, expand5, MinimizeOccluder,
-    draw_minimize_clones, draw_surf_wave, draw_picture_window, draw_picture_window_src,
+    draw_studio_particle, draw_anim_sprite_blended, draw_anim_sprite_blended_with_mix, expand5, MinimizeOccluder,
+    draw_minimize_clones, draw_surf_wave, draw_picture_window, draw_picture_window_src, draw_front_bg, draw_spotlight,
     draw_role_play_silhouette, draw_mon_bg_copy, draw_mon_bg_copy_src, draw_mon_trace,
-    draw_mon_trace_src,
+    draw_mon_trace_src, draw_curse_window,
 };
 use bag::{
     bag_list_first, draw_authored_bag, TossStep, BAG_MENU_ITEMS, BAG_MENU_BALLS, BAG_MENU_KEY,

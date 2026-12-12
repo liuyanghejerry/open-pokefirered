@@ -140,6 +140,7 @@ impl DoubleBattle {
             let target=anim.anchor(crate::move_anim::ANIM_TARGET);
             let (visual_count, sound_count) = anim.live_task_counts();
             serde_json::json!({"label":anim.script_label(),"frame":anim.frame,"attacker_is_player":anim.attacker_is_player(),"visual_count":visual_count,"sound_count":sound_count,"move_damage":anim.move_damage,"move_power":anim.move_power,"particles":anim.sprites().len(),"background":anim.bg_state(),"bg_scroll":anim.drawn_bg_scroll_state(),"minimize":anim.drawn_minimize().map(|m|serde_json::json!({"actor":m.actor,"matrix":m.matrix,"phase":m.phase,"counter":m.counter,"cycles":m.cycles,"clones":m.clones.iter().map(|c|serde_json::json!({"matrix":c.matrix,"offset":c.offset,"subpriority":c.subpriority,"remaining":c.remaining,"serial":c.serial})).collect::<Vec<_>>()})),"stat_mask":anim.drawn_stat_change().map(|m|serde_json::json!({"actor":m.actor,"partner":m.higher_partner,"down":m.down,"stat":m.stat,"sharp":m.sharp,"enabled":m.enabled,"scroll":m.scroll,"alpha":m.alpha})),
+                "rng_state":self.rng.state(),
                 "actor_side":if side==Side::Player {"player"} else {"enemy"},"actor_slot":slot,
                 "attacker":[attacker.coord_x(),attacker.coord_y()],"target":[target.coord_x(),target.coord_y()],
                 "pair":[[anim.battlers[slot*2].x,anim.battlers[slot*2].y],[anim.battlers[slot*2+1].x,anim.battlers[slot*2+1].y]],"battlers":anim.battlers.map(|b|[b.x,b.y]),

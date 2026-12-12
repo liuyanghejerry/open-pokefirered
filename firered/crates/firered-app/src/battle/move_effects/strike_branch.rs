@@ -839,7 +839,9 @@ pub(super) fn resolve_strike_branch(
                     (if attacker_is_player { b.enemy_sub } else { b.player_sub }) != 0);
                 if charged > 0 && mv.move_type == "TYPE_ELECTRIC" { multiplier *= 2; }
                 if move_effect(&mv) == MoveEffect::Revenge && b.took_body_damage(attacker_is_player) { multiplier *= 2; }
-                let formula = |power: u16, count: u32| {
+                let mut calculated_power = None;
+                let mut formula = |power: u16, count: u32| {
+                    calculated_power = Some(power);
                     let (base, eff) = mods.damage(pokedex, chart, atk_mon, a_stages, a_status,
                         def_mon, d_stages, d_status, &mv_use, power, multiplier * count);
                     ((u32::from(base) * boost / 100).min(u32::from(u16::MAX)) as u16, eff)
@@ -958,6 +960,7 @@ pub(super) fn resolve_strike_branch(
                     MoveEffect::HalfTargetHp => ((def_mon.hp / 2).max(1), 10),
                     _ => formula(u16::from(mv_use.power), 1),
                 };
+                if let Some(power) = calculated_power { b.last_calculated_power = power; }
                 let (d, e) = if matches!(move_effect(&mv), MoveEffect::HalfTargetHp
                     | MoveEffect::FixedDamage(_) | MoveEffect::LevelDamage | MoveEffect::Endeavor)
                     && chart.effectiveness(pokedex, mv_use.type_id, def_mon) == 0 {

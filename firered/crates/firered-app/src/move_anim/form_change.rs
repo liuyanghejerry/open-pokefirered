@@ -104,6 +104,9 @@ impl MoveAnim<'_> {
                 if argument == 0 {
                     state.kind = Kind::Transform;
                 }
+                if self.main_move_controller && !self.native_frame_open {
+                    state.step();
+                }
                 self.form_change = Some(state);
                 self.push_task(name, (TaskMachine::Castform, 0), false);
                 self.pc += 1;

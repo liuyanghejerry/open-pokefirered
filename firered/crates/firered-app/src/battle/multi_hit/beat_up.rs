@@ -189,6 +189,7 @@ impl Battle {
             });
             let (packet, attack, critical) =
                 self.prepare_beat_hit(context.player, mv, damage, &mut band);
+            steps.push(Step::AttackStringComplete);
             steps.push(attack);
             if critical {
                 steps.push(Step::ShowText("A critical hit!".into()));
@@ -290,6 +291,8 @@ impl Battle {
                     &mut s.focus_banded,
                 );
                 steps.push(Step::ArmSingleDamage(Box::new(prepared)));
+                // Keep the current party member's attack caption for this hit.
+                steps.push(Step::AttackStringComplete);
                 steps.push(attack);
                 if critical {
                     steps.push(Step::ShowText("A critical hit!".into()));

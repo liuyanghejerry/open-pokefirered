@@ -1,17 +1,25 @@
 use dotzuki_engine::render::Rgba;
 
-/// AnimTask_MetallicShine_Step scrolls BG1 across a copy of the attacker's OBJ window.
+/// Metal Claw and Curse scroll BG1 across the attacker's OBJ window.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MetallicShine {
     pub actor: usize,
     pub higher_partner: Option<usize>,
     pub restore: bool,
+    pub falling: bool,
     pub age: u8,
     pub origin: (i32, i32),
 }
 
 impl MetallicShine {
     pub fn color(self, x: i32, y: i32) -> Option<Rgba> {
+        if self.falling {
+            // Curse uses two rows of eight identical solid/transparent
+            // tiles. Only the eight white scanlines below are nonempty.
+            let line = y + self.origin.1 - 4 * i32::from(self.age % 16);
+            return ((0..64).contains(&(x + self.origin.0)) && matches!(line, 3 | 5..=10 | 12))
+                .then_some(Rgba::rgb(255, 255, 255));
+        }
         let scroll = 4 * i32::from(self.age % 32);
         firered_data::battle_bg::metal_shine_color(
             x + self.origin.0 - scroll, y + self.origin.1).map(palette_color)
@@ -30,16 +38,24 @@ fn palette_color(color: u16) -> Rgba {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CureBubbles {
     pub actor: usize,
+    pub party: bool,
     pub partner: Option<usize>,
     pub age: u8,
 }
 
 impl CureBubbles {
+    pub fn reset_color(self, x: i32, y: i32) -> Option<Rgba> {
+        let scroll = i32::from(self.age) * 0x1a0 >> 8;
+        firered_data::battle_bg::cure_bubbles_reset_color(x, y + scroll).map(palette_color)
+    }
+
     pub fn alpha(self) -> u8 {
         match self.age {
             0..=30 => self.age / 3,
             31..=60 => 10,
-            age => 10 - (age - 60) / 3,
+            // The late fade writes reach BLDALPHA before the scroll
+            // registers in the VBlank sampled by the BPRE capture.
+            age => 10 - (age - 60 + u8::from(age >= 77 && (!self.party || age < 86))) / 3,
         }
     }
 

@@ -198,6 +198,7 @@ impl Battle {
         }else {crate::move_anim::MoveAnim::new(db,self.move_animation_source(&p.move_name),p.actor,p.target,p.anim_turn).expect("original healing move animation")};
         anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());anim.species=[self.player.species.clone(),self.enemy.species.clone()];
         anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
+        if self.is_trainer { anim.bind_single_trainer_slots(); }
         anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
         anim.move_power=p.move_power.min(255) as u8;anim.move_damage=p.raw_damage;anim
     }
@@ -292,7 +293,12 @@ impl Battle {
             }
             Controller::StatusIcon=>{
                 if !self.heal_se_playing(p,id) {
-                    p.visible_status=if p.actor {self.player_status}else {self.enemy_status};
+                    // Oak's first battle keeps the original healthbox badge
+                    // through Rest's movie and HP scroll. The party already
+                    // sleeps for three turns, just as in an ordinary battle.
+                    if p.rest.is_none() || !self.has_first_battle_tutorial() {
+                        p.visible_status=if p.actor {self.player_status}else {self.enemy_status};
+                    }
                     p.controllers[id]=Controller::StatusIconDone;
                 }
             }

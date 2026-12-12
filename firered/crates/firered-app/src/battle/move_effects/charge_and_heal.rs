@@ -309,6 +309,8 @@ pub(super) fn try_dispatch_charge_or_heal(
                 // 1507-1526): `cursetarget BattleScript_ButItFailed`
                 // (:1516) sits ahead of :1523's `attackanimation`, so
                 // only the curse that lands animates.
+                let before = atk_side.hp;
+                steps.push(Step::HoldHp { enemy: !attacker_is_player, hp: before });
                 emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                     dyn_power: None,
                 });
@@ -328,6 +330,9 @@ pub(super) fn try_dispatch_charge_or_heal(
                 } else {
                     b.enemy.hp = b.enemy.hp.saturating_sub(cut);
                 }
+                steps.push(Step::ChangeHp {
+                    enemy: !attacker_is_player, before, after: before.saturating_sub(cut),
+                });
                 steps.push(Step::ShowText("It cut its HP and cursed the foe!".into()));
             }
         } else {

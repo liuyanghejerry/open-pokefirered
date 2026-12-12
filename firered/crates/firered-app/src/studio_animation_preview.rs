@@ -79,8 +79,7 @@ pub fn frame_in_scene(commands:&str, requested:u32, player:bool,assets:&str,doub
         }}
     }
     if fade>0 {for y in 0..112 {for x in 0..240 {if let Some(c)=fb.get_pixel(x,y){
-        let darken=|v:u8|(u32::from(v)*(16-fade)/16) as u8;
-        fb.set_pixel(x,y,Rgba::new(darken(c.r),darken(c.g),darken(c.b),255));
+        fb.set_pixel(x,y,crate::fade::darken_rgb555(c,fade));
     }}}}
     let icons=firered_data::IconDb::shared();
     // Doubles has four picture ranks. Merge the particles into the same

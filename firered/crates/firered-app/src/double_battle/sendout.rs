@@ -178,10 +178,10 @@ impl DoubleBattle {
                 let c=if let Some(image)=effect.as_ref() {
                     anim.effect_background_pixel(image,x as usize,y as usize).unwrap_or_else(||anim.field_palette_pixel(c))
                 } else {anim.field_palette_pixel(c)};
-                let dark=|v:u8|(v as u32*(16-level)/16) as u8;
-                fb.set_pixel(x,y,Rgba::rgb(dark(c.r),dark(c.g),dark(c.b)));
+                fb.set_pixel(x,y,crate::fade::darken_rgb555(c,level));
             }
         }}
+        crate::battle::draw_curse_window(fb, anim);
         let mut copies:Vec<_>=anim.drawn_mon_bg_copies().collect();copies.sort_by_key(|c|std::cmp::Reverse(c.bank));
         for copy in copies {
             let (side,slot)=battler_at(copy.id);let b=self.battler(side,slot);
@@ -197,14 +197,15 @@ impl DoubleBattle {
         }
         let minimize_background=anim.drawn_minimize().map(|_|fb.data.clone());
         let trace_background = (!anim.traces().is_empty()).then(|| fb.clone());
-        enum Layer { Battler(usize), Particle(usize), Trace(crate::move_anim::TracePicture), Silhouette }
+        enum Layer<'s> { Battler(usize), Particle(&'s crate::move_anim::AnimSprite), Trace(crate::move_anim::TracePicture), Silhouette, Sandstorm }
         let mut layers: Vec<_> = [30, 40, 20, 50].into_iter().enumerate().map(|(id, sub)| {
             let priority = if anim.picture_window().is_some_and(|m| m.higher_partner() == Some(id)) { 1 } else { 2 };
             ((sub | (priority << 8), 0, 0), Layer::Battler(id))
         }).collect();
-        for (index, sprite) in anim.sprites().iter().enumerate() {
+        for sprite in anim.displayed_sprites() {
             let rank = (sprite.subpriority.max(3) & 255) | (sprite.oam_priority << 8);
-            layers.push(((rank, 0, 0), Layer::Particle(index)));
+            let (_, y, order) = anim.sprite_oam_key(sprite);
+            layers.push(((rank, -y.0, order as i32), Layer::Particle(sprite)));
         }
         for &trace in anim.traces() {
             let order = if anim.trace_behind_actor(trace) { 1 } else { -1 };
@@ -213,8 +214,14 @@ impl DoubleBattle {
         let silhouette=anim.drawn_role_play();
         let silhouette_background=silhouette.map(|_|fb.data.clone());
         if let Some(p)=silhouette {layers.push(((5|(p.priority<<8),0,0),Layer::Silhouette));}
+        let sand = anim.sandstorm().is_some();
+        if sand { layers.push((((2 << 8) - 1, 0, 0), Layer::Sandstorm)); }
         layers.sort_by_key(|layer| std::cmp::Reverse(layer.0));
         for (_, layer) in layers {
+            if matches!(layer, Layer::Sandstorm) {
+                crate::battle::draw_front_bg(fb, anim, |_| false);
+                continue;
+            }
             if matches!(layer, Layer::Silhouette) {
                 if let (Some(p),Some(background))=(silhouette,silhouette_background.as_deref()) {
                     crate::battle::draw_role_play_silhouette(fb,anim.alpha_blend(),p,background);
@@ -238,7 +245,8 @@ impl DoubleBattle {
                 let shiny = if b.mon.shiny && b.mon.species!="CASTFORM" && b.transform_picture.is_none() && !self.shown_substitute(side,slot,Some(anim)) { firered_data::battle_bg::tint_shiny(&b.mon.species, &art) } else { None };
                 let art = shiny.as_deref().unwrap_or(&art);
                 if let (Some(trace), Some(bg)) = (trace, trace_background.as_ref()) {
-                    crate::battle::draw_mon_trace(fb, anim, trace, (x, y), art, bg);
+                    let native = !substitute && b.transform_picture.is_none() && icons.battle_override(&b.mon.species, player).is_none();
+                    crate::battle::draw_mon_trace(fb, anim, trace, (x, y), art, bg, native.then_some(b.mon.personality));
                     continue;
                 }
                 x += dx; y += dy;
@@ -253,8 +261,7 @@ impl DoubleBattle {
                     color
                 });                }
 
-            } else if let Layer::Particle(index) = layer {
-                let sprite = &anim.sprites()[index];
+            } else if let Layer::Particle(sprite) = layer {
                 if crate::move_anim::MoveAnim::sprite_hidden(sprite) { continue; }
                 let anchor = sprite.anchor_override.unwrap_or(sprite.side);
                 let (ox, oy) = crate::move_anim::MoveAnim::offset(sprite);
@@ -263,7 +270,10 @@ impl DoubleBattle {
                 if sprite.template.starts_with("StudioSprite:") && anim.preview_sprites.is_some() {
                     crate::battle::draw_studio_particle(fb, sprite, x, y, anim.preview_sprites.as_deref());
                 } else {
-                    crate::battle::draw_anim_sprite_blended(fb, gfx, sprite, x, y, anim.alpha_blend());
+                    crate::battle::draw_anim_sprite_blended_with_mix(
+                        fb, gfx, sprite, x, y, anim.drawn_sprite_blend(), None,
+                        |color| anim.tag_palette_pixel(sprite.tag, color),
+                    );
                 }
             }
         }
@@ -282,6 +292,12 @@ impl DoubleBattle {
             if let Some((_,x,y,art))=objects.iter().find(|o|o.0==view.actor) {crate::battle::draw_minimize_clones(fb,anim,(*x,*y),art,under,&blockers);}
         }
         crate::battle::draw_surf_wave(fb, anim);
+        if !sand {
+            crate::battle::draw_front_bg(fb, anim, |id| {
+                let (side, slot) = battler_at(id);
+                self.battler(side, slot).mon.shiny
+            });
+        }
         if let Some(mask)=anim.picture_window() {
             let window=|id:usize| {
                 let (side,slot)=battler_at(id);let b=self.battler(side,slot);let player=side==Side::Player;let sub=self.shown_substitute(side,slot,Some(anim));

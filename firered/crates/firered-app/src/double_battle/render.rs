@@ -246,12 +246,11 @@ impl DoubleBattle {
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
         if let Some((_, width, height, packed)) = terrain.packed_image() {
             let margin = width.saturating_sub(SCREEN_W as usize) / 2;
-            let vmargin = height.saturating_sub(SCREEN_H as usize) / 2;
             let (dx,dy) = self.active_animation.as_ref()
                 .map(|a| (a.anim.terrain_x(),a.anim.terrain_y())).unwrap_or((0,0));
             for y in 0..height.min(SCREEN_H as usize) {
                 for x in 0..SCREEN_W as usize {
-                    let row = (vmargin as i32 + y as i32 + dy).clamp(0,height as i32-1) as usize;
+                    let row = firered_data::battle_bg::terrain_row(height, y as i32 + dy);
                     let column = (margin as i32 + x as i32 + dx).clamp(0,width as i32-1) as usize;
                     let c_px = packed.rgba_at(row * width + column);
                     if c_px[3] == 0 {
@@ -304,8 +303,7 @@ impl DoubleBattle {
             }
             if fade > 0 { for y in 0..112 { for x in 0..240 {
                 if let Some(c) = fb.get_pixel(x,y) {
-                    let darken = |v:u8| (u32::from(v)*(16-fade)/16) as u8;
-                    fb.set_pixel(x,y,Rgba::new(darken(c.r),darken(c.g),darken(c.b),255));
+                    fb.set_pixel(x,y,crate::fade::darken_rgb555(c,fade));
                 }
             }}}
         }
@@ -581,12 +579,11 @@ impl DoubleBattle {
         let terrain = firered_data::BattleTerrain::from_id(self.terrain);
         if let Some((_, width, height, packed)) = terrain.packed_image() {
             let margin = width.saturating_sub(SCREEN_W as usize) / 2;
-            let vmargin = height.saturating_sub(SCREEN_H as usize) / 2;
             let (dx,dy) = self.active_animation.as_ref()
                 .map(|a| (a.anim.terrain_x(),a.anim.terrain_y())).unwrap_or((0,0));
             for y in 0..height.min(SCREEN_H as usize) {
                 for x in 0..SCREEN_W as usize {
-                    let row = (vmargin as i32 + y as i32 + dy).clamp(0,height as i32-1) as usize;
+                    let row = firered_data::battle_bg::terrain_row(height, y as i32 + dy);
                     let column = (margin as i32 + x as i32 + dx).clamp(0,width as i32-1) as usize;
                     let c_px = packed.rgba_at(row * width + column);
                     if c_px[3] == 0 {
@@ -756,7 +753,9 @@ impl DoubleBattle {
         let hb_shadow = firered_data::battle_bg::healthbox_color(
             firered_data::battle_bg::HEALTHBOX_INK_SHADOW,
         );
-        let mix=|c|obj_mix(crate::studio_ui::hud_color(c,None));
+        let dim = self.live_strike.as_ref().and_then(|page| page.anim.as_ref())
+            .map_or(0, |anim| crate::battle::draw_spotlight(fb, anim));
+        let mix = |c| crate::fade::darken_rgb555(obj_mix(crate::studio_ui::hud_color(c, None)), dim);
         let ink = mix(Rgba::new(hb_ink[0], hb_ink[1], hb_ink[2], 255));
         let shadow = mix(Rgba::new(hb_shadow[0], hb_shadow[1], hb_shadow[2], 255));
         for (slot, (art, center, is_foe, mon, status)) in [

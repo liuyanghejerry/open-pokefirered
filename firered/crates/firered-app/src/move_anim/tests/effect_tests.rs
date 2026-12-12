@@ -70,16 +70,29 @@ mod substitute_creation_original_tests {
         let rows:Vec<Vec<i32>>=include_str!("../../../tests/fixtures/single_substitute_create_original.csv").lines().skip(1).map(|line|line.split(',').map(|v|v.parse().unwrap()).collect()).collect();
         for player in [true,false] {
             let id=usize::from(!player);let mut a=MoveAnim::new(MoveAnimsDb::shared(),"SUBSTITUTE",player,!player,0).unwrap();a.species=["PORYGON".into(),"PORYGON".into()];a.bind_substitute_pictures([false;4]);
-            for _ in 0..10 {if !a.visual_tasks.is_empty(){break;}a.tick();}
-            let initial_sounds=a.sfx_log.len();let mut old_x=0;let mut old_y=0;let mut old_picture=false;let mut old_alpha=16;let mut old_matrix=None;let mut callbacks=0;
-            for r in rows.iter().filter(|r|r[0]==id as i32) {
-                assert!(a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::MonToSubstitute {..})));
-                a.tick();callbacks+=1;
-                assert_eq!((a.battlers[id].x2,a.battlers[id].y2),(r[2],r[3]));assert_eq!(a.substitute_picture[id],Some(r[4]!=0));assert_eq!(a.picture_alpha[id]==0,r[5]!=0);
-                let matrix=if r[6]==256 && r[7]==256 {None}else{Some((r[6],0,0,r[7]))};assert_eq!(a.picture_matrix[id],matrix);
-                assert_eq!((a.drawn_battler_offset(id).0,a.drawn_battler_offset(id).1),(old_x,old_y));assert_eq!(a.drawn_substitute_picture(id),Some(old_picture));assert_eq!(a.drawn_picture_alpha(id),old_alpha);assert_eq!(a.drawn_picture_matrix(id),old_matrix);
-                assert_eq!(a.sfx_log.len()-initial_sounds,r[8] as usize);assert_eq!(a.rng_calls,0);
-                old_x=r[2];old_y=r[3];old_picture=r[4]!=0;old_alpha=if r[5]!=0 {0}else{16};old_matrix=matrix;
+            // The initializer runs in CB1, the first scale change in the
+            // same frame's CB2. The screen reads pre-task OAM one frame later.
+            let mut rng = firered_data::EncounterRng::from_native_state(41);
+            assert!(a.native_main_callback_shared(&mut rng));
+            let initial_sounds = a.sfx_log.len();
+            let samples: Vec<_> = rows.iter().filter(|r| r[0] == id as i32).collect();
+            let callbacks = samples.len();
+            let matrix = |r: &Vec<i32>| (r[6] != 256 || r[7] != 256).then_some((r[6], 0, 0, r[7]));
+            for (index, &r) in samples.iter().enumerate() {
+                assert!(a.visual_tasks.iter().any(|t| matches!(t.machine, TaskMachine::MonToSubstitute { .. })));
+                if index > 1 { assert!(a.native_main_callback_shared(&mut rng)); }
+                if index > 0 { assert!(a.native_main_cb2_shared(&mut rng)); }
+                assert_eq!((a.battlers[id].x2, a.battlers[id].y2), (r[2], r[3]));
+                assert_eq!(a.substitute_picture[id], Some(r[4] != 0));
+                assert_eq!(a.picture_alpha[id] == 0, r[5] != 0);
+                assert_eq!(a.picture_matrix[id], matrix(r));
+                let shown = samples[index.saturating_sub(2)];
+                assert_eq!(a.drawn_battler_offset(id), (shown[2], shown[3]));
+                assert_eq!(a.drawn_substitute_picture(id), Some(shown[4] != 0));
+                assert_eq!(a.drawn_picture_alpha(id), if shown[5] != 0 { 0 } else { 16 });
+                assert_eq!(a.drawn_picture_matrix(id), matrix(shown));
+                assert_eq!(a.sfx_log.len() - initial_sounds, r[8] as usize);
+                assert_eq!(a.rng_calls, 0);
             }
             assert!(callbacks>50);for _ in 0..20 {if a.is_done(){break;}a.tick();}assert!(a.is_done());assert_eq!(a.sfx_log.iter().filter(|s|s.song==118).count(),2);
             assert!(a.spawn_log.iter().filter(|s|s.name=="AnimTask_MonToSubstitute").all(|s|!s.default_lifetime));

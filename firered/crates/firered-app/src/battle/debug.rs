@@ -27,8 +27,14 @@ impl Battle {
         enemy_reserve: bool,
         enemy_move: Option<&str>,
         wild_route1: bool,
+        ghost_user: bool,
     ) {
         let pokedex = firered_data::Pokedex::shared();
+        if ghost_user {
+            // Same temporary type assignment as a battle type change.
+            // The party, artwork, stats and script choice remain live.
+            self.player.type_ids = vec![pokedex.type_id("TYPE_GHOST").unwrap(); 2];
+        }
         if enemy_reserve && self.enemy_queue.is_empty() {
             self.enemy_queue.push(self.enemy.clone());
             self.enemy_queue_slots.push(1);

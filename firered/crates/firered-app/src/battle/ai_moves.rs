@@ -258,7 +258,8 @@ impl Battle {
 
     /// The considered move's damage estimate × 100, `simulatedRNG` (`85..=100`) included
     /// (`Cmd_if_can_faint`, battle_ai_script_commands.c:1475-1507).
-    pub(super) fn ai_move_damage_x100(&self, pokedex: &Pokedex, chart: &TypeChart, mv: &firered_data::MoveData, roll_pct: u8) -> u32 {
+    pub(super) fn ai_move_damage_x100(&mut self, pokedex: &Pokedex, chart: &TypeChart, mv: &firered_data::MoveData, roll_pct: u8) -> u32 {
+        self.last_calculated_power = u16::from(mv.power);
         let (dmg, _) = self.damage_modifiers(false).damage(
             pokedex, chart, &self.enemy, &self.enemy_stages, self.enemy_status,
             &self.player, &self.player_stages, self.player_status, mv, u16::from(mv.power), 1,
@@ -274,7 +275,7 @@ impl Battle {
     /// power <= 1 reports MOVE_POWER_DISCOURAGED — which the TryToFaint arm
     /// treats as "not reported", never as "not the most powerful".
     pub(super) fn ai_most_powerful(
-        &self,
+        &mut self,
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,
@@ -285,7 +286,8 @@ impl Battle {
             return true;
         }
         let mine = self.ai_move_damage_x100(pokedex, chart, mv, roll_pct);
-        for (i, (name, _pp)) in self.enemy.moves.iter().enumerate() {
+        for i in 0..self.enemy.moves.len() {
+            let name = &self.enemy.moves[i].0;
             // Cmd_get_how_powerful_move_is compares all occupied damaging
             // slots, including exhausted or otherwise masked moves.
             let Some(other) = pokedex.move_(name) else { continue };
@@ -726,7 +728,7 @@ impl Battle {
     /// move whose `simulatedRNG`-scaled estimate reaches the target's HP.
     /// Immune hits land on the decomp's "always at least 1" clamp.
     pub(super) fn ai_can_faint(
-        &self,
+        &mut self,
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,
@@ -738,7 +740,7 @@ impl Battle {
     /// AI_TryToFaint (data/battle_ai_scripts.s:2767-2789) over
     /// `Cmd_if_can_faint` and `Cmd_get_how_powerful_move_is`.
     pub(super) fn ai_try_to_faint(
-        &self,
+        &mut self,
         pokedex: &Pokedex,
         chart: &TypeChart,
         mv: &firered_data::MoveData,

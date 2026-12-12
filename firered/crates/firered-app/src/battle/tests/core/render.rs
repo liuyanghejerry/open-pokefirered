@@ -2,6 +2,63 @@
 
 use super::*;
 
+#[test]
+fn curse_chooses_by_live_user_type_on_both_sides() {
+    let dex = firered_data::Pokedex::shared();
+    for player in [true, false] {
+        for (ty, effect) in [("TYPE_GHOST", "AnimTask_CurseStretchingBlackBg"), ("TYPE_NORMAL", "AnimTask_SwayMon")] {
+            let mut b = strike_battle("CURSE");
+            let user = if player { &mut b.player } else { &mut b.enemy };
+            user.type_ids.fill(dex.type_id(ty).unwrap());
+            assert!(b.start_move_anim("CURSE", player, None));
+            let anim = b.move_anim.as_mut().unwrap();
+            for _ in 0..15 { anim.tick(); }
+            assert!(anim.spawn_log.iter().any(|spawn| spawn.name == effect), "{player} {ty}");
+        }
+    }
+}
+
+#[test]
+fn weather_ball_uses_effective_weather_for_the_falling_projectile() {
+    for (weather, suppressor, effect) in [
+        (0, None, "Normal"),
+        (1, None, "Water"),
+        (2, None, "Fire"),
+        (3, None, "Rock"),
+        (4, None, "Ice"),
+        (1, Some("CLOUD_NINE"), "Normal"),
+        (2, Some("AIR_LOCK"), "Normal"),
+    ] {
+        let mut b = strike_battle("WEATHER_BALL");
+        b.weather = weather;
+        b.enemy.ability = suppressor.map(Into::into);
+        assert!(b.start_move_anim("WEATHER_BALL", true, None));
+        let anim = b.move_anim.as_mut().unwrap();
+        for _ in 0..150 { anim.tick(); }
+        let expected = format!("gWeatherBall{effect}DownSpriteTemplate");
+        assert!(anim.spawn_log.iter().any(|spawn| spawn.name == expected), "{weather} {suppressor:?}");
+    }
+}
+
+#[test]
+fn secret_power_uses_the_battles_terrain_when_choosing_an_animation() {
+    use firered_data::battle::{TERRAIN_BUILDING, TERRAIN_CAVE, TERRAIN_GRASS, TERRAIN_PLAIN};
+
+    for (terrain, expected) in [
+        (TERRAIN_GRASS, "gNeedleArmSpikeSpriteTemplate"),
+        (TERRAIN_CAVE, "gSharpTeethSpriteTemplate"),
+        (TERRAIN_BUILDING, "AnimTask_ShakeAndSinkMon"),
+        (TERRAIN_PLAIN, "gSlamHitSpriteTemplate"),
+    ] {
+        let mut b = strike_battle("SECRET_POWER");
+        b.terrain = terrain;
+        assert!(b.start_move_anim("SECRET_POWER", true, None));
+        let anim = b.move_anim.as_mut().unwrap();
+        for _ in 0..20 { anim.tick(); }
+        assert!(anim.spawn_log.iter().any(|spawn| spawn.name == expected), "terrain {terrain}");
+    }
+}
+
 /// M348: the battle screen draws the enemy front 64×64 (top-right)
 /// and the player's menu icon — UNOWN letter forms switch by
 /// personality (decomp GetUnownLetter).

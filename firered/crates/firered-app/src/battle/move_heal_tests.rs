@@ -115,6 +115,28 @@ fn isolated_action(b:&mut Battle,player:bool,name:&str) {
 }
 
 #[test]
+fn belly_drum_and_pain_split_hold_the_health_bars_until_their_movies_end() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    for player in [false,true] {
+        for name in ["BELLY_DRUM","PAIN_SPLIT"] {
+            let mut b=board(&d,player,name);
+            if player { b.player.hp=MAX_HP; } else { b.enemy.hp=MAX_HP; }
+            b.party[0]=b.player.clone();
+            isolated_action(&mut b,player,name);
+            single_test_tick_until(&mut b,&d,&c,|b|b.move_anim.is_some());
+            assert_eq!(b.hp_show[usize::from(!player)],Some(MAX_HP),"{name}/{player}");
+            if name=="PAIN_SPLIT" {
+                assert_eq!(b.hp_show[usize::from(player)],Some(START_HP));
+            }
+            single_test_tick_until(&mut b,&d,&c,|b|b.move_anim.is_none());
+            let expected=if name=="PAIN_SPLIT" {(MAX_HP+START_HP)/2} else {MAX_HP-MAX_HP/2};
+            assert_eq!(actor(&b,player).hp,expected);
+            if name=="PAIN_SPLIT" { assert_eq!(actor(&b,!player).hp,expected); }
+        }
+    }
+}
+
+#[test]
 fn sunlight_heals_keep_actual_hp_old_through_real_movies_on_both_sides() {
     let d=Pokedex::load();let c=TypeChart::load();
     for player in [false,true] {for name in ["MORNING_SUN","SYNTHESIS","MOONLIGHT"] {for (weather,expected) in [(0,111),(1,72),(2,137)] {
@@ -144,6 +166,20 @@ fn rest_sets_three_sleep_ticks_before_its_movie_but_commits_hp_after_it() {
         begin(&mut b,&d,&c,player,"REST");through_movie(&mut b,&d,&c,player,"REST");
         through_hp_commit(&mut b,&d,&c,player,"REST",MAX_HP);
     }
+}
+
+#[test]
+fn rest_in_the_first_rival_battle_keeps_the_tutorial_healthbox_icon() {
+    let d=Pokedex::load();let c=TypeChart::load();
+    let mut b=board(&d,true,"REST");
+    b.is_trainer=true;
+    b.configure_early_rival(3);
+    b.player_status=StatusCondition::Poison;
+    begin(&mut b,&d,&c,true,"REST");
+    single_test_tick_until(&mut b,&d,&c,|b|b.move_anim.is_some());
+    assert_eq!(b.healthbox_status(true),StatusCondition::Poison);
+    assert_eq!(b.player_status,StatusCondition::Sleep(3));
+    through_hp_commit(&mut b,&d,&c,true,"REST",MAX_HP);
 }
 
 #[test]

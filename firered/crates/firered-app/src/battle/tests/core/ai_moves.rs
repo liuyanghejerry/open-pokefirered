@@ -2,6 +2,23 @@
 
 use super::*;
 
+#[test]
+fn endeavor_shake_inherits_the_ai_damage_calculation_without_rolling_again() {
+    let d = dex();
+    let c = chart();
+    for (name, expected) in [("TACKLE", 35), ("WATER_GUN", 40), ("TAIL_WHIP", 0)] {
+        let mut b = strike_battle("ENDEAVOR");
+        b.ai_flags = 7;
+        b.enemy.moves = vec![(name.into(), 10)];
+        b.ai_score_moves(&d, &c);
+        assert_eq!(b.last_calculated_power, expected);
+        let before = b.rng.state();
+        assert!(b.start_move_anim("ENDEAVOR", true, None));
+        assert_eq!(u16::from(b.move_anim.as_ref().unwrap().move_power), expected);
+        assert_eq!(b.rng.state(), before);
+    }
+}
+
 /// CheckMoveLimitations as the AI reads it (battle_util.c:361-400 →
 /// battle_ai_script_commands.c:302-311): DISABLE / TORMENT / TAUNT /
 /// ENCORE zero the move's score, so it loses to anything still at 100.
