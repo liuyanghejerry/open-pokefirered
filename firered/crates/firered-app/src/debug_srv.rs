@@ -225,6 +225,8 @@ pub enum GameDebugCommand {
         enemy_move: Option<String>,
         #[serde(default)]
         wild_route1: bool,
+        #[serde(default)]
+        ghost_user: bool,
     },
     /// Configure local Cable Link / GBA Wireless Adapter hub directory and slot.
     ConfigureLink {
@@ -827,12 +829,14 @@ impl FireRedGame {
                 enemy_reserve,
                 enemy_move,
                 wild_route1,
+                ghost_user,
             }) => {
                 if let Some(b) = self.battle.as_mut() {
                     b.debug_set_fixture(
                         enemy_reserve,
                         enemy_move.as_deref(),
                         wild_route1,
+                        ghost_user,
                     );
                 }
                 DebugResponse::ok_with_data(self.debug_input_platform_state())
@@ -1090,6 +1094,7 @@ mod tests {
                 enemy_reserve: true,
                 enemy_move: Some(mv),
                 wild_route1: false,
+                ghost_user: false,
             }) if mv == "PURSUIT"
         ));
         let cmd: DebugCommand =

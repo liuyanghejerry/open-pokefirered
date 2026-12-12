@@ -159,7 +159,7 @@ impl Launch {
                 flip: (false, false),
                 subpriority: 2,
                 oam_priority: ANIM_OAM_PRIORITY,
-                oam_order: usize::MAX, gust_palette_rotation: 0,
+                oam_order: usize::MAX, sprite_palette_rotation: 0,
                 age: 0,
                 machine: SpriteMachine::EruptionRock(rock),
                 default_lifetime: false,

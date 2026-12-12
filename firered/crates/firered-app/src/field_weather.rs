@@ -187,20 +187,10 @@ impl FogPixels {
         obj_fade: u8,
         fade_color: crate::fade::FadeColor,
     ) {
-        let x = (index as i32 % 240 + self.x).rem_euclid(64) as usize;
-        let y = (index as i32 / 240 + self.y).rem_euclid(64) as usize;
-        let ink = include_bytes!("../../../assets/weather/fog_horizontal.bin")[y * 64 + x] as usize;
-        let pal = include_bytes!("../../../assets/weather/default.gbapal");
-        let rgb = u16::from_le_bytes([pal[ink * 2], pal[ink * 2 + 1]]);
-        let col = |shift: u32| {
-            let v = ((rgb >> shift) & 31) as u8;
-            (v << 3) | (v >> 2)
-        };
-        let fog = crate::fade::blend_rgb(
-            dotzuki_engine::render::Rgba::rgb(col(0), col(5), col(10)),
-            fade_color,
-            obj_fade,
-        );
+        let x = index as i32 % 240 + self.x;
+        let y = index as i32 / 240 + self.y;
+        let color = firered_data::palettes::horizontal_fog_color(x, y);
+        let fog = crate::fade::blend_rgb(color, fade_color, obj_fade);
         for (i, c) in [fog.r, fog.g, fog.b].into_iter().enumerate() {
             // Imported map RGB bytes are scaled by 255/31. BLDALPHA reads the
             // palette register, so expand its original five bits before mixing.

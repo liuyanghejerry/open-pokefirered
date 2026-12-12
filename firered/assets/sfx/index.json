@@ -917,7 +917,7 @@
    "loops": false,
    "loop_seconds": 0.0,
    "track_ticks": 42,
-   "track_frames": 44,
+   "track_frames": 43,
    "loop_ticks": 0
   },
   {
@@ -989,7 +989,7 @@
    "loops": false,
    "loop_seconds": 0.0,
    "track_ticks": 30,
-   "track_frames": 32,
+   "track_frames": 31,
    "loop_ticks": 0
   },
   {
@@ -1619,7 +1619,7 @@
    "loops": false,
    "loop_seconds": 0.0,
    "track_ticks": 30,
-   "track_frames": 32,
+   "track_frames": 31,
    "loop_ticks": 0
   },
   {
@@ -2951,7 +2951,7 @@
    "loops": false,
    "loop_seconds": 0.0,
    "track_ticks": 33,
-   "track_frames": 35,
+   "track_frames": 34,
    "loop_ticks": 0
   },
   {
@@ -3131,7 +3131,7 @@
    "loops": false,
    "loop_seconds": 0.0,
    "track_ticks": 135,
-   "track_frames": 137,
+   "track_frames": 136,
    "loop_ticks": 0
   },
   {
@@ -4571,7 +4571,7 @@
    "loops": false,
    "loop_seconds": 0.0,
    "track_ticks": 144,
-   "track_frames": 146,
+   "track_frames": 145,
    "loop_ticks": 0
   },
   {

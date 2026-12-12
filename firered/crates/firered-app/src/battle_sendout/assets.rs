@@ -24,6 +24,26 @@ pub fn palette(key:&str)->Vec<u16> {
 }
 fn words(bytes:&[u8])->Vec<u16> {bytes.chunks_exact(2).map(|p|u16::from_le_bytes([p[0],p[1]])).collect()}
 
+/// Read the same 4bpp indices as the picture in OBJ VRAM. A recoloured
+/// clone can use different colours for two entries with identical RGB.
+pub(crate) fn picture_tiles(species: &str, back: bool, pid: u32, form: u8) -> Option<&'static [u8]> {
+    let name = match species {
+        "UNOWN" => unown_name(pid),
+        "CASTFORM" => format!("castform/{}", ["normal", "sunny", "rainy", "snowy"][usize::from(form)]),
+        _ => species.to_ascii_lowercase(),
+    };
+    let (data, chunk) = if back {
+        (EXTRA, sendout_chunk(&format!("back/{name}"))?)
+    } else {
+        (FRONTS, pokedex_front_chunk(&name)?)
+    };
+    data.get(chunk.offset..chunk.offset + chunk.bytes)?.get(..2048)
+}
+
+pub(crate) fn healthbar_palette() -> [u16; 16] {
+    palette("interface/healthbar").try_into().expect("healthbar OBJ palette")
+}
+
 fn unown_name(pid:u32)->String {
     let letter=(((pid&0x3000000)>>18)|((pid&0x30000)>>12)|((pid&0x300)>>6)|(pid&3))as usize%28;
     format!("unown/{}",if letter<26 {((b'a'+letter as u8)as char).to_string()}else if letter==26{"exclamation_mark".into()}else{"question_mark".into()})
@@ -50,18 +70,27 @@ pub(super) fn indexed_picture(rgba:&[u8])->Picture {
     }
     palette.resize(16,0);Picture{frames:vec![tiles],palette}
 }
+pub(crate) fn picture_palette(species: &str, form: u8, shiny: bool) -> Option<[u16; 16]> {
+    let name = if species.eq_ignore_ascii_case("CASTFORM") {
+        format!("castform/{}", ["normal", "sunny", "rainy", "snowy"].get(usize::from(form))?)
+    } else {
+        species.to_ascii_lowercase()
+    };
+    let p = pokedex_mon_pal_chunk(shiny, &name)?;
+    let data = if shiny { SHINY_PALS } else { NORMAL_PALS };
+    let bytes = data.get(p.offset..p.offset + p.bytes)?.get(..32)?;
+    Some(std::array::from_fn(|i| u16::from_le_bytes([bytes[2 * i], bytes[2 * i + 1]])))
+}
+
 pub fn mon(request:&PictureRequest)->Picture {
     if request.kind==PictureKind::Ghost {return Picture{frames:vec![art("ghost").to_vec()],palette:palette("ghost")};}
     let species=request.species_name.to_ascii_lowercase();
     let mut name=species.clone();
     if species=="unown" {name=unown_name(request.personality);}
     if species=="castform" {name=format!("castform/{}",["normal","sunny","rainy","snowy"][usize::from(request.form)]);}
-    let palname=if species=="unown" {"unown".to_owned()}else if species=="castform" {name.clone()}else{species.clone()};
     let shiny=((request.ot_id>>16)^(request.ot_id&0xffff)^(request.personality>>16)^(request.personality&0xffff))<8;
-    let p = pokedex_mon_pal_chunk(shiny, &palname)
-        .unwrap_or_else(|| panic!("missing mon palette: {palname}"));
-    let data=if shiny{SHINY_PALS}else{NORMAL_PALS};
-    let palette=words(&data[p.offset..p.offset+p.bytes]);
+    let palette = picture_palette(&species, request.form, shiny)
+        .unwrap_or_else(|| panic!("missing mon palette for {species}")).to_vec();
     if species=="castform" {
         // The original decompressor loads all four forms into one image bank;
         // the active form chooses both an image index and its palette.

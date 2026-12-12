@@ -1256,6 +1256,9 @@ pub struct Battle {
     pub(super) present_trace:Option<serde_json::Value>,
     pub(super) next_attack_printed:bool,
     pub(super) next_animation_damage:Option<i32>,
+    /// gBattleMovePower survives fixed-damage commands. AI damage estimates
+    /// and the regular damage formula both write this animation input.
+    pub(super) last_calculated_power: u16,
     pub(super) move_heal_main_tail:Option<Box<crate::move_anim::MoveAnim<'static>>>,
     pub(super) present_main_tail:Option<Box<crate::move_anim::MoveAnim<'static>>>,
     pub(super) live_endturn_execution:bool,

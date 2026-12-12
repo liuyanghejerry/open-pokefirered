@@ -373,6 +373,31 @@ def sprite_step(m, env):
     """One sprite-callback step; returns False when DestroyAnimSprite fired.
     Machine forms mirror move_anim.rs SpriteMachine."""
     k = m[0]
+    if k == "hidden_power":
+        return (env["bargs"][7] & 0xFFFF) != 0xFFFF
+    if k == "moonlight":
+        return not env.get("moonlight_done")
+    if k == "soft_boiled":
+        if m[1]:
+            return False
+        m[1] = env["bargs"][7] & 0xFFFF == 0xFFFF
+        return True
+    if k == "lock_on":
+        m[1] += 1
+        if m[1] in (24, 38, 52, 66):
+            emit_se_py(env, 203, adjust_pan_py(env, 63))
+        if m[1] == 98 and m[2]:
+            emit_se_py(env, 185, adjust_pan_py(env, 63))
+        if m[3] or env["bargs"][7] & 0xFFFF == 0xFFFF:
+            m[3] = 3 if m[3] == 0 else m[3] + 1
+        return m[3] < 24
+    if k == "conversion":
+        return env["bargs"][7] & 0xFFFF != 0xFFFF
+    if k == "light_wall":
+        m[1] += 1
+        if m[1] == 58:
+            env["gpu_wait"] = 2
+        return m[1] < 60
     if k == "redx":
         # [kind, timer, age] — AnimRedX_Step (battle_anim_psychic.c:781-787):
         # the destroy check reads data[1] before it advances, so the sprite is
@@ -477,9 +502,20 @@ def sprite_step(m, env):
     if k == "fixed":
         m[2] += 1
         return m[2] < m[1]
-    if k == "confetti":
+    if k == "bullet_seed":
         m[1] += 1
-        return m[1] < 31
+        if m[1] == 22:
+            emit_se_py(env, 159, adjust_pan_py(env, 63))
+        return m[1] < 38
+    if k == "wisp":
+        m[1] += 1
+        travel = m[1] - 32
+        if travel > m[2]:
+            return False
+        old_angle = (4 * (travel - 1)) & 255
+        if travel > 0 and m[3] and (old_angle == 0 or 196 < old_angle < 252):
+            emit_se_py(env, 137, env.get("custom_pan", 0))
+        return True
     if k == "rock":
         # [kind, base, acc, accel, hold, y2] — AnimRockTomb_Step: while the
         # accumulator is non-zero the call writes `y2 = base + acc` and then
@@ -554,7 +590,7 @@ def sprite_step(m, env):
         if m[3] % 3 == 0:
             # `CreateSpriteAndAnimate` never counted them (fifth slot False).
             env.setdefault("spawned", []).append(
-                [["ministar", 0, 0], "particle", 0,
+                [["ministar", 1, 1], "particle", 0,
                  "gMiniTwinklingStarSpriteTemplate", False])
         return ((m[7] + m[4] + 32) & 0xFFFFFFFF) <= DISPLAY_WIDTH + 64
     if k == "ministar":
@@ -645,10 +681,14 @@ def task_step(m, env):
         return m[1] <= 134
     if k == "cure":
         m[1] += 1
-        if m[1] >= 90:
-            env["gpu_wait"] = 2
-            return False
-        return True
+        if m[1] == 90:
+            env["gpu_wait"] = 1
+        return m[1] <= 90
+    if k == "window":
+        m[1] += 1
+        if m[1] == m[2]:
+            env["gpu_wait"] = m[3]
+        return m[1] <= m[2]
     if k == "hearts_bg":
         m[1] += 1
         if m[1] == 270:
@@ -699,17 +739,17 @@ def task_step(m, env):
             if gate > 0:
                 gate = 0
                 crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
+                if not crossed:
+                    crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
                 if crossed:
                     state = 2
-                else:
-                    _crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
         elif env["rocks_alive"][0] == 0:
             return False
         m[1], m[2], m[3], m[4], m[7] = state, sign, gate, x3, x6
         return True
     if k == "hwfade":
         f = env["hw_fade"][0]
-        return f is not None and f.active
+        return f is not None and f.active and not f.finishing
     if k == "eruption":
         # [kind, state, t1, t2, t3, squash]
         state, t1, t2, t3, squash = m[1], m[2], m[3], m[4], m[5]
@@ -893,7 +933,7 @@ def extra_task_step(m, env):
                 st["phase"] = 2
             return True
         st["phase"] += 1
-        return st["phase"] < 4
+        return st["phase"] < 3
     if sub == "conv_alpha":
         if st["phase"] == 1:
             bargs[7] = 0xFFFF
@@ -911,13 +951,14 @@ def extra_task_step(m, env):
     if sub == "sin_timer":
         bargs[7] = (bargs[7] + 3) & 0xFF
         st["left"] -= 1
-        return st["left"] >= 0
+        return st["left"] > 0
     if sub == "adjust_pan":
         old_t = st["timer"]
         st["timer"] += 1
         if old_t == st["wait"]:
             st["timer"] = 0
             st["cur"] = max(-64, min(63, st["cur"] + st["inc"]))
+            env["custom_pan"] = st["cur"]
         return st["cur"] != st["target"]
     if sub == "curse_bg":
         if st["step"] < 16:
@@ -963,6 +1004,7 @@ def extra_task_step(m, env):
             if not fade_active:
                 st["timer"] = 0
                 st["phase"] = 2
+                env["moonlight_done"] = True
             return True
         if ph == 2:
             st["timer"] += 1
@@ -974,7 +1016,7 @@ def extra_task_step(m, env):
     if sub == "morning_sun":
         ph = st["phase"]
         if ph == 0:
-            emit_se_py(env, 172, st["pan"])
+            emit_se_py(env, 221, st["pan"])
             st["phase"] = 1
             return True
         if ph == 1:
@@ -997,14 +1039,18 @@ def extra_task_step(m, env):
             if st["delay"] == 4:
                 st["delay"] = 0
                 st["phase"] = 1
-                emit_se_py(env, 172, st["pan"])
+                emit_se_py(env, 221, st["pan"])
+            return True
+        if ph == 4:
+            st["phase"] = 5
+            env["gpu_wait"] = 1
             return True
         return False
     if sub == "drill_peck":
         ang = st["angle"]
         if ang % 32 == 0:
             env.setdefault("spawned", []).append(
-                [["fixed", 13 - (1 if ang == 0 else 0), 0], "hitsplat", 1,
+                [["fixed", 14 - (1 if ang == 0 else 0), 0], "hitsplat", 1,
                  "gFlashingHitSplatSpriteTemplate", True])
         st["angle"] += 8
         return st["angle"] <= 255
@@ -1170,49 +1216,11 @@ def extra_task_step(m, env):
             return True
         return st["bubbles"] > 0
     if sub == "leaf_blade":
-        nxt = []
-        for d0, d1 in st["children"]:
-            d0 += 1
-            if d0 > 1:
-                d0 = 0
-                d1 += 1
-                if d1 > 8:
-                    continue
-            nxt.append([d0, d1])
-        st["children"] = nxt
-        s = st["state"]
-        if s in (0, 2, 4, 6, 8, 10):
-            st["toggle"] += 1
-            if st["toggle"] > 0:
-                st["children"].append([(st["arc"] & 1) ^ 1, 0])
-                st["toggle"] = 0
-            if st["arc"] <= 0:
-                st["next"] = s + 1
-                st["state"] = 0xFF
-            else:
-                st["arc"] -= 1
-            return True
-        if s in (1, 3, 5, 7, 9, 11):
-            st["arc"] = 10
-            st["state"] = s + 1
-            return True
-        if s == 12:
-            st["toggle"] += 1
-            if st["toggle"] > 0:
-                st["children"].append([(st["arc"] & 1) ^ 1, 0])
-                st["toggle"] = 0
-            if st["arc"] <= 0:
-                st["state"] = 13
-            else:
-                st["arc"] -= 1
-            return True
-        if s == 13:
-            return len(st["children"]) > 0
-        st["pause"] += 1
-        if st["pause"] > 5:
-            st["pause"] = 0
-            st["state"] = st["next"]
-        return True
+        # Seven 11-call crossings with six intervening waits and setups.
+        # The 77th trail starts on an even index, lives for nine pairs
+        # of sprite callbacks, then the task sees its count hit zero.
+        st["elapsed"] += 1
+        return st["elapsed"] < 7 * 11 + 6 * 7 + 9 * 2
     if sub == "hail":
         nxt = []
         for x, y, tx, ty, poss, aff, cont in st["children"]:
@@ -1489,7 +1497,7 @@ def extra_task_step(m, env):
                 a["x2"] = 0
             a["y2"] = min(a["y2"], 0)
             if a["y2"] == 0:
-                env["sfx"].append((env["frame_ref"][0], 118, -64 if st["slot"] % 2 == 0 else 63))
+                emit_se_py(env, 118, -64 if st["slot"] % 2 == 0 else 63)
                 st["vel"] -= 0x800
                 st["phase"] = 5
         elif ph == 5:
@@ -1501,10 +1509,55 @@ def extra_task_step(m, env):
             st["vel"] += 112
             a["y2"] = min(a["y2"] + (st["vel"] >> 8), 0)
             if a["y2"] == 0:
-                env["sfx"].append((env["frame_ref"][0], 118, -64 if st["slot"] % 2 == 0 else 63))
+                emit_se_py(env, 118, -64 if st["slot"] % 2 == 0 else 63)
                 return False
         return True
     raise AssertionError(f"unknown extra task {sub}")
+
+
+def snow_frames(env, argv, swirl):
+    """Count in-bounds samples from the opposite edge through the exit.
+
+    All three scripts travel between battler X coordinates. The orbiting
+    particle uses the target's picture Y and makes two turns before exiting.
+    """
+    x, tx = anchor(env, 0)["x"], anchor(env, 1)["x"]
+    y = pic_offset_y(env, 0, env["attacker_is_player"]) + argv[1]
+    ty = pic_offset_y(env, 1, env["target_is_player"]) + (0 if swirl else argv[3])
+
+    def velocity():
+        duration = max(1, abs(tx - x) * 16 // argv[4])
+        def fixed(delta):
+            return (abs(delta) * 16 // duration & ~1) | int(delta < 0)
+        return duration, fixed(tx - x), fixed(ty - y)
+
+    def distance(step, ticks):
+        pixels = step * ticks >> 4
+        return -pixels if step & 1 else pixels
+
+    def visible(px, py):
+        bottom = DISPLAY_HEIGHT if swirl else DISPLAY_HEIGHT + 16
+        return -16 <= px <= DISPLAY_WIDTH + 16 and -16 <= py <= bottom
+
+    _, dx, dy = velocity()
+    back = 1
+    while visible(x + distance(dx ^ 1, back), y + distance(dy ^ 1, back)):
+        back += 1
+    x += distance(dx ^ 1, back)
+    y += distance(dy ^ 1, back)
+    elapsed = 0
+    if swirl:
+        approach, dx, dy = velocity()
+        # Last ellipse sample at angle 112 is folded into the exit origin.
+        x += distance(dx, approach) + (SINE_TABLE_256[112] * -20 >> 8)
+        y += distance(dy, approach) + (SINE_TABLE_256[176] * 15 >> 8) + 15
+        elapsed = approach + 1 + 32 + 1
+    tick = 1
+    while True:
+        wave = 0 if swirl else SINE_TABLE_256[((tick - 1) * argv[6]) & 255] * argv[5] >> 8
+        if not visible(x + distance(dx, tick), y + distance(dy, tick) + wave):
+            return elapsed + tick - 1
+        tick += 1
 
 
 def sprite_machine(env, template, argv):
@@ -1515,6 +1568,84 @@ def sprite_machine(env, template, argv):
     def arg(i):
         return argv[i] if i < len(argv) else 0
 
+    if template in ("gAirWaveCrescentSpriteTemplate", "gDragonBreathFireSpriteTemplate",
+                    "gZapCannonBallSpriteTemplate", "gHydroCannonBeamSpriteTemplate"):
+        return ["fixed", arg(4) + 1, 0]
+    if template == "gZapCannonSparkSpriteTemplate":
+        return ["fixed", arg(3), 0]
+    if template == "gWaterBubbleProjectileSpriteTemplate":
+        # Two calls on creation, then twenty-four calls for the burst.
+        return ["fixed", arg(6) - 2 + 24 + 1, 0]
+    if template == "gDizzyPunchDuckSpriteTemplate":
+        return ["fixed", 40, 0]
+    if template == "gGuillotineSpriteTemplate":
+        return ["fixed", 6 + 52 + 6, 0]
+    if template == "gPerishSongMusicNoteSpriteTemplate":
+        # Fall after the half turn and stop at the fourth bounce.
+        velocity, y, bounces, ticks = 5, 0, 0, 121 + 11
+        while bounces < 4:
+            ticks += 1
+            y += velocity
+            velocity += 1
+            if y > 48 and velocity > 0:
+                velocity = bounces - 5
+                bounces += 1
+        return ["fixed", ticks - 2, 0]
+    if template == "gPerishSongMusicNote2SpriteTemplate":
+        return ["fixed", 183, 0]
+    if template == "gCurseNailSpriteTemplate":
+        return ["fixed", 60 + 4 + 2 * (40 + 4) + 30 + 2 + 3 * 16, 0]
+    if template == "gCurseGhostSpriteTemplate":
+        return ["fixed", 29 + 11, 0]
+    if template == "gMeanLookEyeSpriteTemplate":
+        return ["fixed", 72 + 10 + 7 + 17 + 3 * 17, 0]
+    if template == "gConfuseRayBallBounceSpriteTemplate":
+        distance = abs(anchor(env, 1)["x"] - anchor(env, 0)["x"]) - arg(0)
+        return ["fixed", distance * 256 // max(arg(2), 1) + 8, 0]
+    if template == "gConfuseRayBallSpiralSpriteTemplate":
+        return ["fixed", 60 - 1, 0]
+    if template == "gWillOWispOrbSpriteTemplate":
+        distance = abs(anchor(env, 1)["x"] - anchor(env, 0)["x"]) + 1
+        return ["wisp", 1, distance, arg(2) == 0]
+    if template == "gWillOWispFireSpriteTemplate":
+        return ["fixed", 30, 2]
+    if template == "gFrenzyPlantRootSpriteTemplate":
+        return ["fixed", arg(5), 0]
+    if template == "gHydroCannonChargeSpriteTemplate":
+        return ["fixed", affine_total_frames(template, 0), 0]
+    if template in ("gTailGlowOrbSpriteTemplate", "gGrowingChargeOrbSpriteTemplate"):
+        # Count each interval between the two affine loop markers again
+        # for every repetition. The closing END and destroy handoff are
+        # offset by the pair of AnimateSprite calls at birth.
+        ops = SPRITE_TABLE[template]["affine"]["variants"][0]
+        frames, top = 0, 0
+        for op in ops:
+            if op["op"] == "frame":
+                frames += max(1, op["dur"])
+            elif op["op"] == "loop":
+                frames += (frames - top) * op["count"]
+                top = frames
+        return ["fixed", frames + 1, 0]
+    if template == "gWeatherBallUpSpriteTemplate":
+        origin = pic_offset_y(env, 0, env["attacker_is_player"])
+        speed, y, ticks = -40, 0, 0
+        while origin + cdiv(y, 10) >= -32:
+            ticks += 1
+            y += speed
+            speed = min(-20, speed + 1)
+        return ["fixed", ticks, 1]
+    if template.startswith("gWeatherBall") and template.endswith("DownSpriteTemplate"):
+        return ["fixed", arg(2) + 1, 0]
+    if template == "gSpotlightSpriteTemplate":
+        return ["fixed", 43 + 84, 0]
+    if template == "gFlatterSpotlightSpriteTemplate":
+        return ["fixed", 43 + arg(2), 0]
+    if template in ("gClappingHandSpriteTemplate", "gClappingHand2SpriteTemplate"):
+        return ["fixed", 12 * arg(4), 1]
+    if template == "gSmellingSaltsHandSpriteTemplate":
+        return ["fixed", 32 + 14 * arg(2), 1]
+    if template == "gSmellingSaltExclamationSpriteTemplate":
+        return ["fixed", arg(1) * (2 * arg(2) - 1), 1]
     if template == "gRecycleSpriteTemplate":
         # Two 64-callback fades around a ten-callback hold, then destroy.
         return ["fixed", 64 + 10 + 64 + 1, 1]
@@ -1555,7 +1686,8 @@ def sprite_machine(env, template, argv):
         total = affine_total_frames(template, max(variant, 0))
         if total is None:
             total = 8
-        total += 1 if template in ("gBasicHitSplatSpriteTemplate", "gWaterHitSplatSpriteTemplate") else 2
+        total += 1 if template in ("gBasicHitSplatSpriteTemplate", "gWaterHitSplatSpriteTemplate",
+                                   "gRandomPosHitSplatSpriteTemplate", "gPersistHitSplatSpriteTemplate", "gMonEdgeHitSplatSpriteTemplate") else 2
         if template == "gPersistHitSplatSpriteTemplate":
             # AnimHitSplatPersistent's own timer (args[4]) on top of that.
             total += max(arg(4), 0)
@@ -1574,11 +1706,38 @@ def sprite_machine(env, template, argv):
         env["new_callbacks"].append(machine)
         return machine
     if template == "gFlatterConfettiSpriteTemplate":
-        return ["confetti", 0]
+        return ["fixed", 31, 1]
     if template in ("gFistFootSpriteTemplate", "gElectricitySpriteTemplate"):
         return ["count", arg(2)]
-    if template in ("gSandAttackDirtSpriteTemplate", "gMudSlapMudSpriteTemplate",
-                    "gTealAlertSpriteTemplate", "gWeatherBallDownSpriteTemplate"):
+    if template in ("gTwisterLeafSpriteTemplate", "gTwisterRockSpriteTemplate"):
+        return ["fixed", arg(0), 1]
+    if template == "gMeteorMashStarSpriteTemplate":
+        return ["fixed", arg(4) + 1, 1]
+    if template == "gBulletSeedSpriteTemplate":
+        return ["bullet_seed", 1]
+    if template == "gWaterPulseBubbleSpriteTemplate":
+        return ["fixed", arg(5), 1]
+    if template == "gWaterPulseRingSpriteTemplate":
+        return ["fixed", arg(2) + 1, 1]
+    if template == "gFallingFeatherSpriteTemplate":
+        speed = max(1, arg(4))
+        drops = ((arg(6) - arg(1)) * 256 + speed - 1) // speed
+        holds = sum((arg(2) + arg(3) * i) % 256 in (0, 64, 128) for i in range(1, drops))
+        return ["fixed", drops + holds + 1, 1]
+    if template == "gOverheatFlameSpriteTemplate":
+        return ["fixed", arg(3) + 1, 1]
+    if template == "gMudsportMudSpriteTemplate":
+        if arg(0) == 0:
+            y = pic_offset_y(env, 0, env["attacker_is_player"]) + arg(2)
+            return ["fixed", (y + 4) // 4 + 1, 1]
+        return ["fixed", (arg(2) + 3) // 4 + 10, 1]
+    if template in ("gSandAttackDirtSpriteTemplate", "gMudSlapMudSpriteTemplate"):
+        return ["linear", arg(2) - 1]
+    if template == "gTealAlertSpriteTemplate":
+        return ["fixed", arg(2) + 1, 0]
+    if template == "gMegahornHornSpriteTemplate":
+        return ["fixed", arg(4) + 1, 0]
+    if template == "gWeatherBallDownSpriteTemplate":
         m = ["count", arg(2)]
         # init chains the first step (counters only; it reads no live state)
         if m[1] > 0:
@@ -1591,7 +1750,38 @@ def sprite_machine(env, template, argv):
         # The affine END installs the translation callback. Its final call,
         # after all data[0] movement steps, destroys the sprite.
         return ["fixed", affine_total_frames(template, 0) + 1 + arg(4), 0]
-    if template in ("gLinearStingerSpriteTemplate", "gWaterGunDropletSpriteTemplate", "gAssistPawprintSpriteTemplate", "gSpinningBoneSpriteTemplate"):
+    if template in ("gFlamethrowerFlameSpriteTemplate", "gHydroPumpOrbSpriteTemplate",
+                    "gMudShotOrbSpriteTemplate", "gPsywaveRingSpriteTemplate",
+                    "gSignalBeamRedOrbSpriteTemplate", "gSignalBeamGreenOrbSpriteTemplate"):
+        # Two of 30 translations run on the creation frame, then direct disposal.
+        return ["count", 30 - 2]
+    if template == "gShadowBallSpriteTemplate":
+        return ["fixed", sum(argv[:3]), 0]
+    if template == "gAuroraBeamRingSpriteTemplate":
+        # Two calls on creation, direct destruction on arrival.
+        return ["count", arg(4) - 2]
+    if template == "gMistBallSpriteTemplate":
+        return ["linear", arg(4)]
+    if template in ("gIceBeamOuterCrystalSpriteTemplate", "gIceBeamInnerCrystalSpriteTemplate",
+                    "gGoldRingSpriteTemplate", "gMetalSoundSpriteTemplate",
+                    "gScreechRingSpriteTemplate", "gSupersonicRingSpriteTemplate",
+                    "gOctazookaBallSpriteTemplate"):
+        # One translation on birth, then a stored callback after arrival.
+        return ["linear", arg(4) - 1]
+    if template in ("gPowderSnowSnowballSpriteTemplate", "gBlizzardIceCrystalSpriteTemplate",
+                    "gSwirlingSnowballSpriteTemplate"):
+        return ["fixed", snow_frames(env, argv, template == "gSwirlingSnowballSpriteTemplate"), 0]
+    if template == "gSpikesSpriteTemplate":
+        return ["fixed", arg(4) + 47, 0]
+    if template == "gSwordsDanceBladeSpriteTemplate":
+        return ["fixed", 54, 0]
+    if template == "gLeerSpriteTemplate":
+        return ["fixed", 16, 0]
+    if template == "gRoarNoiseLineSpriteTemplate":
+        return ["fixed", 13, 0]
+    if template in ("gPinMissileSpriteTemplate", "gIcicleSpearSpriteTemplate"):
+        return ["fixed", arg(4), 0]
+    if template in ("gLinearStingerSpriteTemplate", "gSonicBoomSpriteTemplate", "gWaterGunDropletSpriteTemplate", "gAssistPawprintSpriteTemplate", "gSpinningBoneSpriteTemplate"):
         # AnimTranslateStinger / AnimWaterGunDroplet hand their flight to
         # StartAnimLinearTranslation with data[0] = args[4]: the spawn frame's
         # chained call runs the first step, and the call that finds data[0]
@@ -1607,8 +1797,12 @@ def sprite_machine(env, template, argv):
         if m[1] > 0:
             m[1] -= 1
         return m
-    if template == "gBlackSmokeSpriteTemplate":
-        return ["count", arg(4)]
+    if template == "gIceBallChunkSpriteTemplate":
+        return ["fixed", arg(4) + 18, 0]
+    if template == "gIceBallImpactShardSpriteTemplate":
+        return ["fixed", 20, 0]
+    if template in ("gBlackSmokeSpriteTemplate", "gBlackBallSpriteTemplate"):
+        return ["fixed", arg(4), 0]
     if template in ("gFireSpreadSpriteTemplate", "gSlideMonToOffsetSpriteTemplate"):
         return ["count", arg(4)]
     if template == "gSlideMonToOriginalPosSpriteTemplate":
@@ -1682,14 +1876,42 @@ def sprite_machine(env, template, argv):
         a, t = anchor(env, 0), anchor(env, 1)
         init_x = a["x"] - arg(0) if a["x"] > t["x"] else a["x"] + arg(0)
         return ["count", (abs(t["x"] - init_x) << 8) // max(arg(2), 1) - 1]
+    if template == "gSpiderWebSpriteTemplate":
+        return ["fixed", 52, 0]
+    if template in ("gFirePlumeSpriteTemplate", "gLargeFlameSpriteTemplate", "gLargeFlameScatterSpriteTemplate"):
+        return ["fixed", arg(2), 1]
     if template == "gEyeSparkleSpriteTemplate":
-        return ["fixed", 21, 0]
+        return ["fixed", 20, 0]
     if template == "gWaterBubbleSpriteTemplate":
         return ["fixed", 21, 0]
     if template == "gRockFragmentSpriteTemplate":
         return ["count", arg(4)]
-    if template == "gLargeFlameScatterSpriteTemplate":
-        return ["fixed", max(arg(2), 0), 0]
+    if template == "gProtectSpriteTemplate":
+        return ["fixed", arg(2) + 20, 0]
+    if template == "gFalseSwipeSliceSpriteTemplate":
+        return ["fixed", 57, 0]
+    if template == "gFalseSwipePositionedSliceSpriteTemplate":
+        return ["fixed", 17, 0]
+    if template == "gOutrageFlameSpriteTemplate":
+        return ["fixed", arg(2) + 1, 0]
+    if template == "gSpinningHandOrFootSpriteTemplate":
+        return ["fixed", arg(3) + 23, 0]
+    if template == "gTriAttackTriangleSpriteTemplate":
+        return ["fixed", 81, 0]
+    if template == "gFireSpiralInwardSpriteTemplate":
+        return ["fixed", 30, 0]
+    if template == "gFireSpiralOutwardSpriteTemplate":
+        return ["fixed", arg(2) + arg(3) + 1, 0]
+    if template == "gFireSpinSpriteTemplate":
+        return ["fixed", arg(3), 0]
+    if template == "gFireBlastRingSpriteTemplate":
+        return ["fixed", 73, 0]
+    if template == "gFireBlastCrossSpriteTemplate":
+        return ["fixed", arg(2) + 1, 0]
+    if template == "gDragonRageFireSpitSpriteTemplate":
+        return ["fixed", arg(4) + 1, 0]
+    if template == "gDragonRageFirePlumeSpriteTemplate":
+        return ["fixed", 26, 0]
     if template == "gHornHitSpriteTemplate":
         return ["fixed", min(max(arg(2), 2), 0x7F) - 1, 0]
     if template in ("gSharpTeethSpriteTemplate", "gClampJawSpriteTemplate"):
@@ -1715,10 +1937,34 @@ def sprite_machine(env, template, argv):
         return ["fixed", 13, 0]
     if template == "gSpinningSparkleSpriteTemplate":
         return ["fixed", 16, 0]
+    if template in ("gLightScreenWallSpriteTemplate", "gReflectWallSpriteTemplate",
+                    "gMagicCoatWallSpriteTemplate", "gMirrorCoatWallSpriteTemplate",
+                    "gBarrierWallSpriteTemplate"):
+        return ["light_wall", 0]
+    if template == "gReflectSparkleSpriteTemplate":
+        return ["fixed", 15, 0]
     if template == "gSpecialScreenSparkleSpriteTemplate":
-        return ["fixed", 21, 0]
+        return ["fixed", 20, 0]
+    if template == "gEndureEnergySpriteTemplate":
+        return ["fixed", 24, 0]
+    if template == "gSuperFangSpriteTemplate":
+        return ["fixed", 9, 0]
     if template == "gMagentaHeartSpriteTemplate":
-        return ["fixed", 60, 0]
+        return ["fixed", 58, 0]
+    if template in ("gRevengeSmallScratchSpriteTemplate", "gRevengeBigScratchSpriteTemplate"):
+        return ["fixed", 13, 0]
+    if template == "gQuestionMarkSpriteTemplate":
+        return ["fixed", 123, 0]
+    if template == "gBentSpoonSpriteTemplate":
+        return ["fixed", 188, 0]
+    if template == "gKinesisZapEnergySpriteTemplate":
+        return ["fixed", 43, 0]
+    if template == "gFocusPunchFistSpriteTemplate":
+        return ["fixed", 49, 0]
+    if template == "gMegaPunchKickSpriteTemplate":
+        return ["fixed", arg(3) + 23, 0]
+    if template == "gHyperVoiceRingSpriteTemplate":
+        return ["fixed", arg(0) - 1, 0]
     if template in ("gJumpKickSpriteTemplate", "gKarateChopSpriteTemplate", "gSnoreZSpriteTemplate"):
         # AnimSlideHandOrFootToTarget → AnimTravelDiagonally: a linear flight
         # of args[4] frames whose destination is the target's anchor (M870).
@@ -1769,7 +2015,7 @@ def sprite_machine(env, template, argv):
         # the stored destroy, so the sprite is up for args[5] + 2 calls — the
         # same count `["count", n]` reaches from the spawn frame, M894).
         return ["count", arg(5)]
-    if template == "gSludgeProjectileSpriteTemplate":
+    if template in ("gSludgeProjectileSpriteTemplate", "gAcidPoisonBubbleSpriteTemplate"):
         # AnimSludgeProjectile (battle_anim_poison.c:187-205) →
         # InitAnimArcTranslation + TranslateAnimHorizontalArc: args[2] calls of
         # flight, the first one chained on the creation frame (`spawned`, like
@@ -1793,6 +2039,20 @@ def sprite_machine(env, template, argv):
         # at 0, so only the drift accumulator moves).
         drift = 1 if env["attacker_is_player"] else -1
         return ["sleepz", 0, 1, drift, drift * 2]
+    if template in ("gMoonSpriteTemplate", "gMoonlightSparkleSpriteTemplate"):
+        return ["moonlight"]
+    if template == "gMilkBottleSpriteTemplate":
+        return ["fixed", 103, 0]
+    if template == "gSoftBoiledEggSpriteTemplate":
+        return ["soft_boiled", False]
+    if template == "gBellyDrumHandSpriteTemplate":
+        return ["fixed", 9, 0]
+    if template == "gFastFlyingMusicNotesSpriteTemplate":
+        return ["fixed", 47, 0]
+    if template == "gSlowFlyingMusicNotesSpriteTemplate":
+        return ["fixed", 40, 0]
+    if template == "gTearDropSpriteTemplate":
+        return ["fixed", 32, 0]
     if template == "gYawnCloudSpriteTemplate":
         # AnimYawnCloud (:3459-3486) over InitYawnCloudPosition: 64 calls from
         # the attacker's coords to the target's — the spot Cmd_createsprite
@@ -1820,9 +2080,82 @@ def sprite_machine(env, template, argv):
         # the sprite appears, M874), so 49 of the *stepped* calls are left.
         return ["count", 49]
     if template == "gNeedleArmSpikeSpriteTemplate":
-        return ["count", arg(4)]
+        return ["fixed", arg(4), 0]
+    if template == "gLeechSeedSpriteTemplate":
+        return ["fixed", arg(4) + (10 + 2) + (60 + 2), 0]
+    if template == "gSwirlingDirtSpriteTemplate":
+        return ["fixed", arg(3), 0]
+    if template == "gThoughtBubbleSpriteTemplate":
+        return ["fixed", max(0, arg(1)) + 18, 0]
+    if template == "gFollowMeFingerSpriteTemplate":
+        return ["fixed", 179, 0]
+    if template == "gMetronomeFingerSpriteTemplate":
+        return ["fixed", 102, 0]
+    if template == "gTauntFingerSpriteTemplate":
+        return ["fixed", 45, 0]
+    if template in ("gUproarRingSpriteTemplate", "gJaggedMusicNoteSpriteTemplate"):
+        return ["fixed", 16, 0]
+    if template == "gMovementWavesSpriteTemplate":
+        return ["fixed", 1 + 32 * max(1, arg(2)), 0]
+    if template == "gPencilSpriteTemplate":
+        return ["fixed", 34 + 4 * 64, 0]
+    if template == "gMimicOrbSpriteTemplate":
+        return ["fixed", 16 + 25 + 1, 0]
+    if template == "gBlockXSpriteTemplate":
+        return ["fixed", 10 + 32 + 22 + 9 + 7 * 9 - 1, 0]
+    if template == "gWhirlwindLineSpriteTemplate":
+        return ["fixed", arg(3), 0]
+    if template == "gGuardRingSpriteTemplate":
+        return ["linear", 12]
+    if template == "gForesightMagnifyingGlassSpriteTemplate":
+        return ["fixed", 4 * (12 + 6) + (24 + 2) + (6 + 2) + 32, 0]
+    if template == "gKnockOffStrikeSpriteTemplate":
+        return ["fixed", 8, 0]
+    if template == "gFallingCoinSpriteTemplate":
+        return ["fixed", 2 * ((128 + 4) // 5) - 1, 0]
+    if template == "gCoinThrowSpriteTemplate":
+        dx = abs(anchor(env, 1)["x"] - anchor(env, 0)["x"]) + arg(2) - arg(0)
+        return ["linear", (abs(dx) << 8) // max(1, arg(4)) - 1]
     if template == "gSmallBubblePairSpriteTemplate":
-        return ["count", arg(2)]
+        return ["fixed", arg(2), 0]
+    if template == "gDirtMoundSpriteTemplate":
+        return ["fixed", max(0, arg(2)) + 1, 0]
+    if template == "gDirtPlumeSpriteTemplate":
+        return ["fixed", arg(5), 0]
+    if template in ("gFlyBallUpSpriteTemplate", "gDiveBallSpriteTemplate"):
+        y = pic_offset_y(env, 0, env["attacker_is_player"]) + arg(1)
+        speed = distance = 0
+        ticks = arg(2)
+        dive = template == "gDiveBallSpriteTemplate"
+        while distance < y + 32 + int(not dive) and ticks < 1024:
+            ticks += 1
+            speed += arg(3)
+            distance += speed >> 8
+        if dive:
+            ticks += 22 + distance // max(1, speed >> 8) + 1
+        return ["fixed", ticks - 1, 0]
+    if template == "gBounceBallShrinkSpriteTemplate":
+        return ["fixed", 24, 0]
+    if template == "gDiveWaterSplashSpriteTemplate":
+        return ["fixed", 23, 0]
+    if template == "gRazorWindTornadoSpriteTemplate":
+        return ["fixed", arg(6), 0]
+    if template in ("gStockpileAbsorptionOrbSpriteTemplate", "gPowerAbsorptionOrbSpriteTemplate"):
+        return ["fixed", arg(2) + 1, 0]
+    if template == "gSharpenSphereSpriteTemplate":
+        return ["fixed", 2 * sum(range(2, 17)) + 16, 0]
+    if template == "gRockBlastRockSpriteTemplate":
+        return ["fixed", arg(4) + 1, 0]
+    if template == "gBonemerangSpriteTemplate":
+        return ["fixed", 41, 0]
+    if template == "gSprayWaterDropletSpriteTemplate":
+        return ["fixed", 30, 0]
+    if template == "gSmallDriftingBubblesSpriteTemplate":
+        return ["fixed", 20, 0]
+    if template == "gArmThrustHandSpriteTemplate":
+        return ["fixed", arg(2), 0]
+    if template in ("gEmberSpriteTemplate", "gEmberFlareSpriteTemplate"):
+        return ["fixed", arg(4) + 1, 0]
     if template == "gSparklingStarsSpriteTemplate":
         return ["count", arg(5)]
     if template == "gBreathPuffSpriteTemplate":
@@ -1834,6 +2167,29 @@ def sprite_machine(env, template, argv):
     if template == "gEruptionLaunchRockSpriteTemplate":
         # spawned by AnimTask_EruptionLaunchRocks, not by a script
         return ["fixed", DEFAULT_SPRITE_LIFETIME, 0]
+    if template == "gHiddenPowerOrbSpriteTemplate":
+        return ["hidden_power"]
+    if template == "gHiddenPowerOrbScatterSpriteTemplate":
+        x = anchor(env, 0)["x"]
+        y = pic_offset_y(env, 0, env["attacker_is_player"])
+        vx = SINE_TABLE_256[arg(0) & 255] * 10 >> 8
+        vy = SINE_TABLE_256[(arg(0) + 64) & 255] * 7 >> 8
+        count = 0
+        while -16 <= x + vx <= 256 and -16 <= y + vy <= 160:
+            x += vx
+            y += vy
+            count += 1
+        return ["fixed", count, 0]
+    if template == "gReversalOrbSpriteTemplate":
+        return ["fixed", 2 * max(1, arg(0)) - 2, 0]
+    if template == "gSporeParticleSpriteTemplate":
+        return ["fixed", arg(3) - 1, 0]
+    if template == "gAngelSpriteTemplate":
+        return ["fixed", 99, 0]
+    if template == "gDevilSpriteTemplate":
+        return ["fixed", 89, 0]
+    if template == "gPinkHeartSpriteTemplate":
+        return ["fixed", 54, 0]
     if template == "gRedHeartBurstSpriteTemplate":
         return ["fixed", 40, 0]
     if template == "gRedHeartProjectileSpriteTemplate":
@@ -1876,7 +2232,7 @@ def sprite_machine(env, template, argv):
     if template == "gElectricPuffSpriteTemplate":
         duration = sum(frame["dur"] for frame in SPRITE_TABLE[template]["variants"][0])
         return ["fixed", duration + 1, 0]
-    if template in ("gHealingBlueStarSpriteTemplate", "gExplosionSpriteTemplate"):
+    if template in ("gHealingBlueStarSpriteTemplate", "gExplosionSpriteTemplate", "gLightningSpriteTemplate"):
         # AnimSpriteOnMonPos destroys on the callback after the image reaches
         # END. AnimateSprites has already run once on the command frame.
         duration = sum(frame["dur"] for frame in SPRITE_TABLE[template]["variants"][0])
@@ -1885,27 +2241,70 @@ def sprite_machine(env, template, argv):
         return ["fixed", 20, 0]
     if template == "gClawSlashSpriteTemplate":
         return ["fixed", 21, 0]
-    if template == "gCuttingSliceSpriteTemplate":
+    if template in ("gCuttingSliceSpriteTemplate", "gAirCutterSliceSpriteTemplate"):
         # 20 motion callbacks, three countdowns, a callback swap, then destruction.
         return ["fixed", 25, 1]
     if template == "gToxicBubbleSpriteTemplate":
         return ["fixed", 21, 0]
+    if template == "gFangSpriteTemplate":
+        return ["fixed", 32, 0]
+    if template == "gSludgeBombHitParticleSpriteTemplate":
+        return ["fixed", arg(2) - 1, 0]
+    if template == "gAcidPoisonDropletSpriteTemplate":
+        return ["fixed", arg(4) + 1, 0]
+    if template in ("gSilverWindBigSparkSpriteTemplate", "gSilverWindMediumSparkSpriteTemplate",
+                    "gSilverWindSmallSparkSpriteTemplate"):
+        speed = max(1, arg(3))
+        return ["fixed", (264 + speed - 1) // speed, 0]
+    if template in ("gSmogCloudSpriteTemplate", "gMistCloudSpriteTemplate"):
+        return ["fixed", arg(3) - 1, 0]
     if template == "gOctazookaSmokeSpriteTemplate":
-        return ["fixed", 16, 0]
+        return ["fixed", 15, 0]
+    if template in ("gIngrainRootSpriteTemplate", "gIngrainOrbSpriteTemplate"):
+        return ["fixed", arg(4) - 1, 0]
+    if template == "gPoisonGasCloudSpriteTemplate":
+        tx = anchor(env, 1)["x"]
+        right = tx > anchor(env, 0)["x"]
+        phase = (204 if right else 80) + 2 + 79 * 4
+        x = tx + (SINE_TABLE_256[phase & 255] >> 3)
+        return ["fixed", arg(0) + 80 + max(1, abs((256 if right else -16) - x) // 3), 0]
+    if template == "gIceGroundSpikeSpriteTemplate":
+        return ["fixed", 35, 0]
+    if template == "gSunlightRaySpriteTemplate":
+        return ["fixed", 61, 0]
+    if template == "gWhirlpoolSpriteTemplate":
+        return ["fixed", arg(3), 0]
+    if template == "gRapidSpinSpriteTemplate":
+        return ["fixed", abs(arg(3) - arg(2)) // max(1, abs(arg(5))), 0]
+    if template == "gDragonDanceOrbSpriteTemplate":
+        return ["fixed", 81, 0]
+    if template in ("gAromatherapySmallFlowerSpriteTemplate", "gAromatherapyBigFlowerSpriteTemplate"):
+        speed = max(1, arg(3))
+        return ["fixed", (240 + 32 + speed - 1) // speed, 0]
     if template == "gBellSpriteTemplate":
-        return ["fixed", 106, 0]
+        return ["fixed", 105, 0]
+    if template == "gHealBellMusicNoteSpriteTemplate":
+        return ["fixed", arg(4) + 1, 0]
+    if template == "gPainSplitProjectileSpriteTemplate":
+        return ["fixed", 19, 0]
+    if template == "gWhiteHaloSpriteTemplate":
+        return ["fixed", 99, 0]
     if template == "gOpeningEyeSpriteTemplate":
-        return ["fixed", 89, 0]
+        return ["fixed", 88, 0]
     if template == "gEclipsingOrbSpriteTemplate":
-        return ["fixed", 43, 0]
-    if template in ("gIceCrystalHitLargeSpriteTemplate", "gIceCrystalHitSmallSpriteTemplate",
-                    "gAngerMarkSpriteTemplate"):
+        return ["fixed", 42, 0]
+    if template in ("gIceCrystalSpiralInwardSmall", "gIceCrystalSpiralInwardLarge"):
+        # Two samples at creation, then 28 more and a stored destroy callback.
+        return ["linear", 30 - 2]
+    if template in ("gIceCrystalHitLargeSpriteTemplate", "gIceCrystalHitSmallSpriteTemplate"):
+        return ["fixed", affine_total_frames(template, 0) + 20, 0]
+    if template == "gAngerMarkSpriteTemplate":
         return ["fixed", 17, 0]
     if template == "gPoisonBubbleSpriteTemplate":
         return ["fixed", 21, 0]
     if template in ("gLusterPurgeCircleSpriteTemplate", "gPsychUpSpiralSpriteTemplate"):
         return ["fixed", 121, 0]
-    if template in ("gThinRingExpandingSpriteTemplate", "gThinRingShrinkingSpriteTemplate"):
+    if template in ("gBlendThinRingExpandingSpriteTemplate", "gThinRingExpandingSpriteTemplate", "gThinRingShrinkingSpriteTemplate"):
         # AnimSpriteOnMonPos observes the end of the default 30-step affine
         # sequence on the following callback. END_ALT(1) sets the ended flag.
         return ["fixed", 31, 0]
@@ -1929,6 +2328,10 @@ def sprite_machine(env, template, argv):
         # side carries into its `["count", n]` is the same `args[4]` the
         # `...ToOffset` entry above uses.
         return ["count", max(arg(4), 1)]
+    if template == "gFallingRockSpriteTemplate":
+        return ["fixed", 49, 0]
+    if template == "gAncientPowerRockSpriteTemplate":
+        return ["fixed", arg(3) + 1, 0]
     if template == "gRockTombRockSpriteTemplate":
         # AnimRockTomb / _Step (battle_anim_rock.c:715-744): the parabola's
         # base is args[1] (`data[2]`), the launch speed args[2] (`data[3]`
@@ -1954,6 +2357,10 @@ def sprite_machine(env, template, argv):
         return ["redx", arg(1), 1]
     if template == "gConstrictBindingSpriteTemplate":
         return ["constrict", False, arg(3), 0]
+    if template in ("gLockOnTargetSpriteTemplate", "gLockOnMoveTargetSpriteTemplate"):
+        return ["lock_on", 0, template == "gLockOnTargetSpriteTemplate", 0]
+    if template == "gConversionSpriteTemplate":
+        return ["conversion"]
     if template == "gConversion2SpriteTemplate":
         return ["fixed", arg(2) + 33, 0]
     if template == "gPresentSpriteTemplate":
@@ -1981,13 +2388,13 @@ def task_machine(env, name, argv):
         if arg(0) not in (0, 1):
             return (None, 0)
         speed = -arg(1) if env["target_is_player"] else arg(1)
-        return (["slide", arg(0), speed], 0)
-    if name == "AnimTask_AttackerStretchAndDisappear":
-        return (["fixed", 9, 0], 9)
+        task = ["slide", arg(0), speed]
+        return (task if task_step(task, env) else None, 0)
     # RunAffineAnimFromTaskData spends a callback on each FRAME delta, each
     # LOOP (including its final pass), and the terminating END. Main already
     # ran the first delta in the creation frame's RunTasks.
     affine = {
+        "AnimTask_AttackerStretchAndDisappear": ((8,), 0),
         "AnimTask_DefenseCurlDeformMon": ((8, 8), 2),
         "AnimTask_StrongFrustrationGrowAndShrink": ((7, 7), 2),
         "AnimTask_StockpileDeformMon": ((12, 12, 12), 1),
@@ -2007,13 +2414,9 @@ def task_machine(env, name, argv):
         total = (sum(durations) + bool(repeats)) * (repeats + 1) + 1
         return (["fixed", total, 1], total)
     if name == "AnimTask_SlackOffSquish":
-        return (["fixed", 57, 0], 57)
+        return (["fixed", 56, 0], 56)
     if name == "AnimTask_ShakeAndSinkMon":
-        total = max(arg(4), 1) - 1
-        return (["fixed", total, 0], total)
-    if name == "AnimTask_AttackerFadeFromInvisible":
-        total = 16 * (max(arg(0), 0) + 1)
-        return (["fixed", total, 0], total)
+        return (["extra", "calls", {"left": max(arg(4), 1)}, True], 0)
     if name == "AnimTask_HardwarePaletteFade":
         # BeginHardwarePaletteFade(args[0..5]); only delay/y/targetY drive
         # the task's own lifetime.
@@ -2045,10 +2448,10 @@ def task_machine(env, name, argv):
         x6 = 0 if sign == 1 else 3
         state = 1
         crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
+        if not crossed:
+            crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
         if crossed:
             state = 2
-        else:
-            _crossed, x3, x6 = create_volt_bolt(env, sign, x3, x4, x5, x6)
         env["sprites_ref"].extend(env.pop("spawned", []))
         return (["volt", state, sign, 0, x3, x4, x5, x6], 0)
     if name == "AnimTask_EruptionLaunchRocks":
@@ -2072,15 +2475,15 @@ def task_machine(env, name, argv):
         return (["fixed", total, 0] if total else None, total)
     if name == "SoundTask_PlayCryHighPitch":
         _CRY_SEEN[0] = True
-        return (["fixed", 1, 0], 1)
+        return (None, 0)
     if name in ("SoundTask_PlayDoubleCry", "SoundTask_PlayCryWithEcho"):
         _CRY_SEEN[0] = True
         return (["fixed", CRY_HOLD_FRAMES, 0], CRY_HOLD_FRAMES)
     if name == "SoundTask_WaitForCry":
         total = CRY_HOLD_FRAMES if _CRY_SEEN[0] else 2
         return (["fixed", total, 0], total)
-    if name == "AnimTask_AnimateGustTornadoPalette":
-        total = (arg(1) - 1) & 0xFFFF
+    if name in ("AnimTask_AnimateGustTornadoPalette", "AnimTask_RotateAuroraRingColors"):
+        total = (arg(1 if name == "AnimTask_AnimateGustTornadoPalette" else 0) - 1) & 0xFFFF
         return (["fixed", total, 0], total)
     if name == "AnimTask_HorizontalShake":
         # AnimTask_HorizontalShake (battle_anim_ground.c:555-640): args[0] picks
@@ -2112,7 +2515,7 @@ def task_machine(env, name, argv):
         hops = max(arg(1), 0)
         if hops == 0:
             return (None, 0)
-        return (["fixed", 38 * hops - 1, 0], 38 * hops - 1)
+        return (["fixed", 38 * hops - 1, 0, "splash"], 38 * hops - 1)
     if name == "AnimTask_SmokescreenImpact":
         # battle_anim_effects_3.c:1199-1207 (M1020): the init spawns the
         # four-quadrant puff on the target and destroys the task in the same
@@ -2153,8 +2556,9 @@ def task_machine(env, name, argv):
         delay = max(arg(1), 0)
         steps = max(abs(arg(3) - arg(2)), 0)
         total = max(arg(1), 0) + steps * (delay + 1)
-        if name == "AnimTask_BlendBattleAnimPal":
-            total = max(0, total - 1)  # RunTasks follows the chained init in the creation frame.
+        if name == "AnimTask_BlendParticle" and total == 0:
+            return (None, 0)
+        total = max(0, total - 1)  # RunTasks follows the chained init in the creation frame.
         return (["fixed", total, 0], total)
     if name == "AnimTask_MetallicShine":
         return (["metal", 1], 96)
@@ -2164,20 +2568,20 @@ def task_machine(env, name, argv):
         return (["extra", "calls", {"left": total}, False], 0)
     if name == "AnimTask_ShakeTargetInPattern":
         total = max(arg(0), 0)
-        return (["fixed", total, 0], total)
+        return (["extra", "calls", {"left": total}, True], 0)
     if name == "AnimTask_DeepInhale":
-        return (["fixed", 65, 0], 65)
+        return (["fixed", 64, 0], 64)
     if name == "AnimTask_WindUpLunge":
-        total = max(arg(3), 0) + max(arg(4), 0) + max(arg(6), 0)
+        total = max(arg(3), 0) + max(arg(4), 0) + max(arg(6), 0) - 1
         return (["fixed", total, 0], total)
     if name == "AnimTask_PainSplitMovement":
-        return (["fixed", 14, 0], 14)
+        return (["calls", 13], 12)
     if name == "AnimTask_CreateSurfWave":
         return (["surf", 0], 139)
     if name == "AnimTask_StatusClearedEffect":
         return (["cure", 1], 90)
     if name == "AnimTask_MoveSeismicTossBg":
-        return (["fixed", 121, 0], 121)
+        return (["extra", "calls", {"left": 121}, True], 0)
     if name == "AnimTask_ScaleMonAndRestore":
         steps = max(arg(2), 1)
         return (["extra", "calls", {"left": 2 * steps}, False], 0)
@@ -2282,7 +2686,7 @@ def task_machine(env, name, argv):
                 "AnimTask_IsContest", "AnimTask_IsTargetSameSide"):
         # writes gBattleAnimArgs[7] for the jumpret gates right after
         if name == "AnimTask_GetAttackerSide":
-            ret = 1 if attacker_is_player else 0
+            ret = 0 if attacker_is_player else 1
         elif name == "AnimTask_IsTargetPlayerSide":
             ret = 0  # single-battle default: target is the foe
         else:
@@ -2293,11 +2697,15 @@ def task_machine(env, name, argv):
     if name == "AnimTask_Minimize":
         return (["fixed", 150, 0], 150)
     if name == "AnimTask_RolePlaySilhouette":
-        return (["fixed", 40, 0], 40)
+        return (["fixed", 39, 0], 39)
     if name == "AnimTask_SkillSwap":
         return (["fixed", 95, 0], 95)
+    if name == "AnimTask_TransformMon":
+        # Two directions, 15 mosaic levels held for three callbacks each,
+        # plus swap and release. The first call is on the launch frame.
+        return (["fixed", 2 * 15 * 3 + 1, 0], 91)
     if name == "AnimTask_MonToSubstitute":
-        return (["extra", "mon_to_sub", {"phase": 0, "count": 0, "vel": 0, "slot": env["atk"]}], 0)
+        return (["extra", "mon_to_sub", {"phase": 1, "count": 1, "vel": 0, "slot": env["atk"]}], 0)
     if name == "AnimTask_SubstituteFadeToInvisible":
         return (["fixed", 50, 0], 50)
     if name == "AnimTask_IsHealingMove":
@@ -2377,7 +2785,7 @@ def task_machine(env, name, argv):
             fade[0] = PaletteFade(0, 0, 16)
         return (["extra", "moonlight_end", {"phase": 0, "timer": 0, "step": 0}, True], 0)
     if name == "AnimTask_MorningSunLightBeam":
-        return (["extra", "morning_sun", {"phase": 0, "alpha": 0, "beam": 0, "delay": 0, "pan": adjust_pan_py(env, -64)}, True], 0)
+        return (["extra", "morning_sun", {"phase": 0, "alpha": 0, "beam": 0, "delay": 0, "pan": adjust_pan_py(env, -64)}, False], 0)
     if name == "AnimTask_DrillPeckHitSplats":
         return (["extra", "drill_peck", {"angle": 0}, True], 0)
     if name == "AnimTask_AirCutterProjectile":
@@ -2426,7 +2834,7 @@ def task_machine(env, name, argv):
             "pan": adjust_pan_py(env, -64), "bubbles": 0,
         }, False], 0)
     if name == "AnimTask_LeafBlade":
-        return (["extra", "leaf_blade", {"state": 0, "next": 0, "pause": 0, "toggle": 0, "arc": 10, "children": []}, False], 0)
+        return (["extra", "leaf_blade", {"elapsed": 0}, False], 0)
     if name == "AnimTask_Hail":
         coords = [
             (PLAYER_ANCHOR[0], pic_offset_y(env, 0 if attacker_is_player else 1, True)),
@@ -2460,6 +2868,12 @@ def task_machine(env, name, argv):
         return (None, 0)
     if name == "AnimTask_DigUpMovement":
         return (["extra", "calls", {"left": 1 if arg(0) == 0 else 15}, False], 0)
+    window_ticks = {"AnimTask_ScaryFace": 78, "AnimTask_HazeScrollingFog": 194, "AnimTask_MistBallFog": 121}
+    if name in window_ticks:
+        ticks = window_ticks[name]
+        return (["window", 0, ticks, 3], ticks + 1)
+    if name == "AnimTask_LoadSandstormBackground":
+        return (["window", 0, 158, 2], 159)
     if name == "AnimTask_HeartsBackground":
         return (["hearts_bg", 0], 271)
     fixed_extra = {
@@ -2473,19 +2887,15 @@ def task_machine(env, name, argv):
         "AnimTask_ExtremeSpeedMonReappear": 28,
         "AnimTask_FakeOut": 16,
         "AnimTask_Flash": 40,
-        "AnimTask_FrozenIceCube": 106,
+        "AnimTask_FrozenIceCube": 105,
         "AnimTask_GlareEyeDots": 89,
         "AnimTask_GrowAndGrayscale": 81,
         "AnimTask_GrudgeFlames": 88,
-        "AnimTask_HazeScrollingFog": 194,
         "AnimTask_HelpingHandAttackerMovement": 61,
         "AnimTask_ImprisonOrbs": 79,
-        "AnimTask_LoadSandstormBackground": 159,
-        "AnimTask_MistBallFog": 121,
         "AnimTask_MoveHeatWaveTargets": 129,
         "AnimTask_NightmareClone": 84,
         "AnimTask_OdorSleuthMovement": 73,
-        "AnimTask_ScaryFace": 78,
         "AnimTask_SpeedDust": 133,
         "AnimTask_SpiteTargetShadow": 134,
         "AnimTask_TeeterDanceMovement": 161,
@@ -2500,7 +2910,7 @@ def task_machine(env, name, argv):
         d0, d1 = abs(arg(2) - arg(0)), abs(arg(3) - arg(1))
         pairs = max(d0, d1) * 2 - (1 if d0 > d1 else 0)
         return (["extra", "calls", {"left": max(pairs, 1) * (max(arg(4), 0) + 1)}, False], 0)
-    if name == "AnimTask_AttackerFadeToInvisible":
+    if name in ("AnimTask_AttackerFadeToInvisible", "AnimTask_AttackerFadeFromInvisible"):
         return (["extra", "calls", {"left": 16 * (max(arg(0), 0) + 1)}, False], 0)
     if name == "AnimTask_DestinyBondWhiteShadow":
         return (["extra", "calls", {"left": max(48, max(arg(0), 0) + 1) + 50}, False], 0)
@@ -2529,7 +2939,7 @@ def task_machine(env, name, argv):
         c1 = max(8, max(1, (top - start + 7) // 8))
         return (["extra", "calls", {"left": 5 + c0 + c1 + 48}, True], 0)
     if name == "AnimTask_NightShadeClone":
-        return (["extra", "calls", {"left": 44 + max(arg(0), 0)}, False], 0)
+        return (["extra", "calls", {"left": 27 + max(arg(0), 0) + 16}, False], 0)
     if name == "AnimTask_RapinSpinMonElevation":
         side = 0 if arg(0) == 0 else 1
         var0 = anchor(env, side)["y"]
@@ -2541,8 +2951,6 @@ def task_machine(env, name, argv):
             return (None, 0)
         a2 = max(0, min(2, arg(2)))
         return (["extra", "calls", {"left": max(arg(1), 1) * (4 * (8 - 2 * a2)) + 1}, False], 0)
-    if name == "AnimTask_RotateAuroraRingColors":
-        return (["extra", "calls", {"left": max(arg(0), 1)}, False], 0)
     if name == "AnimTask_SketchDrawMon":
         return (["extra", "calls", {"left": 22 + 63 * 4}, False], 0)
     if name == "AnimTask_SkullBashPosition":
@@ -2588,6 +2996,7 @@ class PyInterpreter:
         deferred = [0, 0, 0]  # M1035: the tick's callback deaths (see gate_view)
         se_until = [0, 0]  # M876: gMPlayInfo_SE1/SE2, the frame each runs out
         se_wait = 0        # sSoundAnimFramesToWait
+        restarted = [None, None]
         mon_bg = [False]   # sMonAnimTaskIdArray[0]: the monbg copy is live
         clear_mon_bg = [None]  # Task_ClearMonBg's own data[1] run counter
         clear_runs = [CLEAR_MON_BG_RUNS]
@@ -2634,6 +3043,7 @@ class PyInterpreter:
             player, frames, loops = info
             if player not in (1, 2):
                 return
+            restarted[player - 1] = at if se_until[player - 1] > at else None
             se_until[player - 1] = at + (SE_NEVER_ENDS if loops else frames)
         env["play_se"] = play_se
 
@@ -2642,7 +3052,7 @@ class PyInterpreter:
             if not tasks_done:
                 se_wait = 0
                 return True
-            if any(u > frame for u in se_until):
+            if any(u > frame and t != frame for u, t in zip(se_until, restarted)):
                 se_wait += 1
                 if se_wait <= SE_HALT_FRAMES:
                     return True
@@ -2661,9 +3071,7 @@ class PyInterpreter:
             keep = []
             stalled_clear = clear_mon_bg[0] is not None and 2 <= frame - clear_mon_bg[0] <= clear_runs[0]
             for s in sprites:
-                if stalled_clear and s[3] in ("gSlideMonToOriginalPosSpriteTemplate",
-                                              "gSlideMonToOffsetSpriteTemplate",
-                                              "gSlideMonToOffsetAndBackSpriteTemplate"):
+                if stalled_clear:
                     keep.append(s)
                 elif sprite_step(s[0], env):
                     keep.append(s)
@@ -2672,11 +3080,11 @@ class PyInterpreter:
                     # script's own gates only see it on the *next* frame.
                     deferred[0] += 1
             sprites[:] = keep
-            if fade[0] is not None:
+            if not stalled_clear and fade[0] is not None:
                 fade[0].update()
             keep = []
             for t in visual_tasks:
-                if task_step(t[0], env):
+                if (stalled_clear and (t[0][0] == "hshake" or t[0][-1] == "splash" or t[0][1] == "ws_rain" or t[1] == "battle_pal")) or task_step(t[0], env):
                     keep.append(t)
                 else:
                     deferred[1] += 1
@@ -2686,14 +3094,37 @@ class PyInterpreter:
             visual_tasks.extend(env.pop("spawned_tasks", []))
         def tick_sound_tasks():
             nonlocal sound_tasks
+            clearing = clear_mon_bg[0] is not None and 2 <= frame - clear_mon_bg[0] <= clear_runs[0]
             for st in sound_tasks:
-                if st.get("slide") and frame <= env.get("pan_block_through", 0):
+                if clearing or (st.get("slide") and frame <= env.get("pan_block_through", 0)):
+                    continue
+                if "fire_blast" in st:
+                    elapsed = 118 - st["remaining"]
+                    st["remaining"] -= 1
+                    if elapsed < 110 and elapsed % 11 == 0:
+                        song = st["fire_blast"][0]
+                        pan = adjust_pan_py(env, min(63, -64 + 2 * elapsed))
+                    elif elapsed in (111, 117):
+                        song = st["fire_blast"][1]
+                        pan = adjust_pan_py(env, 63)
+                    else:
+                        continue
+                    sfx.append((frame, song, pan))
+                    play_se(song, frame)
                     continue
                 if st["ticks"]:
                     st["ticks"] -= 1
                 elif st["remaining"] > 0:
                     if not st.get("slide"):
-                        sfx.append((frame, st["song"], st["pan"]))
+                        pan = st["pan"]
+                        if "pan_step" in st:
+                            # Count callbacks since the initial play, including
+                            # the initializer and this frame's previous passes.
+                            steps = (frame - st["start"] + 1) // st["pan_period"]
+                            delta = st["target"] - pan
+                            shift = min(abs(delta), steps * st["pan_step"])
+                            pan += shift if delta > 0 else -shift
+                        sfx.append((frame, st["song"], pan))
                         play_se(st["song"], frame)
                     st["remaining"] -= 1
                     st["ticks"] = st["wait"]
@@ -2708,9 +3139,9 @@ class PyInterpreter:
                     sum(1 for s in sprites if s[4]) + deferred[0],
                     len(sound_tasks))
 
-        electric_sprites = 0
+        affine_batch_size = 0
         def exec_one():
-            nonlocal electric_sprites
+            nonlocal affine_batch_size
             nonlocal pc, wait, callback, active, cur_tag, entry_name, stream, se_wait, se_until
             if pc >= len(stream):
                 # linear script memory: fall through to the next label
@@ -2741,8 +3172,13 @@ class PyInterpreter:
                 # stream layout (asm/macros/battle_anim_script.inc):
                 # [op, template, anim_battler, subpriority_offset, a0, ...]
                 template = args[0]
-                if template in ("gThunderboltOrbSpriteTemplate", "gSparkElectricityFlashingSpriteTemplate", "gSpitUpOrbSpriteTemplate"):
-                    electric_sprites += 1
+                if template == "gDragonDanceOrbSpriteTemplate":
+                    affine_batch_size += 2
+                if template in ("gThunderboltOrbSpriteTemplate", "gSparkElectricityFlashingSpriteTemplate",
+                                "gSpitUpOrbSpriteTemplate", "gNeedleArmSpikeSpriteTemplate", "gConversion2SpriteTemplate",
+                                "gHiddenPowerOrbScatterSpriteTemplate", "gFirePlumeSpriteTemplate", "gOverheatFlameSpriteTemplate",
+                                "gZapCannonSparkSpriteTemplate"):
+                    affine_batch_size += 1
                 side = num(args[1])
                 argv = [num(v) for v in args[3:]]
                 machine = sprite_machine(env, template, argv)
@@ -2751,21 +3187,43 @@ class PyInterpreter:
                 # with `CreateSpriteAndAnimate` never does (M894's mini
                 # twinkling stars, the eruption rocks and the volt bolts).
                 sprites.append([machine, sprite_kind(template), side, template, True])
+                if template == "gPerishSongMusicNoteSpriteTemplate":
+                    if sum(s[3] == template for s in sprites) == 15:
+                        env["resume_script"] = True
+                if template == "gFlatterConfettiSpriteTemplate":
+                    created = sum(s[3] == template for s in sprites)
+                    if created in (17, 33):
+                        env["resume_script"] = True
+                    elif created == 38:
+                        affine_batch_size = 8
                 for i, v in enumerate(argv[:16]):
                     bargs[i] = v
                 pc += 1
             elif op == "createvisualtask":
                 name = args[0]
-                if name in ("AnimTask_MetallicShine", "AnimTask_StatusClearedEffect", "AnimTask_CreateSurfWave", "AnimTask_HeartsBackground"):
+                if name == "AnimTask_MementoHandleBg":
+                    env["gpu_wait"] = 1
+                full_screen = name in ("AnimTask_HeartsBackground", "AnimTask_ScaryFace",
+                                       "AnimTask_HazeScrollingFog", "AnimTask_MistBallFog", "AnimTask_LoadSandstormBackground")
+                if full_screen or name in ("AnimTask_MetallicShine", "AnimTask_StatusClearedEffect",
+                                           "AnimTask_CreateSurfWave", "AnimTask_MorningSunLightBeam"):
                     if not env.pop("window_loaded", False):
                         # VBlanks pass within the initializer before
                         # Cmd_createvisualtask increments its visual count.
+                        # Attract interrupts the following heart sprite batch
+                        # for one additional VBlank after loading the window.
                         wait_vblanks = 2 if name == "AnimTask_HeartsBackground" else 1
-                        block = 3 if name == "AnimTask_HeartsBackground" else 2
+                        if name == "AnimTask_MorningSunLightBeam":
+                            wait_vblanks = 0
+                        block = 3 if full_screen else 2
+                        if name == "AnimTask_LoadSandstormBackground":
+                            block = 1
                         env.update(window_loaded=True, gpu_wait=wait_vblanks, pan_block_through=frame+block)
+                        if wait_vblanks == 0:
+                            env["resume_script"] = True
                         return
-                if name == "AnimTask_CreateSurfWave":
-                    env["wave_tail"] = frame + 1
+                if name in ("AnimTask_CreateSurfWave", "AnimTask_MorningSunLightBeam"):
+                    env["bg_tail"] = frame + 1
                 argv = [num(v) for v in args[2:]]
                 if name in ("SoundTask_PlaySE1WithPanning", "SoundTask_PlaySE2WithPanning"):
                     sfx.append((frame, argv[0], argv[1]))
@@ -2787,7 +3245,7 @@ class PyInterpreter:
                             alive = task_step(machine, env)
                         if alive:
                             visual_tasks.append([machine, 0])
-                    elif machine[0] in ("shake", "calls", "bg3shake", "eruption", "hearts_bg"):
+                    elif machine[0] in ("shake", "calls", "bg3shake", "eruption", "hearts_bg", "window"):
                         # The frame's own callback pass runs the task once more,
                         # so the body runs *twice* on the frame it was created
                         # (M1017 for the shake family, M1022 for the ellipse:
@@ -2801,7 +3259,7 @@ class PyInterpreter:
                         if task_step(machine, env):
                             visual_tasks.append([machine, 0])
                     else:
-                        visual_tasks.append([machine, 0])
+                        visual_tasks.append([machine, "battle_pal" if name == "AnimTask_BlendBattleAnimPal" else 0])
                 pc += 1
             elif op == "delay":
                 n = args[0]
@@ -2870,10 +3328,29 @@ class PyInterpreter:
             elif op == "monbg_static":
                 pc += 1
             elif op == "clearmonbg":
-                clear_runs[0] = CLEAR_MON_BG_RUNS
+                clear_runs[0] = 2 if entry_name in ("Move_COUNTER", "Move_NIGHTMARE") else CLEAR_MON_BG_RUNS
                 clear_mon_bg[0] = frame if mon_bg[0] else None
                 pc += 1
             elif op == "clearmonbg_static":
+                if entry_name == "Move_MEMENTO":
+                    env["gpu_wait"] = 1
+                if entry_name == "DigSetUp":
+                    # Resume on the second VBlank, after one skipped callback.
+                    env["gpu_wait"] = 1
+                pc += 1
+            elif op == "createsoundtask" and args[0] == "SoundTask_FireBlast":
+                sound_tasks.append({"fire_blast": args[1:3], "remaining": 118})
+                pc += 1
+            elif op == "createsoundtask" and args[0] == "SoundTask_LoopSEAdjustPanning":
+                _, song, initial, target, step, count, pan_wait, wait_ticks = args
+                initial = adjust_pan_py(env, initial)
+                sfx.append((frame, song, initial))
+                play_se(song, frame)
+                if count > 1:
+                    sound_tasks.append({"ticks": wait_ticks, "wait": wait_ticks,
+                                        "remaining": count - 1, "song": song, "pan": initial,
+                                        "target": adjust_pan_py(env, target), "pan_step": abs(step),
+                                        "pan_period": pan_wait + 1, "start": frame})
                 pc += 1
             elif op == "loopsewithpan":
                 wait_ticks = args[2] & 0xff
@@ -2888,9 +3365,16 @@ class PyInterpreter:
                 sound_tasks.append({"ticks": args[2] & 0xff, "wait": 0,
                                     "remaining": 1, "song": args[0], "pan": args[1]})
                 pc += 1
+            elif op == "changebg" and args[0] in (4, 5):
+                env["resume_script"] = True
+                pc += 1
             elif op in ("fadetobg", "fadetobgfromset", "restorebg"):
                 # Task_FadeToBg is outside gAnimVisualTaskCount.
-                bg_fade[0] = {"out_done": frame + 19, "in_done": frame + 38}
+                extra = int(op == "fadetobg" and (args[0] in (4, 5) or
+                            (args[0] == 2 and entry_name.startswith("Move_") and entry_name != "Move_SHADOW_BALL")))
+                if op == "fadetobgfromset" and args[0] == 12:
+                    extra = 1
+                bg_fade[0] = {"out_done": frame + 19 + extra, "in_done": frame + 38 + extra}
                 pc += 1
             elif op == "call":
                 stack.append((entry_name, pc + 1))
@@ -2919,6 +3403,7 @@ class PyInterpreter:
                 if 0 <= aid < 16:
                     bargs[aid] = args[1]
                 if aid == 7 and (args[1] & 0xFFFF) == 0xFFFF:
+                    sprites[:] = [s for s in sprites if s[0][0] != "hidden_power"]
                     for s in sprites:
                         if s[0][0] == "constrict" and not s[0][1]:
                             s[0][1] = True
@@ -2954,15 +3439,16 @@ class PyInterpreter:
             if env.get("gpu_wait", 0):
                 env["gpu_wait"] -= 1
                 continue
-            if electric_sprites >= 8:
-                electric_sprites = 0
+            if affine_batch_size >= 8:
+                affine_batch_size = 0
                 continue
-            electric_sprites = 0
+            affine_batch_size = 0
             deferred[0] = deferred[1] = deferred[2] = 0
-            tick_tasks()
+            if not env.pop("resume_script", False) and not env.get("window_loaded", False):
+                tick_tasks()
             if env.get("gpu_wait", 0):
                 continue
-            if env.get("wave_tail") == frame:
+            if env.get("bg_tail") == frame:
                 tick_sound_tasks()
                 continue
             if clear_mon_bg[0] is not None and 2 <= frame - clear_mon_bg[0] <= clear_runs[0]:
@@ -2986,7 +3472,7 @@ class PyInterpreter:
                     # on its creation frame, after Begin's own initial update.
                     if fade[0] is not previous_fade and fade[0] is not None:
                         fade[0].update()
-                    if wait != 0 or not active or env.get("gpu_wait", 0):
+                    if wait != 0 or not active or env.get("gpu_wait", 0) or env.get("resume_script"):
                         break
             for machine in env["new_callbacks"]:
                 sprite_step(machine, env)
@@ -3024,13 +3510,34 @@ def layer1_cross_check(db, audit, verbose):
     return True
 
 
+def retail_script_lines(text):
+    """Select the US v1.0 assembly branch independently of the generator."""
+    revision = 0
+    active = []
+    for line in text.splitlines():
+        directive = line.partition("@")[0].strip()
+        if directive.startswith(".if "):
+            condition = re.fullmatch(r"\.if\s+REVISION\s*>=\s*(0[xX][\da-fA-F]+|\d+)", directive)
+            if not condition:
+                raise ValueError(f"unsupported animation script condition: {directive}")
+            active.append(revision >= int(condition.group(1), 0))
+        elif directive == ".else":
+            active[-1] = not active[-1]
+        elif directive == ".endif":
+            active.pop()
+        elif all(active):
+            yield line
+    if active:
+        raise ValueError("unclosed animation script condition")
+
+
 def layer2_decomp_fidelity(db, sample):
     """Re-parse random move labels from the decomp .s and compare."""
     text = SCRIPTS.read_text()
     # label -> raw command lines
     raw = {}
     current = None
-    for line in text.splitlines():
+    for line in retail_script_lines(text):
         lm = re.match(r"^(\w+)\s*:(?:\s|$)", line)
         if lm:
             current = lm.group(1)

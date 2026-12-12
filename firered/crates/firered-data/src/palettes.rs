@@ -7,6 +7,20 @@
 use dotzuki_engine::render::Rgba;
 pub use dotzuki_renderer::palette::{GbaColor, Palette};
 
+/// Field fog and the two battle fog effects use the same repeating 64×64
+/// pattern and weather palette. Expand RGB555 before alpha blending.
+pub fn horizontal_fog_color(x: i32, y: i32) -> Rgba {
+    let index = ((y & 63) * 64 + (x & 63)) as usize;
+    let ink = include_bytes!("../../../assets/weather/fog_horizontal.bin")[index] as usize;
+    let pal = include_bytes!("../../../assets/weather/default.gbapal");
+    let rgb = u16::from_le_bytes([pal[ink * 2], pal[ink * 2 + 1]]);
+    let channel = |shift: u32| {
+        let v = ((rgb >> shift) & 31) as u8;
+        (v << 3) | (v >> 2)
+    };
+    Rgba::rgb(channel(0), channel(5), channel(10))
+}
+
 /// Helper to create a 16-color GBA palette from an array.
 pub fn make_palette(colors: [Rgba; 16]) -> Palette<GbaColor> {
     Palette::from_gba_palette(colors)

@@ -15,6 +15,269 @@ impl<'a> MoveAnim<'a> {
         self.last_sprite_variant = 0;
         self.last_sprite_flip = (false, false);
         match template {
+            "gFlamethrowerFlameSpriteTemplate" | "gHydroPumpOrbSpriteTemplate"
+            | "gMudShotOrbSpriteTemplate" | "gPsywaveRingSpriteTemplate"
+            | "gSignalBeamRedOrbSpriteTemplate" | "gSignalBeamGreenOrbSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let origin = (self.anchor(ANIM_ATTACKER).coord_x() + x,
+                              self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let mut flight = LinearFlight::new(WaveFlight::DURATION, origin, self.projectile_target(arg(2) != 0));
+                flight.init = (x as i16, arg(1) as i16);
+                let mut wave = WaveFlight::new(flight, self.sine_timer_phase(), arg(3));
+                // The initializer chains the first translation immediately.
+                wave.step();
+                if self.main_move_controller && !self.native_frame_open { wave.step(); }
+                SpriteMachine::WaveFlight(wave)
+            }
+            "gShadowBallSpriteTemplate" => {
+                let (tx, ty) = self.projectile_target(false);
+                let delta = [tx - self.anchor(ANIM_ATTACKER).coord_x(),
+                             ty - self.pic_offset_y_side(ANIM_ATTACKER)];
+                let mut ball = ShadowBall::new(delta, arg(0), arg(1), arg(2));
+                if self.main_move_controller && !self.native_frame_open { ball.step(); }
+                SpriteMachine::ShadowBall(ball)
+            }
+            "gIceBeamOuterCrystalSpriteTemplate" | "gIceBeamInnerCrystalSpriteTemplate"
+            | "gGoldRingSpriteTemplate" | "gMetalSoundSpriteTemplate"
+            | "gScreechRingSpriteTemplate" | "gSupersonicRingSpriteTemplate"
+            | "gOctazookaBallSpriteTemplate" | "gMistBallSpriteTemplate"
+            | "gAuroraBeamRingSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let origin = (self.anchor(ANIM_ATTACKER).coord_x() + x,
+                              self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let (tx, ty) = self.projectile_target(false);
+                let target = (tx + self.initial_x_offset(arg(2)), ty + arg(3));
+                let mut flight = LinearFlight::new(arg(4), origin, target);
+                flight.init = (x as i16, arg(1) as i16);
+                let combined = self.main_move_controller && !self.native_frame_open;
+                if template == "gAuroraBeamRingSpriteTemplate" {
+                    self.last_sprite_variant = usize::from(self.args[7] as i16 == -1);
+                    flight.step_direct();
+                    if combined { flight.step_direct(); }
+                    SpriteMachine::AuroraRing(flight)
+                } else if template == "gMistBallSpriteTemplate" {
+                    // Its first AnimateSprites call only installs the translation.
+                    if combined { SpriteMachine::LinearFlight(flight) }
+                    else { SpriteMachine::StartFlight(flight) }
+                } else {
+                    if combined { flight.step(); }
+                    SpriteMachine::LinearFlight(flight)
+                }
+            }
+            "gPowderSnowSnowballSpriteTemplate" | "gBlizzardIceCrystalSpriteTemplate"
+            | "gSwirlingSnowballSpriteTemplate" => {
+                let swirl = template == "gSwirlingSnowballSpriteTemplate";
+                let anchor = (self.anchor(side).coord_x(), self.pic_offset_y_side(side));
+                let start = (anchor.0 + self.initial_x_offset(arg(0)), anchor.1 + arg(1));
+                let (tx, ty) = self.projectile_target(arg(if swirl { 5 } else { 7 }) != 0);
+                let target = if swirl {
+                    (tx, ty)
+                } else {
+                    (tx + self.initial_x_offset(arg(2)), ty + arg(3))
+                };
+                let drift = (!swirl).then(|| (arg(5), arg(6) as u8));
+                let mut particle = snow::Snow::new(anchor, start, target, arg(4), drift);
+                if self.main_move_controller && !self.native_frame_open { particle.step(); }
+                SpriteMachine::Snow(particle)
+            }
+            "gPainSplitProjectileSpriteTemplate" => SpriteMachine::PainSplit {
+                age: 0, y: 3, vy: 896, bounced: false, height: -arg(1),
+            },
+            "gLockOnTargetSpriteTemplate" | "gLockOnMoveTargetSpriteTemplate" => {
+                let corner = if template == "gLockOnTargetSpriteTemplate" { 0 } else { arg(0) as u8 };
+                self.last_sprite_flip = (corner >= 3, matches!(corner, 2 | 4));
+                SpriteMachine::LockOn(lock_on::Reticle::new(corner, self.adjust_pan(SOUND_PAN_TARGET)))
+            }
+            "gProtectSpriteTemplate" => {
+                let init = (self.initial_x_offset(arg(0)) as i16,
+                            (self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1)) as i16);
+                let dir = if self.battler_slot_of(side) & 1 == 0 { -1 } else { 1 };
+                SpriteMachine::Protect { tick: -i32::from(self.native_frame_open), hold: arg(2), init, dir }
+            }
+            "gPerishSongMusicNoteSpriteTemplate" => {
+                let init = ((120 - self.anchor(side).coord_x()) as i16,
+                            (arg(0) / 2 - 15 - self.pic_offset_y_side(side)) as i16);
+                self.last_sprite_variant = arg(1).max(0) as usize;
+                SpriteMachine::PerishNote {
+                    init, tick: 1 + i32::from(!self.native_frame_open), phase: arg(2),
+                    drop: 0, velocity: 5, bounces: 0,
+                }
+            }
+            "gPerishSongMusicNote2SpriteTemplate" => {
+                // The invisible conductor outlives the sixteen visible notes.
+                SpriteMachine::Fixed { total: 183, age: 0 }
+            }
+            "gSpotlightSpriteTemplate" | "gFlatterSpotlightSpriteTemplate" => {
+                let sway = template == "gSpotlightSpriteTemplate";
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::Spotlight { init: (arg(0) as i16, y as i16),
+                    tick: i32::from(!self.native_frame_open), hold: if sway { 84 } else { arg(2) }, sway }
+            }
+            "gSmellingSaltsHandSpriteTemplate" | "gClappingHandSpriteTemplate" | "gClappingHand2SpriteTemplate" => {
+                let clap = template != "gSmellingSaltsHandSpriteTemplate";
+                let left = arg(if clap { 2 } else { 1 }) == 0;
+                self.last_sprite_flip = (left, false);
+                let dir = if left { -1 } else { 1 };
+                let init = if clap {
+                    (arg(0) as i16, (self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1)) as i16)
+                } else {
+                    ((dir * (self.mon_pic_size_side(side).0 / 2 + 8)) as i16, 0)
+                };
+                SpriteMachine::Hands { init, dir, tick: i32::from(!self.native_frame_open),
+                    cycles: arg(if clap { 4 } else { 2 }), clap }
+            }
+            "gSmellingSaltExclamationSpriteTemplate" => {
+                let y = self.pic_offset_y_side(side);
+                let top = (y - self.mon_pic_size_side(side).1 / 2).max(8);
+                SpriteMachine::Exclamation { init: (0, (top - y) as i16), tick: i32::from(!self.native_frame_open),
+                    interval: arg(1).max(1), count: arg(2) }
+            }
+            "gMeteorMashStarSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                SpriteMachine::Meteor {
+                    init: (x as i16, arg(1) as i16),
+                    delta: (self.initial_x_offset(arg(2)) - x, arg(3) - arg(1)),
+                    duration: arg(4).max(1), tick: -i32::from(self.native_frame_open),
+                }
+            }
+            "gBulletSeedSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let at = (self.anchor(side).coord_x() + x, self.pic_offset_y_side(side) + arg(1));
+                let mut flight = LinearFlight::new(20, at, self.projectile_target(false));
+                flight.init = (x as i16, arg(1) as i16);
+                if !self.native_frame_open { flight.step_direct(); }
+                SpriteMachine::BulletSeed {
+                    flight, tick: i32::from(!self.native_frame_open), bounce: 0, speed: 0,
+                    pan: self.adjust_pan(SOUND_PAN_TARGET),
+                }
+            }
+            "gTwisterLeafSpriteTemplate" | "gTwisterRockSpriteTemplate" => {
+                let (x, y) = self.average_target_position(true);
+                let tick = i32::from(!self.native_frame_open);
+                SpriteMachine::Twister {
+                    init: ((x - self.anchor(side).coord_x()) as i16, (y - self.pic_offset_y_side(side) + 32) as i16),
+                    tick, duration: arg(0), rise: arg(1), speed: arg(2) as u8, angle: (arg(2) * tick) as u8,
+                    radius: arg(3), accelerate: arg(4),
+                }
+            }
+            "gWaterPulseBubbleSpriteTemplate" => {
+                let x = arg(0) - self.anchor(side).coord_x();
+                let y = arg(1) - self.pic_offset_y_side(side);
+                SpriteMachine::PulseBubble {
+                    tick: i32::from(!self.native_frame_open), duration: arg(5),
+                    rise: arg(2), speed: arg(3), radius: arg(4), init: (x as i16, y as i16),
+                }
+            }
+            "gWaterPulseRingSpriteTemplate" => SpriteMachine::WaterPulse(water::Pulse::new(self, arg(2), arg(3))),
+            "gFallingFeatherSpriteTemplate" => {
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                let mut feather = Feather::new((arg(0) as i16, y as i16), arg(2) as u8,
+                    arg(3) as u8, arg(4), arg(5), arg(6) - arg(1));
+                if !self.native_frame_open { feather.step(); }
+                // Tile 16 is already mirrored. Affine OBJ ignores the H-flip bit.
+                self.last_sprite_variant = usize::from(feather.behind);
+                self.last_sprite_flip.0 = feather.behind;
+                SpriteMachine::Feather(feather)
+            }
+            "gOverheatFlameSpriteTemplate" => {
+                let x = firered_data::trig::cos_scaled(arg(1) as u8, arg(2));
+                let y = firered_data::trig::sin_scaled(arg(1) as u8, arg(2) * 3 / 5);
+                SpriteMachine::Overheat {
+                    init: (x as i16, (y + arg(4)) as i16), velocity: (x, y),
+                    tick: i32::from(!self.native_frame_open), duration: arg(3),
+                }
+            }
+            "gMudsportMudSpriteTemplate" => {
+                let (x, y, dir) = if arg(0) == 0 {
+                    (arg(1), self.pic_offset_y_side(side) + arg(2), if arg(1) > 0 { 1 } else { -1 })
+                } else {
+                    (arg(1) - self.anchor(side).coord_x(), arg(2), 0)
+                };
+                SpriteMachine::MudSport {
+                    init: (x as i16, (y - self.pic_offset_y_side(side)) as i16),
+                    tick: i32::from(!self.native_frame_open), y, dir,
+                }
+            }
+            "gWillOWispOrbSpriteTemplate" => {
+                let dir = self.initial_x_offset(1);
+                let start = (self.anchor(side).coord_x() - dir, self.anchor(side).coord_y());
+                let dest = self.projectile_target(false);
+                self.last_sprite_variant = (arg(2) & 3) as usize;
+                SpriteMachine::WispOrb {
+                    init: (0, (start.1 - self.pic_offset_y_side(side)) as i16), dir,
+                    tick: i32::from(!self.native_frame_open), lead: arg(2) == 0,
+                    flight: LinearFlight::new((dest.0 - start.0).abs().max(1), start, dest),
+                }
+            }
+            "gWillOWispFireSpriteTemplate" => SpriteMachine::WispFire {
+                start: arg(0), tick: 1 + i32::from(!self.native_frame_open),
+            },
+            "gConfuseRayBallBounceSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(side).coord_x() + x, self.pic_offset_y_side(side) + arg(1));
+                let dest = self.projectile_target(false);
+                let travel = ((dest.0 - start.0).abs() << 8) / arg(2).max(1);
+                let flight = LinearFlight::new(travel, start, dest);
+                SpriteMachine::ConfuseRayBounce {
+                    init: (x as i16, arg(1) as i16), flight, travel,
+                    tick: i32::from(!self.native_frame_open),
+                }
+            }
+            "gConfuseRayBallSpiralSpriteTemplate" => SpriteMachine::ConfuseRaySpiral {
+                tick: 1 + i32::from(!self.native_frame_open),
+            },
+            "gCurseNailSpriteTemplate" => {
+                self.last_sprite_flip = (self.attacker_is_player, false);
+                SpriteMachine::CurseNail {
+                    tick: i32::from(!self.native_frame_open),
+                    dir: if self.attacker_is_player { 1 } else { -1 },
+                }
+            }
+            "gCurseGhostSpriteTemplate" => SpriteMachine::CurseGhost {
+                tick: i32::from(!self.native_frame_open),
+                dir: if self.attacker_is_player { 1 } else { -1 },
+            },
+            "gMeanLookEyeSpriteTemplate" => SpriteMachine::MeanLookEye { tick: i32::from(!self.native_frame_open) },
+            "gGuillotineSpriteTemplate" => {
+                self.last_sprite_variant = usize::from(arg(0) != 0);
+                SpriteMachine::Guillotine { tick: -i32::from(self.native_frame_open), reverse: arg(0) != 0 }
+            }
+            "gFalseSwipeSliceSpriteTemplate" | "gFalseSwipePositionedSliceSpriteTemplate" => {
+                let moving = template == "gFalseSwipeSliceSpriteTemplate";
+                self.last_sprite_variant = usize::from(!moving);
+                SpriteMachine::FalseSwipe {
+                    tick: -i32::from(self.native_frame_open),
+                    init: ((arg(0) - 48) as i16, 0), moving,
+                }
+            }
+            "gSpinningHandOrFootSpriteTemplate" => {
+                self.last_sprite_variant = arg(2).max(0) as usize;
+                SpriteMachine::SpinningLimb { tick: -i32::from(self.native_frame_open), spin: arg(3) }
+            }
+            "gOutrageFlameSpriteTemplate" => SpriteMachine::Outrage {
+                tick: -i32::from(self.native_frame_open), duration: arg(2),
+                vx: arg(3), vy: arg(4), blink: arg(5).max(1),
+            },
+            "gTriAttackTriangleSpriteTemplate" => {
+                let dx = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + dx,
+                             self.anchor(ANIM_ATTACKER).coord_y() + arg(1));
+                let mut flight = LinearFlight::new(20, start, self.projectile_target(false));
+                flight.init = (dx as i16, (start.1 - self.pic_offset_y_side(ANIM_ATTACKER)) as i16);
+                SpriteMachine::TriAttack { flight, tick: -i32::from(self.native_frame_open) }
+            }
+            "gIceCrystalSpiralInwardSmall" | "gIceCrystalSpiralInwardLarge" | "gFireSpiralInwardSpriteTemplate" => {
+                // The initializer samples the first point. AnimateSprites
+                // advances to the second point in the same frame.
+                let tick = u8::from(self.main_move_controller && !self.native_frame_open);
+                SpriteMachine::InwardSpiral { start_angle: arg(0) as u8, tick }
+            }
+            "gIceCrystalHitLargeSpriteTemplate" | "gIceCrystalHitSmallSpriteTemplate" => {
+                let (x, y) = self.projectile_target(arg(2) != 0);
+                let dx = x - self.anchor(side).coord_x() + self.initial_x_offset(arg(0));
+                let dy = y - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::IceCrystalHit { flash: None, init: (dx as i16, dy as i16) }
+            }
             "gAssistPawprintSpriteTemplate" => {
                 let start = (arg(0), arg(1));
                 let mut flight = LinearFlight::with_fractional_bits(arg(4), start, (arg(2), arg(3)), 4);
@@ -92,6 +355,10 @@ impl<'a> MoveAnim<'a> {
                 let age = u8::from(self.main_move_controller && !self.native_frame_open);
                 SpriteMachine::Recycle { age, top_offset: (top - center) as i16 }
             }
+            "gConversionSpriteTemplate" => {
+                let dy = self.anchor(ANIM_ATTACKER).coord_y() - self.pic_offset_y_side(ANIM_ATTACKER);
+                SpriteMachine::Conversion { init: (self.initial_x_offset(arg(0)) as i16, (dy + arg(1)) as i16) }
+            }
             "gConversion2SpriteTemplate" => {
                 let target = self.anchor(ANIM_TARGET);
                 let start = [(target.coord_x() + self.initial_x_offset(arg(0))) as i16,
@@ -105,7 +372,7 @@ impl<'a> MoveAnim<'a> {
                     actor_pic_delta: (self.pic_offset_y_side(ANIM_ATTACKER) - self.anchor(ANIM_ATTACKER).coord_y()) as i16,
                 }
             }
-            "gCuttingSliceSpriteTemplate" => {
+            "gCuttingSliceSpriteTemplate" | "gAirCutterSliceSpriteTemplate" => {
                 let direction = arg(2);
                 self.last_sprite_flip.0 = direction != 0;
                 let dx = if direction == 0 { arg(0) } else { -arg(0) };
@@ -128,7 +395,7 @@ impl<'a> MoveAnim<'a> {
                 count:1,velocity:arg(2) as i16,y2:arg(2) as i16,image:SpriteImage::new(template),
                 init:(self.initial_x_offset(arg(0)) as i16,(self.anchor(ANIM_TARGET).coord_y()+arg(1)-self.pic_offset_y_side(ANIM_TARGET)) as i16),
             },
-            "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" => {
+            "gHealingBlueStarSpriteTemplate" | "gExplosionSpriteTemplate" | "gLightningSpriteTemplate" => {
                 let mut image = SpriteImage::new(template);
                 // CreateSpriteAndAnimate advances the image once. AnimateSprites
                 // advances it again in the same frame as a main script command.
@@ -143,7 +410,7 @@ impl<'a> MoveAnim<'a> {
                 // per-move RNG adjustment. Shared tick commits this one draw.
                 let raw=self.random()&0x3f;let dx=if raw>31 {32-raw}else {raw};
                 let init=(dx as i16,(self.anchor(side).coord_y()+32-self.pic_offset_y_side(side)) as i16);
-                SpriteMachine::GreenStar {group:std::sync::Arc::new(std::sync::Mutex::new(GreenStarGroup::new(arg(0) as i16,arg(1) as i16))),part:0,init}
+                SpriteMachine::GreenStar {group:std::sync::Arc::new(std::sync::Mutex::new(GreenStarGroup::new(arg(0) as i16,arg(1) as i16))),part:0,init,oam:None}
             }
             name if name.starts_with("StudioSprite:") => SpriteMachine::Fixed {total:arg(2).clamp(1,600) as u32,age:0},
             "gConstrictBindingSpriteTemplate"=>SpriteMachine::ConstrictBinding {released:false,repeats:arg(3),restart:false,init:(self.initial_x_offset(arg(0)) as i16,(arg(1)+self.anchor(ANIM_TARGET).coord_y()-self.pic_offset_y_side(ANIM_TARGET)) as i16)},
@@ -221,7 +488,14 @@ impl<'a> MoveAnim<'a> {
             // displacement included — and its x2/y2 are args[1]/args[2].
             "gMonEdgeHitSplatSpriteTemplate" => {
                 let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
-                let anchor = *self.anchor(side);
+                let mut anchor = *self.anchor(side);
+                if self.main_move_controller && !self.native_frame_open {
+                    // CB1 places the hit on the position before RunTasks
+                    // advances the recoil, also in the combined loop.
+                    let id = self.battler_slot_of(side);
+                    anchor.x2 = self.drawn_battler_offsets[id][0];
+                    anchor.y2 = self.drawn_battler_offsets[id][1];
+                }
                 SpriteMachine::SplatAffine {
                     swapped: false,
                     init: (anchor.x2 as i16, anchor.y2 as i16),
@@ -247,6 +521,7 @@ impl<'a> MoveAnim<'a> {
             | "gStunSporeParticleSpriteTemplate"
             | "gPoisonPowderParticleSpriteTemplate" => {
                 let (duration, speed, wave) = (arg(2), arg(3), arg(5));
+                let first = i32::from(!self.native_frame_open);
                 SpriteMachine::PowderParticle {
                     // One step is already in: the ROM's own dump has the
                     // particle's `data[0]` decremented (116 for a 117-frame
@@ -254,12 +529,12 @@ impl<'a> MoveAnim<'a> {
                     // appears, so the creation frame carries a callback call —
                     // `CreateSpriteAndAnimate` chains one after the init
                     // (docs/regression-m874 §2).
-                    left: duration - 1,
+                    left: duration - first,
                     speed,
-                    acc: speed,
+                    acc: speed * first,
                     amplitude: if self.attacker_is_player { arg(4) } else { -arg(4) },
                     wave,
-                    angle: wave & 0xFF,
+                    angle: wave * first & 0xFF,
                     x2: 0,
                     y2: 0,
                 }
@@ -288,16 +563,23 @@ impl<'a> MoveAnim<'a> {
             }
             // AnimHelpingHandClap_Step: 9 + 4 + 12 + 2 + 12 + 6 + 9 + 1 + 5 = 60 callbacks,
             // first run in the creation frame's AnimateSprites pass.
-            "gHelpingHandClapSpriteTemplate" => SpriteMachine::Fixed {
-                total: if self.main_move_controller && !self.native_frame_open { 59 } else { 60 },
-                age: 0,
-            },
+            "gHelpingHandClapSpriteTemplate" => {
+                self.last_sprite_flip.0 = arg(0) == 0;
+                SpriteMachine::HelpingHand {
+                    tick: i32::from(self.main_move_controller && !self.native_frame_open),
+                    direction: if arg(0) == 0 { 1 } else { -1 },
+                    init: ((120 - self.anchor(side).coord_x()) as i16, (56 - self.pic_offset_y_side(side)) as i16),
+                }
+            }
             // AnimSimplePaletteBlend: bound to the fade singleton.
             "gSimplePaletteBlendSpriteTemplate" => {
                 // BeginNormalPaletteFade (returns FALSE when busy — the
                 // sprite then binds to the ongoing fade).
                 let attacker = self.battler_slot_of(ANIM_ATTACKER);
                 let target = self.battler_slot_of(ANIM_TARGET);
+                if arg(0) & 2 != 0 && !self.palette_fade.is_some_and(|fade| fade.active()) {
+                    self.mon_fade_source = self.mon_unfaded;
+                }
                 begin_script_fade(
                     &mut self.palette_fade,
                     arg(0),
@@ -323,8 +605,19 @@ impl<'a> MoveAnim<'a> {
                     wait: arg(1), delay: arg(1), blends: arg(2), colors, next: 1, restoring: false,
                 })
             }
-            // AnimFlatterConfetti_Step: destroyed at data[3] == 31.
-            "gFlatterConfettiSpriteTemplate" => SpriteMachine::Confetti { count: 0 },
+            "gFlatterConfettiSpriteTemplate" => {
+                let right = arg(0) != 0;
+                let x = if right { 248 } else { -8 };
+                let signed = |n: i32| if n & 1 == 0 { -n } else { n };
+                SpriteMachine::Confetti {
+                    init: ((x - self.anchor(side).coord_x()) as i16, (104 - self.pic_offset_y_side(side)) as i16),
+                    dir: if right { -1 } else { 1 },
+                    tile: self.random() % 12,
+                    vx: 1504 + signed(self.random() & 511),
+                    vy: 1152 + signed(self.random() & 255),
+                    tick: i32::from(!self.native_frame_open),
+                }
+            }
             // AnimBasicFistOrFoot (battle_anim_fight.c:445-455).
             "gFistFootSpriteTemplate" => {
                 self.last_sprite_variant = arg(4).max(0) as usize;
@@ -355,22 +648,134 @@ impl<'a> MoveAnim<'a> {
             }
             // StartAnimLinearTranslation family (data[0] = args[2], first
             // step chained on the spawn frame).
-            "gSandAttackDirtSpriteTemplate"
-            | "gMudSlapMudSpriteTemplate"
-            | "gTealAlertSpriteTemplate"
-            | "gWeatherBallDownSpriteTemplate" => {
-                let mut m = SpriteMachine::Countdown { left: arg(2) };
-                // the immediate sprite->callback(sprite) call in the init
-                if let SpriteMachine::Countdown { left } = &mut m {
-                    if *left > 0 {
-                        *left -= 1;
-                    }
-                }
-                m
+            "gSandAttackDirtSpriteTemplate" | "gMudSlapMudSpriteTemplate" => {
+                let jitter = |word: i32| {
+                    let value = word & 31;
+                    if value > 16 { 16 - value } else { value }
+                };
+                let dx = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + dx, self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                // The two random offsets replace the nominal scatter in args
+                // 3 and 4. They are drawn in X then Y order, once per grain.
+                let x = self.anchor(ANIM_TARGET).coord_x() + jitter(self.random());
+                let y = self.pic_offset_y_side(ANIM_TARGET) + jitter(self.random());
+                let mut flight = LinearFlight::new(arg(2), start, (x, y));
+                flight.init = (dx as i16, arg(1) as i16);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
             }
-            // AnimBlackSmoke_Step (data[1] = args[4]).
-            "gBlackSmokeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },            // TranslateSpriteLinearFixedPoint / ByIdFixedPoint (args[4]).
-            "gFireSpreadSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
+            "gMegahornHornSpriteTemplate" | "gTealAlertSpriteTemplate" => {
+                let spike = template == "gTealAlertSpriteTemplate";
+                let start = (self.initial_x_offset(arg(0)), arg(1));
+                let dest = if spike { (0, 0) } else { (self.initial_x_offset(arg(2)), arg(3)) };
+                let mut flight = LinearFlight::new(if spike { arg(2) } else { arg(4) }, start, dest);
+                if spike {
+                    flight.rot = Some(arc_tan2_neg(-start.0, -start.1).wrapping_add(0xe000));
+                }
+                SpriteMachine::LinearFlight(flight.spawned((start.0 as i16, start.1 as i16)))
+            }
+            "gDizzyPunchDuckSpriteTemplate" => SpriteMachine::DizzyDuck {
+                init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                tick: i32::from(!self.native_frame_open),
+                speed: arg(2),
+                height: arg(3),
+            },
+            "gWeatherBallUpSpriteTemplate" => {
+                let vx = if self.attacker_is_player { 5 } else { -5 };
+                let first = i32::from(!self.native_frame_open);
+                SpriteMachine::WeatherBallUp {
+                    start_y: self.pic_offset_y_side(ANIM_ATTACKER),
+                    dx: first * vx, dy: first * -40, vx, vy: -40 + first,
+                }
+            }
+            "gWeatherBallNormalDownSpriteTemplate" | "gWeatherBallFireDownSpriteTemplate"
+            | "gWeatherBallWaterDownSpriteTemplate" | "gWeatherBallRockDownSpriteTemplate"
+            | "gWeatherBallIceDownSpriteTemplate" => {
+                // The rock template points two entries into the shared
+                // rock animation table, at the medium scattering stone.
+                if template == "gWeatherBallRockDownSpriteTemplate" {
+                    self.last_sprite_variant = 2;
+                }
+                let origin = (self.anchor(ANIM_TARGET).coord_x(), self.pic_offset_y_side(ANIM_TARGET));
+                let dest = (origin.0 + arg(4), origin.1 + arg(5));
+                let start = if self.target_is_player {
+                    (dest.0 + 30, arg(5) - 20)
+                } else {
+                    (dest.0 - 30, arg(5) - 80)
+                };
+                let mut flight = LinearFlight::new(arg(2), start, dest);
+                flight.init = ((start.0 - origin.0) as i16, (start.1 - origin.1) as i16);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gBlackSmokeSpriteTemplate" => SpriteMachine::BlackSmoke {
+                tick: i32::from(!self.native_frame_open),
+                speed: if arg(3) != 0 { -arg(2) } else { arg(2) }, duration: arg(4),
+            },
+            "gBlackBallSpriteTemplate" | "gIceBallChunkSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x,
+                             self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let dest = (self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(2)),
+                            self.pic_offset_y_side(ANIM_TARGET) + arg(3));
+                let mut arc = ArcFlight::unstepped(arg(4), start, dest, arg(5));
+                arc.flight.init = (x as i16, arg(1) as i16);
+                if !self.native_frame_open { arc.step(); }
+                if template == "gIceBallChunkSpriteTemplate" {
+                    SpriteMachine::IceBall { arc, impact: 0 }
+                } else {
+                    SpriteMachine::ArcFlight(arc)
+                }
+            }
+            "gIceBallImpactShardSpriteTemplate" => {
+                let vx = (self.random() & 255) + 256;
+                let vy = self.random();
+                SpriteMachine::IceShard {
+                    vx, vy: if vy & 256 == 0 { vy & 255 } else { -(vy & 255) },
+                    tick: i32::from(!self.native_frame_open),
+                }
+            }
+            "gFireSpiralOutwardSpriteTemplate"
+            | "gFireSpinSpriteTemplate" | "gFireBlastRingSpriteTemplate" => {
+                use fire::Motion;
+                let (motion, duration, init) = match template {
+                    "gFireSpiralOutwardSpriteTemplate" => (
+                        Motion::Outward { delay: arg(3) }, arg(2) + arg(3) + 1, (arg(0), arg(1))),
+                    "gFireSpinSpriteTemplate" => {
+                        let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side);
+                        (Motion::Spin { speed: arg(2), delta: arg(4), width: arg(5) },
+                         arg(3), (arg(0), y + arg(1)))
+                    }
+                    _ => {
+                        let start = (self.anchor(ANIM_ATTACKER).coord_x(), self.pic_offset_y_side(ANIM_ATTACKER));
+                        let end = self.projectile_target(false);
+                        let destination = (end.0 - start.0, end.1 - start.1);
+                        (Motion::Ring { angle: arg(2), flight: LinearFlight::new(25, start, end), destination },
+                            73, (arg(0), arg(1)))
+                    }
+                };
+                SpriteMachine::FireOrbit(fire::Flame {
+                    init: (init.0 as i16, init.1 as i16), motion, duration,
+                    age: -i32::from(self.native_frame_open),
+                })
+            }
+            "gFireBlastCrossSpriteTemplate" => SpriteMachine::FirePlume {
+                tick: i32::from(!self.native_frame_open),
+                lifetime: arg(2) + 2, travel: arg(2), dx: arg(3), dy: arg(4),
+            },
+            "gDragonRageFireSpitSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x, self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let dest = (self.anchor(ANIM_TARGET).coord_x() + arg(2), self.pic_offset_y_side(ANIM_TARGET) + arg(3));
+                let mut flight = LinearFlight::new(arg(4), start, dest);
+                flight.init = (x as i16, arg(1) as i16);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gDragonRageFirePlumeSpriteTemplate" => SpriteMachine::PlacedFixed {
+                total: 26 + u32::from(self.native_frame_open), age: 0,
+                init: (arg(1) as i16, (self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(2)) as i16),
+            },
             // SlideMonToOffset (battle_anim_mon_movement.c:500-527): the mon
             // is walked from its own `x`/`y` to that plus the offset over
             // args[4] calls, so the accumulator starts at 0 and the sprite is
@@ -413,6 +818,33 @@ impl<'a> MoveAnim<'a> {
                 let side = if arg(0) == ANIM_ATTACKER { ANIM_ATTACKER } else { ANIM_TARGET };
                 let dir = arg(1);
                 let frames = arg(2).max(1);
+                // The native x2/y2 fields also contain any offset left by
+                // rotation. The slide assumes ownership of each moving axis.
+                let id = self.battler_slot_of(side);
+                // In the combined tick, the later RunTasks shake step has
+                // already executed. Start from the x2/y2 seen by CB1 instead.
+                let mut after_slide = [0; 2];
+                if !self.native_frame_open && self.visual_tasks.iter().any(|t|
+                    matches!(&t.machine, TaskMachine::Shake(s)
+                        if s.slot == Some(id) && matches!(s.kind, ShakeKind::InPlace)))
+                {
+                    if let Some(queued) = self.queued_task_oam[id].take() {
+                        self.shakes[id] = queued;
+                    } else if let Some(bg) = self.drawn_mon_bg_copies.iter().flatten().find(|c| c.follow && c.id == id) {
+                        // A BG follows the *later* RunTasks write. Start the
+                        // slide at the last BG position and apply that
+                        // callback's relative step after the first slide.
+                        let prev = [bg.offset[0] - self.battlers[id].x2, bg.offset[1] - self.battlers[id].y2];
+                        for axis in 0..2 {
+                            if dir == 0 || dir == axis as i32 + 1 {
+                                after_slide[axis] = self.shakes[id][axis] - prev[axis];
+                                self.shakes[id][axis] = prev[axis];
+                            }
+                        }
+                    }
+                }
+                if dir != 2 { self.battlers[id].x2 += std::mem::take(&mut self.shakes[id][0]); }
+                if dir != 1 { self.battlers[id].y2 += std::mem::take(&mut self.shakes[id][1]); }
                 let anchor = *self.anchor(side);
                 // `if (args[1] == 1) data[2] = 0; else if (args[1] == 2)
                 // data[1] = 0;` — the axis args[1] does *not* name keeps a zero
@@ -432,6 +864,7 @@ impl<'a> MoveAnim<'a> {
                     end: SlideEnd::OriginalPos { dir },
                 };
                 self.slide_mon_spawn(&mut m);
+                for axis in 0..2 { self.shakes[id][axis] += after_slide[axis]; }
                 m
             }
             // AnimJumpKick / AnimSlideHandOrFootToTarget / AnimTravelDiagonally
@@ -592,11 +1025,15 @@ impl<'a> MoveAnim<'a> {
                     arg(1) as i16,
                     (self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(2)) as i16,
                 );
+                // AnimateSprites also runs the rise on the creation frame.
+                // The native controller still has that phase ahead of it.
+                let stepped = self.main_move_controller && !self.native_frame_open;
+                let period = arg(3);
                 SpriteMachine::Endure {
-                    count: 0,
-                    period: arg(3),
-                    dy: 0,
-                    anim_left: total,
+                    count: i32::from(stepped && period > 0),
+                    period,
+                    dy: -i32::from(stepped),
+                    anim_left: total - u32::from(stepped),
                     init,
                 }
             }
@@ -637,6 +1074,26 @@ impl<'a> MoveAnim<'a> {
                 self.slide_mon_spawn(&mut m);
                 m
             }
+            "gSpikesSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(side).coord_x() + x, self.pic_offset_y_side(side) + arg(1));
+                let end = (self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(2)),
+                           self.anchor(ANIM_TARGET).coord_y() + arg(3));
+                let mut arc = ArcFlight::unstepped(arg(4), start, end, -50);
+                arc.flight.init = (x as i16, arg(1) as i16);
+                if !self.native_frame_open { arc.step(); }
+                SpriteMachine::Spikes { arc, resting: 0 }
+            }
+            "gPinMissileSpriteTemplate" | "gIcicleSpearSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let y = arg(1);
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x, self.pic_offset_y_side(ANIM_ATTACKER) + y);
+                let dest = (self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(2)),
+                            self.pic_offset_y_side(ANIM_TARGET) + arg(3));
+                let mut arc = ArcFlight::new(arg(4), (x as i16, y as i16), start, dest, arg(5));
+                arc.face_next_point();
+                SpriteMachine::PinMissile(arc)
+            }
             // AnimTranslateStinger (battle_anim_bug.c:350-388): Poison Sting's
             // needle.  args[1..3] mirror for an enemy attacker (:355-360; the
             // contest and same-side blocks under them never fire in a battle);
@@ -645,7 +1102,7 @@ impl<'a> MoveAnim<'a> {
             // centre + args[2]/args[3], rotates it onto that line and hands
             // the flight to StartAnimLinearTranslation, whose data[0] = args[4]
             // is the speed.
-            "gLinearStingerSpriteTemplate" => {
+            "gLinearStingerSpriteTemplate" | "gSonicBoomSpriteTemplate" | "gCoinThrowSpriteTemplate" => {
                 let (a1, a2, a3) = if self.attacker_is_player {
                     (arg(1), arg(2), arg(3))
                 } else {
@@ -660,9 +1117,12 @@ impl<'a> MoveAnim<'a> {
                     self.anchor(ANIM_TARGET).coord_x() + a2,
                     self.pic_offset_y_side(ANIM_TARGET) + a3,
                 );
-                let rot =
-                    arc_tan2_neg(dest.0 - start.0, dest.1 - start.1).wrapping_add(0xC000);
-                let mut flight = LinearFlight::new(arg(4), start, dest);
+                let axis = if template == "gSonicBoomSpriteTemplate" { 0xF000 } else { 0xC000 };
+                let rot = arc_tan2_neg(dest.0 - start.0, dest.1 - start.1).wrapping_add(axis);
+                let duration = if template == "gCoinThrowSpriteTemplate" {
+                    ((dest.0 - start.0).abs() << 8) / arg(4).max(1)
+                } else { arg(4) };
+                let mut flight = LinearFlight::new(duration, start, dest);
                 flight.rot = Some(rot);
                 SpriteMachine::LinearFlight(flight.spawned((x0 as i16, a1 as i16)))
             }
@@ -760,6 +1220,42 @@ impl<'a> MoveAnim<'a> {
                 }
                 SpriteMachine::FallingRock(rock)
             }
+            "gSuperpowerOrbSpriteTemplate" | "gSuperpowerFireballSpriteTemplate" => {
+                let from = (self.anchor(ANIM_ATTACKER).coord_x(), self.pic_offset_y_side(ANIM_ATTACKER));
+                let to = (self.anchor(ANIM_TARGET).coord_x(), self.pic_offset_y_side(ANIM_TARGET));
+                let mut flight = LinearFlight::new(16, from, to);
+                if template == "gSuperpowerOrbSpriteTemplate" {
+                    SpriteMachine::SuperpowerOrb { hold: 180 - u8::from(!self.native_frame_open), flight }
+                } else {
+                    if !self.native_frame_open { flight.step(); }
+                    SpriteMachine::LinearFlight(flight)
+                }
+            }
+            "gSuperpowerRockSpriteTemplate" => {
+                let mut rock = PowerRock {
+                    start: (arg(0), 120),
+                    init: ((arg(0) - self.anchor(side).coord_x()) as i16,
+                           (120 - self.pic_offset_y_side(side)) as i16),
+                    tile: 4 * arg(2),
+                    left: arg(3),
+                    speed: arg(1),
+                    delta: (self.anchor(ANIM_TARGET).coord_x() - self.anchor(ANIM_ATTACKER).coord_x(),
+                            self.pic_offset_y_side(ANIM_TARGET) - self.pic_offset_y_side(ANIM_ATTACKER)),
+                    pos: (arg(0) * 16, 120 * 256),
+                };
+                if !self.native_frame_open { rock.step(); }
+                SpriteMachine::PowerRock(rock)
+            }
+            "gTailGlowOrbSpriteTemplate" => SpriteMachine::AffineOnMon { init: (0, 18), store_destroy: true },
+            "gPsychoBoostOrbSpriteTemplate" => SpriteMachine::PsychoBoost {
+                init: (0, (self.anchor(side).coord_y() - self.pic_offset_y_side(side)) as i16),
+                rise: 0,
+            },
+            "gGrowingChargeOrbSpriteTemplate" | "gGrowingShockWaveOrbSpriteTemplate" => {
+                let shock = template == "gGrowingShockWaveOrbSpriteTemplate";
+                self.last_sprite_variant = if shock { 2 } else { 0 };
+                SpriteMachine::AffineOnMon { init: (0, 0), store_destroy: !shock }
+            }
             "gThunderboltOrbSpriteTemplate" => {
                 let dx = if self.target_is_player { -arg(1) } else { arg(1) };
                 let period = arg(3);
@@ -769,13 +1265,75 @@ impl<'a> MoveAnim<'a> {
                     hidden: period == 0 && !self.native_frame_open,
                 }
             }
-            "gSparkElectricityFlashingSpriteTemplate" => {
+            "gHyperBeamOrbSpriteTemplate" => {
+                // The two orbs created together each draw their own image,
+                // speed and phase. The fast translation uses 4 fractional bits.
+                self.last_sprite_variant = (self.random() & 7) as usize;
+                let speed = 64 + (self.random() & 31);
+                let x = self.initial_x_offset(20);
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x, self.pic_offset_y_side(ANIM_ATTACKER));
+                let dest = self.projectile_target(false);
+                let frames = ((dest.0 - start.0).abs() << 4) / speed;
+                let mut flight = LinearFlight::with_fractional_bits(frames.max(1), start, dest, 4);
+                flight.init = (x as i16, 0);
+                let mut angle = self.random() as u8;
+                flight.step_direct();
+                if !self.native_frame_open {
+                    flight.step_direct();
+                    angle = angle.wrapping_add(24);
+                }
+                let priority = createsprite_subpriority(2, true, self.picture_subpriority(ANIM_ATTACKER),
+                    self.picture_subpriority(ANIM_TARGET));
+                SpriteMachine::HyperBeam { flight, angle, priority }
+            }
+            "gHydroCannonChargeSpriteTemplate" | "gHydroCannonBeamSpriteTemplate" => {
+                // Both phases use the logical battler center, including
+                // targets whose picture is vertically offset from it.
+                let charge = template == "gHydroCannonChargeSpriteTemplate";
+                let x = self.initial_x_offset(if charge { 10 } else { arg(0) });
+                let y = if charge { -10 } else { arg(1) };
+                let attacker = self.anchor(ANIM_ATTACKER);
+                let init = (x as i16, (attacker.coord_y() + y - self.pic_offset_y_side(ANIM_ATTACKER)) as i16);
+                if charge {
+                    SpriteMachine::PlacedFixed { init, total: 80, age: 0 }
+                } else {
+                    let start = (attacker.coord_x() + x, attacker.coord_y() + y);
+                    let target = self.anchor(ANIM_TARGET);
+                    let dest = (target.coord_x() + self.initial_x_offset(arg(2)), target.coord_y() + arg(3));
+                    let mut flight = LinearFlight::new(arg(4), start, dest);
+                    flight.init = init;
+                    if !self.native_frame_open { flight.step(); }
+                    SpriteMachine::LinearFlight(flight)
+                }
+            }
+            "gAirWaveCrescentSpriteTemplate" | "gDragonBreathFireSpriteTemplate" | "gZapCannonBallSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x, self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let mut dest = self.projectile_target(arg(6) != 0);
+                dest.0 += self.initial_x_offset(arg(2));
+                dest.1 += arg(3);
+                let mut flight = LinearFlight::new(arg(4), start, dest);
+                flight.init = (x as i16, arg(1) as i16);
+                if template == "gAirWaveCrescentSpriteTemplate" {
+                    self.last_sprite_variant = (arg(5) & 3) as usize;
+                } else if template == "gDragonBreathFireSpriteTemplate" {
+                    self.last_sprite_variant = usize::from(!self.attacker_is_player);
+                }
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gSparkElectricityFlashingSpriteTemplate" | "gZapCannonSparkSpriteTemplate" => {
+                let traveling = template == "gZapCannonSparkSpriteTemplate";
                 let player_side = self.battler_slot_of(side) & 1 == 0;
-                let dx = if player_side { -arg(0) } else { arg(0) };
+                let dx = if traveling { self.initial_x_offset(arg(0)) }
+                    else if player_side { -arg(0) } else { arg(0) };
                 let mut spark = FlashingSpark {
+                    flight: traveling.then(|| LinearFlight::new(arg(3),
+                        (self.anchor(ANIM_ATTACKER).coord_x() + dx, self.pic_offset_y_side(ANIM_ATTACKER) + arg(1)),
+                        self.projectile_target(false))),
                     init: (dx as i16, arg(1) as i16), left: arg(3), radius: arg(2),
                     angle: arg(4) as u8, increment: arg(5) as u8, tile: arg(6) * 4,
-                    blink_divisor: (arg(7) & 0x7fff) as u16, offset: (0, 0), hidden: false,
+                    blink_divisor: if traveling { 3 } else { (arg(7) & 0x7fff) as u16 }, offset: (0, 0), hidden: false,
                 };
                 // The initializer calls its step, then AnimateSprites calls it again.
                 spark.step();
@@ -823,6 +1381,7 @@ impl<'a> MoveAnim<'a> {
                     blink: 0, hidden: false,
                 }
             }
+            "gSpiderWebSpriteTemplate" => SpriteMachine::Fixed { total: 52 + u32::from(self.native_frame_open), age: 0 },
             // AnimTranslateWebThread takes its first linear step at creation;
             // the initial sine is zero, and the next phase is 13.
             "gWebThreadSpriteTemplate" => {
@@ -836,16 +1395,85 @@ impl<'a> MoveAnim<'a> {
             }
             // AnimEyeSparkle_Step (battle_anim_effects_2.c:1027-1031): dies
             // when the 4+4+4+4+4-frame sEyeSparkleAnimCmds ends.
-            "gEyeSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
-            // AnimBubbleEffect_Step (battle_anim_poison.c:...): dies when the
-            // sAffineAnim_Bubble ramp (0 + 20 frames) ends.
-            "gWaterBubbleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            "gEyeSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 20 + u32::from(self.native_frame_open), age: 0 },
+            "gWaterBubbleProjectileSpriteTemplate" => {
+                use firered_data::trig::{cos_scaled, sin_scaled};
+                let radius = (self.initial_x_offset(arg(2)), arg(3));
+                let angle = arg(4) as u8;
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x,
+                             self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let mut flight = LinearFlight::new(arg(6), start, self.projectile_target(false));
+                // Remove the initial phase only after computing the velocity.
+                // The initializer immediately consumes the first sample.
+                let dx = sin_scaled(angle, radius.0);
+                let dy = cos_scaled(angle, radius.1);
+                flight.init = ((x - dx) as i16, (arg(1) - dy) as i16);
+                let path = OrbitFlight::launch(flight, radius, angle, arg(5) as u16, self.native_frame_open);
+                SpriteMachine::BubbleFlight { path, burst: 0 }
+            }
+            "gPetalDanceBigFlowerSpriteTemplate" | "gPetalDanceSmallFlowerSpriteTemplate" => {
+                let big = template == "gPetalDanceBigFlowerSpriteTemplate";
+                let x = self.initial_x_offset(arg(0));
+                let base = self.pic_offset_y_side(ANIM_ATTACKER);
+                let y = if big { self.anchor(ANIM_ATTACKER).coord_y() } else { base } + arg(1);
+                let mut flight = LinearFlight::new(arg(3), (0, y), (0, base + arg(2)));
+                flight.init = (x as i16, (y - base) as i16);
+                let radius = if big { (32, -5) } else { (8, 0) };
+                let path = OrbitFlight::launch(flight, radius, 64, 5 << 8, self.native_frame_open);
+                let priority = big.then(|| self.picture_subpriority(ANIM_ATTACKER));
+                SpriteMachine::Petal { path, priority }
+            }
+            "gWaterBubbleSpriteTemplate" => {
+                let (x, y) = self.projectile_target(arg(2) != 0);
+                SpriteMachine::RisingBubble {
+                    samples: 21,
+                    age: u32::from(!self.native_frame_open),
+                    init: ((x + self.initial_x_offset(arg(0)) - self.anchor(ANIM_TARGET).coord_x()) as i16,
+                           (y + arg(1) - self.pic_offset_y_side(ANIM_TARGET)) as i16),
+                }
+            }
             // AnimRockFragment (battle_anim_rock.c:...): data[0] = args[4]
             // then TranslateSpriteLinearFixedPoint's stored destroy.
-            "gRockFragmentSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
-            // AnimLargeFlame_Step (battle_anim_fire.c:...): data[0] counts to
-            // args[2] and the sprite dies on that call.
-            "gLargeFlameScatterSpriteTemplate" => SpriteMachine::Fixed { total: arg(2).max(0) as u32, age: 0 },
+            "gRockBlastRockSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(side).coord_x() + x, self.anchor(side).coord_y() + arg(1));
+                let end = (self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(2)),
+                           self.anchor(ANIM_TARGET).coord_y() + arg(3));
+                let mut flight = LinearFlight::new(arg(4), start, end);
+                flight.init = (x as i16, (start.1 - self.pic_offset_y_side(side)) as i16);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gRockScatterSpriteTemplate" => {
+                self.last_sprite_variant = arg(3).max(0) as usize;
+                let y = self.anchor(ANIM_TARGET).coord_y() + arg(1) - self.pic_offset_y_side(ANIM_TARGET);
+                SpriteMachine::RockScatter {
+                    init: (arg(0) as i16, y as i16),
+                    amplitude: arg(2),
+                    tick: u8::from(!self.native_frame_open),
+                    offset: (0, 0),
+                }
+            }
+            "gRockFragmentSpriteTemplate" | "gFireSpreadSpriteTemplate" => {
+                let frames = arg(4);
+                let (vx, vy) = if template == "gFireSpreadSpriteTemplate" {
+                    (arg(2), arg(3))
+                } else {
+                    (linear_step(arg(2), frames), linear_step(arg(3), frames))
+                };
+                let variant = arg(5).max(0) as usize;
+                self.last_sprite_variant = variant;
+                let mut image = SpriteImage::new_variant(template, variant);
+                let first = i32::from(!self.native_frame_open);
+                if first != 0 { image.advance(); }
+                SpriteMachine::LinearFixedPoint {
+                    image, left: frames - first, vx, vy,
+                    acc_x: vx * first, acc_y: vy * first,
+                    swapped: false, x2: (vx * first) >> 8, y2: (vy * first) >> 8,
+                    init: (arg(0) as i16, arg(1) as i16),
+                }
+            }
             // AnimHornHit_Step (battle_anim_effects_1.c:5146-5207): Q7 linear
             // approach to target + args[0..1], enemy attacker mirrored with H|V flip.
             "gHornHitSpriteTemplate" => {
@@ -993,15 +1621,12 @@ impl<'a> MoveAnim<'a> {
             // enemy attacker with args[3]) and args[1]/256 px a frame.
             "gFlyingSandCrescentSpriteTemplate" => {
                 let leftward = arg(3) != 0 && !self.attacker_is_player;
+                self.last_sprite_flip.0 = leftward;
                 let vx = if leftward { -arg(1) } else { arg(1) };
+                let x = if leftward { 304 } else { -64 };
                 SpriteMachine::FlyingSand {
-                    x: if leftward { 304 } else { -64 },
-                    x2: 0,
-                    frac_x: 0,
-                    frac_y: 0,
-                    vx,
-                    vy: arg(2),
-                    leftward,
+                    init: ((x - self.anchor(side).coord_x()) as i16, (arg(0) - self.pic_offset_y_side(side)) as i16),
+                    tick: i32::from(!self.native_frame_open), vx, vy: arg(2),
                 }
             }
             // AnimVoltTackleBolt: spawned by AnimTask_VoltTackleBolt, not by
@@ -1011,9 +1636,35 @@ impl<'a> MoveAnim<'a> {
             // sAnim_SpinningSparkle): five 3-frame cells then the stored
             // DestroyAnimSprite.
             "gSpinningSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 16, age: 0 },
-            // AnimWallSparkle (battle_anim_psychic.c:538-570): one position
-            // frame, then the 5+5+5+5-frame sAnim_SpecialScreenSparkle.
-            "gSpecialScreenSparkleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            "gLightScreenWallSpriteTemplate" | "gReflectWallSpriteTemplate" |
+            "gMagicCoatWallSpriteTemplate" | "gMirrorCoatWallSpriteTemplate" |
+            "gBarrierWallSpriteTemplate" => {
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side);
+                self.blend_eva = Some(1);
+                self.blend_evb = Some(15);
+                SpriteMachine::LightWall {
+                    age: 0,
+                    // Mirror Coat publishes the initializer's alpha on the
+                    // first OAM transfer. The other walls already show EVA=2.
+                    first_eva: if template == "gMirrorCoatWallSpriteTemplate" { 1 } else { 2 },
+                    init: (self.initial_x_offset(arg(0)) as i16, (y + arg(1)) as i16),
+                }
+            }
+            // AnimWallSparkle uses the battler centre, shared by the wall
+            // sparkles and the two passes of Defense Curl's eclipsing orb.
+            "gSpecialScreenSparkleSpriteTemplate" | "gReflectSparkleSpriteTemplate" |
+            "gEclipsingOrbSpriteTemplate" => {
+                let origin = self.anchor(side).coord_y() - self.pic_offset_y_side(side);
+                SpriteMachine::PlacedFixed {
+                    total: match template {
+                        "gEclipsingOrbSpriteTemplate" => 42,
+                        "gReflectSparkleSpriteTemplate" => 15,
+                        _ => 20,
+                    },
+                    age: 0,
+                    init: (self.initial_x_offset(arg(0)) as i16, (origin + arg(1)) as i16),
+                }
+            }
             // AnimRedX / _Step (battle_anim_psychic.c:781-800): data[0] =
             // args[1] is the call the X dies on and data[1] counts from 0.
             // args[0] only picks the anchor (above), so nothing of the argv
@@ -1037,20 +1688,132 @@ impl<'a> MoveAnim<'a> {
                 }
                 m
             }
-            // AnimMagentaHeart (battle_anim_effects_2.c:3083-3094):
-            // destroyed on the 60th callback.
-            "gMagentaHeartSpriteTemplate" => SpriteMachine::Fixed { total: 60, age: 0 },
-            // AnimNeedleArmSpike_Step (battle_anim_effects_1.c:3758-3772):
-            // data[0] = args[4] counts down, destroyed on the call after it
-            // reaches 0.
-            "gNeedleArmSpikeSpriteTemplate" => SpriteMachine::Countdown { left: arg(4) },
-            // AnimSmallBubblePair_Step (battle_anim_water.c:789-798): the
-            // data[7] = args[2] counter runs out on the (args[2] + 1)th call.
-            "gSmallBubblePairSpriteTemplate" => SpriteMachine::Countdown { left: arg(2) },
+            "gMagentaHeartSpriteTemplate" | "gRevengeSmallScratchSpriteTemplate"
+            | "gRevengeBigScratchSpriteTemplate" => {
+                let heart = template == "gMagentaHeartSpriteTemplate";
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                // The heart's two init calls already advanced its counter.
+                SpriteMachine::PlacedFixed {
+                    init: (self.initial_x_offset(arg(0)) as i16, y as i16),
+                    total: if heart { 58 } else { 13 }, age: 0,
+                }
+            }
+            "gQuestionMarkSpriteTemplate" => SpriteMachine::PlacedFixed {
+                init: (self.initial_x_offset(24) as i16, -24), total: 123, age: 0,
+            },
+            "gBentSpoonSpriteTemplate" => {
+                self.last_sprite_variant = usize::from(!self.attacker_is_player);
+                SpriteMachine::PlacedFixed {
+                    init: (self.initial_x_offset(40) as i16, -10), total: 188, age: 0,
+                }
+            }
+            "gKinesisZapEnergySpriteTemplate" => {
+                self.last_sprite_flip = (!self.attacker_is_player, arg(2) != 0);
+                SpriteMachine::PlacedFixed {
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16), total: 43, age: 0,
+                }
+            }
+            "gFocusPunchFistSpriteTemplate" => SpriteMachine::PlacedFixed {
+                init: (0, 0), age: 0, total: 49,
+            },
+            "gMegaPunchKickSpriteTemplate" => {
+                self.last_sprite_variant = arg(2) as usize;
+                SpriteMachine::PlacedFixed {
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                    total: arg(3).max(0) as u32 + 23, age: 0,
+                }
+            }
+            "gHyperVoiceRingSpriteTemplate" => {
+                let dx = self.initial_x_offset(-arg(0));
+                let start = (self.anchor(side).coord_x() + dx, self.pic_offset_y_side(side));
+                let end = (self.anchor(ANIM_TARGET).coord_x(), self.pic_offset_y_side(ANIM_TARGET));
+                let mut flight = LinearFlight::new(arg(0), start, end).spawned((dx as i16, 0));
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::VoiceRing(flight)
+            }
+            "gNeedleArmSpikeSpriteTemplate" => {
+                // Accumulate signed 12.4 positions, including on the spawn
+                // frame. The first ring travels toward the mon, the last away.
+                let point = (self.initial_x_offset(arg(2)), arg(3));
+                let inward = arg(1) == 0;
+                let (dx, dy) = if inward { (-point.0, -point.1) } else { point };
+                let duration = arg(4).max(1);
+                let velocity = ((dx << 4) / duration, (dy << 4) / duration);
+                let first = i32::from(!self.native_frame_open);
+                let start = if inward { point } else { (0, 0) };
+                SpriteMachine::NeedleArm {
+                    origin: ((start.0 << 4) + velocity.0 * first, (start.1 << 4) + velocity.1 * first),
+                    velocity, left: duration - first, rotation: arc_tan2_neg(dx, dy),
+                }
+            }
+            "gForesightMagnifyingGlassSpriteTemplate" => {
+                self.last_sprite_flip.0 = self.attacker_is_player;
+                SpriteMachine::Magnifier(Magnifier::new(self.mon_pic_size_side(side)))
+            }
+            "gBlockXSpriteTemplate" => SpriteMachine::BlockX { tick: u8::from(!self.native_frame_open) },
+            "gGuardRingSpriteTemplate" => {
+                let center = self.anchor(side).coord_y();
+                let y = center + 40;
+                let x = self.anchor(side).coord_x();
+                let mut flight = LinearFlight::new(13, (x, y), (x, center - 32));
+                flight.init = (0, (y - self.pic_offset_y_side(side)) as i16);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gWhirlwindLineSpriteTemplate" => {
+                let direction = self.initial_x_offset(1);
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::WhirlwindLine {
+                    tick: u16::from(!self.native_frame_open), duration: arg(3) as u16,
+                    phase: arg(4) as u16, direction, init: ((arg(0) - 32 * direction) as i16, y as i16),
+                }
+            }
+            "gSwirlingDirtSpriteTemplate" => {
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::SwirlingDirt {
+                    tick: i32::from(!self.native_frame_open), duration: arg(3), rise: arg(2),
+                    spin: arg(4), radius: arg(5), init: (arg(0) as i16, y as i16),
+                }
+            }
+            "gLeechSeedSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let start = (self.anchor(ANIM_ATTACKER).coord_x() + x, self.pic_offset_y_side(ANIM_ATTACKER) + arg(1));
+                let end = (self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(2)),
+                           self.anchor(ANIM_TARGET).coord_y() + arg(3));
+                let mut arc = ArcFlight::unstepped(arg(4), start, end, arg(5));
+                arc.flight.init = (x as i16, arg(1) as i16);
+                if !self.native_frame_open { arc.step(); }
+                SpriteMachine::LeechSeed { arc, landed: 0 }
+            }
+            "gKnockOffStrikeSpriteTemplate" => SpriteMachine::KnockOff {
+                tick: u8::from(!self.native_frame_open), direction: self.initial_x_offset(1),
+            },
+            "gFallingCoinSpriteTemplate" => {
+                let y = self.anchor(ANIM_TARGET).coord_y() + 20 - self.pic_offset_y_side(ANIM_TARGET);
+                SpriteMachine::FallingCoin {
+                    tick: u8::from(!self.native_frame_open), direction: self.initial_x_offset(-1),
+                    init: (0, y as i16),
+                }
+            }
+            // Both callbacks advance phase by 11 and lift by 48/256 per tick.
+            // A pair ends on data[7], a poison bubble on its affine end.
+            "gSmallBubblePairSpriteTemplate" | "gPoisonBubbleSpriteTemplate" =>
+                SpriteMachine::RisingBubble {
+                    samples: if template == "gSmallBubblePairSpriteTemplate" { arg(2).max(0) as u32 } else { 21 },
+                    age: u32::from(!self.native_frame_open),
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                },
             // AnimSparklingStars (battle_anim_effects_1.c:4173-4213):
             // data[0] = args[5] drives TranslateSpriteLinearFixedPoint into
             // the stored DestroyAnimSprite.
-            "gSparklingStarsSpriteTemplate" => SpriteMachine::Countdown { left: arg(5) },
+            "gSparklingStarsSpriteTemplate" => {
+                let mut flight = LinearFlight::new(arg(5), (0, 0), (0, 0));
+                flight.init = (self.initial_x_offset(arg(0)) as i16, arg(1) as i16);
+                flight.dx = arg(3);
+                flight.dy = arg(4);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
             // AnimBreathPuff (battle_anim_effects_2.c:2257-2279): placed at the
             // attacker's X_2 ± 32 and Y_PIC_OFFSET, anim 0 (hFlip = TRUE) on
             // player side or anim 1 on opponent side, translating ±64/256 px
@@ -1087,18 +1850,66 @@ impl<'a> MoveAnim<'a> {
             "gWavyMusicNotesSpriteTemplate" => {
                 let from = self.anchor(ANIM_ATTACKER);
                 let to = self.anchor(ANIM_TARGET);
-                let (fx, fy) = (
-                    from.coord_x(),
-                    from.pic_offset_y(self.attacker_is_player),
-                );
-                let (tx, ty) = (to.coord_x(), to.pic_offset_y(self.target_is_player));
+                let (fx, fy) = (from.coord_x(), self.pic_offset_y_side(ANIM_ATTACKER));
+                let (tx, ty) = (to.coord_x(), self.pic_offset_y_side(ANIM_TARGET));
                 let (vx, vy) = wavy_note_velocity(tx - fx, ty - fy, 40);
+                self.last_sprite_variant = arg(0).max(0) as usize;
+                // In affine mode OBJ flip bits belong to the matrix index.
+                self.last_sprite_flip.1 = matches!(arg(0), 6 | 7);
                 SpriteMachine::MusicNote {
                     x: fx << 4,
                     y: fy << 4,
                     vx,
                     vy,
+                    tick: i32::from(self.main_move_controller && !self.native_frame_open),
+                    palette: arg(1),
+                    delay: arg(2),
                 }
+            }
+            "gReversalOrbSpriteTemplate" | "gHiddenPowerOrbSpriteTemplate" => {
+                let tick = 1 + i32::from(self.main_move_controller && !self.native_frame_open);
+                SpriteMachine::ReversalOrb {
+                    tick, start: arg(1), duration: arg(0).max(1),
+                    priority: self.picture_subpriority(ANIM_ATTACKER),
+                    wait_signal: template == "gHiddenPowerOrbSpriteTemplate",
+                }
+            }
+            "gHiddenPowerOrbScatterSpriteTemplate" => {
+                let angle = arg(0) as u8;
+                SpriteMachine::OrbScatter {
+                    tick: i32::from(!self.native_frame_open),
+                    start: (self.anchor(side).coord_x(), self.pic_offset_y_side(side)),
+                    velocity: (firered_data::trig::sin_scaled(angle, 10), firered_data::trig::cos_scaled(angle, 7)),
+                }
+            }
+            "gSweetScentPetalSpriteTemplate" => {
+                self.last_sprite_variant = (arg(1) & 1) as usize;
+                let right = self.attacker_is_player;
+                let x = if right { 0 } else { DISPLAY_WIDTH };
+                let y = if right { arg(0) } else { arg(0) - 30 };
+                SpriteMachine::ScentPetal {
+                    tick: i32::from(!self.native_frame_open),
+                    init: ((x - self.anchor(side).coord_x()) as i16, (y - self.pic_offset_y_side(side)) as i16),
+                    right,
+                }
+            }
+            "gSporeParticleSpriteTemplate" => {
+                let tick = 1 + i32::from(self.main_move_controller && !self.native_frame_open);
+                self.last_sprite_variant = (arg(4) & 1) as usize;
+                SpriteMachine::Spore {
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                    tick, start: arg(2), duration: arg(3),
+                }
+            }
+            "gDevilSpriteTemplate" | "gAngelSpriteTemplate" => {
+                let age = 1 + u32::from(self.main_move_controller && !self.native_frame_open);
+                let total = if template == "gAngelSpriteTemplate" { 101 } else { 91 };
+                let init = (arg(0) as i16, arg(1) as i16);
+                SpriteMachine::PlacedFixed { init, age, total }
+            }
+            "gPinkHeartSpriteTemplate" => {
+                let tick = i32::from(self.main_move_controller && !self.native_frame_open);
+                SpriteMachine::PinkHeart { tick, speed: arg(0), arc: arg(1), phase: 0 }
             }
             // AnimParticleBurst (battle_anim_effects_2.c:3216-3236).
             "gRedHeartBurstSpriteTemplate" => {
@@ -1149,6 +1960,59 @@ impl<'a> MoveAnim<'a> {
                 SpriteMachine::RedHeartRising {
                     wait, swapped, speed: arg(1), acc_y: 0, angle: 0, x2: 0, y2: 0, hidden: false, init,
                 }
+            }
+            "gFollowMeFingerSpriteTemplate" => {
+                let center = self.pic_offset_y_side(ANIM_ATTACKER);
+                let top = (center - self.mon_pic_size_side(ANIM_ATTACKER).1 / 2).max(10);
+                let age = u32::from(self.main_move_controller && !self.native_frame_open);
+                SpriteMachine::PlacedFixed { init: (0, (top - center) as i16), age, total: 180 }
+            }
+            "gThoughtBubbleSpriteTemplate" | "gTauntFingerSpriteTemplate" | "gMetronomeFingerSpriteTemplate" => {
+                let player = self.attacker_is_player;
+                let init = (if player { 32 } else { -32 }, -12);
+                let tick = u32::from(self.main_move_controller && !self.native_frame_open);
+                if template == "gThoughtBubbleSpriteTemplate" {
+                    self.last_sprite_variant = usize::from(!player);
+                    SpriteMachine::ThoughtBubble { tick, wait: arg(1).max(0) as u32, init, task_child: false }
+                } else if template == "gMetronomeFingerSpriteTemplate" {
+                    SpriteMachine::PlacedFixed { init, age: tick, total: 103 }
+                } else {
+                    self.last_sprite_variant = 2 + usize::from(!player);
+                    SpriteMachine::PlacedFixed { init, age: tick, total: 46 }
+                }
+            }
+            "gJaggedMusicNoteSpriteTemplate" => {
+                let tick = i32::from(self.main_move_controller && !self.native_frame_open);
+                let delta = (self.initial_x_offset(arg(1)), arg(2));
+                SpriteMachine::JaggedNote { tick, delta, tile: 16 * (arg(3) & 1) }
+            }
+            "gUproarRingSpriteTemplate" => {
+                self.tag_palette.pending = Some((10203, arg(5).clamp(0, 16) as u8, rgb555_target(arg(4))));
+                self.last_sprite_variant = 1;
+                SpriteMachine::PlacedFixed { init: (0, 0), age: 0, total: 16 }
+            }
+            "gMovementWavesSpriteTemplate" => {
+                self.last_sprite_variant = (arg(1) & 1) as usize;
+                let x = if arg(1) == 0 { 32 } else { -32 };
+                let total = 1 + 32 * arg(2).max(1) as u32;
+                SpriteMachine::PlacedFixed { init: (x, 0), age: 0, total }
+            }
+            "gPencilSpriteTemplate" => {
+                let strokes = self.mon_pic_size_side(ANIM_TARGET).1.max(1);
+                let age = i32::from(self.main_move_controller && !self.native_frame_open);
+                let bottom = self.anchor(ANIM_TARGET).coord_y() + 16;
+                let init = (-16, (bottom - self.pic_offset_y_side(ANIM_TARGET)) as i16);
+                SpriteMachine::Pencil { age, strokes, init }
+            }
+            "gMimicOrbSpriteTemplate" => {
+                let (tx, ty) = self.projectile_target(false);
+                let start = (tx + self.initial_x_offset(arg(0)), self.anchor(ANIM_TARGET).coord_y() + arg(1));
+                let actor = self.anchor(ANIM_ATTACKER);
+                let dest = (actor.coord_x(), actor.coord_y() + if self.attacker_is_player { 16 } else { 0 });
+                let mut flight = LinearFlight::with_fractional_bits(25, start, dest, 4);
+                flight.init = ((start.0 - tx) as i16, (start.1 - ty) as i16);
+                let age = i32::from(self.main_move_controller && !self.native_frame_open);
+                SpriteMachine::MimicOrb { age, flight }
             }
             "gLetterZSpriteTemplate" => {
                 let x0_off = self.initial_x_offset(arg(0));
@@ -1201,22 +2065,208 @@ impl<'a> MoveAnim<'a> {
                 self.last_sprite_variant = arg(2).max(0) as usize;
                 SpriteMachine::Fixed { total: 21, age: 0 }
             }
-            "gToxicBubbleSpriteTemplate" => {
-                SpriteMachine::Fixed { total: 21, age: 0 }
+            "gFrenzyPlantRootSpriteTemplate" => {
+                // Place each root a percentage of the way along the line
+                // between picture centers, then apply its local offsets.
+                let dx = self.anchor(ANIM_TARGET).coord_x() - self.anchor(ANIM_ATTACKER).coord_x();
+                let dy = self.pic_offset_y_side(ANIM_TARGET) - self.pic_offset_y_side(ANIM_ATTACKER);
+                self.last_sprite_variant = arg(4).max(0) as usize;
+                SpriteMachine::Ingrain {
+                    init: ((dx * arg(0) / 100 + arg(1)) as i16, (dy * arg(0) / 100 + arg(2)) as i16),
+                    tick: i32::from(!self.native_frame_open), duration: arg(5), orbit: None,
+                }
             }
-            "gOctazookaSmokeSpriteTemplate" => SpriteMachine::Fixed { total: 16, age: 0 },
-            "gBellSpriteTemplate" => SpriteMachine::Fixed { total: 106, age: 0 },
-            "gOpeningEyeSpriteTemplate" => SpriteMachine::Fixed { total: 89, age: 0 },
-            "gEclipsingOrbSpriteTemplate" => SpriteMachine::Fixed { total: 43, age: 0 },
+            "gIngrainRootSpriteTemplate" | "gIngrainOrbSpriteTemplate" => {
+                let orb = template == "gIngrainOrbSpriteTemplate";
+                if !orb { self.last_sprite_variant = arg(3).max(0) as usize; }
+                SpriteMachine::Ingrain {
+                    init: (arg(0) as i16, (arg(1) + self.anchor(side).coord_y() - self.pic_offset_y_side(side)) as i16),
+                    tick: 1 + i32::from(!self.native_frame_open), duration: arg(4),
+                    orbit: orb.then(|| (arg(2), arg(3))),
+                }
+            }
+            "gPoisonGasCloudSpriteTemplate" => {
+                let start = (self.anchor(side).coord_x(), self.pic_offset_y_side(side));
+                let target = self.anchor(ANIM_TARGET);
+                let center = (target.coord_x(), target.coord_y() + arg(4));
+                let mut gas = poison::Gas::new(start, center, self.initial_x_offset(arg(3)), arg(0));
+                if !self.native_frame_open { gas.step(); }
+                SpriteMachine::Gas(gas)
+            }
+            "gMistCloudSpriteTemplate" => {
+                let raised = if self.battler_slot_of(side) & 1 == 0 { 8 } else { 0 };
+                let init = (self.initial_x_offset(arg(0)) as i16,
+                    (arg(1) + self.anchor(side).coord_y() - self.pic_offset_y_side(side) + raised) as i16);
+                let mut cloud = poison::Cloud::new(init, arg(2), arg(3));
+                cloud.front = 2;
+                SpriteMachine::Smog(cloud)
+            }
+            "gSmogCloudSpriteTemplate" | "gToxicBubbleSpriteTemplate" => {
+                let init = (self.initial_x_offset(arg(0)) as i16,
+                    (arg(1) + self.anchor(side).coord_y() - self.pic_offset_y_side(side)) as i16);
+                if template == "gSmogCloudSpriteTemplate" {
+                    SpriteMachine::Smog(poison::Cloud::new(init, arg(2), arg(3)))
+                } else {
+                    SpriteMachine::PlacedFixed { total: 21, age: 0, init }
+                }
+            }
+            "gFirePlumeSpriteTemplate" | "gLargeFlameSpriteTemplate" | "gLargeFlameScatterSpriteTemplate" => {
+                let target_side = self.battler_slot_of(side) & 1;
+                SpriteMachine::FirePlume {
+                    tick: i32::from(!self.native_frame_open),
+                    lifetime: arg(2), travel: (arg(3) - 1).max(0),
+                    dx: if target_side == 0 { arg(4) } else { -arg(4) }, dy: arg(5),
+                }
+            }
+            "gFangSpriteTemplate" => SpriteMachine::Fixed { total: 32, age: 0 },
+            "gLeerSpriteTemplate" => SpriteMachine::PlacedFixed {
+                total: 17, age: u32::from(!self.native_frame_open),
+                init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+            },
+            "gSwordsDanceBladeSpriteTemplate" => SpriteMachine::Sword {
+                tick: u8::from(!self.native_frame_open),
+                init: (arg(0) as i16,
+                    (self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1)) as i16),
+            },
+            "gSludgeBombHitParticleSpriteTemplate" =>
+                SpriteMachine::SludgeSplinter(poison::Splinter::new(arg(0), arg(1), arg(2))),
+            "gAcidPoisonDropletSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let y = arg(1);
+                let flight = LinearFlight::new(arg(4), (x, y), (x + arg(2), y + arg(4)));
+                SpriteMachine::LinearFlight(flight.spawned((x as i16, y as i16)))
+            }
+            "gOctazookaSmokeSpriteTemplate" => SpriteMachine::Fixed { total: 15, age: 0 },
+            "gBellSpriteTemplate" | "gHealBellMusicNoteSpriteTemplate" => {
+                let x = self.initial_x_offset(arg(0));
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                let init = (x as i16, y as i16);
+                if template == "gBellSpriteTemplate" {
+                    SpriteMachine::PlacedFixed { init, total: 105, age: 0 }
+                } else {
+                    // Both endpoints are relative to the battler's logical origin.
+                    let end = (self.initial_x_offset(arg(2)), arg(3));
+                    let mut flight = LinearFlight::new(arg(4), (x, arg(1)), end);
+                    flight.init = init;
+                    if !self.native_frame_open { flight.step(); }
+                    SpriteMachine::BellNote {
+                        flight, tile: 4 * (arg(5) & 7) + 32 * (arg(6) & 1), palette: (arg(6) >> 1) as usize,
+                    }
+                }
+            }
+            "gWhiteHaloSpriteTemplate" => SpriteMachine::Fixed { total: 99, age: 0 },
+            "gOpeningEyeSpriteTemplate" => SpriteMachine::Fixed { total: 88, age: 0 },
+            "gSuperFangSpriteTemplate" => SpriteMachine::Fixed { total: 9, age: 0 },
             // Affine-terminated templates (durations summed from the decomp
             // AFFINEANIMCMD_FRAME delays, +1 for the end-observing step).
-            "gIceCrystalHitLargeSpriteTemplate" | "gIceCrystalHitSmallSpriteTemplate" => SpriteMachine::Fixed { total: 17, age: 0 },
-            "gPoisonBubbleSpriteTemplate" => SpriteMachine::Fixed { total: 21, age: 0 },
+            "gBonemerangSpriteTemplate" => {
+                let origin = (self.anchor(side).coord_x(), self.pic_offset_y_side(side));
+                let end = (self.anchor(ANIM_TARGET).coord_x(), self.pic_offset_y_side(ANIM_TARGET));
+                let mut arc = ArcFlight::unstepped(20, origin, end, -40);
+                if !self.native_frame_open { arc.step(); }
+                SpriteMachine::Bonemerang { arc, origin, base: (0, 0), returning: false }
+            }
+            "gSharpenSphereSpriteTemplate" => SpriteMachine::Sharpen {
+                period: 2, timer: u8::from(!self.native_frame_open), hidden: false, init: (0, -12),
+            },
+            "gSmallDriftingBubblesSpriteTemplate" => {
+                let x = 256 + (self.random() & 255);
+                let y = self.random() & 511;
+                let speed = (x, if y & 256 == 0 { y } else { -(y & 255) });
+                SpriteMachine::DriftingBubble { speed, ticks: i32::from(!self.native_frame_open) }
+            }
+            "gSprayWaterDropletSpriteTemplate" => {
+                // Each velocity consumes one random halfword. The low bit
+                // chooses whether to add or subtract the masked amount.
+                let jitter = |r: i32, mask: i32| if r & 1 == 0 { -(r & mask) } else { r & mask };
+                let x = (736 + jitter(self.random(), 511)) >> 8;
+                self.last_sprite_flip.0 = arg(0) != 0;
+                let vx = if arg(0) == 0 { x } else { -x };
+                let ticks = i32::from(!self.native_frame_open);
+                let vy = 896 + jitter(self.random(), 127);
+                let y = self.anchor(side).coord_y() + 32 - self.pic_offset_y_side(side);
+                SpriteMachine::SprayDroplet {
+                    velocity: (vx, vy - 32 * ticks), offset: (vx * ticks, -(vy >> 8) * ticks),
+                    ticks: ticks as u8, init: (0, y as i16),
+                }
+            }
+            "gDirtMoundSpriteTemplate" | "gDirtPlumeSpriteTemplate" => {
+                let role = if arg(0) == 0 { ANIM_ATTACKER } else { ANIM_TARGET };
+                let base_y = self.anchor(role).coord_y() - self.pic_offset_y_side(role);
+                let immediate = self.main_move_controller && !self.native_frame_open;
+                if template == "gDirtMoundSpriteTemplate" {
+                    let init = ((32 * arg(1) - 16) as i16, (base_y + 32) as i16);
+                    SpriteMachine::PlacedFixed {
+                        init, age: u32::from(immediate), total: arg(2).max(0) as u32 + 2,
+                    }
+                } else {
+                    let direction = if arg(1) == 1 { -1 } else { 1 };
+                    let mut arc = ArcFlight::unstepped(
+                        arg(5), (0, 0), (direction * arg(2), arg(3)), arg(4));
+                    arc.flight.init = ((24 * direction) as i16, (base_y + 30) as i16);
+                    if immediate { arc.step(); }
+                    SpriteMachine::ArcFlight(arc)
+                }
+            }
+            "gFlyBallUpSpriteTemplate" | "gDiveBallSpriteTemplate" | "gBounceBallShrinkSpriteTemplate" => {
+                self.hidden[self.attacker_slot()] = true;
+                let init = (self.initial_x_offset(arg(0)) as i16, arg(1) as i16);
+                let immediate = self.main_move_controller && !self.native_frame_open;
+                if template == "gBounceBallShrinkSpriteTemplate" {
+                    SpriteMachine::PlacedFixed { init, age: u32::from(immediate), total: 25 }
+                } else {
+                    let mut ball = takeoff::Ball::new(init, self.pic_offset_y_side(ANIM_ATTACKER) + arg(1),
+                        arg(2), arg(3), template == "gDiveBallSpriteTemplate");
+                    if immediate { ball.step(); }
+                    SpriteMachine::FlyBall(ball)
+                }
+            }
+            "gDiveWaterSplashSpriteTemplate" => {
+                let tick = i32::from(self.main_move_controller && !self.native_frame_open);
+                let y = self.anchor(ANIM_ATTACKER).coord_y() - self.pic_offset_y_side(ANIM_ATTACKER);
+                SpriteMachine::DiveSplash { tick, init: (0, y as i16) }
+            }
+            "gRazorWindTornadoSpriteTemplate" => {
+                let y = self.anchor(ANIM_ATTACKER).coord_y() + 16 - self.pic_offset_y_side(ANIM_ATTACKER);
+                let mut tornado = takeoff::Tornado {
+                    init: (self.initial_x_offset(arg(0)) as i16, (arg(1) + y) as i16),
+                    radius: (arg(2), arg(3)), angle: arg(4) as u8, step: arg(5) as u8, remaining: arg(6),
+                };
+                if self.main_move_controller && !self.native_frame_open { tornado.advance(); }
+                SpriteMachine::Tornado(tornado)
+            }
+            "gStockpileAbsorptionOrbSpriteTemplate" | "gPowerAbsorptionOrbSpriteTemplate" => {
+                let init = (arg(0) as i16, arg(1) as i16);
+                let mut flight = LinearFlight::new(arg(2), (arg(0), arg(1)), (0, 0));
+                flight.init = init;
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gArmThrustHandSpriteTemplate" => {
+                self.last_sprite_variant = arg(3).max(0) as usize + usize::from(!self.attacker_is_player);
+                SpriteMachine::PlacedFixed {
+                    total: arg(2).max(1) as u32 + 1, age: u32::from(!self.native_frame_open),
+                    init: (self.initial_x_offset(arg(0)) as i16, arg(1) as i16),
+                }
+            }
+            "gEmberSpriteTemplate" | "gEmberFlareSpriteTemplate" => {
+                let source = if template == "gEmberSpriteTemplate" { ANIM_ATTACKER } else { ANIM_TARGET };
+                let x = self.initial_x_offset(arg(0));
+                let y = self.anchor(source).coord_y() - self.pic_offset_y_side(source) + arg(1);
+                let y = if source == ANIM_ATTACKER { arg(1) } else { y };
+                let start = (self.anchor(source).coord_x() + x, self.pic_offset_y_side(source) + y);
+                let end = (self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(2)),
+                           self.anchor(ANIM_TARGET).coord_y() + arg(3));
+                let mut flight = LinearFlight::new(arg(4), start, end);
+                flight.init = (x as i16, y as i16);
+                if !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
+            }
             "gLusterPurgeCircleSpriteTemplate" | "gPsychUpSpiralSpriteTemplate" => {
                 SpriteMachine::Fixed { total: 121, age: 0 }
             }
             // AnimSpriteOnMonPos destroys the ring on the first callback after affineAnimEnded.
-            "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate" => {
+            "gBlendThinRingExpandingSpriteTemplate" | "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate" => {
                 let y = arg(1) + if arg(3) == 0 { 0 } else {
                     self.anchor(side).coord_y() - self.pic_offset_y_side(side)
                 };
@@ -1297,14 +2347,15 @@ impl<'a> MoveAnim<'a> {
                 }
                 self.last_sprite_variant = usize::from(arg(2) >= 2);
                 self.last_sprite_flip = (hflip, arg(2) == 1);
+                let first = i32::from(!self.native_frame_open);
                 SpriteMachine::NoiseLine {
-                    frac_x: 0,
-                    frac_y: 0,
+                    frac_x: vx * first,
+                    frac_y: vy * first,
                     vx,
                     vy,
-                    x2: 0,
-                    y2: 0,
-                    left: 14,
+                    x2: (vx * first) >> 8,
+                    y2: (vy * first) >> 8,
+                    left: 14 - first as u32,
                 }
             }
             // AnimGrantingStars (battle_anim_effects_1.c:4159-4171): the star
@@ -1372,11 +2423,12 @@ impl<'a> MoveAnim<'a> {
                 if !self.attacker_is_player {
                     self.last_sprite_variant = 1;
                 }
+                let first = i32::from(!self.native_frame_open);
                 SpriteMachine::SleepLetterZ {
                     rise: 0,
-                    age: 1,
+                    age: first,
                     drift,
-                    acc: drift * 2,
+                    acc: drift * 2 * first,
                     x2: 0,
                     y2: 0,
                     init: (x0 as i16, arg(1) as i16),
@@ -1387,6 +2439,101 @@ impl<'a> MoveAnim<'a> {
             // `Cmd_createsprite` planted it — over 64 calls, args[0] picking
             // the affine anim.  The creation frame's own call is the first of
             // the 66 (`data[0]` reads 1 from then on): folded in.
+            "gIceGroundSpikeSpriteTemplate" => {
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::PlacedFixed {
+                    total: 36, age: u32::from(!self.native_frame_open),
+                    init: (self.initial_x_offset(arg(0)) as i16, y as i16),
+                }
+            }
+            "gSunlightRaySpriteTemplate" => {
+                let mut flight = LinearFlight::new(60, (0, 0), (140, 80));
+                flight.init = (-self.anchor(side).coord_x() as i16, -self.pic_offset_y_side(side) as i16);
+                if !self.native_frame_open { flight.advance(); }
+                SpriteMachine::LinearFlight(flight)
+            }
+            "gWhirlpoolSpriteTemplate" => {
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::Whirlpool {
+                    init: (self.initial_x_offset(arg(0)) as i16, y as i16),
+                    tick: i32::from(!self.native_frame_open),
+                    lifetime: arg(3), phase_step: arg(4), radius: arg(5), speed: arg(2),
+                }
+            }
+            "gRapidSpinSpriteTemplate" => {
+                SpriteMachine::RapidSpin {
+                    init: (arg(1) as i16, (self.anchor(side).coord_y() - self.pic_offset_y_side(side)) as i16),
+                    tick: i32::from(!self.native_frame_open),
+                    start: arg(2), end: arg(3), phase_step: arg(4), speed: arg(5),
+                }
+            }
+            "gDragonDanceOrbSpriteTemplate" => {
+                let tick = i32::from(!self.native_frame_open);
+                SpriteMachine::DanceOrb { tick, angle: (arg(0) - tick) as u8 }
+            }
+            "gAromatherapySmallFlowerSpriteTemplate" | "gAromatherapyBigFlowerSpriteTemplate" |
+            "gSilverWindBigSparkSpriteTemplate" | "gSilverWindMediumSparkSpriteTemplate" |
+            "gSilverWindSmallSparkSpriteTemplate" => {
+                // Both groups share the sine callback. The last operand
+                // chooses absolute Y or an offset about the target.
+                let relative = arg(6) != 0;
+                let right = relative && self.attacker_is_player;
+                let x = if right { -16 } else { DISPLAY_WIDTH + 16 };
+                let y = arg(0) + if relative { self.pic_offset_y_side(ANIM_TARGET) } else { 0 };
+                SpriteMachine::WindDrift {
+                    tick: -i32::from(self.native_frame_open),
+                    init: ((x - self.anchor(side).coord_x()) as i16, (y - self.pic_offset_y_side(side)) as i16),
+                    phase: arg(2), speed: if right { arg(3).max(1) } else { -arg(3).max(1) },
+                    amplitude: arg(1), delta: arg(4),
+                }
+            }
+            "gMoonSpriteTemplate" | "gMoonlightSparkleSpriteTemplate" => {
+                let sparkle = template == "gMoonlightSparkleSpriteTemplate";
+                let x = if sparkle { self.anchor(side).coord_x() + arg(0) } else { arg(0) };
+                SpriteMachine::Moonlight {
+                    tick: -i32::from(self.native_frame_open), sparkle, released: false,
+                    init: ((x - self.anchor(side).coord_x()) as i16, (arg(1) - self.pic_offset_y_side(side)) as i16),
+                }
+            }
+            "gMilkBottleSpriteTemplate" => SpriteMachine::MilkBottle { tick: i32::from(!self.native_frame_open) },
+            "gSoftBoiledEggSpriteTemplate" => {
+                let first = i32::from(!self.native_frame_open);
+                let y = self.anchor(side).coord_y() - self.pic_offset_y_side(side) + arg(1);
+                SpriteMachine::SoftBoiled {
+                    tick: first, y: -3 * first, init: (self.initial_x_offset(arg(0)) as i16, y as i16),
+                    upper: arg(2) == 0, released: false,
+                }
+            }
+            "gBellyDrumHandSpriteTemplate" => {
+                let right = arg(0) != 0;
+                self.last_sprite_flip = (right, false);
+                SpriteMachine::DrumHand {
+                    tick: -i32::from(self.native_frame_open), x: if right { 16 } else { -16 },
+                }
+            }
+            "gFastFlyingMusicNotesSpriteTemplate" => {
+                self.last_sprite_variant = arg(0) as usize;
+                SpriteMachine::DancingNote {
+                    tick: i32::from(!self.native_frame_open),
+                    x: arg(1), vx: arg(1) * 16 / 5, dy: arg(2),
+                }
+            }
+            "gSlowFlyingMusicNotesSpriteTemplate" => {
+                self.last_sprite_variant = arg(1) as usize;
+                SpriteMachine::DrumNote {
+                    tick: i32::from(!self.native_frame_open), dir: if arg(0) == 0 { -1 } else { 1 },
+                    phase: arg(3), palette: arg(2),
+                }
+            }
+            "gTearDropSpriteTemplate" => {
+                let direction = if arg(1) < 2 { 1 } else { -1 };
+                let (x, y) = if arg(1) & 1 == 0 { (16, -16) } else { (10, -8) };
+                self.last_sprite_variant = usize::from(direction < 0);
+                let mut arc = ArcFlight::unstepped(32, (0, 0), (direction * 20, 12), -12);
+                arc.flight.init = ((direction * x) as i16, y);
+                if !self.native_frame_open { arc.step(); }
+                SpriteMachine::ArcFlight(arc)
+            }
             "gYawnCloudSpriteTemplate" => {
                 let start = (
                     self.anchor(ANIM_ATTACKER).coord_x(),
@@ -1399,10 +2546,11 @@ impl<'a> MoveAnim<'a> {
                 self.last_sprite_variant = arg(0).clamp(0, 2) as usize;
                 let step_x = ((dest.0 - start.0) << 4) / 64;
                 let step_y = ((dest.1 - start.1) << 4) / 64;
-                let acc_x = (start.0 << 4) + step_x;
-                let acc_y = (start.1 << 4) + step_y;
+                let first = i32::from(!self.native_frame_open);
+                let acc_x = (start.0 << 4) + step_x * first;
+                let acc_y = (start.1 << 4) + step_y * first;
                 SpriteMachine::YawnCloud {
-                    age: 1,
+                    age: first,
                     flash: 0,
                     count: 0,
                     acc_x,
@@ -1453,17 +2601,19 @@ impl<'a> MoveAnim<'a> {
             // arcing by `data[5]` = -30 (upward): `InitAnimArcTranslation` +
             // `TranslateAnimHorizontalArc`, the pair AnimThrowProjectile drives.
             // args[3] == 0 also asks for the sheet's *third* animation
-            // (`StartSpriteAnim(sprite, 2)`) — a table the ROM's template
-            // overruns, the port keeps the first variant.
-            "gSludgeProjectileSpriteTemplate" => {
+            // (`StartSpriteAnim(sprite, 2)`) at tile offset 8.
+            "gSludgeProjectileSpriteTemplate" | "gAcidPoisonBubbleSpriteTemplate" => {
+                if template == "gSludgeProjectileSpriteTemplate" && arg(3) == 0 {
+                    self.last_sprite_variant = 2;
+                }
                 let x0 = self.initial_x_offset(arg(0));
                 let start = (
                     self.anchor(ANIM_ATTACKER).coord_x() + x0,
                     self.pic_offset_y_side(ANIM_ATTACKER) + arg(1),
                 );
                 let dest = (
-                    self.anchor(ANIM_TARGET).coord_x(),
-                    self.pic_offset_y_side(ANIM_TARGET),
+                    self.anchor(ANIM_TARGET).coord_x() + self.initial_x_offset(arg(4)),
+                    self.pic_offset_y_side(ANIM_TARGET) + arg(5),
                 );
                 SpriteMachine::ArcFlight(ArcFlight::new(
                     arg(2),
@@ -1472,6 +2622,25 @@ impl<'a> MoveAnim<'a> {
                     dest,
                     -30,
                 ))
+            }
+            "gFallingRockSpriteTemplate" => {
+                let target = self.projectile_target(false);
+                let base = if arg(3) != 0 { self.average_target_position(false) } else { target };
+                self.last_sprite_variant = arg(1).max(0) as usize;
+                SpriteMachine::BouncingRock {
+                    tick: 0,
+                    drift: arg(2),
+                    init: ((base.0 - target.0 + arg(0)) as i16, (base.1 - target.1 + 14) as i16),
+                }
+            }
+            "gAncientPowerRockSpriteTemplate" => {
+                let start = (self.anchor(side).coord_x() + arg(0), self.anchor(side).coord_y() + arg(1));
+                let end = (start.0, start.1 + arg(2));
+                self.last_sprite_variant = arg(4).max(0) as usize;
+                let mut flight = LinearFlight::new(arg(3), start, end);
+                flight.init = (arg(0) as i16, (start.1 - self.pic_offset_y_side(side)) as i16);
+                if self.main_move_controller && !self.native_frame_open { flight.step(); }
+                SpriteMachine::LinearFlight(flight)
             }
             // AnimRockTomb / _Step (battle_anim_rock.c:715-744): ROCK TOMB's
             // four rocks.  `Cmd_createsprite` plants each on the target's own

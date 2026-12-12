@@ -15,6 +15,17 @@
 
 use dotzuki_engine::render::Rgba;
 
+/// BLDY sees the expanded RGB555 palette entry. Terrain textures can
+/// store a slightly different low three bits for the same palette colour.
+pub(crate) fn darken_rgb555(c: Rgba, amount: u32) -> Rgba {
+    if amount == 0 { return c; }
+    let channel = |v: u8, shift| {
+        let expanded = (v & 0xf8) | (v >> 5);
+        blend_byte(u32::from(expanded), shift, false, amount) as u8
+    };
+    Rgba::new(channel(c.r, 0), channel(c.g, 8), channel(c.b, 16), c.a)
+}
+
 /// One channel of the brightness registers' own walk, in the oracle's domain:
 /// mGBA's 32-bit build holds BGR8 colours (red in bits 0-7, green 8-15, blue
 /// 16-23) and its `_brighten` / `_darken` (`src/gba/renderers/
@@ -481,6 +492,17 @@ mod tests {
     /// `BlendPalette`'s arithmetic: 5-bit channels, arithmetic shift (it
     /// floors toward −∞ — a fade down needs that), and `coeff` 0/16 are the
     /// two fixed points.
+    #[test]
+    fn background_brightness_expands_the_palette_colour_before_applying_bldy() {
+        // Different baked low bits, same RGB555 input on the display.
+        for value in [246, 247] {
+            let c = darken_rgb555(Rgba::rgb(value, value, value), 1);
+            assert_eq!((c.r, c.g, c.b), (232, 231, 231));
+        }
+        let c = darken_rgb555(Rgba::rgb(255, 255, 255), 15);
+        assert_eq!((c.r, c.g, c.b), (16, 15, 15));
+    }
+
     #[test]
     fn blend5_is_the_roms_arithmetic() {
         // (26 → 31) at 8/16: 26 + ((5 * 8) >> 4) = 26 + 2 = 28.

@@ -8,6 +8,8 @@ Inputs (DECOMP):
   src/graphics.c            INCBIN symbol -> file path (only to locate PNGs).
   graphics/battle_anims/sprites/*.png  16-color indexed rasters, 32 px wide
                             (tile n at x=(n%4)*8, y=(n//4)*8).
+  FIRERED_ROM               optional BPRE 1.0 fallback for the separate
+                            Smokescreen sheet and battle backgrounds.
 
 Outputs (this repo):
   assets/move_anim_gfx.bin      per-tag indexed pixels (1 byte/px, row-major).
@@ -30,7 +32,7 @@ import struct
 import sys
 from pathlib import Path
 from PIL import Image
-from extract_teachy_tv_native import png4
+from extract_teachy_tv_native import lz, png4
 
 ROOT = Path(__file__).resolve().parent.parent
 DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", ROOT.parent.parent / "pokefirered")).expanduser()
@@ -259,6 +261,35 @@ def picture_window_mask(name):
     return png4(png) + (directory / f"{name}.bin").read_bytes() + palette
 
 
+def tiled_background(name, offsets, tile_bytes):
+    """One regular 4bpp screen block and its 16-color palette."""
+    directory = DECOMP / "graphics/battle_anims/backgrounds"
+    png = directory / f"{name}.png"
+    screen = png.with_suffix(".bin")
+    if png.is_file() and screen.is_file():
+        with Image.open(png) as image:
+            palette = rgb555_palette(image.getpalette())
+        tiles, tilemap = png4(png), screen.read_bytes()
+    else:
+        path = Path(os.environ.get("FIRERED_ROM", ROOT.parent / "assets/Pokemon - Fire Red.GBA"))
+        rom = path.read_bytes()
+        if rom[0xAC:0xB0] != b"BPRE" or rom[0xBC] != 0:
+            raise ValueError(f"{name} extraction requires BPRE v1.0")
+        tiles, tilemap, palette = (lz(rom, offset) for offset in offsets)
+    if (len(tiles), len(tilemap), len(palette)) != (tile_bytes, 2048, 32):
+        raise ValueError(f"invalid {name} resources")
+    return tiles + tilemap + palette
+
+
+def sandstorm_background():
+    """Sandstorm and Heat Wave share a scrolling layer."""
+    return tiled_background("sandstorm", (0xE794D0, 0xE79354, 0xE799FC), 2048)
+
+
+def morning_sun_background():
+    return tiled_background("morning_sun", (0xD2A808, 0xD2A8C0, 0xD2A8A8), 640)
+
+
 def surf_wave():
     directory = DECOMP / "graphics/battle_anims/backgrounds"
     png = directory / "water.png"
@@ -267,6 +298,129 @@ def surf_wave():
     return (png4(png) + (directory / "water_player.bin").read_bytes()
             + (directory / "water_opponent.bin").read_bytes() + palette
             + rgb555_palette(load_jasc_pal(directory / "water_muddy.pal")))
+
+
+# Direct task children with their own sheets, appended after script sheets to
+# preserve the offsets of previously imported tiles.
+TASK_SHEETS = (
+    "ANIM_TAG_PURPLE_FLAME", "ANIM_TAG_SWEAT_DROP", "ANIM_TAG_RED_BALL",
+    "ANIM_TAG_SMALL_RED_EYE", "ANIM_TAG_WHITE_SHADOW", "ANIM_TAG_ELECTRIC_ORBS",
+    "ANIM_TAG_ICE_CUBE", "ANIM_TAG_SPEED_DUST", "ANIM_TAG_GLOWY_BLUE_ORB",
+)
+
+
+def add_smokescreen_sheet(blob, tags, rom):
+    """Smokescreen loads its own compressed sheet outside the animation tables."""
+    sheet, colors = 0x25098C, 0x250994
+    ptr, size, tag = struct.unpack_from("<IHH", rom, sheet)
+    pal_ptr, pal_tag = struct.unpack_from("<IH", rom, colors)
+    if tag != 55019 or pal_tag != tag or size != 384:
+        raise ValueError("unexpected BPRE v1.0 Smokescreen descriptors")
+    gfx = lz(rom, ptr - 0x08000000)
+    pal = lz(rom, pal_ptr - 0x08000000)
+    if len(gfx) != size or len(pal) != 32:
+        raise ValueError("invalid Smokescreen resources")
+    tags["TAG_SMOKESCREEN"] = dict(
+        off=len(blob), tiles=size // 32,
+        pal=[[(v >> shift & 31) * 255 // 31 for shift in (0, 5, 10)]
+             for v in struct.unpack("<16H", pal)])
+    blob.extend(n for byte in gfx for n in (byte & 15, byte >> 4))
+
+
+def add_child_templates(templates):
+    """Task-created OBJs share existing sheets but have their own OAM sizes
+    and blend flags. The two Wish variants are the sheet's last two tiles.
+    No tile data or palette is duplicated.
+    """
+    # Twister uses the two final rock cells (083E74B8), not the
+    # six-cell rock animation that shares their sheet and tile stride.
+    if "gTwisterRockSpriteTemplate" in templates:
+        templates["gTwisterRockSpriteTemplate"]["variants"] = [
+            [dict(off=tile, dur=1, hf=False, vf=False)] for tile in (64, 80)
+        ]
+    # BPRE 083E2A20 has nine one-tile entries. The source parser can
+    # miss the last two. Hyper Beam selects variants 0..7 at random.
+    for name in ("gHyperBeamOrbSpriteTemplate", "gSolarBeamBigOrbSpriteTemplate"):
+        if name in templates:
+            templates[name]["variants"] = [
+                [dict(off=i, dur=1, hf=False, vf=False)] for i in range(9)
+            ]
+    for part, tag, size in (("Orb", "GLOWY_BLUE_ORB", 8), ("Impact", "WATER_IMPACT", 32)):
+        templates[f"sWaterSpout{part}SpriteTemplate"] = {
+            "tag": "ANIM_TAG_" + tag, "w": size, "h": size, "blend": part == "Impact",
+            "variants": [[dict(off=0, dur=1, hf=False, vf=False)]],
+            "loop": False, "affine": None,
+        }
+    templates["sSpeedDustSpriteTemplate"] = {
+        "tag": "ANIM_TAG_SPEED_DUST", "w": 16, "h": 16, "blend": False,
+        "variants": [[dict(off=tile, dur=3, hf=False, vf=False) for tile in (0, 4, 8, 4, 0)]],
+        "loop": False, "affine": None,
+    }
+    templates["sLeafBladeSpriteTemplate"] = {
+        "tag": "ANIM_TAG_LEAF", "w": 16, "h": 16, "blend": False,
+        "variants": [[dict(off=tile, dur=1, hf=i in (3, 5), vf=False)]
+                     for i, tile in enumerate((28, 32, 20, 28, 16, 16, 28))],
+        "loop": False, "affine": None,
+    }
+    # The ice cube is a 96x96 subsprite table with a separate tile stride
+    # for each of the four hardware objects.
+    for part, w, h, tile in (("TopLeft", 64, 64, 0), ("BottomLeft", 64, 32, 64),
+                             ("TopRight", 32, 64, 96), ("BottomRight", 32, 32, 128)):
+        templates[f"sIceCube{part}SpriteTemplate"] = {
+            "tag": "ANIM_TAG_ICE_CUBE", "w": w, "h": h, "blend": True,
+            "variants": [[dict(off=tile, dur=1, hf=False, vf=False)]],
+            "loop": False, "affine": None,
+        }
+    # Charge and Shock Wave swap to the second sequence on callback 7.
+    templates["sChargingParticleSpriteTemplate"] = {
+        "tag": "ANIM_TAG_ELECTRIC_ORBS", "w": 8, "h": 8, "blend": False,
+        "variants": [[dict(off=i, dur=dur, hf=False, vf=False)
+                      for i, dur in ((3, 1), (2, 1), (1, 1), (0, 3),
+                                     (0, 5), (1, 5), (2, 5), (3, 5))]],
+        "loop": False, "affine": None,
+    }
+    templates["sDestinyBondWhiteShadowSpriteTemplate"] = {
+        "tag": "ANIM_TAG_WHITE_SHADOW", "w": 64, "h": 32, "blend": True,
+        "variants": [[dict(off=0, dur=1, hf=False, vf=False)]],
+        "loop": False, "affine": None,
+    }
+    templates["sSmokescreenImpactSpriteTemplate"] = {
+        "tag": "TAG_SMOKESCREEN", "w": 16, "h": 16, "blend": False,
+        "variants": [[dict(off=off, dur=4, hf=False, vf=False) for off in (0, 4, 8)]],
+        "loop": False, "affine": None,
+    }
+
+    def child(name, source, width, height, blend, offsets):
+        templates[name] = {
+            "tag": templates[source]["tag"], "w": width, "h": height, "blend": blend,
+            "variants": [[dict(off=off, dur=1, hf=False, vf=False)] for off in offsets],
+            "loop": False, "affine": None,
+        }
+
+    child("gMiniTwinklingStarSpriteTemplate", "gWishStarSpriteTemplate", 8, 8, False, (4, 5))
+    child("sImprisonOrbSpriteTemplate", "gDragonDanceOrbSpriteTemplate", 16, 16, True, (0,))
+    child("sAirCutterProjectileSpriteTemplate", "gSonicBoomSpriteTemplate", 32, 16, True, (0,))
+    templates["sGrudgeFlameSpriteTemplate"] = {
+        "tag": "ANIM_TAG_PURPLE_FLAME", "w": 16, "h": 32, "blend": True,
+        "variants": [[dict(off=i*8, dur=4, hf=False, vf=False) for i in range(4)]],
+        "loop": True, "affine": None,
+    }
+    templates["sSweatDropSpriteTemplate"] = {
+        "tag": "ANIM_TAG_SWEAT_DROP", "w": 8, "h": 8, "blend": False,
+        "variants": [[dict(off=0, dur=1, hf=False, vf=False)]],
+        "loop": False, "affine": None,
+    }
+    templates["sBarrageBallSpriteTemplate"] = {
+        "tag": "ANIM_TAG_RED_BALL", "w": 32, "h": 32, "blend": False,
+        "double_size": True,
+        "variants": [[dict(off=0, dur=1, hf=False, vf=False)]],
+        "loop": False, "affine": None,
+    }
+    templates["sGlareEyeDotSpriteTemplate"] = {
+        "tag": "ANIM_TAG_SMALL_RED_EYE", "w": 8, "h": 8, "blend": False,
+        "variants": [[dict(off=0, dur=1, hf=False, vf=False)]],
+        "loop": False, "affine": None,
+    }
 
 
 def main(check=False):
@@ -396,7 +550,10 @@ def main(check=False):
 
     tags_out = {}
     blob = bytearray()
-    for tag in sorted(needed_tags):
+    task_only = [tag for tag in TASK_SHEETS if tag not in needed_tags]
+    for tag in task_only:
+        needed_tags[tag] = tag_png[tag]
+    for tag in sorted(set(needed_tags).difference(task_only)) + task_only:
         png = needed_tags[tag]
         base = str(png.with_suffix(""))  # .../sprites/<name>
         if png.exists():
@@ -424,6 +581,28 @@ def main(check=False):
                          "pal": [list(pal[i:i + 3])[:3] for i in range(0, min(len(pal), 16 * 3), 3)]}
         blob += flat
 
+    # This field-effect OBJ is loaded by a task, outside gBattleAnimPicTable.
+    smoke = [path for sym, path in sym2path.items()
+             if "smokescreen" in (sym + path).lower().replace("_", "")]
+    sheet = next((DECOMP / path.replace(".4bpp.lz", ".png")
+                  for path in smoke if path.endswith(".4bpp.lz")), None)
+    if sheet and sheet.is_file():
+        with Image.open(sheet) as im:
+            tiles, colors = image_tiles(im.convert("P"))
+        palette = next((DECOMP / path.replace(".gbapal.lz", ".pal")
+                        for path in smoke if path.endswith(".gbapal.lz")), None)
+        if palette and palette.is_file():
+            colors = load_jasc_pal(palette)
+        if len(tiles) != 12 or len(colors) < 48:
+            raise ValueError(f"unexpected Smokescreen sheet {sheet}")
+        colors = [(channel >> 3) * 255 // 31 for channel in colors[:48]]
+        tags_out["TAG_SMOKESCREEN"] = dict(
+            off=len(blob), tiles=len(tiles), pal=[colors[i:i+3] for i in range(0, 48, 3)])
+        blob.extend(v & 15 for tile in tiles for v in tile)
+    else:
+        rom = Path(os.environ.get("FIRERED_ROM", ROOT.parent / "assets/Pokemon - Fire Red.GBA"))
+        add_smokescreen_sheet(blob, tags_out, rom.read_bytes())
+    add_child_templates(out_templates)
     meta = {"tile_w": TILE_W, "tags": tags_out, "templates": out_templates}
     assets = {
         "move_anim_gfx.bin": bytes(blob),
@@ -431,6 +610,8 @@ def main(check=False):
         "metal_shine.bin": picture_window_mask("metal_shine"),
         "cure_bubbles.bin": picture_window_mask("cure_bubbles"),
         "surf_wave.bin": surf_wave(),
+        "sandstorm.bin": sandstorm_background(),
+        "morning_sun.bin": morning_sun_background(),
     }
     if check:
         bad = 0

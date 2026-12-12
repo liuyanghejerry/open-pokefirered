@@ -197,9 +197,9 @@
                     let y=delta(end.1-start.1)+firered_data::trig::sin_scaled((age*8) as u8,if role==1 {-10} else {10});
                     assert_eq!(MoveAnim::offset(orb),(x,y));
                     assert_eq!((a.anchor(role).coord_x()+orb.x as i32,a.pic_offset_y_side(role)+orb.y as i32),start);
-                    let expected_scale=if a.frame as i32 - age == 1 {
-                        if age<8 {248-8*age} else if age<16 {192+8*(age-7)} else {248}
-                    } else if age==0 {
+                    // RunTasks creates all twelve children after AnimateSprites.
+                    // The initial orb has the same unscaled birth matrix.
+                    let expected_scale=if age==0 {
                         256
                     } else if affine.anim_num==0 {
                         if age<=8 {256-8*age} else {192+8*(age-8)}
@@ -233,12 +233,22 @@
             // Additional sprite uses raw Y+source picture offset; no elevation, +8 or cap104.
             let y=a.battlers[actor].y+if back {coords.back_y as i32} else {coords.front_y as i32};
             let mut callbacks=0;
+            let mut display_tick = 0;
             for _ in 0..100 {
                 if a.is_done(){break;}
-                let previous=a.role_play.clone();
-                if a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::RolePlay {..})){callbacks+=1;}
+                // The initializer reaches RunTasks in its birth frame.
+                if display_tick == 0 || a.visual_tasks.iter().any(|t|matches!(t.machine,TaskMachine::RolePlay {..})){callbacks+=1;}
                 a.tick();
-                assert_eq!(a.drawn_role_play,previous);
+                display_tick += 1;
+                if (3..=40).contains(&display_tick) {
+                    let shown = a.drawn_role_play().expect("two-stage matrix upload");
+                    let matrix = (display_tick - 32).max(0);
+                    assert_eq!((shown.x_scale, shown.y_scale), (256-16*matrix, 256+128*matrix));
+                    let alpha = (display_tick - i32::from(display_tick < 21)) / 3;
+                    assert_eq!(shown.alpha, alpha.min(10) as u8);
+                } else {
+                    assert!(a.drawn_role_play().is_none());
+                }
                 if callbacks<39 {
                     let p=a.role_play.as_ref().expect("sprite remains until ninth matrix update");
                     assert_eq!((&p.species,p.back,p.x,p.y,p.priority),(&expected_species,back,x,y,if actor==0||actor==3 {2}else{1}));
@@ -669,6 +679,7 @@
         for actor in 0..4 {
             let mut a=MoveAnim::new(&d,"TEST",actor&1==0,actor&1==0,0).unwrap();a.bind_double_participants(actor,actor,["CHARIZARD".into(),"SQUIRTLE".into(),"ODDISH".into(),"PIKACHU".into()]);
             a.tick();assert!(a.drawn_minimize().is_none());assert_eq!(a.minimize.as_ref().unwrap().matrix,296);assert_eq!(a.minimize.as_ref().unwrap().clones[0].remaining,16);
+            a.tick();assert!(a.drawn_minimize().is_none());
             a.tick();let drawn=a.drawn_minimize().unwrap();assert_eq!(drawn.matrix,296);assert_eq!(drawn.clones[0].remaining,15);
             while a.frame<151 {a.tick();assert_eq!(a.rng_calls,0);}
             assert!(a.minimize.is_none() && !a.is_done());assert_eq!(a.battlers[actor].y2,0);a.tick();assert!(a.is_done());assert_eq!(a.frame,152);assert_eq!(a.gate_view().visual_tasks,0);
@@ -715,6 +726,427 @@
         let text =
             format!(r#"{{"moves":{{"TEST":{{"id":1,"entry":"E"}}}},"labels":{labels_json}}}"#);
         serde_json::from_str(&text).expect("test db")
+    }
+
+    #[test]
+    fn background_effects_preserve_the_lab_timing_and_visual_gates() {
+        // First rival battle, BPRE 1.0. Active frame zero precedes the
+        // script. The first inactive tick therefore equals the frame count.
+        for (name, end) in [
+            ("DOUBLE_TEAM", 155), ("DRAGON_DANCE", 138), ("RAPID_SPIN", 127),
+            ("ACID_ARMOR", 115), ("DESTINY_BOND", 187), ("AROMATHERAPY", 396),
+            ("SILVER_WIND", 189), ("SUNNY_DAY", 154), ("MIST", 323), ("WHIRLPOOL", 129),
+            ("HAZE", 201), ("MIST_BALL", 212), ("SANDSTORM", 167), ("HEAT_WAVE", 167),
+            ("ICY_WIND", 282), ("CAMOUFLAGE", 145), ("FAINT_ATTACK", 215),
+            ("POISON_GAS", 255), ("INGRAIN", 163), ("MAGICAL_LEAF", 178),
+            ("SKY_UPPERCUT", 184), ("SEISMIC_TOSS", 217), ("TAIL_GLOW", 200),
+            ("CHARGE", 302), ("SHOCK_WAVE", 263), ("SUPERPOWER", 244), ("PSYCHO_BOOST", 390),
+            ("BUBBLE", 256), ("BUBBLE_BEAM", 235), ("PETAL_DANCE", 240),
+            ("DIZZY_PUNCH", 83), ("WEATHER_BALL", 167), ("SWEET_SCENT", 174),
+            ("COTTON_SPORE", 200), ("ZAP_CANNON", 111), ("DRAGON_BREATH", 89), ("AEROBLAST", 216),
+            ("SHEER_COLD", 187), ("GUILLOTINE", 160), ("FRENZY_PLANT", 181),
+            ("HYDRO_CANNON", 173), ("HYPER_BEAM", 279), ("SMELLING_SALT", 120),
+            ("ENCORE", 219), ("FLATTER", 218), ("PERISH_SONG", 258), ("MEAN_LOOK", 167),
+            ("NIGHT_SHADE", 223), ("CONFUSE_RAY", 265), ("WILL_O_WISP", 210),
+            ("MUD_SPORT", 232), ("LEAF_BLADE", 220), ("OVERHEAT", 226),
+            ("FEATHER_DANCE", 165), ("EXTREME_SPEED", 316), ("WATER_SPOUT", 274),
+            ("WATER_SPORT", 250), ("WATER_PULSE", 156), ("BULLET_SEED", 114),
+            ("TWISTER", 196), ("METEOR_MASH", 213), ("MORNING_SUN", 258),
+        ] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), name, true, false, 0).unwrap();
+            a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            a.battle_terrain = i32::from(firered_data::battle::TERRAIN_BUILDING);
+            a.bind_single_trainer_slots();
+            for frame in 1..=end {
+                let active = a.tick();
+                assert_eq!(active, frame < end, "{name} frame {frame}");
+                match (name, frame) {
+                    ("MORNING_SUN", 7) => assert_eq!(a.live_task_counts(), (0, 0)),
+                    ("MORNING_SUN", 8) => assert_eq!(a.live_task_counts(), (1, 0)),
+                    ("MORNING_SUN", 33) => assert_eq!(a.morning_sun(), Some((-10, 12))),
+                    ("MORNING_SUN", 73) => assert_eq!(a.morning_sun(), Some((-34, 12))),
+                    ("MORNING_SUN", 113) => assert_eq!(a.morning_sun(), Some((14, 12))),
+                    ("MORNING_SUN", 153) => assert_eq!(a.morning_sun(), Some((-14, 12))),
+                    ("MORNING_SUN", 165) => assert_eq!(a.morning_sun(), None),
+                    ("SKY_UPPERCUT", 53) => assert_eq!(a.drawn_bg_scroll_state(), ([0, 341], true)),
+                    ("SKY_UPPERCUT", 80) => assert_eq!(a.drawn_bg_scroll_state(), ([-5, 638], true)),
+                    ("SEISMIC_TOSS", 149) => assert_eq!(a.drawn_bg_scroll_state(), ([0, 236], true)),
+                    ("SEISMIC_TOSS", 153) => assert_eq!(a.alpha_blend(), None),
+                    ("PERISH_SONG", 4) => assert_eq!(a.live_task_counts(), (15, 0)),
+                    ("PERISH_SONG", 5) => assert_eq!(a.live_task_counts(), (17, 0)),
+                    ("FLATTER", 65) => assert_eq!(a.live_task_counts(), (19, 0)),
+                    ("FLATTER", 66) => assert_eq!(a.live_task_counts(), (35, 0)),
+                    ("FLATTER", 67) => assert_eq!(a.live_task_counts(), (40, 0)),
+                    ("ENCORE", 28) => assert_eq!(a.hw_fade.as_ref().unwrap().coefficient(), 6),
+                    ("ENCORE", 83) => assert_eq!(a.light_windows().count(), 3),
+                    ("SHEER_COLD", 51) => {
+                        assert_eq!(a.alpha_blend(), Some((9, 7)));
+                        assert_eq!(a.sprites().iter().filter(|s| s.tag == 10010 && !s.counted).count(), 4);
+                    }
+                    ("CHARGE", 65) => {
+                        let particles: Vec<_> = a.sprites().iter()
+                            .filter(|s| s.template == "sChargingParticleSpriteTemplate").collect();
+                        assert!(particles.iter().all(|s| !s.counted));
+                        assert_eq!(particles.len(), 13);
+                    }
+                    ("MIST_BALL", 44..=45 | 169) => assert_eq!(a.live_task_counts(), (2, 0)),
+                    ("MIST_BALL", 47) => assert_eq!(a.live_task_counts(), (4, 0)),
+                    ("HAZE", 7) => assert_eq!(a.scrolling_fog(), Some((-4, 1, 15))),
+                    ("SANDSTORM", 34) => assert_eq!(a.sandstorm().unwrap().layer(), Some((-168, -28, 7))),
+                    ("CAMOUFLAGE", 98..=109) => assert_eq!(a.drawn_picture_alpha(0), 0),
+                    ("CAMOUFLAGE", 110) => assert_eq!(a.drawn_picture_alpha(0), 1),
+                    ("FAINT_ATTACK", 110..=139) => assert_eq!(a.drawn_picture_alpha(0), 0),
+                    _ => {}
+                }
+            }
+            assert_eq!(a.live_task_counts(), (0, 0), "{name}");
+        }
+    }
+
+    #[test]
+    fn ghost_curse_uses_three_nail_impacts_and_a_separate_spirit() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "CURSE", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+        a.bind_user_types(&[firered_data::Pokedex::shared().type_id("TYPE_GHOST").unwrap()]);
+        for frame in 1..=366 {
+            assert_eq!(a.tick(), frame < 366, "frame {frame}");
+            match frame {
+                9 => assert_eq!(a.curse_window(), Some([187, 37, 202, 44])),
+                22 => assert_eq!(a.curse_window(), Some([25, 5, 235, 103])),
+                53 | 116 | 160 | 204 => {
+                    let stage = match frame { 53 => 0, 116 => 1, 160 => 2, _ => 3 };
+                    let nail = a.displayed_sprites().find(|s| s.template == "gCurseNailSpriteTemplate").unwrap();
+                    assert_eq!(MoveAnim::offset(nail), (24 - stage * 8, 0));
+                    assert_eq!(MoveAnim::sprite_tile_layout(nail), Some((32, 16, stage * 8)));
+                }
+                291 => {
+                    let spirit = a.displayed_sprites().find(|s| s.template == "gCurseGhostSpriteTemplate").unwrap();
+                    assert_eq!(MoveAnim::offset(spirit), (1, -2));
+                    assert_eq!(a.drawn_sprite_blend(), Some((11, 5)));
+                }
+                _ => {}
+            }
+        }
+        assert!(a.spawn_log.iter().all(|s| !s.default_lifetime));
+        assert_eq!(a.live_task_counts(), (0, 0));
+    }
+
+    #[test]
+    fn random_particles_commit_only_their_own_draws_in_both_controller_orders() {
+        for (name, draws) in [
+            ("WATER_SPORT", 3 * 91), ("WATER_PULSE", 12), ("BULLET_SEED", 2 * 10),
+            ("TWISTER", 4), ("METEOR_MASH", 3 * 16 * 2), ("MORNING_SUN", 15),
+        ] {
+            for split in [false, true] {
+                let mut a = MoveAnim::new(MoveAnimsDb::shared(), name, true, false, 0).unwrap();
+                a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+                let mut rng = firered_data::EncounterRng::from_native_state(41);
+                for _ in 0..400 {
+                    if split {
+                        a.native_main_callback_shared(&mut rng);
+                        a.native_main_cb2_shared(&mut rng);
+                    } else {
+                        a.tick_shared(&mut rng);
+                    }
+                    if a.is_done() { break; }
+                }
+                assert!(a.is_done(), "{name} split {split}");
+                assert_eq!(rng.calls(), draws, "{name} split {split}");
+            }
+        }
+    }
+
+    #[test]
+    fn icy_wind_starts_at_the_attacker_edge_before_orbiting_the_target() {
+        for split in [false, true] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), "ICY_WIND", true, false, 0).unwrap();
+            a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            let mut rng = firered_data::EncounterRng::from_native_state(41);
+            for frame in 1..=141 {
+                if split {
+                    a.native_main_callback_shared(&mut rng);
+                    a.native_main_cb2_shared(&mut rng);
+                } else {
+                    a.tick_shared(&mut rng);
+                }
+                let expected = match frame {
+                    45 => (-15, 136),
+                    88 => (174, 50),
+                    95 => (188, 75),
+                    141 => (256, 10),
+                    _ => continue,
+                };
+                let sp = &a.sprites()[0];
+                assert_eq!(sp.anchor_override, Some(ANIM_ATTACKER));
+                let (dx, dy) = MoveAnim::offset(sp);
+                let pos = (a.anchor(ANIM_ATTACKER).coord_x() + i32::from(sp.x) + dx,
+                    a.pic_offset_y_side(ANIM_ATTACKER) + i32::from(sp.y) + dy);
+                assert_eq!(pos, expected, "split {split} frame {frame}");
+            }
+            assert_eq!(rng.calls(), 0);
+        }
+    }
+
+    #[test]
+    fn flamethrower_waves_match_the_lab_after_both_callback_orders() {
+        // BPRE v1.0, first flame at frame 12. Check the first half-wave
+        // boundary and the phases sampled by later members of the stream.
+        for split in [false, true] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), "FLAMETHROWER", true, false, 0).unwrap();
+            a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            let mut rng = firered_data::EncounterRng::from_native_state(41);
+            let mut born = None;
+            let mut spawns = Vec::new();
+            for frame in 0..150 {
+                if split {
+                    a.native_main_callback_shared(&mut rng);
+                    a.native_main_cb2_shared(&mut rng);
+                } else {
+                    a.tick_shared(&mut rng);
+                }
+                if let Some(sp) = a.sprites().last() {
+                    let elapsed = frame - *born.get_or_insert(frame);
+                    if elapsed % 4 == 0 && elapsed <= 84 {
+                        assert!(!sp.default_lifetime);
+                        assert_eq!(MoveAnim::sprite_image_age(sp), 1);
+                        spawns.push(MoveAnim::offset(sp).1);
+                    }
+                    let first = &a.sprites()[0];
+                    match elapsed {
+                        0 => assert_eq!(MoveAnim::offset(first), (6, -1)),
+                        17 => assert_eq!(MoveAnim::offset(first), (59, -35)),
+                        18 => assert_eq!(MoveAnim::offset(first), (62, -37)),
+                        28 => assert_eq!(MoveAnim::offset(first), (93, -71)),
+                        29 => assert_eq!(a.sprites().len(), 7),
+                        _ => {}
+                    }
+                }
+                if let Some(start) = born {
+                    let elapsed = frame - start;
+                    if elapsed == 99 { assert_eq!(a.live_task_counts(), (5, 0)); }
+                    if elapsed == 113 { assert_eq!(a.live_task_counts(), (0, 0)); }
+                }
+            }
+            assert_eq!(spawns, [-1, 4, 8, 10, 12, 12, 11, 9, 6, 2, -3,
+                                -8, -12, -16, -18, -19, -19, -18, -15, -11, -7, -3]);
+            assert_eq!(rng.calls(), 0);
+        }
+    }
+
+    #[test]
+    fn shadow_ball_reaches_the_midpoint_waits_and_finishes_at_the_picture_origin() {
+        for split in [false, true] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), "SHADOW_BALL", true, false, 0).unwrap();
+            a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            let mut rng = firered_data::EncounterRng::from_native_state(41);
+            let mut path = Vec::new();
+            for _ in 0..180 {
+                if split {
+                    a.native_main_callback_shared(&mut rng);
+                    a.native_main_cb2_shared(&mut rng);
+                } else {
+                    a.tick_shared(&mut rng);
+                }
+                if let Some(sp) = a.sprites().first() {
+                    assert!(!sp.default_lifetime);
+                    path.push(MoveAnim::offset(sp));
+                }
+                if a.is_done() { break; }
+            }
+            assert_eq!(path.len(), 40, "split={split}");
+            assert_eq!(path[0], (3, -2));
+            assert_eq!(path[4], (16, -8));
+            assert_eq!(path[15..31], [(52, -23); 16]);
+            assert_eq!(path[39], (104, -46));
+            assert_eq!(rng.calls(), 0);
+        }
+    }
+
+    #[test]
+    fn pin_missile_faces_the_next_point_without_skipping_translation_steps() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "PIN_MISSILE", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+        while a.sprites().is_empty() { assert!(a.tick()); }
+        for (elapsed, expected, pa, pb) in [
+            (0, (7, -14), 219, 131), (1, (11, -21), 219, 131),
+            (10, (45, -58), 56, 249), (11, (49, -58), 0, 256),
+            (18, (75, -47), -142, 212), (19, (75, -47), -142, 212),
+        ] {
+            while a.sprites()[0].age < elapsed { assert!(a.tick()); }
+            let sp = &a.sprites()[0];
+            assert_eq!(MoveAnim::offset(sp), expected);
+            assert_eq!(MoveAnim::sprite_matrix(sp), Some((pa, pb, -pb, pa)));
+        }
+    }
+
+    #[test]
+    fn light_screen_keeps_the_final_sparkles_through_the_two_bg_clear_vblanks() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "LIGHT_SCREEN", true, true, 0).unwrap();
+        a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+        while a.sprites().is_empty() { assert!(a.tick()); }
+        let mut held = Vec::new();
+        for elapsed in 0..=74 {
+            if elapsed > 0 { assert!(a.tick()); }
+            let first = a.displayed_projectiles.first();
+            match elapsed {
+                1 => assert_eq!(a.alpha_blend(), Some((2, 14))),
+                12 => assert_eq!(a.alpha_blend(), Some((13, 3))),
+                15 => assert_eq!(first.unwrap().sprite_palette_rotation, 1),
+                58 => assert_eq!(a.alpha_blend(), Some((0, 16))),
+                59..=61 => held.push(a.displayed_projectiles.iter().map(|s| s.age).collect::<Vec<_>>()),
+                62 => assert_eq!(a.live_task_counts(), (2, 0)),
+                74 => assert_eq!(a.live_task_counts(), (0, 0)),
+                _ => {}
+            }
+        }
+        assert_eq!(held.len(), 3);
+        assert!(held[0].len() >= 2 && held.windows(2).all(|pair| pair[0] == pair[1]));
+    }
+
+    #[test]
+    fn ice_beam_translations_affine_blink_and_sound_follow_the_lab_trace() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "ICE_BEAM", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+        // The first loop cue and the outer crystals are born on frame 23.
+        for _ in 0..40 {
+            a.tick();
+            if !a.sfx_log.is_empty() { break; }
+        }
+        let start = a.sfx_log[0].frame;
+        for frame in 23..=194 {
+            if frame > 23 { a.tick(); }
+            assert_eq!(a.live_task_counts().1, usize::from(frame < 55));
+            match frame {
+                23 => assert_eq!(MoveAnim::offset(&a.sprites()[0]), (4, -2)),
+                26 => {
+                    let inner = a.sprites().last().unwrap();
+                    assert_eq!(MoveAnim::offset(inner), (7, -4));
+                    assert_eq!(MoveAnim::sprite_matrix(inner), Some((225, -120, 120, 225)));
+                }
+                41 => assert_eq!(a.live_task_counts(), (20, 1)),
+                42 | 43 => assert_eq!(MoveAnim::offset(&a.sprites()[0]), (83, -46)),
+                83 | 179 | 194 => assert_eq!(a.live_task_counts(), (0, 0)),
+                106..=142 => {
+                    let hit = &a.sprites()[0];
+                    assert_eq!((hit.x, hit.y), (-10, -10));
+                    assert_eq!(MoveAnim::sprite_hidden(hit), frame >= 124 && frame % 2 == 0);
+                }
+                143 => assert_eq!(a.live_task_counts(), (7, 0)),
+                _ => {}
+            }
+        }
+        let cues: Vec<_> = a.sfx_log.iter().filter(|e| e.song == 176)
+            .map(|e| (e.frame - start, e.pan)).collect();
+        assert_eq!(cues, [(0, -64), (10, -20), (21, 24), (32, 63)]);
+    }
+
+    #[test]
+    fn loop_se_adjust_panning_reverses_for_the_opposing_attacker() {
+        let d = db(r#"{"E":[["createsoundtask","SoundTask_LoopSEAdjustPanning",176,-64,63,4,4,0,10],["end"]]}"#);
+        let mut a = MoveAnim::new(&d, "TEST", false, true, 0).unwrap();
+        for _ in 0..33 { a.tick(); }
+        assert_eq!(a.sfx_log.iter().map(|e| e.pan).collect::<Vec<_>>(), [63, 19, -25, -63]);
+        assert_eq!(a.live_task_counts().1, 0);
+    }
+
+    #[test]
+    fn ice_punch_spirals_keep_the_last_sample_until_the_destroy_callback() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "ICE_PUNCH", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+        for frame in 1..=69 {
+            a.tick();
+            let spirals: Vec<_> = a.sprites().iter()
+                .filter(|s| matches!(s.machine, SpriteMachine::InwardSpiral { .. })).collect();
+            let count = match frame { 32..=38 | 62..=68 => 4, 39..=61 => 8, _ => 0 };
+            assert_eq!(spirals.len(), count, "frame {frame}");
+            match frame {
+                32 => {
+                    assert_eq!(spirals[0].anchor_override, Some(ANIM_TARGET));
+                    assert_eq!(MoveAnim::offset(spirals[0]), (12, 56));
+                }
+                39 => assert_eq!(MoveAnim::offset(spirals[4]), (48, 30)),
+                44 => {
+                    // The trace reads the uploaded OAM matrix. The live
+                    // callback already has the next transform at this point.
+                    let visible = a.sprites_in_band(AnimBand::InFront).into_iter()
+                        .find(|sp| sp.template == "gIceCrystalSpiralInwardLarge"
+                            && MoveAnim::offset(sp) == (47, -16)).unwrap();
+                    assert_eq!(MoveAnim::sprite_matrix(visible), Some((236, 97, -97, 236)));
+                    assert_eq!(MoveAnim::offset(spirals[4]), (41, -25));
+                }
+                60 | 61 => assert_eq!(MoveAnim::offset(spirals[0]), (0, 1)),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn signal_beam_recycled_pair_keeps_green_in_front_on_the_tied_frame() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "SIGNAL_BEAM", true, false, 0).unwrap();
+        a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+        for _ in 0..61 { a.tick(); }
+        let pair: Vec<_> = a.sprites_in_band(AnimBand::Between).into_iter()
+            .filter(|s| MoveAnim::offset(s) == (6, -3))
+            .map(|s| s.template.as_str()).collect();
+        assert_eq!(pair, ["gSignalBeamRedOrbSpriteTemplate", "gSignalBeamGreenOrbSpriteTemplate"]);
+    }
+
+    #[test]
+    fn blizzard_enters_from_the_edge_orbits_twice_and_holds_scroll_during_cleanup() {
+        for player in [true, false] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), "BLIZZARD", player, !player, 0).unwrap();
+            a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            for frame in 1..=308 {
+                a.tick();
+                if frame == 40 {
+                    assert_eq!(a.bg_state(), (Some(if player { 9 } else { 10 }), 0));
+                    assert_eq!(a.drawn_bg_scroll_state(), ([if player { -153 } else { 153 }, 0], true));
+                }
+                if !player { continue; }
+                match frame {
+                    42 => {
+                        let first = &a.sprites()[0];
+                        assert_eq!((first.x, first.y), (-91, 20));
+                        assert_eq!(MoveAnim::offset(first), (4, -1));
+                    }
+                    84..=86 => assert_eq!(MoveAnim::offset(&a.sprites()[0]), (193, -67)),
+                    90 => assert_eq!(MoveAnim::offset(&a.sprites()[0]), (213, -52)),
+                    118 => assert_eq!(MoveAnim::offset(&a.sprites()[0]), (185, -66)),
+                    119 => assert_eq!(MoveAnim::offset(&a.sprites()[0]), (189, -67)),
+                    305..=307 => assert_eq!(a.drawn_bg_scroll_state().0[0].rem_euclid(128), 22),
+                    308 => assert_eq!(a.drawn_bg_scroll_state().0[0].rem_euclid(128), 13),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn psywave_target_fade_does_not_publish_the_next_background_rotation_early() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "PSYWAVE", true, false, 0).unwrap();
+        for _ in 0..65 { a.tick(); }
+        let mut palette = a.drawn_raw_bg[2].unwrap();
+        a.tick();
+        assert_eq!(a.drawn_raw_bg[2], Some(palette));
+        palette[1..12].rotate_right(1);
+        a.tick();
+        assert_eq!(a.drawn_raw_bg[2], Some(palette));
+    }
+
+    #[test]
+    fn projectile_and_weather_scripts_complete_on_the_lab_frames() {
+        for (name, frames) in [
+            ("FLAMETHROWER", 206), ("HYDRO_PUMP", 137), ("MUD_SHOT", 141),
+            ("SIGNAL_BEAM", 145), ("PSYWAVE", 203), ("ICE_BEAM", 199),
+            ("ICE_PUNCH", 180), ("POWDER_SNOW", 296), ("BLIZZARD", 365),
+        ] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), name, true, false, 0).unwrap();
+            a.species = ["CHARMANDER".into(), "SQUIRTLE".into()];
+            while !a.is_done() && a.frame <= frames { a.tick(); }
+            assert!(a.is_done(), "{name} still active");
+            assert_eq!(a.frame, frames, "{name}");
+            assert_eq!(a.live_task_counts(), (0, 0), "{name}");
+        }
     }
 
     #[test]
@@ -900,8 +1332,112 @@
         (anim.frame, sfx)
     }
 
+    #[test]
+    fn refresh_retains_its_count_while_bg1_is_cleared() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "REFRESH", true, true, 0).unwrap();
+        for frame in 1..=174 {
+            a.tick();
+            if (98..=100).contains(&frame) {
+                assert_eq!(a.live_task_counts(), (usize::from(frame < 100), 0));
+            }
+            assert_eq!(a.resetting_cure_window().is_some(), frame == 100);
+            assert_eq!(a.field_fade_first_line, if frame == 173 { 3 } else { 0 });
+        }
+    }
+
+    #[test]
+    fn barrage_alternates_steps_until_the_apex_then_flashes_on_impact() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "BARRAGE", true, false, 0).unwrap();
+        for frame in 1..=34 {
+            a.tick();
+            if frame < 5 { continue; }
+            let sp = a.displayed_projectiles.iter().find(|sp| matches!(sp.machine, SpriteMachine::Barrage { .. })).unwrap();
+            assert!(!sp.counted);
+            match frame {
+                5 | 6 => assert_eq!(MoveAnim::offset(sp), (0, 0)),
+                7 | 8 => assert_eq!(MoveAnim::offset(sp).0, 6),
+                19 | 20 => assert_eq!(MoveAnim::offset(sp).0, 45),
+                21 => assert_eq!(MoveAnim::offset(sp).0, 52),
+                22 => assert_eq!(MoveAnim::offset(sp).0, 58),
+                29..=34 => assert_eq!(MoveAnim::offset(sp).0, 104),
+                _ => {}
+            }
+            assert_eq!(MoveAnim::sprite_hidden(sp), (32..=33).contains(&frame));
+        }
+    }
+
+    #[test]
+    fn singing_notes_alternate_palettes_and_shrink_with_signed_halfwords() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "SING", true, false, 0).unwrap();
+        for frame in 1..=37 {
+            a.tick();
+            if frame < 5 { continue; }
+            let sp = &a.displayed_projectiles[0];
+            assert_eq!(sp.note_colors().unwrap()[4], [22975, 13290, 4095][(frame - 4) / 13]);
+            if frame == 5 { assert_eq!(MoveAnim::sprite_matrix(sp), Some((234, 0, 0, 234))); }
+            if frame == 35 { assert_eq!(MoveAnim::sprite_matrix(sp), Some((256, 0, 0, 256))); }
+        }
+    }
+
+    #[test]
+    fn razor_wind_replaces_gust_on_the_last_script_callback() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "RAZOR_WIND", true, false, 0).unwrap();
+        let (frames, cues) = run(&mut a, 120);
+        assert_eq!(frames, 45);
+        assert_eq!(cues, vec![(4, 125, -64), (45, 126, -64)]);
+        assert!(a.sprites.is_empty());
+    }
+
+    #[test]
+    fn flail_reflects_at_shrinking_limits_and_restores_the_original_position() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "FLAIL", true, false, 0).unwrap();
+        let mut task = battler_affine::Flail::new(0);
+        let mon = &mut a.battlers[0];
+        let mut matrix = None;
+        for tick in 1..=42 {
+            assert_eq!(task.step(mon, &mut matrix), tick != 42);
+            match tick {
+                1 => assert_eq!((mon.x2, mon.y2, matrix), (-8, 1, Some((255, -12, 12, 255)))),
+                4 => assert_eq!((mon.x2, mon.y2), (-32, 6)),
+                12 => assert_eq!((mon.x2, mon.y2), (-26, 4)),
+                42 => assert_eq!((mon.x2, mon.y2, matrix), (0, 0, None)),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn spore_switches_obj_priority_while_orbiting_the_target() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "SPORE", true, false, 0).unwrap();
+        for frame in 1..=83 {
+            a.tick();
+            if frame == 4 || frame == 58 {
+                let sp = &a.sprites[0];
+                assert!(sp.blends(false));
+                assert_eq!(MoveAnim::offset(sp), if frame == 4 { (27, 1) } else { (-32, 4) });
+                assert_eq!(sp.oam_priority, if frame == 4 { 2 } else { 3 });
+            }
+        }
+        assert!(a.sprites.iter().all(|sp| sp.age < 79));
+    }
+
+    #[test]
+    fn metronome_finger_switches_to_waving_once_and_shrinks_before_removal() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "METRONOME", true, false, 0).unwrap();
+        for frame in 1..=116 {
+            a.tick();
+            if matches!(frame, 16 | 42 | 108 | 115) {
+                let sp = a.displayed_projectiles.iter().find(|s| s.template == "gMetronomeFingerSpriteTemplate").unwrap();
+                let (xx, xy, _, _) = MoveAnim::sprite_matrix(sp).unwrap();
+                assert_eq!((xx, xy), match frame {
+                    16 => (1424, 0), 42 => (254, -25), 108 => (289, 0), _ => (4096, 0),
+                });
+            }
+        }
+    }
+
     /// The roar/growl noise line drifts two-and-a-half pixels a frame and
-    /// lives fourteen frames (`AnimRoarNoiseLine_Step`).
+    /// is destroyed on callback fourteen (`AnimRoarNoiseLine_Step`).
     #[test]
     fn the_roar_noise_line_drifts_and_dies() {
         let d = db(r#"{"E":[["createsprite","gRoarNoiseLineSpriteTemplate",0,2,24,-8,0],
@@ -915,17 +1451,18 @@
             let alive: Vec<(i32, i32)> = a.sprites().iter().map(MoveAnim::offset).collect();
             by_frame.push(alive);
         }
-        // It is up on the spawn frame, gone on its fifteenth callback.
+        // The first step runs during creation. ROM frames 4..16 contain
+        // the first three lines, and the task count drops at frame 17.
         assert_eq!(by_frame[0].len(), 1, "up at once");
-        assert_eq!(by_frame[13].len(), 1, "still there on the fourteenth");
-        assert_eq!(by_frame[14].len(), 0, "destroyed on the fifteenth");
+        assert_eq!(by_frame[12].len(), 1, "still there on the thirteenth");
+        assert_eq!(by_frame[13].len(), 0, "destroyed on the fourteenth");
         // The delay runs after it, so the second wave overlaps nothing.
         assert_eq!(by_frame[15].len(), 0);
         assert!(by_frame.iter().any(|v| v.len() == 1), "the second wave is up");
         // 0x280/256 px a frame, floored the way the ROM's `>> 8` floors.
-        assert_eq!(by_frame[1][0], (2, -3));
-        assert_eq!(by_frame[2][0], (5, -5));
-        assert_eq!(by_frame[8][0], (20, -20));
+        assert_eq!(by_frame[0][0], (2, -3));
+        assert_eq!(by_frame[1][0], (5, -5));
+        assert_eq!(by_frame[7][0], (20, -20));
     }
 
     #[test]
@@ -1232,7 +1769,7 @@
             frames > 91 && frames < 207,
             "the halt is pushed past the plain 90 (got {frames})"
         );
-        assert_eq!(frames, 113, "22 frames of sprite, then the 90-frame halt");
+        assert_eq!(frames, 112, "21 frames of sprite, then the 90-frame halt");
     }
 
     /// `Cmd_waitsound` (src/battle_anim.c:1526-1553) watches the *sound* task
@@ -1636,10 +2173,9 @@
     /// is exactly Basic's own last frame.
     #[test]
     fn persistent_splat_stays_up_for_args4() {
-        // Variant 0's affine is ten frames (eight held + the END call), the
-        // swap is one more, then the timer's `args[4]` calls — and the SE
-        // lands on the frame after the dissolve, when the poll sees it (M1035).
-        for (timer, end) in [(0, 12), (1, 13), (8, 20)] {
+        // The birth-frame AnimateSprite consumes the first affine step.
+        // Revenge keeps the final image for eight extra calls before release.
+        for (timer, end) in [(0, 11), (1, 12), (8, 19)] {
             let d = db(&format!(
                 r#"{{"E":[["createsprite","gPersistHitSplatSpriteTemplate",0,2,-10,-8,1,0,{timer}],
                               ["waitforvisualfinish"],["playsewithpan",0,63],["end"]]}}"#));
@@ -1962,23 +2498,23 @@
             [true, false, true, false, true, false, true, false, true],
             "then every odd call from data[1] = 41 on"
         );
-        // IMPRISON: args[1] = 40 frames, re-placed on the *animation's
-        // attacker* (args[0] = ANIM_ATTACKER = 0 moves it there).
+        // IMPRISON: its 40 callbacks span 42 display frames. Task_ClearMonBg
+        // holds data[1] at 2 during ROM frames 132 and 133.
         let (imp, imp_anchor, imp_xy, imp_default) = red_x_run("IMPRISON", true);
-        assert_eq!(imp.len(), 40, "args[1] = 40 frames");
+        assert_eq!(imp.len(), 42, "40 callbacks and two held VBlanks");
         assert_eq!(imp_anchor, ANIM_ATTACKER, "args[0] = 0 re-places it on the user");
         assert_eq!(imp_xy, (0, 0), "neither argv is an offset");
         assert!(!imp_default, "its own callback, not the fallback");
-        assert!(imp[..31].iter().all(|h| !h), "solid until data[1] = 30");
+        assert!(imp[..33].iter().all(|h| !h), "solid until data[1] = 30");
         assert_eq!(
-            imp[31..],
+            imp[33..],
             [true, false, true, false, true, false, true, false, true],
             "the same window, shifted by the shorter timer"
         );
         // A foe attacker gets its own anchor without the script changing.
         let (foe_imp, foe_anchor, _, _) = red_x_run("IMPRISON", false);
         assert_eq!(foe_anchor, ANIM_ATTACKER, "the attacker's own X_2/Y_PIC_OFFSET");
-        assert_eq!(foe_imp.len(), 40, "the lifetime is the timer's alone");
+        assert_eq!(foe_imp.len(), 42, "clearing the BG also holds the foe's timer");
     }
 
     /// M1035 step 0 (temporary): the port's own per-frame script timeline for
@@ -2912,9 +3448,7 @@
     /// `waitforvisualfinish` — the ROM's `gAnimVisualTaskCount` nets to zero on
     /// the frame the script creates it (which is what the port's task list has
     /// to show).  The quadrants themselves are *not* in that count either (the
-    /// ROM makes them with `CreateSprite`) and their sheet is outside the
-    /// port's asset table, so the arm spawns nothing yet: the notes carry the
-    /// measurement of what the placeholder pixels would cost.
+    /// ROM makes them with `CreateSprite`).
     #[test]
     fn anim_task_smokescreen_impact_leaves_the_count_alone() {
         let d = db(
@@ -2932,12 +3466,12 @@
             !a.counted_sprite_alive(),
             "and the quadrants are not in gAnimVisualTaskCount"
         );
-        assert!(
-            !a.sprites()
-                .iter()
-                .any(|s| s.template.contains("SmokescreenImpact")),
-            "the unrenderable sheet's quadrants are not spawned"
-        );
+        let quadrants: Vec<_> = a.sprites().iter()
+            .map(|s| (s.x, s.y, s.flip, s.counted)).collect();
+        assert_eq!(quadrants, vec![
+            (-8, -8, (false, false), false), (8, -8, (true, false), false),
+            (-8, 8, (false, true), false), (8, 8, (true, true), false),
+        ]);
         for _ in 0..20 {
             a.tick();
             assert!(a.visual_tasks.is_empty());
@@ -2945,10 +3479,8 @@
     }
 
     /// `AnimTask_ShakeBattleTerrain` (`ShakeBattleTerrain`): ROCK_TOMB's seven
-    /// calls.  The task writes the two BG3 registers outright and toggles them
-    /// once a shake, so the terrain's scroll is the *live* value on the frame
-    /// it is written — the port's `terrain_x` is read straight (no OAM lag,
-    /// unlike the battlers' `x2`).  ROCK_TOMB's own arguments are
+    /// calls. Track the CPU's BG3 writes independently of the following
+    /// VBlank upload. The two axes must have the same delay.
     /// `[2, 0, 10, 1]` (the opening shake) and `[0, 2, 3, 1]` (the four that
     /// follow the falling rocks).
     #[test]
@@ -2964,12 +3496,14 @@
         // `tTimer` down from 1) and the frame's task pass — the toggle — so the
         // scroll is already at -2 on the first frame the test can look at.
         a.tick();
-        let mut xs = vec![a.terrain_x()];
-        let mut ys = vec![a.terrain_y()];
+        let mut xs = vec![a.cpu_terrain_x()];
+        let mut ys = vec![a.cpu_terrain_y()];
+        assert_eq!((a.terrain_x(), a.terrain_y()), (0, 0));
         for _ in 0..17 {
             a.tick();
-            xs.push(a.terrain_x());
-            ys.push(a.terrain_y());
+            assert_eq!(a.terrain_x(), *xs.last().unwrap());
+            xs.push(a.cpu_terrain_x());
+            ys.push(a.cpu_terrain_y());
         }
         let mut want = Vec::new();
         for k in 0..9 {
@@ -2986,7 +3520,7 @@
         // the poll reads the counter the frame before it ran), so the second
         // task is created one frame behind it.
         a.tick();
-        assert_eq!(a.terrain_x(), 0, "the tenth toggle restores the scroll");
+        assert_eq!(a.cpu_terrain_x(), 0, "the tenth toggle restores the scroll");
         assert!(
             a.visual_tasks.is_empty(),
             "the script's wait has not seen the death yet"
@@ -3007,12 +3541,14 @@
         // sequence: held at -2 until the third toggle resets it.  The
         // horizontal register stays at 0: its offset is 0, so the toggle cannot
         // move it.
-        let mut ys = vec![a.terrain_y()];
-        let mut xs = vec![a.terrain_x()];
+        let mut ys = vec![a.cpu_terrain_y()];
+        let mut xs = vec![a.cpu_terrain_x()];
+        assert_eq!((a.terrain_x(), a.terrain_y()), (0, 0));
         for _ in 0..4 {
             a.tick();
-            ys.push(a.terrain_y());
-            xs.push(a.terrain_x());
+            assert_eq!(a.terrain_y(), *ys.last().unwrap());
+            ys.push(a.cpu_terrain_y());
+            xs.push(a.cpu_terrain_x());
         }
         assert_eq!(
             ys,
@@ -3345,13 +3881,11 @@
         // `ResetSpriteRotScale` does not touch the field — and takes it back
         // down with the `gSlideMonToOriginalPosSpriteTemplate` it creates two
         // frames later (M1030's probe read `9 7 4 2 0` off the ROM's own
-        // sprite).  The port's slide-to-original-pos is still a bare countdown,
-        // so the reset clears the compensation here instead: the sprite is
-        // square *and* unshifted from the frame the walk ends on.
-        assert_eq!(ys, vec![7, 7, 8, 9, 10, 10, 11, 0], "…with the sine over 8");
+        // sprite). The slide starts with that same last offset.
+        assert_eq!(ys, vec![7, 7, 8, 9, 10, 10, 11, 12], "…with the sine over 8");
         assert_eq!(
             (a.mon_rotation().1, a.live_mon_shake().3),
-            (Some(0), 0),
+            (Some(0), 12),
             "the reset squares the sprite again"
         );
         assert!(!a.is_done(), "the poll has not seen the death yet");
@@ -3704,13 +4238,15 @@
     /// delay + |args[3]-args[2]|*(delay+1) formula covers all three.
     #[test]
     fn blend_exclude_and_blend_particle_share_the_step2_formula() {
-        // delay 2, start 0, end 4: 2 + 4*3 = 14 frames.
+        // Delay 2 plus four intervals of 3 callbacks. The chained init
+        // and RunTasks both execute in the creation frame.
         let exclude = spawn_end_frame(
             r#"["createvisualtask","AnimTask_BlendBattleAnimPalExclude",2,1,2,0,4,0]"#,
         );
         let particle =
             spawn_end_frame(r#"["createvisualtask","AnimTask_BlendParticle",2,1,2,0,4,0]"#);
-        assert_eq!((exclude, particle), (16, 16));
+        let ordinary = spawn_end_frame(r#"["createvisualtask","AnimTask_BlendBattleAnimPal",2,1,2,0,4,0]"#);
+        assert_eq!((ordinary, exclude, particle), (15, 15, 15));
     }
 
     /// The runner's own clock (M866): a `duration`-carrying frame adds its
@@ -3821,6 +4357,13 @@
         assert_eq!((a, d), (0, 0), "a quarter turn swaps the axes");
         assert_eq!(b, -0x80);
         assert_eq!(c, 0x80);
+
+        // Blaze Kick shrinks the scale by eight per callback. Rounding
+        // the sine to Q14 first would give 324 at this angle.
+        anim.x_scale = 112;
+        anim.y_scale = 112;
+        anim.rotation = 360 << 8;
+        assert_eq!(anim.matrix(), (-486, -325, 325, -486));
     }
 
     /// The droplet template's own table is the shared one the ROM's Water Gun
@@ -3853,7 +4396,7 @@
     #[test]
     fn deep_inhale_runs_its_affine_table() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_DeepInhale",2,0]"#);
-        assert_eq!(frames, 67, "4 + 16 + 4 + 24 + 16 affine frames, + the poll frame");
+        assert_eq!(frames, 66, "first affine step runs on creation, then END and the script poll");
     }
 
     /// AnimTask_StretchTargetUp (src/battle_anim_effects_2.c): the first step
@@ -3876,16 +4419,16 @@
         let held_only = spawn_end_frame(
             r#"["createvisualtask","AnimTask_WindUpLunge",2,0,1,2,10,0,0,7]"#,
         );
-        assert_eq!((legs_3_4_6, held_only), (15, 19));
+        assert_eq!((legs_3_4_6, held_only), (14, 18));
     }
 
     /// AnimTask_PainSplitMovement (src/battle_anim_effects_3.c:2914-2969):
-    /// the first step faces the mon, then data[1] counts to 13.
+    /// The first movement runs on the spawn frame, the 13th releases it.
     #[test]
     fn pain_split_movement_counts_to_thirteen() {
         let frames =
             spawn_end_frame(r#"["createvisualtask","AnimTask_PainSplitMovement",2,0,0]"#);
-        assert_eq!(frames, 16, "1 facing frame + 13 counted frames, + the poll frame");
+        assert_eq!(frames, 14, "13 counted callbacks and the poll frame");
     }
 
     /// StartMonScrollingBgMask / UpdateMonScrollingBgMask
@@ -3904,7 +4447,9 @@
     #[test]
     fn move_seismic_toss_bg_counts_to_120() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_MoveSeismicTossBg",2]"#);
-        assert_eq!(frames, 123, "120 counted frames + the call that sees 120, + the poll frame");
+        // One scroll during initialization and one on the same frame's
+        // RunTasks callback. The BPRE trace goes from 2 to 120, then exits.
+        assert_eq!(frames, 121, "121 scrolls including both birth steps, then the poll");
     }
 
     /// AnimTask_ShakeTargetInPattern (src/battle_anim_fire.c:1254-1286):
@@ -3916,7 +4461,61 @@
         );
         let one =
             spawn_end_frame(r#"["createvisualtask","AnimTask_ShakeTargetInPattern",2,1,3,0,0]"#);
-        assert_eq!((seven, one), (9, 3));
+        // The script calls the initializer before the first RunTasks.
+        // A one-step task can retire inside its creation command.
+        assert_eq!((seven, one), (7, 1));
+    }
+
+    #[test]
+    fn fire_blast_pans_the_ring_and_keeps_the_burst_in_the_same_sound_task() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "FIRE_BLAST", true, false, 0).unwrap();
+        for frame in 1..=121 {
+            a.tick();
+            assert_eq!(a.sound_tasks.len(), usize::from((4..121).contains(&frame)), "frame {frame}");
+        }
+        let sounds: Vec<_> = a.sfx_log.iter().map(|s| (s.frame, s.song, s.pan)).collect();
+        assert_eq!(sounds, [
+            (4,137,-64), (15,137,-42), (26,137,-20), (37,137,2), (48,137,24),
+            (59,137,46), (70,137,63), (81,137,63), (92,137,63), (103,137,63),
+            (115,138,63), (121,138,63),
+        ]);
+    }
+
+    #[test]
+    fn eye_sparkles_start_after_the_background_upload() {
+        for (name, first) in [("GLARE", 115), ("SCARY_FACE", 81)] {
+            let mut a = MoveAnim::new(MoveAnimsDb::shared(), name, true, false, 0).unwrap();
+            let mut ages = Vec::new();
+            for frame in 1..=140 {
+                a.tick();
+                if let Some(sp) = a.displayed_sprites().find(|s| s.template == "gEyeSparkleSpriteTemplate") {
+                    ages.push((frame, MoveAnim::sprite_image_age(sp)));
+                }
+            }
+            let expected: Vec<_> = (0..20).map(|i| (first + i, 1 + i)).collect();
+            assert_eq!(ages, expected, "{name}");
+        }
+    }
+
+    #[test]
+    fn thunder_reads_live_pattern_strength_before_the_oam_upload() {
+        let mut a = MoveAnim::new(MoveAnimsDb::shared(), "THUNDER", true, false, 0).unwrap();
+        let mut rng = firered_data::EncounterRng::from_native_state(0);
+        a.native_main_cb2_shared(&mut rng);
+        let mut offsets = Vec::new();
+        for _ in 1..210 {
+            a.native_main_callback_shared(&mut rng);
+            a.native_main_cb2_shared(&mut rng);
+            if (174..=190).contains(&a.frame) {
+                offsets.push((a.frame, a.args[1], a.shakes[1][1], a.drawn_shakes[1][1]));
+            }
+        }
+        assert_eq!(&offsets[3..14], &[
+            (177, 3, 0, 0), (178, 3, 3, 3), (179, 3, 3, 0),
+            (180, 3, 0, 3), (181, 257, 0, 3), (182, 257, 257, 0),
+            (183, 257, 257, 0), (184, 2, 2, 1), (185, 2, 2, 1),
+            (186, 2, 2, 2), (187, 2, 0, 2),
+        ]);
     }
 
     /// The tasks whose decomp init does its side effect and then calls
@@ -4059,11 +4658,11 @@
     #[test]
     fn slide_off_screen_walks_the_target_off() {
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_SlideOffScreen",2,1,2]"#);
-        assert_eq!(frames, 51, "176 + 2*49 > 272, + the poll frame");
+        assert_eq!(frames, 50, "49 steps starting on creation and a script poll");
         // The player's own slot (x = 72) sliding the other way needs 27
         // steps: 72 - 4*27 = -36 < -32.
         let frames = spawn_end_frame(r#"["createvisualtask","AnimTask_SlideOffScreen",2,0,-4]"#);
-        assert_eq!(frames, 29, "72 - 4*27 < -32, + the poll frame");
+        assert_eq!(frames, 28, "27 steps starting on creation and a script poll");
     }
 
     /// The partner cases need a visible partner and anything else is
@@ -4539,17 +5138,17 @@
         // back picture sits below the mon's own centre).
         assert_eq!((up.0, up.1), (-24, 18));
         assert_eq!(up.3, Some(ANIM_ATTACKER));
-        assert_eq!(up.2, (0, 0), "no rise before its first callback");
+        assert_eq!(up.2, (0, -1), "creation runs the first rise callback");
         // Four pixels every three callbacks — 1, 2, then the reset's 1.
-        let rise: Vec<i32> = path[1..25].iter().map(|p| p.unwrap().2 .1).collect();
+        let rise: Vec<i32> = path[..24].iter().map(|p| p.unwrap().2 .1).collect();
         assert_eq!(
             rise,
             [-1, -3, -4, -5, -7, -8, -9, -11, -12, -13, -15, -16, -17, -19, -20,
              -21, -23, -24, -25, -27, -28, -29, -31, -32]
         );
-        assert!(path[25].is_none(), "the END's own callback is the one that finds it");
+        assert!(path[24].is_none(), "the table ran for exactly 24 updates");
         assert_eq!(spawn_end_frame(
-            r#"["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2]"#), 27);
+            r#"["createsprite","gEndureEnergySpriteTemplate",0,2,0,-24,26,2]"#), 26);
     }
 
     /// M870 / SlideMonToOffsetAndBack (battle_anim_mon_movement.c:529-566):
@@ -4747,15 +5346,18 @@
         for (spawn, frames) in [
             // sAnim_SpinningSparkle: 5 x 3 frames + the end-observing step.
             (r#"["createsprite","gSpinningSparkleSpriteTemplate",1,2,0,0]"#, 18),
-            // AnimWallSparkle: one position frame + 5+5+5+5 + the end step.
-            (r#"["createsprite","gSpecialScreenSparkleSpriteTemplate",1,2,0,0,0,0]"#, 23),
-            // AnimMagentaHeart: destroyed on its 60th callback.
-            (r#"["createsprite","gMagentaHeartSpriteTemplate",1,2,0,0]"#, 62),
-            // AnimNeedleArmSpike_Step: data[0] = args[4] then one more call.
-            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,10]"#, 13),
-            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,30]"#, 33),
-            // AnimSmallBubblePair_Step: the args[2] counter runs out.
-            (r#"["createsprite","gSmallBubblePairSpriteTemplate",1,2,0,0,10,0]"#, 13),
+            // AnimWallSparkle begins the first cell in the creation frame.
+            (r#"["createsprite","gSpecialScreenSparkleSpriteTemplate",1,2,0,0,0,0]"#, 22),
+            (r#"["createsprite","gReflectSparkleSpriteTemplate",0,2,30,0,0,1]"#, 17),
+            (r#"["createsprite","gEclipsingOrbSpriteTemplate",0,2,0,6,0,1]"#, 44),
+            (r#"["createsprite","gSuperFangSpriteTemplate",1,2]"#, 11),
+            // AnimMagentaHeart has already made two calls on the creation frame.
+            (r#"["createsprite","gMagentaHeartSpriteTemplate",1,2,0,0]"#, 60),
+            // The first Needle Arm translation runs on the spawn frame.
+            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,10]"#, 12),
+            (r#"["createsprite","gNeedleArmSpikeSpriteTemplate",1,2,0,0,0,0,30]"#, 32),
+            // AnimSmallBubblePair_Step takes the first sample on creation.
+            (r#"["createsprite","gSmallBubblePairSpriteTemplate",1,2,0,0,10,0]"#, 12),
             // AnimSparklingStars: data[0] = args[5] drives the translation.
             (r#"["createsprite","gSparklingStarsSpriteTemplate",1,2,0,0,0,0,0,10,0,0]"#, 13),
             // AnimBreathPuff: data[0] = 52.
@@ -4821,27 +5423,28 @@
             // dump of STRING_SHOT's `gSprites`).
             (r#"["createsprite","gWebThreadSpriteTemplate",1,2,20,0,512,20,1]"#, 44),
             // AnimEyeSparkle_Step: the 20-frame table + the end step.
-            (r#"["createsprite","gEyeSparkleSpriteTemplate",1,2,0,0]"#, 23),
+            (r#"["createsprite","gEyeSparkleSpriteTemplate",1,2,0,0]"#, 22),
             // AnimBubbleEffect_Step: sAffineAnim_Bubble's 0 + 20 frames.
             (r#"["createsprite","gWaterBubbleSpriteTemplate",1,2,0,0,0]"#, 23),
             // AnimRockFragment: data[0] = args[4] then the linear countdown.
             (r#"["createsprite","gRockFragmentSpriteTemplate",1,2,0,0,0,0,12,0]"#, 15),
             // AnimLargeFlame_Step: destroyed on the args[2]th call.
-            (r#"["createsprite","gLargeFlameScatterSpriteTemplate",1,2,0,0,20,0,0,0]"#, 22),
+            (r#"["createsprite","gLargeFlameScatterSpriteTemplate",1,2,0,0,20,0,0,0]"#, 21),
             // AnimHornHit_Step: data[1] counts args[2] down (first step folded in creation CB2).
             (r#"["createsprite","gHornHitSpriteTemplate",1,2,0,0,10]"#, 11),
             // sStretchAttackerAffineAnimCmds: 8 frames + the end step.
-            (r#"["createvisualtask","AnimTask_AttackerStretchAndDisappear",2]"#, 11),
+            (r#"["createvisualtask","AnimTask_AttackerStretchAndDisappear",2]"#, 10),
             // Three passes over two eight-frame deltas and one LOOP, then END.
             (r#"["createvisualtask","AnimTask_DefenseCurlDeformMon",5]"#, 53),
             // sSlackOffSquishAffineAnimCmds: 56 frames + the end step.
-            (r#"["createvisualtask","AnimTask_SlackOffSquish",2,0]"#, 59),
-            // AnimTask_ShakeAndSinkMon runs its first step in the init and
-            // dies on the args[4]th.
-            (r#"["createvisualtask","AnimTask_ShakeAndSinkMon",5,0,2,0,96,30]"#, 31),
-            // AnimTask_AttackerFadeFromInvisible: 16 blend steps of a0+1 calls.
-            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,1]"#, 34),
-            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,3]"#, 66),
+            (r#"["createvisualtask","AnimTask_SlackOffSquish",2,0]"#, 58),
+            // The initializer and RunTasks both step on the spawn frame.
+            (r#"["createvisualtask","AnimTask_ShakeAndSinkMon",5,0,2,0,96,30]"#, 30),
+            // RunTasks takes the first of 16 * (delay + 1) steps on the
+            // creation frame. Camouflage releases the task on 140, having
+            // created it on 109. The script observes its death next frame.
+            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,1]"#, 33),
+            (r#"["createvisualtask","AnimTask_AttackerFadeFromInvisible",5,3]"#, 65),
         ] {
             let got = spawn_end_frame(spawn);
             assert_eq!(got, frames, "{spawn}");
@@ -5153,12 +5756,12 @@
                 by_age.insert(sp.age, MoveAnim::sprite_hidden(sp));
             }
         }
-        assert_eq!(by_age.len(), 61, "ages 0..=60, one apiece");
-        assert_eq!(*by_age.keys().next().unwrap(), 0, "born on its creation frame");
+        assert_eq!(by_age.len(), 60, "the starlet survives the first 60 callbacks");
+        assert_eq!(*by_age.keys().next().unwrap(), 1, "the first blink tick runs on creation");
         assert_eq!(*by_age.keys().last().unwrap(), 60, "gone on the 61st call");
         // `data[1]` hits 2 on every second call, so the blink is on/off …
-        let phase: Vec<bool> = (0..6).map(|age| by_age[&age]).collect();
-        assert_eq!(phase, [false, false, true, true, false, false]);
+        let phase: Vec<bool> = (1..=6).map(|age| by_age[&age]).collect();
+        assert_eq!(phase, [false, true, true, false, false, true]);
         // … until it turns solid again and then winks out for good.
         assert_eq!(by_age[&59], false);
         assert_eq!(by_age[&60], true);

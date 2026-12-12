@@ -35,7 +35,7 @@ impl Battle {
                 icons.front_packed(&mon.species, pid)
             };
             if let Some(packed) = packed {
-                draw_mon_trace_src(fb, anim, trace, (x, y), MonArt::Packed(packed), background);
+                draw_mon_trace_src(fb, anim, trace, (x, y), MonArt::Packed(packed), background, Some(pid));
                 return;
             }
         }
@@ -54,7 +54,8 @@ impl Battle {
         let shiny = if mon.shiny && !ghost && !substitute && transformed.is_none() && form.is_none() {
             firered_data::battle_bg::tint_shiny(&mon.species, &art)
         } else { None };
-        draw_mon_trace(fb, anim, trace, (x, y), shiny.as_deref().unwrap_or(&art), background);
+        let native = !substitute && !ghost && transformed.is_none() && icons.battle_override(&mon.species, player).is_none();
+        draw_mon_trace(fb, anim, trace, (x, y), shiny.as_deref().unwrap_or(&art), background, native.then_some(pid));
     }
 
     pub(super) fn healthbox_mon(&self, is_player: bool) -> &Mon {
@@ -432,6 +433,7 @@ impl Battle {
             .as_ref()
             .map(|ma| ma.terrain_y())
             .unwrap_or(0);
+        let fade_first_line = self.move_anim.as_ref().map_or(0, |ma| usize::from(ma.field_fade_first_line));
         let blit_bg = |fb: &mut FrameBuffer,
                        pixels: &[u8],
                        width: usize,
@@ -442,11 +444,10 @@ impl Battle {
                        dy: i32,
                        mix: &dyn Fn(Rgba) -> Rgba| {
             let last = width as i32 - 1;
-            let vmargin = (height.saturating_sub(SCREEN_H as usize) / 2) as i32;
-            let last_row = height as i32 - 1;
             let y_lim = max_y.min(height).min(playfield_y_limit as usize);
             for y in 0..y_lim {
-                let row = (vmargin + y as i32 + dy).clamp(0, last_row) as usize;
+                let row = firered_data::battle_bg::terrain_row(height, y as i32 + dy);
+                let mix: &dyn Fn(Rgba) -> Rgba = if y < fade_first_line { &bg_mix } else { mix };
                 for x in 0..SCREEN_W as usize {
                     let sx = (margin + x as i32 + dx).clamp(0, last) as usize;
                     let i = (row * width + sx) * 4;
@@ -507,12 +508,7 @@ impl Battle {
                                 );
                             }
                             if bg_fade > 0 {
-                                let f = |v: u8| {
-                                    let c5 = (v >> 3) as u32;
-                                    let out5 = c5 - ((c5 * bg_fade) >> 4);
-                                    ((out5 << 3) | (out5 >> 2)) as u8
-                                };
-                                m = Rgba::new(f(m.r), f(m.g), f(m.b), 255);
+                                m = crate::fade::darken_rgb555(m, bg_fade);
                             }
                             if dark_bg_keep < 8 {
                                 m = Rgba::new(
@@ -583,7 +579,9 @@ impl Battle {
                 if let Some(anim)=self.move_anim.as_ref() {
                     let y_lim = bgimg.height.min(playfield_y_limit as usize);
                     for y in 0..y_lim {for x in 0..bgimg.width {
-                        if let Some(c)=anim.effect_background_pixel(bgimg,x,y) {fb.set_pixel(x as u32,y as u32,field_mix(c));}
+                        // The effect's indexed palette already contains the
+                        // script fade and inversion. Do not mix BG3 again.
+                        if let Some(c)=anim.effect_background_pixel(bgimg,x,y) {fb.set_pixel(x as u32,y as u32,bg_mix(c));}
                     }}
                 }
             } else {
@@ -659,12 +657,7 @@ impl Battle {
                 for y in 0..112u32 {
                     for x in 0..SCREEN_W as u32 {
                         if let Some(c) = fb.get_pixel(x, y) {
-                            let f = |v: u8| {
-                                let c5 = (v >> 3) as u32;
-                                let out5 = c5 - ((c5 * bg_fade) >> 4);
-                                ((out5 << 3) | (out5 >> 2)) as u8
-                            };
-                            fb.set_pixel(x, y, Rgba::new(f(c.r), f(c.g), f(c.b), 255));
+                            fb.set_pixel(x, y, crate::fade::darken_rgb555(c, bg_fade));
                         }
                     }
                 }
@@ -724,6 +717,16 @@ impl Battle {
         // fades are all in), so this is the layer to read; it is only taken
         // while a fade is actually in flight.
         if let Some(anim)=self.move_anim.as_ref() {
+            super::draw_curse_window(fb, anim);
+            let inset = anim.fake_out_inset();
+            if inset > 0 {
+                for y in 0..112u32 {
+                    for x in 0..inset as u32 {
+                        fb.set_pixel(x, y, Rgba::BLACK);
+                        fb.set_pixel(239 - x, y, Rgba::BLACK);
+                    }
+                }
+            }
             let attract_alpha = anim.attract_bg_alpha();
             if attract_alpha > 0 {
                 let a = u32::from(attract_alpha.min(16));
@@ -774,7 +777,12 @@ impl Battle {
                     let shiny=if mon.shiny && !substitute && form_art.is_none() && transformed.is_none() {firered_data::battle_bg::tint_shiny(&mon.species,&art)}else{None};
                     let mut placed=copy.clone();
                     if substitute {placed.y=Self::substitute_origin(copy.id==0).1+32;}
-                    else if form_art.is_some() || transformed.is_some() {placed.y=self.single_picture_origin(icons,copy.id==0).1+32;}
+                    else if form_art.is_some() || transformed.is_some() {
+                        // Back pictures gain one pixel on OBJ placement.
+                        // MoveBattlerSpriteToBG copies the logical center.
+                        placed.y = self.single_picture_origin(icons, copy.id == 0).1
+                            + 32 - i32::from(copy.id == 0);
+                    }
                     if substitute {
                         let [dx,dy]=placed.offset;
                         let pa = 256;
@@ -832,6 +840,12 @@ impl Battle {
         let role_play_under = self.move_anim.as_ref().filter(|a|a.drawn_role_play().is_some()).map(|_|fb.data.clone());
         #[cfg(target_os = "none")]
         let role_play_under: Option<Vec<u8>> = None;
+        // Extrasensory allocates the clone one rank behind the attacker.
+        if let (Some(anim), Some(under)) = (self.move_anim.as_ref(), role_play_under.as_deref()) {
+            if let Some(picture) = anim.drawn_role_play().filter(|p| !p.white_only) {
+                draw_role_play_silhouette(fb, anim.alpha_blend(), picture, under);
+            }
+        }
         #[cfg(not(target_os = "none"))]
         let tray_under: Option<Vec<u8>> = self
             .party_tray
@@ -870,8 +884,8 @@ impl Battle {
             .as_ref()
             .map(|ma| ma.mon_hidden())
             .unwrap_or((false, false));
-        foe_hidden |= semi_target_move(self, true).is_some();
-        player_hidden |= self.forced_switch_picture_offscreen(true) || self.faint_picture_hidden(false) || semi_target_move(self, false).is_some() || self.future_hit_hidden(true);
+        foe_hidden |= self.semi_picture_hidden(false);
+        player_hidden |= self.forced_switch_picture_offscreen(true) || self.faint_picture_hidden(false) || self.semi_picture_hidden(true) || self.future_hit_hidden(true);
         let foe_sendout = self.foe_sendout_t;
         // The portrait slides off as the throw starts; the mon takes its place
         // the moment the ball pops open (SpriteCB_OpponentMonSendOut).
@@ -1118,13 +1132,13 @@ impl Battle {
                         .and_then(|anim| anim.drawn_picture_matrix(1));
                     match (picture_matrix, foe_sendout.filter(|&t| t >= FOE_BALL_OPEN)) {
                         (Some(matrix), _) => {
-                            super::sendout::blit_affine_mon_matrix_alpha_src_clipped(
+                            super::sendout::blit_affine_mon_blended(
                                 fb,
                                 enemy_ox + 32 + enemy_sprite_x,
                                 enemy_oy + 32 + enemy_sprite_y,
                                 matrix,
                                 front_src,
-                                enemy_picture_alpha,
+                                self.picture_animation().unwrap().drawn_picture_blend(1),
                                 playfield_y_limit,
                                 paint,
                             );
@@ -1427,8 +1441,9 @@ impl Battle {
             };
             let cx = player_ox + 32 + player_sprite_x;
             let cy = player_oy + 32 + rise + player_bob + player_sprite_y;
-            if let Some(matrix)=self.picture_animation().and_then(|a|a.drawn_picture_matrix(0)) {
-                super::sendout::blit_affine_mon_matrix_alpha_src_clipped(fb,cx,cy,matrix,back_src,player_picture_alpha,playfield_y_limit,paint);
+            if let Some((anim, matrix)) = self.picture_animation().and_then(|a| a.drawn_picture_matrix(0).map(|m| (a, m))) {
+                super::sendout::blit_affine_mon_blended(
+                    fb, cx, cy, matrix, back_src, anim.drawn_picture_blend(0), playfield_y_limit, paint);
             } else if self.move_anim.as_ref().and_then(|a|a.drawn_minimize()).is_some_and(|v|v.actor==0) {
                 let matrix=self.move_anim.as_ref().unwrap().drawn_battler_matrix(0);
                 super::sendout::blit_affine_mon_matrix_alpha_src_clipped(fb,cx,cy,(matrix,0,0,matrix),back_src,16,playfield_y_limit,paint);
@@ -1600,8 +1615,12 @@ impl Battle {
         // sprites in *one* list, so a `createsprite …, 66` sprite (two ranks
         // behind the picture it names) has to come out from behind it.
         if let Some(ma) = self.move_anim.as_ref() {
+            // BG1 covers the battlers but sits below the priority-one
+            // flying sand sub-OBJs.
+            let sand = ma.sandstorm().is_some();
+            if sand { super::draw_front_bg(fb, ma, |_| false); }
             draw_anim_sprite_band(self, fb, ma, !ma.enemy_is_attacker(), AnimBand::InFront, anim_background.as_ref(), playfield_y_limit, obj_mix);
-            if let (Some(picture),Some(under))=(ma.drawn_role_play(),role_play_under.as_deref()) {
+            if let (Some(picture),Some(under))=(ma.drawn_role_play().filter(|p| p.white_only),role_play_under.as_deref()) {
                 draw_role_play_silhouette(fb,ma.alpha_blend(),picture,under);
             }
             if let (Some(view),Some(under))=(ma.drawn_minimize(),minimize_under.as_deref()) {
@@ -1617,6 +1636,7 @@ impl Battle {
                 }
             }
             draw_surf_wave(fb, ma);
+            if !sand { super::draw_front_bg(fb, ma, |id| if id == 0 { self.player.shiny } else { self.enemy.shiny }); }
             if let Some(mask)=ma.picture_window() {
                 let player = mask.actor() == 0;
                 let mon=if player {&self.player}else{&self.enemy};
@@ -1739,10 +1759,10 @@ impl Battle {
         // Both boxes carry the entry slide (box_slide_dx): the foe's comes in
         // from the left, the player's from the right.
         {
-        let mix_original=obj_mix;
-        let obj_mix=|c|mix_original(crate::studio_ui::hud_color(c,self.level_flash.map(|f|f.coeff())));
-        let player_mix_original=player_box_mix;
-        let player_box_mix=|c|player_mix_original(crate::studio_ui::hud_color(c,self.level_flash.map(|f|f.coeff())));
+        let dim = self.move_anim.as_ref().map_or(0, |anim| super::draw_spotlight(fb, anim));
+        let hud = |c| crate::fade::darken_rgb555(crate::studio_ui::hud_color(c, self.level_flash.map(|f| f.coeff())), dim);
+        let obj_mix = |c| obj_mix(hud(c));
+        let player_box_mix = |c| player_box_mix(hud(c));
         let ink=obj_mix(Rgba::rgb(hb_ink[0],hb_ink[1],hb_ink[2]));
         let ink_shadow=obj_mix(Rgba::rgb(hb_shadow[0],hb_shadow[1],hb_shadow[2]));
         let (enemy_x,enemy_y)=crate::studio_ui::hud_offset("single_opponent");
@@ -1755,7 +1775,7 @@ impl Battle {
         let enemy_future_y=self.future_healthbox_y(false)+enemy_y;
         let player_future_y=self.future_healthbox_y(true)+player_y;
         let player_box_y = PLAYER_BOX.1 + self.bounce_off(false);
-        let hud_plain = obj_mix_identity && !crate::studio_ui::hud_enabled();
+        let hud_plain = dim == 0 && obj_mix_identity && !crate::studio_ui::hud_enabled();
         if !self.faint_hidden[1] {
         let opp_hb_x = OPPONENT_BOX.0 + enemy_dx + enemy_hit_x + enemy_dash_x;
         let opp_hb_y = OPPONENT_BOX.1 + enemy_hit_y + enemy_future_y;
@@ -3720,7 +3740,7 @@ impl Battle {
                     if let Some(want_blend) = hw_blend_filter {
                         let is_blended = !sp.template.starts_with("StudioSprite:")
                             && ma.alpha_blend().is_some()
-                            && gfx.template(&sp.template).is_some_and(|tg| tg.blend);
+                            && gfx.template(&sp.template).is_some_and(|tg| sp.blends(tg.blend));
                         if is_blended != want_blend {
                             continue;
                         }
@@ -3728,15 +3748,36 @@ impl Battle {
                     let sw_alpha = if hw_blend_filter.is_some() {
                         None
                     } else {
-                        ma.alpha_blend()
+                        ma.drawn_sprite_blend()
                     };
                     let drawn =
                         if sp.template.starts_with("StudioSprite:") && ma.preview_sprites.is_some()
                         {
                             draw_studio_particle(fb, sp, x, y, ma.preview_sprites.as_deref())
                         } else {
+                            let bg = ma.drawn_mon_bg_copies().find(|c| c.priority < sp.oam_priority);
+                            let transformed = bg.and_then(|copy| battle.single_transform_art(copy.id == 0));
+                            let art = bg.and_then(|copy| {
+                                use std::borrow::Cow;
+                                let player = copy.id == 0;
+                                let icons = battle.studio_icons.as_deref().unwrap_or_else(|| firered_data::IconDb::shared());
+                                let mon = if player { &battle.player } else { &battle.enemy };
+                                if battle.shown_substitute(player) {
+                                    Some(Cow::Borrowed(Battle::substitute_art(player)))
+                                } else if let Some(image) = transformed.as_deref() {
+                                    Some(Cow::Borrowed(image))
+                                } else if let Some(image) = battle.single_castform_art(icons, player) {
+                                    Some(Cow::Borrowed(image))
+                                } else if player {
+                                    icons.back_for(&mon.species, mon.personality).map(Cow::Borrowed)
+                                } else {
+                                    icons.front_for(&mon.species, mon.personality)
+                                }
+                            });
+                            let cover = bg.zip(art.as_deref().map(MonArt::Rgba));
                             super::animation_render::draw_anim_sprite_blended_with_mix_clipped(
-                                fb, gfx, sp, x, y, sw_alpha, background, y_limit, &mix,
+                                fb, gfx, sp, x, y, sw_alpha, background, y_limit, cover,
+                                |color| mix(ma.tag_palette_pixel(sp.tag, color)),
                             )
                         };
                     if !drawn {

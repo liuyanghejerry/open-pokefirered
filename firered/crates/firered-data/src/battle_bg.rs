@@ -167,6 +167,18 @@ pub const TERRAIN_VIEW_W: usize = 240;
 /// margin (M1034) is the mirror of the horizontal one above.
 pub const TERRAIN_VIEW_H: usize = 160;
 
+/// BG3 wraps through the last tile of the map on an upward scroll.
+/// The stock terrain assets retain its last four lines. The tile repeats
+/// those lines in both halves, including during Barrage's eight-pixel shake.
+pub fn terrain_row(height: usize, y: i32) -> usize {
+    let margin = (height.saturating_sub(TERRAIN_VIEW_H) / 2) as i32;
+    let row = y + margin;
+    if margin == 4 && (-4..0).contains(&row) {
+        return (row + 4) as usize;
+    }
+    row.clamp(0, height.saturating_sub(1) as i32) as usize
+}
+
 impl BattleTerrainImage {
     /// The asset's own left margin (M881): the battle *view* — the 240-px
     /// screen the ROM shows at `gBattle_BG3_X = 0` — starts here, and the
@@ -1445,7 +1457,16 @@ const STAT_MASK: &[u8] = include_bytes!("../../../assets/stat_change_mask.bin");
 /// Native 4bpp BG tiles, 32×32 screen entries and RGB555 palette, in load order.
 const METAL_SHINE: &[u8; 4128] = include_bytes!("../../../assets/metal_shine.bin");
 const CURE_BUBBLES: &[u8; 2592] = include_bytes!("../../../assets/cure_bubbles.bin");
+pub const BATTLE_TEXTBOX_TILES: &[u8; 0x2000] = include_bytes!("../../../assets/battle_move_end_native/textbox.4bpp");
 const ATTRACT_BG: &[u8] = include_bytes!("../../../assets/attract_bg.bin");
+pub const SCARY_FACE_TILES: &[u8] = include_bytes!("../../../assets/battle_anim_native/scary_face.4bpp");
+pub const SCARY_FACE_MAP: &[u8] = include_bytes!("../../../assets/battle_anim_native/scary_face.bin");
+pub const SCARY_FACE_PAL: &[u8] = include_bytes!("../../../assets/battle_anim_native/scary_face.gbapal");
+
+pub fn scary_face_color(x: i32, y: i32) -> Option<u16> {
+    bg4_color(SCARY_FACE_PAL, bg4_index(SCARY_FACE_TILES, SCARY_FACE_MAP,
+        (x & 255) as usize, (y & 255) as usize))
+}
 
 pub fn metal_shine_color(x: i32, y: i32) -> Option<u16> {
     picture_window_color(METAL_SHINE, x, y)
@@ -1453,6 +1474,24 @@ pub fn metal_shine_color(x: i32, y: i32) -> Option<u16> {
 
 pub fn cure_bubbles_color(x: i32, y: i32) -> Option<u16> {
     picture_window_color(CURE_BUBBLES, x, y)
+}
+
+/// During ResetBattleAnimBg the character base switches back to block
+/// zero one upload before the old BG1 map is cleared. That block holds
+/// the battle textbox tiles. The screen entries and palette are unchanged.
+pub fn cure_bubbles_reset_color(x: i32, y: i32) -> Option<u16> {
+    let (screen, palette) = CURE_BUBBLES[512..].split_at(2048);
+    bg4_color(palette, bg4_index(BATTLE_TEXTBOX_TILES, screen, (x & 255) as usize, (y & 255) as usize))
+}
+
+pub fn morning_sun_color(x: i32, y: i32) -> Option<u16> {
+    const BEAM: &[u8; 2720] = include_bytes!("../../../assets/morning_sun.bin");
+    picture_window_color(BEAM, x, y)
+}
+
+pub fn sandstorm_color(x: i32, y: i32) -> Option<u16> {
+    const SANDSTORM: &[u8; 4128] = include_bytes!("../../../assets/sandstorm.bin");
+    picture_window_color(SANDSTORM, x, y)
 }
 
 pub fn attract_bg_color(x: i32, y: i32) -> Option<u16> {

@@ -12,11 +12,14 @@ pub(super) struct Oam {
     pub matrix: Option<Matrix>,
     pub offset: [i32; 2],
     pub shake: [i32; 2],
+    pub blend: bool,
+    /// The substitute picture and visibility bit switch with its OAM.
+    pub substitute: Option<(Option<bool>, u8)>,
 }
 
 impl Oam {
     pub fn capture(mon: &BattlerAnchor, matrix: Option<Matrix>, shake: [i32; 2]) -> Self {
-        Self { matrix, offset: [mon.x2, mon.y2], shake }
+        Self { matrix, offset: [mon.x2, mon.y2], shake, blend: false, substitute: None }
     }
 }
 
@@ -24,14 +27,63 @@ pub(super) struct Program {
     frames: &'static [ScaleFrame],
     repeat: u8,
     pub(super) shake: bool,
+    disappear: bool,
+    /// First tick, end (exclusive), number of callbacks per half-wave.
+    tremor: Option<(u8, u8, u8)>,
+}
+
+/// Flail oscillates inside a shrinking angular range. The lower endpoint
+/// uses the *upper* limit as its origin too. Preserve signed remainder when
+/// the step crosses more than one span near the end.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Flail {
+    pub slot: usize,
+    tick: u8,
+    angle: i32,
+    limit: i32,
+    direction: i32,
+}
+
+impl Flail {
+    pub(super) fn new(slot: usize) -> Self {
+        Self { slot, tick: 0, angle: 0, limit: 2048, direction: 1 }
+    }
+
+    pub(super) fn step(&mut self, mon: &mut BattlerAnchor, matrix: &mut Option<Matrix>) -> bool {
+        self.tick += 1;
+        if self.tick == 42 {
+            *matrix = None;
+            mon.x2 = 0;
+            mon.y2 = 0;
+            return false;
+        }
+        self.angle += 512 * self.direction;
+        if self.direction * self.angle >= self.limit {
+            let span = 2 * self.limit;
+            let diff = self.limit - self.angle;
+            if (diff / span) & 1 == 0 { self.direction = -self.direction; }
+            self.angle = self.direction * (diff % span - self.limit);
+        }
+        let index = (self.angle >> 8) as u8;
+        let s = firered_data::trig::sin_scaled(index, 256);
+        let c = firered_data::trig::cos_scaled(index, 256);
+        *matrix = Some((c, -s, s, c));
+        mon.x2 = -self.angle / 64;
+        mon.y2 = s.abs() >> 3;
+        if self.tick > 8 { self.limit = (self.limit - 64).max(16); }
+        true
+    }
 }
 
 impl Program {
     pub(super) fn for_task(name: &str) -> Option<Self> {
         let (frames, repeat): (&[ScaleFrame], u8) = match name {
+            "AnimTask_AttackerStretchAndDisappear" => (&[(96, -13, 8)], 0),
             "AnimTask_StrongFrustrationGrowAndShrink" => (&[(0, -15, 7), (0, 15, 7)], 2),
             "AnimTask_DefenseCurlDeformMon" => (&[(-12, 20, 8), (12, -20, 8)], 2),
             "AnimTask_GrowAndShrink" => (&[(-4, -5, 12), (0, 0, 24), (4, 5, 12)], 0),
+            "AnimTask_DeepInhale" => (&[(16, 0, 4), (0, -3, 16), (4, 0, 4), (0, 0, 24), (-5, 3, 16)], 0),
+            "AnimTask_SlackOffSquish" => (&[(0, 16, 4), (-2, 0, 8), (0, 4, 4), (0, 0, 24), (1, -5, 16)], 0),
             "AnimTask_StretchAttackerUp" | "AnimTask_StretchTargetUp" => (&[(10, -13, 10), (-10, 13, 10)], 0),
             "AnimTask_StockpileDeformMon" => (&[(8, -8, 12), (-16, 16, 12), (8, -8, 12)], 1),
             "AnimTask_SpitUpDeformMon" => (&[
@@ -45,7 +97,15 @@ impl Program {
             "AnimTask_UproarDistortion" => (&[(-12, 8, 4), (20, -20, 4), (-8, 12, 4)], 0),
             _ => return None,
         };
-        Some(Self { frames, repeat, shake: matches!(name, "AnimTask_StretchAttackerUp" | "AnimTask_StretchTargetUp") })
+        Some(Self {
+            frames, repeat, disappear: name == "AnimTask_AttackerStretchAndDisappear",
+            shake: matches!(name, "AnimTask_StretchAttackerUp" | "AnimTask_StretchTargetUp"),
+            tremor: match name {
+                "AnimTask_DeepInhale" => Some((21, 43, 2)),
+                "AnimTask_SlackOffSquish" => Some((18, 39, 3)),
+                _ => None,
+            },
+        })
     }
 }
 
@@ -61,6 +121,8 @@ pub(super) struct Scaling {
 }
 
 impl Scaling {
+    pub(super) fn hides_on_finish(&self) -> bool { self.program.disappear }
+
     pub(super) fn new(slot: usize, height: i32, program: Program) -> Self {
         let repeats_left = program.repeat;
         Self { slot, height, program, command: 0, elapsed: 0, repeats_left, x: 256, y: 256 }
@@ -69,6 +131,12 @@ impl Scaling {
     pub(super) fn step(&mut self, mon: &mut BattlerAnchor, matrix: &mut Option<Matrix>, shake: &mut [i32; 2]) -> bool {
         if self.program.shake {
             shake[0] = -shake[0];
+        }
+        if let Some((start, end, half_wave)) = self.program.tremor {
+            let tick = self.program.frames[..self.command].iter().map(|frame| frame.2).sum::<u8>() + self.elapsed;
+            shake[0] = if (start..end).contains(&tick) {
+                if (tick - start) / half_wave & 1 == 0 { 1 } else { -1 }
+            } else { 0 };
         }
         if let Some(&(dx, dy, duration)) = self.program.frames.get(self.command) {
             self.x = self.x.wrapping_add(dx);

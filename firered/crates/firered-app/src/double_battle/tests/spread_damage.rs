@@ -228,6 +228,9 @@ fn drive_group(b: &mut DoubleBattle, dex: &Pokedex, chart: &TypeChart, action: &
         if frame % 4 == 0 { input.press(GbButton::A); } else { input.release(GbButton::A); }
         b.update_ui(dex, chart, &input);
         b.native_present_text_printer(&input, false);
+        if b.native_present_animation().is_some() {
+            assert!(b.move_animation_vblank(), "{} frame {frame}", action.move_name);
+        }
         let current = hp_banks(b);
         for id in 0..4 {
             if previous[id] != current[id] { order.push(id); }

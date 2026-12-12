@@ -7147,18 +7147,23 @@ def midi_notes(path: Path) -> tuple[int, list[tuple[int, int, int, int, int]], l
     return div, notes, sorted(set(tempos)), length
 
 
+def tempo_units(ticks: int, tempos: list[tuple[int, int]]) -> int:
+    """Microseconds times MIDI division, retaining exact tempo boundaries."""
+    total, cur, upq = 0, 0, 500000
+    for tick, value in tempos:
+        if tick >= ticks:
+            break
+        total += (tick - cur) * upq
+        cur, upq = tick, value
+    return total + (ticks - cur) * upq
+
+
 def tick_to_seconds(div: int, tempos: list[tuple[int, int]]):
     """A `ticks -> seconds` function off the sequence's tempo map (500000 µs
     per quarter until the first tempo event, like the MIDI default)."""
 
     def secs(ticks: int) -> float:
-        total, cur, upq = 0.0, 0, 500000
-        for tick, value in tempos:
-            if tick >= ticks:
-                break
-            total += (tick - cur) / div * upq / 1e6
-            cur, upq = tick, value
-        return total + (ticks - cur) / div * upq / 1e6
+        return tempo_units(ticks, tempos) / (div * 1_000_000)
 
     return secs
 
@@ -7237,7 +7242,8 @@ def render_se(ref: Path, label: str, volume: int, group: int,
     div, notes, tempos, pattern_ticks = midi_notes(midi)
     # MPlayStart sets tempoD/tempoI to 150 until the first TEMPO command.
     # A MIDI with no tempo event compiles without that command (e.g. Baton Pass).
-    secs = tick_to_seconds(div, [(0, 400000), *tempos])
+    tempo_map = [(0, 400000), *tempos]
+    secs = tick_to_seconds(div, tempo_map)
     programs = voicegroup_programs(ref, group)
 
     def ticks_to_samples(ticks: int) -> int:
@@ -7372,7 +7378,11 @@ def render_se(ref: Path, label: str, volume: int, group: int,
     # The sequence's length in the player's own frames: `pattern_ticks` ticks
     # plus the tick the `FINE` is read on, at the tempo map's rate, rounded up
     # (the player walks whole frames — see the docstring).
-    track_frames = int(math.ceil(secs(pattern_ticks + 1) * 60.0))
+    # A float ceiling can charge a full extra frame on exact boundaries,
+    # e.g. Supersonic's 43 ticks at 150 BPM become 43.00000000000001.
+    units = tempo_units(pattern_ticks + 1, tempo_map) * 60
+    denominator = div * 1_000_000
+    track_frames = (units + denominator - 1) // denominator
     return bytes(out), pattern_ticks, track_frames
 
 

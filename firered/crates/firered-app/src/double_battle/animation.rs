@@ -121,6 +121,8 @@ impl DoubleBattle {
                             cue.target,
                             std::array::from_fn(|i| cue.mons[i].species.clone()),
                         );
+                        player.bind_user_types(&cue.mons[cue.attacker].type_ids);
+                        player.bind_field(self.terrain, self.eff_weather());
                         player.move_power = cue.power.unwrap_or_else(||firered_data::Pokedex::shared()
                             .move_(&cue.move_name)
                             .map(|m| m.power)
@@ -192,13 +194,10 @@ impl DoubleBattle {
                 } else {
                     if let Some((_, width, height, packed)) = terrain {
                         let margin = width.saturating_sub(240) / 2;
-                        let vmargin = height.saturating_sub(160) / 2;
                         let sx = (margin as i32 + x as i32 + player.terrain_x())
                             .clamp(0, width as i32 - 1)
                             as usize;
-                        let sy = (vmargin as i32 + y as i32 + player.terrain_y())
-                            .clamp(0, height as i32 - 1)
-                            as usize;
+                        let sy = firered_data::battle_bg::terrain_row(height, y as i32 + player.terrain_y());
                         let c_px = packed.rgba_at(sy * width + sx);
                         if c_px[3] != 0 {
                             color = Rgba::new(c_px[0], c_px[1], c_px[2], 255);
@@ -209,12 +208,7 @@ impl DoubleBattle {
                 if let Some(f) = script {
                     color = crate::fade::blend_rgb_target(color, f.target5(), palette);
                 }
-                let fade = |v: u8| (v as u32 * (16 - fade) / 16) as u8;
-                fb.set_pixel(
-                    x as u32,
-                    y as u32,
-                    Rgba::rgb(fade(color.r), fade(color.g), fade(color.b)),
-                );
+                fb.set_pixel(x as u32, y as u32, crate::fade::darken_rgb555(color, fade));
             }
         }
     }

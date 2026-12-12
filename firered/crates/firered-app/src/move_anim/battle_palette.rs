@@ -101,6 +101,7 @@ impl ComplexBlend {
 #[derive(Clone, Debug)]
 pub(super) struct BattlePaletteTask {
     pub mask: u32,
+    pub tag: Option<i32>,
     pub delay: u16,
     pub counter: u16,
     pub amount: i16,
@@ -115,14 +116,19 @@ impl BattlePaletteTask {
         mons: &mut [Option<(u8, [i32; 3])>; 4],
         base: &RawBgPalettes,
         faded: &mut RawBgPalettes,
+        tags: &mut super::TagPalette,
     ) -> bool {
         if self.counter != self.delay {
             self.counter = self.counter.wrapping_add(1);
             return true;
         }
         self.counter = 0;
-        PaletteWrite { mask: self.mask, amount: self.amount.clamp(0, 16) as u8, color: self.color }
-            .apply(bg, mons, base, faded);
+        let amount = self.amount.clamp(0, 16) as u8;
+        if let Some(tag) = self.tag {
+            tags.pending = (amount != 0).then_some((tag, amount, self.color));
+        } else {
+            PaletteWrite { mask: self.mask, amount, color: self.color }.apply(bg, mons, base, faded);
+        }
         if self.amount == self.target {
             return false;
         }
@@ -185,6 +191,7 @@ impl super::MoveAnim<'_> {
                     &mut self.mon_palette_blend,
                     &self.raw_bg_base,
                     &mut self.raw_bg_faded,
+                    &mut self.tag_palette,
                 ) {
                     retired.push(serial);
                 }
@@ -192,5 +199,25 @@ impl super::MoveAnim<'_> {
         }
         self.visual_tasks
             .retain(|task| !retired.contains(&task.serial));
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct PaletteCycle {
+    pub delay: u16,
+    pub counter: u16,
+    pub remaining: u16,
+}
+
+impl PaletteCycle {
+    pub(super) fn step(&mut self, rotation: &mut u8) -> bool {
+        if self.counter == self.delay {
+            self.counter = 0;
+            *rotation = (*rotation + 1) & 7;
+        } else {
+            self.counter = self.counter.wrapping_add(1);
+        }
+        self.remaining = self.remaining.wrapping_sub(1);
+        self.remaining != 0
     }
 }

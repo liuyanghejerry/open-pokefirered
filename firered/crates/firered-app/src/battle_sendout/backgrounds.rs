@@ -180,7 +180,7 @@ impl Backgrounds{
         self.planes[3].enabled=true;palettes.load(32,&super::assets::palette(&format!("terrain/{key}")));Ok(())
     }
 }
-const TEXTBOX_TILES:&[u8;0x2000]=include_bytes!("../../../../assets/battle_move_end_native/textbox.4bpp");
+use firered_data::battle_bg::BATTLE_TEXTBOX_TILES as TEXTBOX_TILES;
 const TEXTBOX_PALETTE:&[u8;64]=include_bytes!("../../../../assets/battle_move_end_native/textbox.gbapal");
 const TEXTBOX_MAP:&[u8;0x1000]=include_bytes!("../../../../assets/battle_move_end_native/textbox.bin");
 

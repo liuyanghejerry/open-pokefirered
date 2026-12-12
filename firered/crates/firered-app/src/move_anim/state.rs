@@ -55,6 +55,7 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) palette_fade: Option<ScriptFade>,
     /// `gPaletteFade` with mode HARDWARE_FADE (AnimTask_HardwarePaletteFade).
     pub hw_fade: Option<HwFade>,
+    pub(crate) spotlight_window: bool,
     /// The battler sprite offsets as the screen shows them — see
     /// [`MoveAnim::drawn_mon_sprite_offsets`].
     pub(in crate::move_anim) drawn_offsets: (i32, i32, i32, i32),
@@ -67,16 +68,23 @@ pub struct MoveAnim<'a> {
     /// frame after the write, so a shake's offset lands one frame late (the
     /// `drawn_offsets` above, for the tasks' own channel).
     pub(in crate::move_anim) drawn_shakes: [[i32; 2]; 4],
+    pub(crate) drawn_double_team: Option<(usize, [i32; 2])>,
     pub(in crate::move_anim) drawn_battler_offsets: [[i32; 2]; 4],
     /// BG3 is copied by VBlankCB_Battle. RunTasks writes battler x2 after
     /// BuildOamBuffer, so that write crosses one additional display boundary.
     pub(in crate::move_anim) uploaded_shake_bg3: Option<i32>,
-    pub(in crate::move_anim) gust_palette_rotation: u8,
+    pub(in crate::move_anim) uploaded_shake_bg3_y: Option<i32>,
+    pub(super) queued_visibility: [Option<bool>; 4],
+    pub(in crate::move_anim) sprite_palette_rotation: u8,
+    pub(super) tag_palette: TagPalette,
     pub(in crate::move_anim) queued_shake_oam_x: [Option<i32>; 4],
     pub(in crate::move_anim) queued_shake_oam_y: [Option<i32>; 4],
     pub(in crate::move_anim) queued_task_oam: [Option<[i32; 2]>; 4],
     pub(in crate::move_anim) queued_rot_oam: [Option<Option<i32>>; 4],
     pub(in crate::move_anim) scaling_oam: [Option<battler_affine::Oam>; 4],
+    /// OAM carries the OBJ mode. BLDALPHA is read live, including a
+    /// `blendoff` issued between uploading the final matrix and drawing it.
+    pub(in crate::move_anim) drawn_obj_blend: [bool; 4],
     pub(in crate::move_anim) drawn_attract_alpha: u8,
     pub(in crate::move_anim) clear_mon_bg_runs: u32,
     pub(in crate::move_anim) scanline_dx: Option<Box<[i16; 112]>>,
@@ -85,14 +93,24 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) drawn_substitute_picture: [Option<bool>;4],
     pub(in crate::move_anim) picture_alpha:[u8;4],pub(in crate::move_anim) drawn_picture_alpha:[u8;4],
     pub(in crate::move_anim) picture_matrix:[Option<(i32,i32,i32,i32)>;4],pub(in crate::move_anim) drawn_picture_matrix:[Option<(i32,i32,i32,i32)>;4],
+    // A copy to the unfaded buffer changes the source for the *next*
+    // blend. Until then the uploaded palette remains unchanged.
+    pub(super) mon_unfaded: Option<(usize, u8, [i32; 3])>,
+    pub(super) mon_fade_source: Option<(usize, u8, [i32; 3])>,
+    pub(super) drawn_mon_fade_source: Option<(usize, u8, [i32; 3])>,
     pub(in crate::move_anim) mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
     pub(in crate::move_anim) drawn_mon_palette_blend: [Option<(u8, [i32; 3])>; 4],
+    pub(super) inverted_palettes: u32,
+    pub(super) drawn_inverted_palettes: u32,
+    pub(crate) field_fade_first_line: u8,
     pub(in crate::move_anim) role_play: Option<RolePlaySilhouette>, pub(in crate::move_anim) drawn_role_play: Option<RolePlaySilhouette>,
+    pub(in crate::move_anim) buffered_silhouette: Option<RolePlaySilhouette>,
     pub(in crate::move_anim) bg_palette_blend: Box<[Option<(u8,[i32;3])>;16]>, pub(in crate::move_anim) drawn_bg_palette_blend: Box<[Option<(u8,[i32;3])>;16]>,
     pub(in crate::move_anim) mon_bg_copies: [Option<MonBgCopy>;2], pub(in crate::move_anim) drawn_mon_bg_copies: [Option<MonBgCopy>;2],
     pub(in crate::move_anim) mon_bg_hidden: [bool;4], pub(in crate::move_anim) drawn_mon_bg_hidden: [bool;4],
     pub(in crate::move_anim) next_task_serial: u64, pub(in crate::move_anim) current_task_priority: u8,
     pub(in crate::move_anim) minimize:Option<MinimizeAnimation>,pub(in crate::move_anim) drawn_minimize:Option<MinimizeAnimation>,
+    pub(in crate::move_anim) buffered_minimize: Option<MinimizeAnimation>,
     pub(in crate::move_anim) buffered_traces: Vec<TracePicture>,
     pub(in crate::move_anim) drawn_traces: Vec<TracePicture>,
     pub(in crate::move_anim) battle_animation_arg:u16,pub(in crate::move_anim) battler_visible:[bool;4],pub(in crate::move_anim) stat_change:Option<StatChangeMask>,pub(in crate::move_anim) drawn_stat_change:Option<StatChangeMask>,
@@ -180,6 +198,10 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) bg: Option<u8>,
     pub sprites: Vec<AnimSprite>,
     pub(in crate::move_anim) displayed_projectiles: Vec<AnimSprite>,
+    /// gSpriteOrder restricted to slots available to the animation.
+    /// Indices are front-to-back positions, values are allocation order.
+    pub(in crate::move_anim) sprite_order: Vec<usize>,
+    pub(in crate::move_anim) previous_live_slots: usize,
     pub(in crate::move_anim) visual_tasks: Vec<LiveTask>,
     pub(in crate::move_anim) sound_tasks: Vec<SoundTask>,
     /// Ordered against the play requests in sfx_log; never counted as a new song.
@@ -206,10 +228,15 @@ pub struct MoveAnim<'a> {
     /// in place), so only the callbacks' deaths are deferred — see
     /// [`MoveAnim::gate_view`].
     pub(in crate::move_anim) deferred_deaths: GateCounters,
+    /// Battlers whose older shake released x2/y2 in this combined CB2.
+    pub(super) shake_released: [bool; 4],
     /// A native Main CB1 script callback and its following CB2 tail share
     /// one animation frame. Legacy tick never opens this split callback.
     pub(in crate::move_anim) native_frame_open: bool,
-    pub(in crate::move_anim) electric_oam_hold: Option<u32>,
+    pub(in crate::move_anim) affine_batch_hold: Option<u32>,
+    /// A long CB1 sprite batch can be interrupted before its last creates.
+    pub(super) resume_sprite_batch: bool,
+    pub(super) buffered_blend: Option<(u8, u8)>,
     pub(in crate::move_anim) main_move_controller: bool,
     /// `gMPlayInfo_SE1` / `gMPlayInfo_SE2` (`IsSEPlaying`, src/sound.c:612-619):
     /// the frame each player's current cue runs out of *sequence*. The port
@@ -219,6 +246,7 @@ pub struct MoveAnim<'a> {
     /// out, which is what the ROM's 90-frame halt is for
     /// (src/battle_anim.c:479-490).
     pub(in crate::move_anim) se_until: [u32; 2],
+    se_restarted: [Option<u32>; 2],
     /// `sSoundAnimFramesToWait`: how many `end`/`waitsound` calls have found
     /// an SE still playing. The ROM resets it whenever the task counts are up
     /// again and halts both players once it passes 90.
@@ -347,19 +375,48 @@ impl<'a> MoveAnim<'a> {
     pub(crate) fn bind_substitute_pictures(&mut self,pictures:[bool;4]) {
         self.substitute_picture=pictures.map(Some);self.drawn_substitute_picture=self.substitute_picture;
     }
+    fn palette_output(&self, mut c: dotzuki_engine::render::Rgba, bank: usize) -> dotzuki_engine::render::Rgba {
+        if self.drawn_inverted_palettes & (1 << bank) != 0 {
+            c.r = !c.r;
+            c.g = !c.g;
+            c.b = !c.b;
+        }
+        c
+    }
+
     /// OBJ palette entries 1..15 are tinted; index 0 stays transparent.
     pub(crate) fn mon_palette_pixel(&self, color: dotzuki_engine::render::Rgba, id: usize) -> dotzuki_engine::render::Rgba {
-        if let Some((amount, target)) = self.drawn_mon_palette_blend[id] {
+        let color = match self.drawn_mon_fade_source {
+            Some((slot, amount, target)) if id == slot => crate::fade::blend_rgb_target(color, target, amount),
+            _ => color,
+        };
+        let c = if let Some((amount, target)) = self.drawn_mon_palette_blend[id] {
             crate::fade::blend_rgb_target(color, target, amount)
         } else if self.drawn_gray[id] {
             let c = ((color.r >> 3) + (color.g >> 3) + (color.b >> 3)) / 3;
             let c = c << 3 | c >> 2;
             dotzuki_engine::render::Rgba::rgb(c, c, c)
-        } else { color }
+        } else { color };
+        self.palette_output(c, 16 + id)
     }
     pub(crate) fn drawn_role_play(&self) -> Option<&RolePlaySilhouette> { self.drawn_role_play.as_ref() }
     pub(crate) fn drawn_picture_matrix(&self,id:usize)->Option<(i32,i32,i32,i32)> {self.drawn_picture_matrix[id]}
-    pub(crate) fn drawn_picture_alpha(&self,id:usize)->u8 {self.drawn_picture_alpha[id]}
+    pub(crate) fn drawn_picture_alpha(&self, id: usize) -> u8 {
+        if self.drawn_obj_blend[id] {
+            self.blend_eva.unwrap_or(16)
+        } else {
+            self.drawn_picture_alpha[id]
+        }
+    }
+    pub(crate) fn drawn_picture_blend(&self, id: usize) -> (u8, u8) {
+        let eva = self.drawn_picture_alpha(id).min(16);
+        let evb = if self.drawn_obj_blend[id] {
+            self.blend_evb.unwrap_or(16 - eva).min(16)
+        } else {
+            16 - eva
+        };
+        (eva, evb)
+    }
     pub(crate) fn drawn_substitute_picture(&self,id:usize)->Option<bool> {self.drawn_substitute_picture[id]}
 
     pub(crate) fn battler_hidden(&self, id: usize) -> bool { self.drawn_hidden[id] || self.drawn_mon_bg_hidden[id] }
@@ -369,31 +426,122 @@ impl<'a> MoveAnim<'a> {
     pub(crate) fn mon_bg_pixel(&self,color:dotzuki_engine::render::Rgba,copy:&MonBgCopy)->dotzuki_engine::render::Rgba {
         // This is one shared faded BG bank: the last writer wins, including
         // a copy callback that restores the source's unblended colours.
+        if copy.follow && self.drawn_gray[copy.id] {
+            return self.mon_palette_pixel(color, copy.id);
+        }
         let value=self.drawn_bg_palette_blend[copy.bank];
-        value.map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+        let c = value.map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a));
+        if copy.follow { self.palette_output(c, 16 + copy.id) } else { c }
+    }
+    pub(crate) fn tag_palette_pixel(&self, tag: i32, color: dotzuki_engine::render::Rgba) -> dotzuki_engine::render::Rgba {
+        if tag == 10206 && self.entry_name == "Move_PERISH_SONG" && self.gray[self.attacker_slot()] {
+            // The note palette is rewritten in the same DMA as the BG.
+            let value = ((color.r >> 3) + (color.g >> 3) + (color.b >> 3)) / 3;
+            let value = value << 3 | value >> 2;
+            return dotzuki_engine::render::Rgba::rgb(value, value, value);
+        }
+        if matches!(tag, 10194 | 10195) {
+            if let Some((amount, target)) = self.drawn_mon_palette_blend[self.attacker_slot()] {
+                return crate::fade::blend_rgb_target(color, target, amount);
+            }
+        }
+        // Both leaf sheets receive the same pulse while the cycle runs.
+        let tag = if tag == 10160 && self.entry_name == "Move_MAGICAL_LEAF" { 10063 } else { tag };
+        self.tag_palette.pixel(tag, color)
     }
     pub(in crate::move_anim) fn flush_initial_fade(&mut self) -> bool {
         let pending=self.palette_fade.as_mut().and_then(|f|f.pending_initial.take().map(|pass|(*f,pass)));
         if let Some((fade,pass))=pending {
-            apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);
-            self.drawn_mon_palette_blend=self.mon_palette_blend;
+            // The ring following Refresh's two grants starts its immediate
+            // palette DMA in visible scanline 3 on BPRE. The normal VBlank
+            // upload on the next frame covers all lines.
+            if (self.entry_name == "Move_REFRESH" ||
+                (self.entry_name == "Move_AROMATHERAPY" && fade.mask & (1 << BG_ANIM_PAL_1) != 0))
+                && self.double_participants.is_none()
+                && pass.0 == crate::fade::FadeBank::Bg && fade.mask & 2 != 0 {
+                self.field_fade_first_line = 3;
+            }
+            // The repeat of Hyper Voice starts during the second cry's
+            // mixer work. Its palette transfer reaches the field at line 10.
+            if self.entry_name == "HyperVoiceEffect" && self.double_participants.is_none()
+                && self.cry_log.iter().any(|cue| cue.mode == firered_data::cries::CryMode::EchoEnd)
+                && pass.0 == crate::fade::FadeBank::Bg && fade.mask & 2 != 0 {
+                self.field_fade_first_line = 10;
+            }
+            apply_fade_pass(fade,pass,&mut self.tag_palette,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);
+            self.tag_palette.publish();
+            // BeginNormalPaletteFade copies the entire faded palette,
+            // including a grayscale change made earlier in this callback.
+            self.drawn_gray = self.gray;
+            self.drawn_mon_palette_blend = self.mon_palette_blend;
             *self.drawn_bg_palette_blend=*self.bg_palette_blend;
-            *self.drawn_raw_bg=*self.raw_bg_faded;
+            if self.main_move_controller && !self.native_frame_open {
+                // In the combined tick, CB2 has already cycled the background.
+                // A CB1 command can only publish its own changes over the
+                // pre-CB2 snapshot, not that later palette rotation.
+                if pass.0 == crate::fade::FadeBank::Bg {
+                    for bank in 0..16 {
+                        // A zero-level initial pass on the frame where
+                        // Psycho Boost cycles both copies still reads CB1's
+                        // palette. The rotation reaches the following upload.
+                        let cycled = bank == 2 && pass.1 == 0 && self.visual_tasks.iter().any(|t|
+                            matches!(t.machine, TaskMachine::PsychicPalette { counter: 0, rotate_base: true }));
+                        if fade.mask & (1 << bank) != 0 && !cycled {
+                            self.drawn_raw_bg[bank] = self.raw_bg_faded[bank];
+                        }
+                    }
+                }
+            } else {
+                *self.drawn_raw_bg = *self.raw_bg_faded;
+            }
             return true;
         }
         false
     }
     pub(in crate::move_anim) fn flush_command_fade(&mut self) {
+        let before = self.drawn_mon_palette_blend;
+        let initial = self.palette_fade.and_then(|fade| fade.pending_initial.map(|pass| (pass.0, fade.mask)));
         if self.flush_initial_fade() && !self.native_frame_open {
+            if self.main_move_controller {
+                // In the combined tick, the shadow of CB1's transfer was
+                // captured before RunTasks. A simultaneous BattlePal write
+                // is due at the next VBlank, outside the initial fade mask.
+                for (id, value) in before.into_iter().enumerate() {
+                    if !initial.is_some_and(|(bank, mask)| bank == crate::fade::FadeBank::Obj && mask & (1 << (16 + id)) != 0) {
+                        self.drawn_mon_palette_blend[id] = value;
+                    }
+                }
+            }
             // CB1 creates the fade before CB2's UpdatePaletteFade on the same
             // frame. The script stream is normalized after callbacks here,
             // like the shake factories: account for that birth-frame pass.
             let update=self.palette_fade.as_mut().and_then(|f|f.walk.tick().map(|pass|(*f,pass)));
-            if let Some((fade,pass))=update {apply_fade_pass(fade,pass,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);}
+            if let Some((fade,pass))=update {apply_fade_pass(fade,pass,&mut self.tag_palette,&mut self.mon_palette_blend,&mut self.bg_palette_blend,&self.raw_bg_base,&mut self.raw_bg_faded);}
         }
     }
     pub(crate) fn drawn_minimize(&self)->Option<&MinimizeAnimation> {self.drawn_minimize.as_ref()}
     pub(crate) fn drawn_battler_matrix(&self,id:usize)->i32 {self.drawn_minimize.as_ref().filter(|m|m.actor==id).map_or(256,|m|m.matrix)}
+    pub(crate) fn bind_field(&mut self, terrain: u8, weather: u8) {
+        self.battle_terrain = i32::from(terrain);
+        // GetWeather returns the script branch number. Sun and rain
+        // are reversed relative to the battle's weather representation.
+        self.anim_weather = match weather {
+            2 => 1,
+            1 => 2,
+            3 | 4 => i32::from(weather),
+            _ => 0,
+        };
+    }
+
+    /// Curse uses the two-turn selector for the user's current Ghost typing.
+    /// Use the battle snapshot so type-changing effects are respected.
+    pub(crate) fn bind_user_types(&mut self, types: &[u8]) {
+        if self.entry_name == "Move_CURSE" {
+            let ghost = firered_data::Pokedex::shared().type_id("TYPE_GHOST");
+            self.turn = u32::from(!types.iter().any(|&ty| Some(ty) == ghost));
+        }
+    }
+
     pub(crate) fn bind_battle_animation_arg(&mut self,arg:u16) {self.battle_animation_arg=arg;}
     pub(crate) fn bind_battler_visibility(&mut self,visible:[bool;4]) {self.battler_visible=visible;}
     pub(in crate::move_anim) fn visible_anim_battler(&self, id: usize) -> bool {
@@ -412,6 +560,17 @@ impl<'a> MoveAnim<'a> {
     }
     pub(crate) fn drawn_stat_change(&self)->Option<&StatChangeMask> {self.drawn_stat_change.as_ref()}
     pub(crate) fn surf_wave(&self) -> Option<SurfWave> { self.drawn_surf }
+
+    pub(crate) fn resetting_falling_lines(&self) -> Option<(usize, (i32, i32), &str, u8)> {
+        let mask = self.drawn_metal.filter(|m| m.falling && m.age == 64)?;
+        let VideoWork::ClearWindow { resume } = self.video_work? else { return None };
+        (resume == self.frame + 2).then(|| (mask.actor, mask.origin,
+            self.species_at(mask.actor), self.picture_form(mask.actor) as u8))
+    }
+
+    pub(crate) fn resetting_cure_window(&self) -> Option<CureBubbles> {
+        self.drawn_cure.filter(|m| !m.party && m.age == 90 && self.cure.is_none())
+    }
 
     pub(crate) fn picture_window(&self) -> Option<PictureWindow> {
         self.drawn_metal.filter(|metal| metal.age < 64).map(PictureWindow::Metal)
@@ -458,7 +617,8 @@ impl<'a> MoveAnim<'a> {
         } else {for bank in 1..=3 {self.bg_palette_blend[bank]=None;self.raw_bg_base[bank]=None;self.raw_bg_faded[bank]=None;}}
     }
     pub(crate) fn field_palette_pixel(&self,color:dotzuki_engine::render::Rgba)->dotzuki_engine::render::Rgba {
-        self.drawn_bg_palette_blend[1].map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a))
+        let c = self.drawn_bg_palette_blend[1].map_or(color,|(a,c)|crate::fade::blend_rgb_target(color,c,a));
+        self.palette_output(c, 1)
     }
     pub(in crate::move_anim) fn install_mon_bg(&mut self,role:i32,follow:bool) {
         let attacker=role==0||role==2;
@@ -469,7 +629,7 @@ impl<'a> MoveAnim<'a> {
             let y=self.battlers[id].y+if id&1==0 {coords.back_y as i32}else{coords.front_y as i32};
             let bank=if id==1||id==2 {8}else{9};
             self.next_task_serial+=1;
-            self.mon_bg_copies[slot]=Some(MonBgCopy {id,bank,
+            self.mon_bg_copies[slot]=Some(MonBgCopy {id,bank,priority:2,fade_with_actor:false,
                 x:self.battlers[id].x,y,
                 offset:[self.battlers[id].x2+self.shakes[id][0],self.battlers[id].y2+self.shakes[id][1]],
                 follow,palette:None,task_serial:self.next_task_serial});
@@ -535,29 +695,41 @@ impl<'a> MoveAnim<'a> {
             cur_tag: 0,
             palette_fade: None,
             hw_fade: None,
+            spotlight_window: false,
             drawn_offsets: (0, 0, 0, 0),
             shakes: [[0, 0]; 4],
             drawn_shakes: [[0, 0]; 4],
+            drawn_double_team: None,
+            inverted_palettes: 0,
+            drawn_inverted_palettes: 0,
+            field_fade_first_line: 0,
             drawn_battler_offsets: [[0, 0]; 4],
             uploaded_shake_bg3: None,
-            gust_palette_rotation: 0,
+            uploaded_shake_bg3_y: None,
+            queued_visibility: [None; 4],
+            sprite_palette_rotation: 0,
+            tag_palette: TagPalette::default(),
             queued_shake_oam_x: [None; 4],
             queued_shake_oam_y: [None; 4],
             queued_task_oam: [None; 4],
             queued_rot_oam: [None; 4],
             scaling_oam: [None; 4],
+            drawn_obj_blend: [false; 4],
             drawn_attract_alpha: 0,
             clear_mon_bg_runs: CLEAR_MON_BG_RUNS,
             scanline_dx: None,
             drawn_scanline_dx: None,
             substitute_picture:[None;4],drawn_substitute_picture:[None;4],picture_alpha:[16;4],drawn_picture_alpha:[16;4],picture_matrix:[None;4],drawn_picture_matrix:[None;4],
+            mon_unfaded: None, mon_fade_source: None, drawn_mon_fade_source: None,
             mon_palette_blend: [None; 4], drawn_mon_palette_blend: [None; 4],
             role_play: None, drawn_role_play: None,
+            buffered_silhouette: None,
             bg_palette_blend: Box::new([None;16]), drawn_bg_palette_blend: Box::new([None;16]),
             mon_bg_copies: [None,None], drawn_mon_bg_copies: [None,None],
             mon_bg_hidden: [false;4], drawn_mon_bg_hidden: [false;4],
             next_task_serial: 0, current_task_priority: 0,
             minimize:None,drawn_minimize:None,
+            buffered_minimize: None,
             buffered_traces: Vec::new(),
             drawn_traces: Vec::new(),
             battle_animation_arg:0,battler_visible:[true;4],stat_change:None,drawn_stat_change:None,
@@ -609,13 +781,19 @@ impl<'a> MoveAnim<'a> {
             awaited: 0,
             sprites: Vec::new(),
             displayed_projectiles: Vec::new(),
+            sprite_order: Vec::new(),
+            previous_live_slots: 0,
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(), pan_writes: Vec::new(), sound_paused_through: 0,
             deferred_deaths: GateCounters::default(),
+            shake_released: [false; 4],
             native_frame_open: false,
-            electric_oam_hold: None,
+            affine_batch_hold: None,
+            resume_sprite_batch: false,
+            buffered_blend: None,
             main_move_controller: true,
             se_until: [0, 0],
+            se_restarted: [None; 2],
             se_wait: 0,
             mon_bg_task: [false, false],
             clear_mon_bg: None,
@@ -635,6 +813,14 @@ impl<'a> MoveAnim<'a> {
 
     /// Ordinary PlayerHandleBallThrowAnim's BALL_TRAINER_BLOCK context.
     /// Bind before launching the real Special_BallThrow command stream.
+    pub(crate) fn bind_single_trainer_slots(&mut self) {
+        // After the two party summaries vanish, the first three free slots
+        // (3, 4, 5) precede the 14 recycled slots (7, 9..=21) in reverse
+        // order. CreateSprite still allocates the lowest free slot first.
+        // This decides equal-Y ties between powder grains and rock fragments.
+        self.sprite_order = (0..3).chain((3..17).rev()).collect();
+    }
+
     pub(crate) fn bind_trainer_ball(&mut self, kind: crate::ball_anim::BallKind) {
         assert_eq!(self.frame, 0, "ball context precedes the animation callback");
         self.trainer_ball = Some(Box::new(ball_throw::State::new(kind)));
@@ -721,9 +907,13 @@ impl<'a> MoveAnim<'a> {
     /// once the task dies (M1027 pinned the numbers; M1034 renders them: the
     /// terrain assets carry `BATTLE_VMARGIN` rows of the map above and below
     /// the view, so `battle.rs`'s field blit shows the shifted window).  Like
-    /// [`MoveAnim::terrain_x`] this is the value the draw uses on the frame it
-    /// is written — the BG registers go up the frame they are set.
+    /// [`MoveAnim::terrain_x`] this reads the VBlank upload.
     pub fn terrain_y(&self) -> i32 {
+        if let Some(y) = self.uploaded_shake_bg3_y { return y; }
+        self.cpu_terrain_y()
+    }
+
+    pub(crate) fn cpu_terrain_y(&self) -> i32 {
         let mut y = 0;
         for t in &self.visual_tasks {
             if let TaskMachine::ShakeBattleTerrain(shake) = &t.machine {
@@ -763,6 +953,107 @@ impl<'a> MoveAnim<'a> {
         self.blend_eva.map(|eva| (eva, self.blend_evb.unwrap_or(16 - eva)))
     }
 
+    /// OAM window shapes for Encore and Flatter. The cone's scale is
+    /// uploaded independently from its horizontal sway.
+    pub(crate) fn light_windows(&self) -> impl Iterator<Item = (i32, i32, i32, i32, bool)> + '_ {
+        self.displayed_sprites().filter_map(|s| {
+            let role = s.anchor_override.unwrap_or(s.side);
+            let x = self.anchor(role).coord_x() + i32::from(s.x);
+            let y = self.pic_offset_y_side(role) + i32::from(s.y);
+            match s.machine {
+                SpriteMachine::Spotlight { tick, hold, sway, .. } => {
+                    if tick == hold + 43 { return None; }
+                    let phase = (tick - 1).max(0);
+                    let drift = if sway { match phase {
+                        22..=42 => phase - 21,
+                        43..=83 => 63 - phase,
+                        84..=104 => phase - 103,
+                        _ => 0,
+                    }} else { 0 };
+                    let width = tick.clamp(1, 20) - (tick - hold - 22).clamp(0, 19);
+                    Some((x + (drift * 117 >> 8), y, 4096 / width, 170, false))
+                }
+                SpriteMachine::Hands { clap: true, .. } if s.template == "gClappingHand2SpriteTemplate" => {
+                    Some((x + Self::offset(s).0, y, 256, 256, s.flip.0))
+                }
+                _ => None,
+            }
+        })
+    }
+
+    pub(crate) fn drawn_sprite_blend(&self) -> Option<(u8, u8)> {
+        for s in &self.displayed_projectiles {
+            if let SpriteMachine::Protect { tick, hold, .. } = s.machine {
+                let alpha = (((tick + 2) / 2).min(10) - ((tick + 2 - hold).max(0) / 2)).max(0) as u8;
+                return Some((alpha, 16 - alpha));
+            }
+        }
+        for sp in &self.displayed_projectiles {
+            match sp.machine {
+                SpriteMachine::CurseNail { tick, .. } => {
+                    let fade = ((tick - 183) / 3).clamp(0, 16) as u8;
+                    return Some((16 - fade, fade));
+                }
+                SpriteMachine::CurseGhost { tick, .. } => {
+                    let fade = (tick - 28).clamp(0, 11) as u8;
+                    return Some((11 - fade, 5 + fade));
+                }
+                SpriteMachine::MeanLookEye { tick } => {
+                    if tick <= 70 {
+                        let alpha = (15 - (tick % 22 - 11).abs()) as u8;
+                        return Some((alpha, 16 - alpha));
+                    }
+                    if tick >= 106 {
+                        // The first restoration of the field palette delays
+                        // the concurrent eye blend register by one VBlank.
+                        let level = ((tick - 107 - i32::from(tick == 122)) / 3).clamp(0, 16) as u8;
+                        return Some((16 - level, level));
+                    }
+                    return None;
+                }
+                SpriteMachine::PsychoBoost { rise, .. } => {
+                    let a = 8 - (rise / 3).min(8);
+                    return Some((a, 16 - a));
+                }
+                SpriteMachine::DestinyShadow { tick, .. } => {
+                    // The blend write can beat the next OAM upload when the
+                    // OBJ crosses the target. Keep the two latches separate.
+                    let early = matches!(tick, 39 | 47 | 49 | 57 | 59 | 67 | 69 | 73 | 75 | 79 | 81);
+                    let k = ((tick + i32::from(early)) / 2).min(48) as u8;
+                    return Some(if k <= 24 { ((k + 1) / 2, 16 - k / 2) }
+                        else { (12 - (k - 23) / 2, 4 + (k - 24) / 2) });
+                }
+                SpriteMachine::Moonlight { tick, sparkle: false, .. } => {
+                    let k = ((tick + 1) / 2).min(32) as u8;
+                    return Some(((k + 1) / 2, 16 - k / 2));
+                }
+                SpriteMachine::MilkBottle { tick } => {
+                    let up = tick.clamp(1, 31);
+                    let down = (tick - 69).clamp(0, 32);
+                    let a = 1 + up / 2 - down / 2;
+                    let b = 15 - (up - 1) / 2 + (down + 1) / 2;
+                    return Some((a as u8, b as u8));
+                }
+                SpriteMachine::SoftBoiled { tick, upper: true, .. } if tick >= 137 => {
+                    let b = ((tick - 135) / 3).min(16) as u8;
+                    return Some((16 - b, b));
+                }
+                _ => {}
+            }
+        }
+        if let Some(halo) = self.displayed_projectiles.iter().find(|s| s.template == "gWhiteHaloSpriteTemplate") {
+            let a = 7u32.saturating_sub(halo.age.saturating_sub(90)) as u8;
+            return Some((a, 16 - a));
+        }
+        if let Some(web) = self.displayed_projectiles.iter().find(|s| s.template == "gSpiderWebSpriteTemplate") {
+            // Hold the web opaque for 20 callbacks, then transfer one
+            // sixteenth of its weight to the background every other tick.
+            let b = (web.age.saturating_sub(18) / 2).min(16) as u8;
+            return Some((16 - b, b));
+        }
+        self.buffered_blend.or_else(|| self.alpha_blend())
+    }
+
     /// The effect background currently up (gBattleAnimBackgroundTable index),
     /// and the hardware fade's 0..16 progress — the field darkens to black by
     /// `out_done`, the new background takes over, and light returns by
@@ -771,13 +1062,21 @@ impl<'a> MoveAnim<'a> {
         let level = match &self.bg_fade {
             None => 0,
             Some(f) => {
-                let age = self.frame.saturating_sub(f.start);
+                // The hardware fade written before Task_ClearMonBg still
+                // reaches VBlank while the next script callback is held.
+                let age = self.frame.saturating_sub(f.start) + u32::from(self.clear_bg_stalled());
                 match age {
                     0..=1 => 0,
                     2..=16 => age - 1,
-                    17..=20 => 16,
-                    21..=35 => 36 - age,
-                    _ => 0,
+                    // The upload can hold full black through another VBlank.
+                    // The fade-in starts relative to completion of that load.
+                    _ => {
+                        // Restoring the wild field in Teleport costs a
+                        // VBlank during the black interval (BPRE frame 75).
+                        let held = u32::from(f.target.is_none() && self.stack.first()
+                            .is_some_and(|(caller, _)| caller == "Move_TELEPORT"));
+                        (f.in_done + held).saturating_sub(self.frame + 2)
+                    }
                 }
             }
         };
@@ -788,11 +1087,85 @@ impl<'a> MoveAnim<'a> {
         self.drawn_attract_alpha
     }
 
+    /// Fake Out closes the terrain window by 13 pixels per side. The
+    /// battlers, health boxes and text are outside this window's mask.
+    pub(crate) fn fake_out_inset(&self) -> i32 {
+        self.visual_tasks.iter().find_map(|task| {
+            if let TaskMachine::Extra(extra) = &task.machine {
+                if let extra_tasks::ExtraTask::FakeOut { tick } = **extra {
+                    return Some((13 * i32::from(tick.saturating_sub(1))).min(120));
+                }
+            }
+            None
+        }).unwrap_or(0)
+    }
+
+    /// WIN0 opens outward from the target's side. The field palette takes
+    /// over once the whole playfield has been darkened.
+    pub(crate) fn curse_window(&self) -> Option<[u32; 4]> {
+        self.visual_tasks.iter().find_map(|task| {
+            let TaskMachine::Extra(extra) = &task.machine else { return None };
+            let extra_tasks::ExtraTask::CurseBlackBg { step } = **extra else { return None };
+            if !(3..=16).contains(&step) { return None; }
+            let (x, y) = if self.attacker_is_player { (200, 40) } else { (40, 72) };
+            let age = u32::from(step) - 2;
+            Some([x * (16 - age) / 16, y * (16 - age) / 16,
+                  x + (240 - x) * age / 16, y + (112 - y) * age / 16])
+        })
+    }
+
+    pub(crate) fn morning_sun(&self) -> Option<(i32, u32)> {
+        self.visual_tasks.iter().find_map(|task| {
+            let TaskMachine::Extra(extra) = &task.machine else { return None };
+            let extra_tasks::ExtraTask::MorningSun { beam, uploaded, alpha, .. } = **extra else { return None };
+            if uploaded == 0 { return None; }
+            let x = if self.attacker_is_player { -10 } else { -135 };
+            let index = beam - u8::from(alpha == 0);
+            Some((x + [0, -24, 24, -4][usize::from(index)], u32::from(uploaded)))
+        })
+    }
+
+    pub(crate) fn sandstorm(&self) -> Option<extra_tasks::Sandstorm> {
+        self.visual_tasks.iter().find_map(|task| {
+            let TaskMachine::Extra(extra) = &task.machine else { return None };
+            let extra_tasks::ExtraTask::Sandstorm(storm) = **extra else { return None };
+            Some(storm)
+        })
+    }
+
+    pub(crate) fn scrolling_fog(&self) -> Option<(i32, u32, u32)> {
+        self.visual_tasks.iter().find_map(|task| {
+            let TaskMachine::Extra(extra) = &task.machine else { return None };
+            extra.fog()
+        })
+    }
+
+    pub(crate) fn scary_face_alpha(&self) -> u8 {
+        self.visual_tasks.iter().find_map(|task| {
+            let TaskMachine::Extra(extra) = &task.machine else { return None };
+            let extra_tasks::ExtraTask::ScaryFace { tick } = **extra else { return None };
+            // After the two upload VBlanks, the first alpha write is
+            // visible on step 3. Peak EVA is 14 and lasts 23 frames.
+            // In Scary Face the tail of the fade occasionally reaches
+            // VBlank before the frame boundary. Glare keeps the full delay.
+            let early = self.entry_name == "Move_SCARY_FACE"
+                && matches!(tick, 65 | 67 | 69 | 71 | 73 | 77);
+            Some(if tick < 52 {
+                (tick.saturating_sub(1) / 2).min(14)
+            } else {
+                79u8.saturating_sub(tick + u8::from(early)) / 2
+            })
+        }).unwrap_or(0)
+    }
+
     pub(in crate::move_anim) fn live_attract_bg_alpha(&self) -> u8 {
         for t in &self.visual_tasks {
             if let TaskMachine::Extra(extra) = &t.machine {
-                if let extra_tasks::ExtraTask::HeartsBackground { alpha, .. } = **extra {
-                    return alpha;
+                if let extra_tasks::ExtraTask::HeartsBackground { alpha, phase, timer } = **extra {
+                    // Some fourth-tick writes fall just before the display
+                    // upload while the falling hearts are being retired.
+                    let early = phase == 2 && timer == 3 && matches!(alpha, 9 | 8 | 4 | 2);
+                    return alpha - u8::from(early);
                 }
             }
         }
@@ -872,12 +1245,17 @@ impl<'a> MoveAnim<'a> {
         } else {
             se.track_frames + SE_CLEAR_FRAME
         };
+        // Replacing a running player clears the old track bits. An end
+        // command in this same callback (Razor Wind) sees the gap before
+        // the next sound tick starts the replacement tracks.
+        self.se_restarted[slot] = (self.se_until[slot] > frame).then_some(frame);
         self.se_until[slot] = frame.saturating_add(len);
     }
 
     /// `IsSEPlaying()`: either player still has a cue's sequence left.
     pub(in crate::move_anim) fn se_playing(&self) -> bool {
-        self.se_until.iter().any(|&until| until > self.frame)
+        self.se_until.iter().enumerate().any(|(slot, &until)|
+            until > self.frame && self.se_restarted[slot] != Some(self.frame))
     }
 
     /// One `Cmd_end` / `Cmd_waitsound` call's decision (src/battle_anim.c:
@@ -965,8 +1343,86 @@ impl<'a> MoveAnim<'a> {
     /// the ROM keeps them in `gSprites` all the same — so the lifetime and the
     /// `waitforvisualfinish` count do not change.
     pub fn sprite_hidden(sp: &AnimSprite) -> bool {
+        // All the dust puffs blink in phase, even those born mid-cycle.
+        if let SpriteMachine::SpeedDust { age, phase } = sp.machine {
+            let time = age + phase;
+            return match time {
+                0..=42 => time & 2 != 0,
+                43..=63 => false,
+                64..=103 => time & 2 == 0,
+                _ => true,
+            };
+        }
+        if let SpriteMachine::LeafTrail { age } = sp.machine { return age & 2 != 0; }
+        if let SpriteMachine::MudSport { tick, y, dir: 0, .. } = sp.machine {
+            let blink = tick - (y + 3) / 4;
+            return blink > 0 && blink & 1 != 0;
+        }
+        if sp.template == "gPerishSongMusicNote2SpriteTemplate" { return true; }
+        if let SpriteMachine::WispFire { tick, .. } = sp.machine {
+            return tick > 20 && tick & 1 != 0;
+        }
+        if let SpriteMachine::ConfuseRayBounce { tick, travel, .. } = sp.machine { return tick == travel + 8; }
+        if let SpriteMachine::MeanLookEye { tick } = sp.machine {
+            return (72..=82).contains(&tick) || tick >= 155;
+        }
+        if matches!(sp.machine, SpriteMachine::Spotlight { .. }) || sp.template == "gClappingHand2SpriteTemplate" {
+            return true; // OBJ-window shapes are sampled by the brightness pass.
+        }
+        if let SpriteMachine::DizzyDuck { tick, .. } = sp.machine {
+            return tick * 3 > 100 && tick & 1 != 0;
+        }
+        if sp.template == "gWhiteHaloSpriteTemplate" && sp.age >= 98 {
+            return true;
+        }
+        match sp.machine {
+            SpriteMachine::Ingrain { tick, duration, orbit: None, .. } => {
+                return tick > duration - 10 && tick & 1 != 0;
+            }
+            SpriteMachine::Exclamation { tick, interval, .. } => return tick / interval & 1 != 0,
+            SpriteMachine::BlackSmoke { tick, .. } => return tick & 1 != 0,
+            SpriteMachine::LockOn(ref reticle) => return reticle.hidden(),
+            SpriteMachine::Protect { tick, hold, .. } => return tick >= hold + 19,
+            SpriteMachine::Outrage { tick, blink, .. } => return (tick + 1) / blink & 1 == 0,
+            SpriteMachine::FalseSwipe { tick, moving, .. } => {
+                let t = if moving { tick - 40 } else { tick };
+                return t > 0 && (t - 1) & 2 == 0;
+            }
+            _ => {}
+        }
+        if let SpriteMachine::TriAttack { tick, .. } = sp.machine {
+            return tick < 30 && tick & 1 == 0;
+        }
+        if let SpriteMachine::FireOrbit(flame) = &sp.machine { return flame.hidden(); }
+        if let SpriteMachine::Barrage { tick, .. } = sp.machine { return tick >= 27 && (tick - 1) & 2 != 0; }
+        if let SpriteMachine::FlyBall(ball) = &sp.machine { return ball.hidden(); }
+        if let SpriteMachine::PlacedFixed { age, .. } = sp.machine {
+            if sp.template == "gDevilSpriteTemplate" {
+                return !(10..=80).contains(&age) && age % 2 == 1;
+            }
+        }
+        if let SpriteMachine::PinkHeart { tick, .. } = sp.machine {
+            return tick > 44 && tick % 2 == 1;
+        }
+        if let SpriteMachine::Pencil { age, strokes, .. } = sp.machine {
+            return if age <= 16 { age & 2 != 0 }
+                else { (age - 18 - 4 * strokes).max(0) & 2 != 0 };
+        }
+        if let SpriteMachine::Magnifier(lens) = &sp.machine { return lens.fade == 32; }
+        if let SpriteMachine::BlockX { tick } = sp.machine { return tick.saturating_sub(73) / 9 & 1 != 0; }
+        if let SpriteMachine::LeechSeed { landed, .. } = sp.machine { return (1..=12).contains(&landed); }
+        if let SpriteMachine::Spikes { resting, .. } = sp.machine {
+            return resting.saturating_sub(32) & 2 != 0;
+        }
+        if let SpriteMachine::Sharpen { hidden, .. } = sp.machine { return hidden; }
+        if let SpriteMachine::LightWall { age, .. } = sp.machine { return age >= 59; }
+        if let SpriteMachine::IceCrystalHit { flash: Some(ticks), .. } = sp.machine {
+            return ticks & 1 != 0;
+        }
         if let SpriteMachine::ThunderWave { ticks, .. } = sp.machine { return ticks / 3 % 2 != 0; }
-        if let SpriteMachine::GreenStar {group,part,..}=&sp.machine {return group.lock().unwrap().parts[*part].hidden;}
+        if let SpriteMachine::GreenStar {group, part, oam, ..} = &sp.machine {
+            return oam.unwrap_or_else(|| group.lock().unwrap().parts[*part]).hidden;
+        }
         if let SpriteMachine::SafariProjectile(projectile) = &sp.machine {return projectile.invisible;}
         if let SpriteMachine::TrickBag(bag) = &sp.machine { return bag.invisible; }
         matches!(
@@ -1005,7 +1461,16 @@ impl<'a> MoveAnim<'a> {
     /// Native picture attributes come from the named battler, including
     /// self-targeted animations whose target is on the attacker's side.
     pub fn mon_pic_size_side(&self, side: i32) -> (i32, i32) {
-        let slot=self.battler_slot_of(side);
+        self.picture_size(self.battler_slot_of(side))
+    }
+
+    pub(super) fn picture_bottom(&self, slot: usize) -> i32 {
+        let center = self.battlers[slot].coord_y() + self.picture_y_delta(slot, true)
+            + if slot & 1 == 0 { 8 } else { 0 };
+        center.min(MON_PIC_BOTTOM_CAP) + self.picture_size(slot).1 / 2
+    }
+
+    fn picture_size(&self, slot: usize) -> (i32, i32) {
         if slot & 1 != 0 && self.species_at(slot) == "CASTFORM" {
             return [(32,32),(48,48),(32,48),(64,48)][self.picture_form(slot) as usize];
         }
@@ -1045,6 +1510,11 @@ impl<'a> MoveAnim<'a> {
         }
         self.bind_double_participants(attacker,target,species);
         Ok(())
+    }
+
+    pub(super) fn cry_link_length(&self, side: i32, mode: firered_data::cries::CryMode) -> Option<u32> {
+        let species = self.species_at(self.battler_slot_of(side));
+        firered_data::cries::cry(species).map(|sample| mode.params().primary_link_frames(sample))
     }
 
     pub(in crate::move_anim) fn species_at(&self,slot:usize)->&str {
@@ -1156,8 +1626,13 @@ impl<'a> MoveAnim<'a> {
     pub(crate) fn draws_blended_sprites(&self) -> bool {
         if !self.drawn_traces.is_empty() { return true; }
         let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared();
-        self.alpha_blend().is_some() && self.sprites.iter().chain(&self.displayed_projectiles)
-            .any(|sp| gfx.template(&sp.template).is_some_and(|g| g.blend))
+        self.drawn_sprite_blend().is_some() && self.sprites.iter().chain(&self.displayed_projectiles)
+            .any(|sp| gfx.template(&sp.template).is_some_and(|g| sp.blends(g.blend)))
+    }
+
+    pub(crate) fn displayed_sprites(&self) -> impl Iterator<Item = &AnimSprite> {
+        self.sprites.iter().filter(|sp| !sp.uses_buffered_oam())
+            .chain(self.displayed_projectiles.iter())
     }
 
     /// The sprites of one [`AnimBand`], in the order the port has to *paint*
@@ -1167,20 +1642,20 @@ impl<'a> MoveAnim<'a> {
     /// Within a rank, lower objects cover higher ones. Equal OAM Y keeps
     /// the preceding frame's order (SortSprites, src/sprite.c).
     pub fn sprites_in_band(&self, band: AnimBand) -> Vec<&AnimSprite> {
-        let mut out: Vec<&AnimSprite> = self
-            .sprites
-            .iter()
-            .filter(|sp| !sp.uses_buffered_oam())
-            // AnimHitSplatBasic initializes its affine sprite before the first
-            // OAM upload. Its matrix and later callbacks already use display time.
-            .chain(self.displayed_projectiles.iter())
+        let mut out: Vec<&AnimSprite> = self.displayed_sprites()
             .filter(|sp| AnimBand::of(sp.rank()) == band)
             .collect();
         out.sort_by_cached_key(|sp| std::cmp::Reverse(self.sprite_oam_key(sp)));
         out
     }
 
-    pub(in crate::move_anim) fn sprite_oam_key(&self, sp: &AnimSprite) -> (i32, std::cmp::Reverse<i32>, usize) {
+    pub(crate) fn sprite_oam_key(&self, sp: &AnimSprite) -> (i32, std::cmp::Reverse<i32>, usize) {
+        // The charging task allocates its particle after SortSprites.
+        // Leave it behind the live slots until its first sprite callback
+        // so an equal-Y tie preserves the older particle's position.
+        if sp.age == 0 && matches!(sp.machine, SpriteMachine::ChargingParticle { .. }) {
+            return (i32::MAX, std::cmp::Reverse(0), sp.oam_order);
+        }
         let side = sp.anchor_override.unwrap_or(sp.side);
         let gfx = firered_data::move_anim_gfx::MoveAnimGfx::shared().template(&sp.template);
         let half_height = gfx.map_or(0, |g| if g.double_size { g.h } else { g.h / 2 }) as i32;
@@ -1190,7 +1665,11 @@ impl<'a> MoveAnim<'a> {
         let signed_y = if wrapped >= DISPLAY_HEIGHT || (tall_affine && wrapped > 128) {
             wrapped - 256
         } else { wrapped };
-        (sp.rank(), std::cmp::Reverse(signed_y), sp.oam_order)
+        let order = match sp.machine {
+            SpriteMachine::WaterJet { order } => order,
+            _ => sp.oam_order,
+        };
+        (sp.rank(), std::cmp::Reverse(signed_y), order)
     }
 
     /// `gAnimVisualTaskCount`'s sprite half: whether any sprite on screen is
@@ -1238,19 +1717,342 @@ impl<'a> MoveAnim<'a> {
     /// their own x/y), and the renderer adds this to the anchor position.
     pub fn offset(sp: &AnimSprite) -> (i32, i32) {
         match &sp.machine {
+            SpriteMachine::DestinyShadow { tick, velocity } => {
+                let t = (*tick).min(48);
+                (t * velocity.0 >> 4, t * velocity.1 >> 4)
+            }
+            SpriteMachine::Whirlpool { tick, phase_step, radius, speed, .. } => {
+                let phase = ((tick - 1) * phase_step) as u8;
+                (firered_data::trig::sin_scaled(phase, *radius), -(tick * speed >> 8))
+            }
+            SpriteMachine::RapidSpin { tick, phase_step, start, speed, .. } => {
+                (firered_data::trig::sin_scaled((tick * phase_step) as u8, 16), start + tick * speed)
+            }
+            SpriteMachine::DanceOrb { angle, tick } => {
+                let radius = (24 + (*tick - 61).max(0) * 8).min(150);
+                (firered_data::trig::cos_scaled(*angle, radius), firered_data::trig::sin_scaled(*angle, radius))
+            }
+            SpriteMachine::WindDrift { tick, phase, speed, amplitude, delta, .. } => {
+                let angle = if *tick == 0 { *phase } else { (tick - 1) * delta };
+                (tick * speed, firered_data::trig::sin_scaled(angle as u8, *amplitude))
+            }
+            SpriteMachine::Moonlight { tick, sparkle: true, .. } => (0, (tick + 1) / 2),
+            SpriteMachine::BlackSmoke { tick, speed, .. } => ((tick - 1) * speed >> 8, 0),
+            SpriteMachine::MilkBottle { tick } => {
+                let t = (tick - 41).clamp(0, 60);
+                let lean = (15 - (t % 30 - 15).abs()).min(12);
+                let horizontal = (lean - 1) / 4;
+                (if t < 30 { horizontal } else { -horizontal }, t / 3 + i32::from(lean >= 7))
+            }
+            SpriteMachine::SoftBoiled { tick, y, upper, .. } => {
+                let x = 160 * (*tick).min(51) >> 8;
+                let rise = if *upper { 2 * (tick - 129).clamp(0, 9) } else { 0 };
+                (x, y - rise)
+            }
+            SpriteMachine::IceShard { tick, vx, vy } => {
+                let x = tick * vx >> 8;
+                (if vx & 1 != 0 { -x } else { x }, tick * vy >> 8)
+            }
+            SpriteMachine::PlacedFixed { age, .. } if sp.template == "gFocusPunchFistSpriteTemplate" => {
+                let t = age.saturating_sub(8);
+                (firered_data::trig::sin_scaled((t * 40) as u8, 2), 0)
+            }
+            SpriteMachine::PlacedFixed { age, .. } if sp.template == "gMagentaHeartSpriteTemplate" => {
+                let tick = *age as i32 + 1;
+                (firered_data::trig::sin_scaled((7 * tick) as u8, 8), -(tick + 1) / 2)
+            }
+            SpriteMachine::DancingNote { tick, vx, .. } => {
+                let mut x = tick * vx >> 4;
+                let mut y = -51 * tick >> 4;
+                if *tick > 6 {
+                    let angle = ((tick - 6).min(16) * 16) as u8;
+                    x += firered_data::trig::sin_scaled(angle.wrapping_add(64), 18);
+                    y += firered_data::trig::sin_scaled(angle, 18);
+                }
+                (x, y)
+            }
+            SpriteMachine::DrumNote { tick, dir, phase, .. } => {
+                let angle = (phase + 8 * (tick - 1)) as u8;
+                let step = if *dir < 0 { 205 } else { 204 };
+                (dir * ((tick * step >> 8) + firered_data::trig::sin_scaled(angle, 8)),
+                 -tick + firered_data::trig::sin_scaled(angle, 4))
+            }
+            SpriteMachine::MusicNote { tick, vx, vy, .. } =>
+                (tick * vx >> 4, (tick * vy >> 4) + firered_data::trig::sin_scaled((5 * tick) as u8, 15)),
+            SpriteMachine::Barrage { arc, .. } => (arc.flight.x2, arc.flight.y2),
+            SpriteMachine::Hailstone { tick, .. } => (4 * i32::from(*tick), 8 * i32::from(*tick)),
+            SpriteMachine::HelpingHand { tick, direction, .. } => {
+                let t = *tick;
+                let swing = |n: i32| firered_data::trig::sin_scaled((10 * n) as u8, 32);
+                let (x, y) = match t {
+                    0..=9 => (-20 - 2 * (t / 2), -2 * t),
+                    10..=13 => (-28, -18),
+                    14..=25 => (-28 + swing(t - 13), -18 + 3 * (t - 13)),
+                    26..=27 => (-28 + swing(12), 18),
+                    28..=39 => (-28 + swing(t - 27), 18 - 3 * (t - 27)),
+                    40..=45 => (-28 + swing(t - 27), -18 + 3 * (t - 39)),
+                    46..=54 => (-28 + swing(18) + 6 * (t - 45), 0),
+                    _ => (-3 * (t - 54), 0),
+                };
+                (x * direction, y * direction)
+            }
+            SpriteMachine::BouncingRock { tick, drift, .. } => {
+                // The last position of each arc survives the callback swap.
+                if *tick < 16 {
+                    let angle = 4 * (tick + 1).min(15);
+                    (0, firered_data::trig::cos_scaled(angle, -70))
+                } else {
+                    let angle = 192u8.wrapping_add(4 * (tick - 16).min(31));
+                    (drift + firered_data::trig::sin_scaled(angle, *drift),
+                     firered_data::trig::cos_scaled(angle, -24))
+                }
+            }
+            SpriteMachine::JaggedNote { tick, delta: (x, y), .. } =>
+                ((8 + tick) * x >> 3, (8 + tick) * y >> 3),
+            SpriteMachine::Pencil { age, strokes, .. } => {
+                let motion = (*age - 17).clamp(0, *strokes * 4 + 1);
+                let dx = [0, 16, 32, 16, 0, -16, -32, -16][motion as usize & 7];
+                (dx, -(motion + 3) / 4)
+            }
+            SpriteMachine::MimicOrb { flight, .. } => (flight.x2, flight.y2),
             SpriteMachine::SpitUpOrb { delta, age, .. } =>
                 (i32::from(delta.0) * i32::from(*age), i32::from(delta.1) * i32::from(*age)),
             SpriteMachine::SwallowOrb {y2,..} => (0, i32::from(*y2)),
             SpriteMachine::TrickBag(bag) => bag.offset(),
             SpriteMachine::CuttingSlice(slice) => slice.offset(),
+            SpriteMachine::SludgeSplinter(particle) => particle.offset(),
+            SpriteMachine::Spikes { arc, .. } => (arc.flight.x2, arc.flight.y2),
+            SpriteMachine::Magnifier(lens) => lens.offset(),
+            SpriteMachine::AirWave(wave) => wave.offset(),
+            SpriteMachine::BlockX { tick } => {
+                // Drop from above the screen, then bounce with two different
+                // phase steps. Negation follows the unsigned sine lookup.
+                let dy = match *tick {
+                    0..=9 => -96 + i32::from(*tick) * 10,
+                    10..=41 => -firered_data::trig::sin_scaled((tick - 10) * 4, 32),
+                    42..=63 => -firered_data::trig::sin_scaled((tick - 42) * 6, 16),
+                    _ => 0,
+                };
+                (0, dy)
+            }
+            SpriteMachine::WhirlwindLine { tick, phase, direction, .. } =>
+                (direction * 12 * i32::from((tick + phase) % 6), 0),
+            SpriteMachine::LeechSeed { arc, .. } => (arc.flight.x2, arc.flight.y2),
+            SpriteMachine::NeedleArm { origin, .. } => (origin.0 >> 4, origin.1 >> 4),
+            SpriteMachine::SwirlingDirt { tick, rise, spin, radius, .. } => {
+                let angle = ((tick - 1) * spin) as u8;
+                (firered_data::trig::sin_scaled(angle, *radius), -(tick * rise >> 8))
+            }
+            SpriteMachine::KnockOff { tick, direction } => {
+                let angle = 192u8.wrapping_add(tick * 11);
+                (direction * firered_data::trig::cos_scaled(angle, 20), firered_data::trig::sin_scaled(angle, 20))
+            }
+            SpriteMachine::FallingCoin { tick, direction, .. } => {
+                let t = tick.saturating_sub(1);
+                let height = if t < 26 { -16 } else { -8 };
+                (direction * i32::from(tick / 2), firered_data::trig::sin_scaled(t % 26 * 5, height))
+            }
+            SpriteMachine::Sword { tick, .. } =>
+                (0, -(1365 * i32::from(tick.saturating_sub(47).min(6)) >> 8)),
+            SpriteMachine::Bonemerang { arc, base, .. } =>
+                (base.0 + arc.flight.x2, base.1 + arc.flight.y2),
+            SpriteMachine::DriftingBubble { speed: (x, y), ticks } => {
+                let dx = x * ticks >> 8;
+                (if x & 1 == 0 { dx } else { -dx }, y * ticks >> 8)
+            }
+            SpriteMachine::SprayDroplet { offset, .. } => *offset,
+            SpriteMachine::PlacedFixed { age, .. } if sp.template == "gFollowMeFingerSpriteTemplate" => {
+                let angle = age.saturating_sub(23).min(64) * 4;
+                let x = firered_data::trig::sin_scaled(angle as u8, 32);
+                (x + (x >> 1), 0)
+            }
+            SpriteMachine::PlacedFixed { age, .. } if sp.template == "gDevilSpriteTemplate" => {
+                let t = (*age % 66) as i32;
+                let step = t.min(66 - t);
+                let angle = (step * 4) as u8;
+                (firered_data::trig::cos_scaled(angle, 30 - step / 4),
+                 firered_data::trig::sin_scaled(angle, 10 - step / 8))
+            }
+            SpriteMachine::PlacedFixed { age, .. } if sp.template == "gAngelSpriteTemplate" => {
+                let angle = (age * 10) as u8;
+                let x = firered_data::trig::sin_scaled(angle, 80) >> 8;
+                let y = if *age < 80 {
+                    (*age / 2) as i32 + (firered_data::trig::cos_scaled(angle, 80) >> 8)
+                } else { 39 };
+                (x - (age.saturating_sub(90) / 2) as i32, y)
+            }
+            SpriteMachine::PinkHeart { tick, speed, arc, phase } => {
+                let rise = (*tick).min(24);
+                let drift = *tick - rise;
+                let mut x = speed * rise >> 8;
+                if drift > 0 { x += firered_data::trig::sin_scaled((phase + 3 * (drift - 1)) as u8, 5); }
+                (x, firered_data::trig::sin_scaled((3 * (rise - 1)) as u8, *arc) + drift / 2)
+            }
+            SpriteMachine::FlyBall(ball) => (0, ball.dy),
+            SpriteMachine::Tornado(tornado) => (
+                firered_data::trig::sin_scaled(tornado.angle, tornado.radius.0),
+                firered_data::trig::cos_scaled(tornado.angle, tornado.radius.1)),
+            SpriteMachine::DiveSplash { tick, .. } => {
+                let scale = 32 + 40 * (12 - tick).abs();
+                // The water surface uses a 61-pixel source height and
+                // rounds up before centering in the 64-pixel canvas.
+                let height = ((61 << 8) / scale + 1).min(128);
+                (0, (64 - height) / 2)
+            }
+            SpriteMachine::OrbScatter { tick, velocity, .. } => (tick * velocity.0, tick * velocity.1),
+            SpriteMachine::ReversalOrb { tick, start, duration, .. } => {
+                let t = *tick - 1;
+                let r = t.min(2 * duration - t).max(0);
+                let angle = (start + 9 * t) as u8;
+                (firered_data::trig::sin_scaled(angle, 4 * r), firered_data::trig::cos_scaled(angle, r))
+            }
+            SpriteMachine::ScentPetal { tick, right, .. } => {
+                let angle = (tick * 3) as u8;
+                if *right {
+                    (5 * tick, firered_data::trig::sin_scaled(angle, 16) - tick)
+                } else {
+                    (-5 * tick, firered_data::trig::cos_scaled(angle, 16) + tick)
+                }
+            }
+            SpriteMachine::Spore { start, tick, .. } => {
+                let angle = (start + 2 * (tick - 1)) as u8;
+                (firered_data::trig::sin_scaled(angle, 32),
+                 firered_data::trig::cos_scaled(angle, -3) + ((tick * 24) >> 8))
+            }
+            SpriteMachine::GrudgeFlame { angle, bob, .. } =>
+                (firered_data::trig::sin_scaled(*angle as u8, 32), firered_data::trig::sin_scaled(*bob as u8, 7)),
+            SpriteMachine::FireOrbit(flame) => flame.offset(),
+            SpriteMachine::PainSplit { age, y, .. } => ((128 + 192 * i32::from(*age)) >> 8, *y),
+            SpriteMachine::LockOn(ref reticle) => reticle.offset(),
+            SpriteMachine::Protect { tick, dir, .. } => (dir * ((96 * (tick + 1)) >> 8), 0),
+            SpriteMachine::FalseSwipe { tick, moving: true, .. } => (8 * (tick - 25).clamp(0, 12), 0),
+            SpriteMachine::Hands { tick, dir, clap, .. } => {
+                let dx = if *clap {
+                    (6 - tick % 12).abs() * 2
+                } else if *tick <= 32 {
+                    (tick / 2).min(12)
+                } else {
+                    let phase = (tick - 32) % 14;
+                    if phase < 6 { 12 - phase * 4 } else { (phase - 6) * 3 - 12 }
+                };
+                (dx * dir, 0)
+            }
+            SpriteMachine::Guillotine { tick, reverse } => {
+                // Negative 8.8 velocities carry a sign bit in bit zero.
+                // The two blades therefore finish their first leg one pixel apart.
+                let t = (*tick + 1).max(0);
+                let delta = |n: i32| (682 * n >> 8, -(683 * n >> 8));
+                let (x, y) = delta(t.min(6));
+                let (mut x, mut y) = if *reverse { (x - 32, y + 32) } else { (32 + y, x - 32) };
+                if t > 58 {
+                    let (dx, dy) = delta(t - 58);
+                    x += if *reverse { dy } else { dx };
+                    y += if *reverse { dx } else { dy };
+                } else if (7..=57).contains(&t) {
+                    let shake = if (t - 7) & 2 == 0 { 2 } else { -2 };
+                    x += shake;
+                    y -= shake;
+                }
+                (x, y)
+            }
+            SpriteMachine::Outrage { tick, duration, vx, vy, .. } => {
+                // Both 8.8 velocity accumulators wrap as signed halfwords.
+                let t = (*tick).min(duration - 1);
+                (i32::from((vx * t) as i16 >> 8), i32::from((vy * t) as i16 >> 8))
+            }
+            SpriteMachine::FirePlume { tick, travel, dx, dy, .. } => {
+                let t = tick.min(travel);
+                (t * dx, t * dy)
+            }
+            SpriteMachine::SweatDrop { tick, dx } => (tick * dx, -tick),
+            SpriteMachine::Gas(gas) => gas.offset,
+            SpriteMachine::BulletSeed { tick, flight, bounce, speed, .. } => {
+                let n = (tick - 22).max(0);
+                let dx = n * speed >> 8;
+                let dy = firered_data::trig::sin_scaled(((n - 1).max(0) * 8) as u8, *bounce);
+                (flight.x2 + if speed & 1 == 0 { dx } else { -dx }, flight.y2 + dy)
+            }
+            SpriteMachine::Twister { tick, rise, angle, radius, .. } => {
+                let dy = if *rise == 255 { 2 * tick } else { (2 * tick).min((rise + 1) & !1) };
+                (firered_data::trig::cos_scaled(*angle, *radius), firered_data::trig::sin_scaled(*angle, 5) - dy)
+            }
+            SpriteMachine::WaterPulse(pulse) => pulse.position(),
+            SpriteMachine::PulseBubble { tick, rise, speed, radius, .. } =>
+                (firered_data::trig::sin_scaled((speed * tick) as u8, *radius), -rise * tick / 10),
+            SpriteMachine::PulseDrop { tick, velocity } => (velocity.0 * tick >> 7, velocity.1 * tick >> 7),
+            SpriteMachine::Feather(feather) => (feather.x, feather.fall >> 8),
+            SpriteMachine::Overheat { velocity, tick, .. } =>
+                (velocity.0 * tick / 10, velocity.1 * tick / 10),
+            SpriteMachine::MudSport { tick, y, dir, .. } => {
+                if *dir == 0 { (0, (tick * 4 - y).min(0)) } else { (tick / 2 * dir, -4 * tick) }
+            }
+            SpriteMachine::WispOrb { tick, flight, dir, .. } => {
+                if *tick < 32 {
+                    (firered_data::trig::sin_scaled((4 * (tick - 1)) as u8, -4 * dir), 0)
+                } else {
+                    let phase = (4 * (tick - 33).max(0)) as u8;
+                    (flight.x2 - dir + firered_data::trig::sin_scaled(phase, 16), flight.y2)
+                }
+            }
+            SpriteMachine::WispFire { tick, start } => {
+                let angle = (start + 7 * (tick - 1)) as u8;
+                (firered_data::trig::sin_scaled(angle, tick * 384 >> 8),
+                 firered_data::trig::cos_scaled(angle, tick * 160 >> 8))
+            }
+            SpriteMachine::ConfuseRayBounce { tick, travel, flight, .. } => {
+                // The follow-up callback repeats the endpoint once before
+                // continuing with the original signed 8.8 velocities.
+                let t = tick - i32::from(tick > travel);
+                let delta = |v: i32| (v * t >> 8) * if v & 1 != 0 { -1 } else { 1 };
+                let angle = ((t - 1) * 5) as u8;
+                (delta(flight.dx) + firered_data::trig::sin_scaled(angle, 10),
+                 delta(flight.dy) + firered_data::trig::cos_scaled(angle, 15))
+            }
+            SpriteMachine::ConfuseRaySpiral { tick } => {
+                let angle = (19 * (tick - 1)) as u8;
+                (firered_data::trig::sin_scaled(angle, 32),
+                 firered_data::trig::cos_scaled(angle, 8) + (tick * 80 >> 8))
+            }
+            SpriteMachine::CurseNail { tick, dir } => {
+                let hits: i32 = [60, 104, 148].into_iter().map(|delay| (tick - delay).clamp(0, 4)).sum();
+                (dir * (24 - 2 * hits), 0)
+            }
+            SpriteMachine::CurseGhost { tick, dir } => {
+                (dir * firered_data::trig::sin_scaled((tick * 6) as u8, 12), -tick - 1)
+            }
+            SpriteMachine::MeanLookEye { tick } if *tick >= 91 => {
+                [(1, 0), (-1, 0), (0, 1), (0, -1)][((tick - 91).min(16) / 2 % 4) as usize]
+            }
+            SpriteMachine::PerishNote { phase, tick, drop, .. } => {
+                let t = (*tick).min(121);
+                let angle = (phase + t * 3) as u8;
+                let y = firered_data::trig::sin_scaled(angle, 10)
+                    + firered_data::trig::cos_scaled((t * 10) as u8, 4);
+                (firered_data::trig::cos_scaled(angle, 100), y + t / 2 + drop)
+            }
+            SpriteMachine::Confetti { dir, vx, vy, tick, .. } => {
+                // Velocity is truncated at each step, including the fall.
+                let x: i32 = (0..*tick).map(|t| (vx - 22 * t).max(0) >> 8).sum();
+                let y: i32 = (0..*tick).map(|t| (vy - 48 * t) >> 8).sum();
+                (dir * x, -y)
+            }
+            SpriteMachine::HyperBeam { flight, angle, .. } =>
+                (flight.x2, flight.y2 + firered_data::trig::cos_scaled(*angle, 12)),
+            SpriteMachine::Ingrain { tick, orbit: Some((speed, amp)), .. } =>
+                (tick * speed, firered_data::trig::sin_scaled((20 * tick) as u8, *amp)),
+            SpriteMachine::Smog(cloud) => cloud.offset(),
+            SpriteMachine::RisingBubble { age, .. } =>
+                poison::bubble_offset(*age),
             SpriteMachine::BatonPass(ball) => (0, i32::from(ball.y2)),
             SpriteMachine::SafariProjectile(projectile) => (i32::from(projectile.raw.x2), i32::from(projectile.raw.y2)),
             SpriteMachine::Conversion2 {sprite,..} => (i32::from(sprite.offset[0]), i32::from(sprite.offset[1])),
             SpriteMachine::PresentBag(bag) => (i32::from(bag.position.0)-i32::from(bag.origin.0), i32::from(bag.position.1)-i32::from(bag.origin.1)+i32::from(bag.y2)),
             SpriteMachine::PresentHeal {y2,..} => (0,i32::from(*y2)),
-            SpriteMachine::GreenStar {group,part,..}=>(0,i32::from(group.lock().unwrap().parts[*part].y2)),
+            SpriteMachine::GreenStar {group, part, oam, ..} => {
+                (0, i32::from(oam.unwrap_or_else(|| group.lock().unwrap().parts[*part]).y2))
+            }
             SpriteMachine::NoiseLine { x2, y2, .. } => (*x2, *y2),
-            SpriteMachine::FlyingSand { x, x2, .. } => (*x + *x2, 0),
+            SpriteMachine::FlyingSand { vx, vy, tick, .. } => ((vx * tick) >> 8, (vy * tick) >> 8),
             SpriteMachine::Endure { dy, .. } => (0, *dy),
             SpriteMachine::SplatAffine { jitter, .. } => (jitter.0 as i32, jitter.1 as i32),
             SpriteMachine::PowderParticle { x2, y2, .. } => (*x2, *y2),
@@ -1258,6 +2060,8 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::FallingAngerMark { falling, direction, y2, .. } => (
                 i32::from(*direction) * (i32::from(*falling) * 160 >> 8), i32::from(*y2)),
             SpriteMachine::SleepLetterZ { x2, y2, .. } => (*x2, *y2),
+            SpriteMachine::Meteor { tick, duration, delta, .. } =>
+                (delta.0 * tick / duration, delta.1 * tick / duration),
             SpriteMachine::WishStar { x2, y2, .. } => (*x2, *y2),
             SpriteMachine::MiniStar { y2, .. } => (0, *y2),
             // The rock's `x2` is args[0], which the renderer already carries as
@@ -1275,12 +2079,37 @@ impl<'a> MoveAnim<'a> {
             SpriteMachine::FlashingSpark(spark) => spark.offset,
             SpriteMachine::LeafParticle(leaf) => leaf.offset(),
             SpriteMachine::Gust(gust) => gust.offset(),
+            SpriteMachine::Snow(particle) => particle.offset(),
+            SpriteMachine::ShadowBall(ball) => ball.offset(),
             SpriteMachine::EruptionRock(rock) => rock.offset(),
+            SpriteMachine::WeatherBallUp { dx, dy, .. } => (*dx / 10, *dy / 10),
+            SpriteMachine::DizzyDuck { tick, speed, height, .. } =>
+                ((*tick * speed) >> 8, firered_data::trig::sin_scaled((3 * (tick - 1)) as u8, *height)),
+            SpriteMachine::PowerRock(rock) => rock.offset(),
+            // The matrix is updated by the affine runner after the callback.
+            // Y starts moving on the following call, at 3.5 pixels per frame.
+            SpriteMachine::PsychoBoost { rise, .. } => (0, -(i32::from(rise.saturating_sub(1)) * 7 / 2)),
+            SpriteMachine::RockScatter { offset, .. } => *offset,
             SpriteMachine::FallingRock(rock) => rock.offset(),
-            SpriteMachine::LinearFlight(flight) | SpriteMachine::WebThread { flight, .. }
+            SpriteMachine::InwardSpiral { start_angle, tick } => {
+                use firered_data::trig::{cos_scaled, sin_scaled};
+                let sample = (*tick).min(29);
+                let angle = start_angle.wrapping_add(sample.wrapping_mul(9));
+                let radius = 60 - 2 * i32::from(sample);
+                (sin_scaled(angle, radius), cos_scaled(angle, radius))
+            }
+            SpriteMachine::SuperpowerOrb { flight, .. } | SpriteMachine::ChargingParticle { flight, .. }
+            | SpriteMachine::BellNote { flight, .. } | SpriteMachine::VoiceRing(flight) | SpriteMachine::LinearFlight(flight) | SpriteMachine::WebThread { flight, .. }
+            | SpriteMachine::TriAttack { flight, .. }
+            | SpriteMachine::BubbleFlight { path: OrbitFlight { flight, .. }, .. }
+            | SpriteMachine::Petal { path: OrbitFlight { flight, .. }, .. }
+            | SpriteMachine::WaveFlight(WaveFlight { flight, .. })
+            | SpriteMachine::AuroraRing(flight)
             | SpriteMachine::RedHeartProjectile { flight, .. }
             | SpriteMachine::SineWaveProjectile { arc: ArcFlight { flight, .. }, .. }
+            | SpriteMachine::IceBall { arc: ArcFlight { flight, .. }, .. }
             | SpriteMachine::ArcFlight(ArcFlight { flight, .. })
+            | SpriteMachine::PinMissile(ArcFlight { flight, .. })
             | SpriteMachine::SkillSwapOrb(ArcFlight { flight, .. }) => {
                 (flight.x2, flight.y2)
             }
@@ -1307,7 +2136,48 @@ impl<'a> MoveAnim<'a> {
     /// Native image callbacks can pause independently of sprite motion.
     /// Other templates retain the renderer's existing age-based walk.
     pub(crate) fn sprite_tile_layout(sp: &AnimSprite) -> Option<(i32, i32, i32)> {
+        if let SpriteMachine::CurseNail { tick, .. } = sp.machine {
+            // Each impact changes the exposed length by advancing eight
+            // tiles, independently of the 4 × 2 px movement of the OBJ.
+            let stage = ((tick - 20) / 44).clamp(0, 3);
+            return Some((32, 16, stage * 8));
+        }
+        // Cancel the template's +4 until the reused slot initializes.
+        if matches!(sp.machine, SpriteMachine::MiniStar { age: -1, .. }) { return Some((8, 8, -4)); }
+        if matches!(sp.machine, SpriteMachine::MudSport { .. }) { return Some((16, 16, 1)); }
+        if let SpriteMachine::PowerRock(rock) = sp.machine {
+            return Some((16, 16, rock.tile));
+        }
+        if sp.template == "sElectricBoltSegmentSpriteTemplate" && matches!(sp.machine, SpriteMachine::Fixed { .. }) {
+            return Some((8, 8, sp.variant as i32));
+        }
+        if let SpriteMachine::BellNote { tile, .. } = sp.machine { return Some((16, 16, tile)); }
+        if let SpriteMachine::SoftBoiled { tick: 129.., upper, .. } = sp.machine {
+            return Some((32, 32, if upper { 16 } else { 32 }));
+        }
+        if sp.template == "gTearDropSpriteTemplate" {
+            return Some((16, 16, 4));
+        }
+        if matches!(&sp.machine, SpriteMachine::LockOn(r) if r.corner != 0) {
+            return Some((16, 16, 16));
+        }
+        if matches!(sp.machine, SpriteMachine::HelpingHand { tick: 42.., .. } | SpriteMachine::Hands { .. }) {
+            return Some((32, 32, 16));
+        }
+        if sp.template == "gDirtMoundSpriteTemplate" {
+            return Some((32, 16, if sp.x > 0 { 8 } else { 0 }));
+        }
+        if matches!(sp.machine, SpriteMachine::DriftingBubble { .. }) {
+            return Some((8, 8, 8));
+        }
+        // StartSpriteAnim(2) reads the third consecutive poison image
+        // even though the projectile's own animation table has one row.
+        if sp.template == "gSludgeProjectileSpriteTemplate" && sp.variant == 2 {
+            return Some((16, 16, 8));
+        }
         match sp.machine {
+            SpriteMachine::JaggedNote { tile, .. } => Some((32, 32, tile)),
+            SpriteMachine::Confetti { tile, .. } => Some((8, 8, tile)),
             SpriteMachine::FlashingSpark(ref spark) => Some((16, 16, spark.tile)),
             SpriteMachine::ElectricBoltSegment { tile, wide, .. } => Some((if wide { 16 } else { 8 }, 16, tile)),
             SpriteMachine::ThunderWave { right_half, .. } => Some((32, 16, if right_half { 8 } else { 0 })),
@@ -1319,23 +2189,137 @@ impl<'a> MoveAnim<'a> {
     }
 
     pub(crate) fn sprite_image_age(sp: &AnimSprite) -> u32 {
+        // The orb's first command is live on callback one. The fire
+        // particles run a movement step before their first image.
+        match sp.machine {
+            SpriteMachine::Twister { tick, .. } | SpriteMachine::Overheat { tick, .. } => return tick as u32,
+            SpriteMachine::WispOrb { tick, .. } => return tick as u32,
+            SpriteMachine::WispFire { tick, .. } => return tick.saturating_sub(1) as u32,
+            _ => {}
+        }
+        if let SpriteMachine::Guillotine { tick, .. } = sp.machine {
+            return match tick {
+                0..=5 => (tick + 1) as u32,
+                58.. => (tick - 57) as u32,
+                _ => 0,
+            };
+        }
+        if !sp.counted && matches!(sp.template.as_str(), "sChargingParticleSpriteTemplate" | "gLightningSpriteTemplate") {
+            return sp.age.saturating_sub(1);
+        }
+        if let SpriteMachine::IceBall { impact, .. } = sp.machine {
+            return u32::from(impact.saturating_sub(1));
+        }
+        if sp.template == "gKinesisZapEnergySpriteTemplate" {
+            return (sp.age + 1).min(41) % 21;
+        }
+        if sp.template == "gBentSpoonSpriteTemplate" {
+            // The four commands between the loop markers play twice.
+            let age = sp.age + 1;
+            return if age >= 117 { age - 20 } else { age };
+        }
+        if matches!(sp.template.as_str(), "sSmokescreenImpactSpriteTemplate" |
+            "gBellSpriteTemplate" | "gSparklingStarsSpriteTemplate" |
+            "gRevengeSmallScratchSpriteTemplate" | "gRevengeBigScratchSpriteTemplate" | "gQuestionMarkSpriteTemplate") {
+            return sp.age + 1;
+        }
+        if let SpriteMachine::Outrage { tick, .. } | SpriteMachine::FalseSwipe { tick, .. } = sp.machine {
+            return (tick + 1) as u32;
+        }
+        if let SpriteMachine::InwardSpiral { tick, .. } = sp.machine {
+            if sp.template == "gFireSpiralInwardSpriteTemplate" { return u32::from(tick); }
+        }
+        if let SpriteMachine::FireOrbit(flame) = &sp.machine {
+            return (flame.age + 1) as u32;
+        }
+        if let SpriteMachine::FirePlume { tick, .. } = sp.machine {
+            return tick.max(0) as u32;
+        }
+        if sp.template == "gEyeSparkleSpriteTemplate" {
+            // The split controller already advanced the sprite on its
+            // birth frame. The combined controller defers that callback.
+            return sp.age + u32::from(matches!(sp.machine, SpriteMachine::Fixed { total: 20, .. }));
+        }
+        if matches!(sp.machine, SpriteMachine::GrudgeFlame { .. }) {
+            return sp.age.saturating_sub(1);
+        }
+        if matches!(sp.machine, SpriteMachine::Conversion { .. }) {
+            return sp.age + 1;
+        }
+        if let SpriteMachine::LeechSeed { landed, .. } = sp.machine {
+            return u32::from(landed.saturating_sub(13));
+        }
+        if let SpriteMachine::NoiseLine { left, .. } = sp.machine {
+            // Both the combined and split controllers run AnimateSprite at
+            // creation. Count the callback steps, including the first one.
+            return 14 - left;
+        }
+        if let SpriteMachine::ScentPetal { tick, .. } = sp.machine {
+            return tick as u32;
+        }
+        if let SpriteMachine::RisingBubble { age, .. } = sp.machine {
+            return age;
+        }
+        if let SpriteMachine::WaveFlight(wave) = &sp.machine {
+            return wave.image_age();
+        }
         if let SpriteMachine::CuttingSlice(slice) = &sp.machine {
             return u32::from(slice.ticks);
         }
         if let SpriteMachine::Raindrop { steps, .. } = &sp.machine {
             return u32::from(steps.saturating_sub(1));
         }
+        if sp.template == "gEclipsingOrbSpriteTemplate" {
+            // The callback restarts the seven 3-frame cells once.
+            return (sp.age + 1).min(41) % 21;
+        }
         sp.age + u32::from(matches!(sp.template.as_str(),
-            "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
+            "gPainSplitProjectileSpriteTemplate" | "gOpeningEyeSpriteTemplate" | "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningSparkleSpriteTemplate" |
             "gVineWhipSpriteTemplate" | "gSlamHitSpriteTemplate" | "gFurySwipesSpriteTemplate" |
             "gLickSpriteTemplate" | "gViceGripSpriteTemplate" | "gSlashSliceSpriteTemplate" |
-            "gConstrictBindingSpriteTemplate" |
+            "gConstrictBindingSpriteTemplate" | "gOctazookaSmokeSpriteTemplate" |
+            "gEndureEnergySpriteTemplate" | "gSuperFangSpriteTemplate" |
+            "gDragonRageFireSpitSpriteTemplate" | "gDragonRageFirePlumeSpriteTemplate" |
+            "gIngrainRootSpriteTemplate" | "gIngrainOrbSpriteTemplate" | "gFrenzyPlantRootSpriteTemplate" |
+            "gWeatherBallFireDownSpriteTemplate" | "gDragonBreathFireSpriteTemplate" |
+            "gHydroCannonChargeSpriteTemplate" | "gHydroCannonBeamSpriteTemplate" |
+            "gIceGroundSpikeSpriteTemplate" | "gWhirlpoolSpriteTemplate" | "gRapidSpinSpriteTemplate" | "gFangSpriteTemplate" | "gSmogCloudSpriteTemplate" | "gMistCloudSpriteTemplate" |
+            "gEmberFlareSpriteTemplate" | "gSharpenSphereSpriteTemplate" |
+            "gKnockOffStrikeSpriteTemplate" |
+            "gLeerSpriteTemplate" |
+            "gSpecialScreenSparkleSpriteTemplate" | "gReflectSparkleSpriteTemplate" |
             "gRazorLeafParticleSpriteTemplate" |
             "gRazorLeafCutterSpriteTemplate" | "gThunderboltOrbSpriteTemplate"))
     }
 
     pub(crate) fn sprite_image_frame(sp: &AnimSprite) -> Option<usize> {
+        if sp.template == "sSpeedDustSpriteTemplate" { return Some((sp.age.saturating_sub(1) / 3).min(4) as usize); }
+        if sp.template == "gAirWaveCrescentSpriteTemplate" {
+            return Some((sp.variant + ((sp.age + 1) / 3) as usize) & 3);
+        }
+        if let SpriteMachine::BubbleFlight { burst, .. } = sp.machine {
+            return Some(match burst { 0 => 0, 1..=5 => 1, _ => 2 });
+        }
+        if let SpriteMachine::ThoughtBubble { tick, wait, task_child, .. } = sp.machine {
+            let t = if tick >= wait + 9 { tick - wait - 9 } else { tick.saturating_sub(u32::from(task_child)) };
+            return Some((t / 2).min(3) as usize);
+        }
+        if sp.template == "gTauntFingerSpriteTemplate" {
+            if let SpriteMachine::PlacedFixed { age, .. } = sp.machine {
+                return Some((age.saturating_sub(11) / 4).min(6) as usize);
+            }
+        }
+        if sp.template == "gMovementWavesSpriteTemplate" {
+            let age = sp.age;
+            let tick = if age < 32 { age + 1 } else { age - 32 };
+            return Some((tick / 8).min(3) as usize);
+        }
         match &sp.machine {
+            SpriteMachine::WhirlwindLine { tick, phase, .. } => {
+                let progress = tick + phase;
+                let command = if progress < 6 { progress + 1 } else { progress % 6 };
+                Some(usize::from(command.min(4)))
+            }
             SpriteMachine::Conversion2 { image, .. } | SpriteMachine::LinearFixedPoint { image, .. }
             | SpriteMachine::PresentOnMon { image, .. }
             | SpriteMachine::ElectricPuff { image, .. } => Some(usize::from(image.state.command)),
@@ -1351,7 +2335,15 @@ impl<'a> MoveAnim<'a> {
     /// `gAffineAnims_Droplet`), not a fixed rotation.
     pub fn sprite_rot(sp: &AnimSprite) -> Option<u16> {
         match &sp.machine {
-            SpriteMachine::LinearFlight(flight) => flight.rot,
+            SpriteMachine::Barrage { tick, .. } =>
+                Some(0u16.wrapping_sub(u16::from((*tick + 1).min(24)) * 1024)),
+            SpriteMachine::BulletSeed { tick, .. } => {
+                let turns = if *tick < 22 { 1 } else { *tick - 20 };
+                Some(((turns * 20) as u16) << 8)
+            }
+            SpriteMachine::Feather(feather) => Some((((feather.x + 1) >> 1) as u16) << 8),
+            SpriteMachine::NeedleArm { rotation, .. } => Some(*rotation),
+            SpriteMachine::LinearFlight(flight) | SpriteMachine::PinMissile(ArcFlight { flight, .. }) => flight.rot,
             _ => None,
         }
     }
@@ -1361,6 +2353,54 @@ impl<'a> MoveAnim<'a> {
     /// templates), otherwise the fixed rotation `TrySetSpriteRotScale` gave
     /// the needle. `None` draws the sheet square.
     pub fn sprite_matrix(sp: &AnimSprite) -> Option<(i32, i32, i32, i32)> {
+        if let SpriteMachine::PulseDrop { tick, .. } = sp.machine {
+            let scale = 65536 / (256 - (tick - 1).clamp(0, 15) * 10);
+            return Some((scale, 0, 0, scale));
+        }
+        if let SpriteMachine::WaterImpact { age } = sp.machine {
+            let scale = if age == 0 { 256 } else { 512 };
+            return Some((scale, 0, 0, scale));
+        }
+        if let SpriteMachine::MeanLookEye { tick } = sp.machine {
+            let (x, y) = if tick <= 71 {
+                let base = 384 - 40 * (tick / 10);
+                let a = (tick % 10).min(5);
+                let b = (tick % 10 - 5).max(0);
+                (base - 32 * a + 24 * b, base + 24 * a - 32 * b)
+            } else {
+                let scale = 48 + 32 * (tick - 82).clamp(0, 6);
+                (scale, scale)
+            };
+            return Some((65536 / x, 0, 0, 65536 / y));
+        }
+        if let SpriteMachine::PerishNote { tick, .. } = sp.machine {
+            let angle = ((tick - 120).clamp(0, 16) * 8) as u8;
+            let c = firered_data::trig::cos_scaled(angle, 256);
+            let s = firered_data::trig::sin_scaled(angle, 256);
+            return Some((c, s, -s, c));
+        }
+        if let SpriteMachine::PsychoBoost { rise, .. } = sp.machine {
+            if rise != 0 {
+                let scale = (304 - 20 * i32::from(rise)).max(4);
+                let height = 304 + 24 * i32::from(rise.min(15));
+                return Some((65536 / scale, 0, 0, 65536 / height));
+            }
+        }
+        if sp.template == "gQuestionMarkSpriteTemplate" && (55..=102).contains(&sp.age) {
+            let t = (sp.age as i32 - 54) % 16;
+            let angle = (4 * ((t - 8).abs() - 4).abs() - 16) * if t < 8 { 1 } else { -1 };
+            let sin = firered_data::trig::sin_scaled(angle as u8, 256);
+            let cos = firered_data::trig::cos_scaled(angle as u8, 256);
+            return Some((cos, sin, -sin, cos));
+        }
+        if sp.template == "gMegaPunchKickSpriteTemplate" {
+            if let SpriteMachine::PlacedFixed { total, .. } = sp.machine {
+                if sp.age >= total - 22 { return None; }
+            }
+        }
+        if let SpriteMachine::DiveSplash { tick, .. } = sp.machine {
+            return Some((256, 0, 0, 32 + 40 * (12 - tick).abs()));
+        }
         if let SpriteMachine::StaticSpark { rotation, .. } = sp.machine {
             let sin = firered_data::trig::sin_scaled(rotation, 256);
             let cos = firered_data::trig::cos_scaled(rotation, 256);
@@ -1415,8 +2455,8 @@ impl<'a> MoveAnim<'a> {
         if !self.native_frame_open {
             if !self.active {return false;}
             if !self.begin_display_frame() { return true; }
-        } else if self.electric_oam_hold == Some(self.frame) || self.video_busy()
-            || matches!(self.video_work, Some(VideoWork::FinishWaveLoad { frame }) if frame == self.frame) {
+        } else if self.affine_batch_hold == Some(self.frame) || self.video_busy()
+            || matches!(self.video_work, Some(VideoWork::FinishBgLoad { frame }) if frame == self.frame) {
             self.native_frame_open = false;
             return true;
         }

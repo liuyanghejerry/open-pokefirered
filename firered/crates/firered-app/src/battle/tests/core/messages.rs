@@ -3,6 +3,38 @@
 use super::*;
 
 #[test]
+fn fly_first_turn_hides_the_picture_at_takeoff_and_release_chooses_the_attack() {
+    let mut b = strike_battle("FLY");
+    b.phase = BattlePhase::Resolving { t: 0 };
+    b.anim_on = true;
+    b.invuln_lock = Some("FLY".into());
+    b.invuln_phase = 0;
+    b.script = vec![Step::Attack {
+        attacker_is_player: true, move_name: "FLY".into(), damage: 0,
+        eff_x10: 10, missed: false, dyn_power: None,
+    }];
+    b.script_pos = 0;
+    b.apply_step_text();
+    assert!(b.message.is_empty());
+    assert!(semi_target_move(&b, false).is_some());
+    for _ in 0..7 {
+        b.move_anim.as_mut().unwrap().tick();
+        assert!(!b.semi_picture_hidden(true));
+        assert!(!b.move_anim.as_ref().unwrap().mon_hidden().1);
+    }
+    b.move_anim.as_mut().unwrap().tick();
+    assert!(b.move_anim.as_ref().unwrap().mon_hidden().1);
+    b.move_anim = None;
+    assert!(b.semi_picture_hidden(true));
+    b.invuln_lock = None;
+    b.invuln_phase = 2;
+    assert!(b.start_move_anim("FLY", true, None));
+    let anim = b.move_anim.as_mut().unwrap();
+    for _ in 0..7 { anim.tick(); }
+    assert_eq!(anim.script_label(), "FlyUnleash");
+}
+
+#[test]
 fn draft_bag_draws_owned_names_description_and_template_icon() {
     let mut d=Pokedex::load();let mut item=firered_data::ItemDb::shared().get("POTION").unwrap().clone();
     item.name="STUDIO_DRAW_TONIC".into();item.display="DRAFT TONIC".into();item.description="A draft medicine.".into();item.icon_source=Some("SUPER_POTION".into());

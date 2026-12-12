@@ -5,11 +5,13 @@ impl<'a> MoveAnim<'a> {
         self.current_task_priority=cmd.arg(1) as u8;
         let name = cmd.args()[0].sym().unwrap_or("").to_string();
         let argv: Vec<i32> = cmd.args()[2..].iter().map(|o| o.num()).collect();
+        // Only supplied arguments replace the previous command's slots.
+        // The pattern selector can be inherited from an earlier fade.
+        for (dst, src) in self.args.iter_mut().zip(&argv) { *dst = i32::from(*src as i16); }
         let arg = |i: usize| argv.get(i).copied().unwrap_or(0);
         if self.castform_task(&name,arg(0)) {return;}
         if self.dispatch_extra_task(&name, &argv) { return; }
         if matches!(name.as_str(), "AnimTask_SafariOrGhost_DecideAnimSides" | "AnimTask_LoadBaitGfx" | "AnimTask_FreeBaitGfx" | "AnimTask_SafariGetReaction") {
-            for (slot, value) in self.args.iter_mut().zip(&argv) {*slot = *value as i16 as i32;}
             match name.as_str() {
                 "AnimTask_SafariOrGhost_DecideAnimSides" => {
                     if let Some((actor, target)) = match arg(0) as i16 {0 => Some((0,1)), 1 => Some((1,0)), _ => None} {
@@ -91,6 +93,12 @@ impl<'a> MoveAnim<'a> {
             self.pc += 1;
             return;
         }
+        if name == "AnimTask_AttackerPunchWithTrace" {
+            let trace = mon_trace::MonTrace::punch(self.attacker_slot(), arg(0), arg(1));
+            self.push_task(&name, (TaskMachine::MonTrace(trace), 0), false);
+            self.pc += 1;
+            return;
+        }
         if name == "AnimTask_TraceMonBlended" {
             let actor = self.shake_slot(ShakeKind::Mon, arg(0)).filter(|&id| self.battler_visible[id]);
             let trace = mon_trace::MonTrace::new(arg(0), actor, arg(1), arg(2), arg(3));
@@ -102,7 +110,8 @@ impl<'a> MoveAnim<'a> {
             let actor=self.attacker_slot();let delta=self.picture_y_delta(actor,false);
             let mut view=MinimizeAnimation {actor,matrix:256,clones:Vec::new(),phase:0,counter:0,cycles:0,born:0,height:64-delta*2,base_subpriority:[30,40,20,50][actor]};
             // Ordinary move controller (CB1) creates it before CB2 RunTasks.
-            view.step(&mut self.battlers[actor]);self.minimize=Some(view);
+            if !self.native_frame_open { view.step(&mut self.battlers[actor]); }
+            self.minimize=Some(view);
             self.push_task(&name,(TaskMachine::Minimize,0),false);self.pc+=1;return;
         }
         if name=="AnimTask_StatsChange" {
@@ -146,9 +155,10 @@ impl<'a> MoveAnim<'a> {
         }
         if name=="AnimTask_SetPsychicBackground" || name=="AnimTask_FadeScreenToWhite" {
             // Init removes the visual count, but the normal priority task
-            // survives. Account for its first RunTasks callback on birth.
+            // survives. Native Main still runs its birth-frame CB2 below.
             if (self.args[7] as u16)!=0xFFFF {
-                self.push_task(&name,(TaskMachine::PsychicPalette {counter:1,rotate_base:name=="AnimTask_FadeScreenToWhite"},0),false);
+                let counter = u8::from(!self.native_frame_open);
+                self.push_task(&name,(TaskMachine::PsychicPalette {counter,rotate_base:name=="AnimTask_FadeScreenToWhite"},0),false);
                 self.visual_tasks.last_mut().unwrap().counted=false;
             }
             self.pc+=1;return;
@@ -164,7 +174,8 @@ impl<'a> MoveAnim<'a> {
                 priority: if self.mon_bg_copies.iter().flatten().any(|copy|copy.id==id) || id == 0 || id == 3 {2} else {1}, alpha: 0,
                 x_scale: 256, y_scale: 256, double_size: false, white_only: true });
             self.blend_eva = Some(0); self.blend_evb = Some(16);
-            self.push_task(&name,(TaskMachine::RolePlay {phase:0,counter:0,distortions:0},0),false);
+            let counter = u16::from(self.main_move_controller && !self.native_frame_open);
+            self.push_task(&name,(TaskMachine::RolePlay {phase:0,counter,distortions:0},0),false);
             self.pc += 1; return;
         }
         if name == "AnimTask_SkillSwap" {
@@ -186,16 +197,14 @@ impl<'a> MoveAnim<'a> {
                 let affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
                     .template(template).and_then(|t| t.affine.as_ref())
                     .and_then(|table| table.variants.first())
-                    .map(|ops| {
-                        let mut a = AffineAnim::new_variant(*ops, 0);
-                        a.tick();
-                        a
-                    });
+                    // This is a RunTasks child. Its first AnimateSprites
+                    // pass is on the following frame, like the later orbs.
+                    .map(|ops| AffineAnim::new_variant(*ops, 0));
                 self.sprites.push(AnimSprite {
                     template: template.into(), kind: SpriteKind::Particle, side: role,
                     x: (start.0 - origin.0) as i16, y: (start.1 - origin.1) as i16,
                     anchor_override: None, tag: 0, variant: 0, flip: (false, false),
-                    subpriority: 0, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, gust_palette_rotation: 0, age: 0,
+                    subpriority: 0, oam_priority: ANIM_OAM_PRIORITY, oam_order: usize::MAX, sprite_palette_rotation: 0, age: 0,
                     machine: SpriteMachine::SkillSwapOrb(ArcFlight {
                         flight: LinearFlight::new(16, start, dest),
                         amplitude, angle_step: 0x8000 / 16, angle: 0,
@@ -212,7 +221,20 @@ impl<'a> MoveAnim<'a> {
             return;
         }
         if name=="AnimTask_MonToSubstitute" {
-            self.push_task(&name,(TaskMachine::MonToSubstitute {phase:0,count:0,xscale:256,yscale:256,velocity:0},0),false);
+            // Init takes the first callback. RunTasks already applies one
+            // scale step on the same frame, after BuildOamBuffer.
+            let id = self.attacker_slot();
+            let mut task = TaskMachine::MonToSubstitute {
+                phase: 1, count: 0, xscale: 256, yscale: 256, velocity: 0,
+            };
+            if self.main_move_controller && !self.native_frame_open {
+                self.scaling_oam[id] = Some(battler_affine::Oam::capture(
+                    &self.battlers[id], self.picture_matrix[id], self.shakes[id]));
+                if let TaskMachine::MonToSubstitute { count, xscale, yscale, .. } = &mut task {
+                    self.picture_matrix[id] = Some(task_machines::substitute_scale(count, xscale, yscale));
+                }
+            }
+            self.push_task(&name, (task, 0), false);
             self.pc+=1;return;
         }
         if name=="AnimTask_SubstituteFadeToInvisible" {
@@ -233,8 +255,7 @@ impl<'a> MoveAnim<'a> {
             // (src/battle_anim_sound_tasks.c:126-156; the high-pitched mode
             // is Howl's).
             cry(self, firered_data::cries::CryMode::HighPitch, arg(0));
-            let task = (TaskMachine::Fixed { total: 1, age: 0 }, 1);
-            self.push_task(&name, task, false);
+            // The cry plays asynchronously. Its initializer retires now.
             self.pc += 1;
             return;
         }
@@ -243,21 +264,17 @@ impl<'a> MoveAnim<'a> {
             // cry is done (Roar / Growl, src/battle_anim_sound_tasks.c:158-230).
             let growl = arg(1) == DOUBLE_CRY_GROWL; // 255 = growl, 2 = roar
             let side = arg(0);
-            cry(
-                self,
-                if growl { firered_data::cries::CryMode::Growl1 } else { firered_data::cries::CryMode::Roar1 },
-                side,
-            );
+            let first = if growl { firered_data::cries::CryMode::Growl1 } else { firered_data::cries::CryMode::Roar1 };
+            cry(self, first, side);
+            let length = self.cry_link_length(side, first).unwrap_or(CRY_HOLD_FRAMES);
             let second = CryCue {
-                frame: self.frame + CRY_HOLD_FRAMES,
+                frame: self.frame + length,
                 mode: if growl { firered_data::cries::CryMode::Growl2 } else { firered_data::cries::CryMode::Roar2 },
                 side,
             };
             self.pending_cries.push((second.frame, second));
-            let task = (
-                TaskMachine::Fixed { total: CRY_HOLD_FRAMES, age: 0 },
-                CRY_HOLD_FRAMES,
-            );
+            let total = length + u32::from(self.native_frame_open);
+            let task = (TaskMachine::Fixed { total, age: 0 }, total);
             self.push_task(&name, task, false);
             self.pc += 1;
             return;
@@ -266,31 +283,31 @@ impl<'a> MoveAnim<'a> {
             // `SoundTask_PlayCryWithEcho` (Hyper Voice): the reversed-sample
             // echo, then its tail once the first cry is done
             // (src/battle_anim_sound_tasks.c:240-300).
-            cry(self, firered_data::cries::CryMode::EchoStart, 0);
+            let first = firered_data::cries::CryMode::EchoStart;
+            cry(self, first, 0);
+            let length = self.cry_link_length(0, first).unwrap_or(CRY_HOLD_FRAMES);
             let second = CryCue {
-                frame: self.frame + CRY_HOLD_FRAMES,
+                frame: self.frame + length,
                 mode: firered_data::cries::CryMode::EchoEnd,
                 side: 0,
             };
             self.pending_cries.push((second.frame, second));
-            let task = (
-                TaskMachine::Fixed { total: CRY_HOLD_FRAMES, age: 0 },
-                CRY_HOLD_FRAMES,
-            );
+            let total = length + u32::from(self.native_frame_open);
+            let task = (TaskMachine::Fixed { total, age: 0 }, total);
             self.push_task(&name, task, false);
             self.pc += 1;
             return;
         }
         if name == "SoundTask_WaitForCry" {
-            // `SoundTask_WaitForCry`: two frames of slack, then it destroys
-            // itself once `IsCryPlaying()` goes false
-            // (src/battle_anim_sound_tasks.c:228-233), so the script's
-            // `waitforvisualfinish` waits the cry out. The port's anim layer
-            // cannot poll the cry player, so it stands in with a fixed wait —
-            // and with no wait at all when this animation asked for no cry
-            // (`IsCryPlaying` is then false by construction).
+            // WaitForCry polls the primary m4a link after two delay callbacks.
+            // Count only the portion of the cry still playing at this point.
             let spilled = !self.cry_log.is_empty() || !self.pending_cries.is_empty();
-            let total = if spilled { CRY_HOLD_FRAMES } else { 2 };
+            let remaining = self.cry_log.last().and_then(|cue| {
+                self.cry_link_length(cue.side, cue.mode)
+                    .map(|n| (cue.frame + n).saturating_sub(self.frame))
+            });
+            let total = remaining.map_or(if spilled { CRY_HOLD_FRAMES } else { 2 },
+                |n| n.max(3) + u32::from(self.native_frame_open));
             let task = (TaskMachine::Fixed { total, age: 0 }, total);
             self.push_task(&name, task, false);
             self.pc += 1;
@@ -311,37 +328,45 @@ impl<'a> MoveAnim<'a> {
                 return;
             }
             let slot = self.shake_slot(ShakeKind::Mon, arg(0));
-            let mut splash = SplashMon::new(slot, arg(1));
+            let height = slot.map_or(64, |id| 64 - 2 * self.picture_y_delta(id, false));
+            let mut splash = SplashMon::new(slot, arg(1), height);
             let lifetime = splash.lifetime();
-            splash.step(&mut self.shakes);
+            if let Some(id) = slot {
+                self.picture_matrix[id] = Some((256, 0, 0, 256));
+                self.scaling_oam[id] = Some(battler_affine::Oam::capture(
+                    &self.battlers[id], self.picture_matrix[id], self.shakes[id]));
+            }
+            if !self.native_frame_open {
+                splash.step(&mut self.shakes, &mut self.battlers, &mut self.picture_matrix);
+            }
             (TaskMachine::Splash(splash), lifetime)
         } else if name == "AnimTask_SmokescreenImpact" {
-            // `AnimTask_SmokescreenImpact` (src/battle_anim_effects_3.c:
-            // 1199-1207): the init hands `SmokescreenImpact` the target's
-            // centre +8/+8 (four sixteen-by-sixteen quadrants, +/-16 apart,
-            // each playing the template's three four-frame steps) and destroys
-            // the task in the same callback — it never holds a
-            // `waitforvisualfinish`, which is why SMOKESCREEN's script can
-            // `delay 2` straight past it.  Those quadrants are **not** in
-            // `gAnimVisualTaskCount` (the ROM makes them with `CreateSprite`,
-            // not `Cmd_createsprite`), and their sheet is one of the on-demand
-            // compressed ones outside `gBattleAnimPicTable`, so the port's
-            // asset table has no tiles for them: spawning them today would
-            // paint four placeholder motes for thirteen frames (M1020 measured
-            // +152 px on the move) and change nothing else.  They are the
-            // sprite pipeline's follow-up (docs/regression-m1020/notes.md §3.3);
-            // the task's own half — the
-            // count nets to zero where the script spawns it — is what this arm
-            // restores.
+            // Four independent quadrants are spawned before AnimateSprites.
+            // None holds the visual count while the smoke spreads.
+            for i in 0..4 {
+                let x = if i & 1 == 0 { -8 } else { 8 };
+                let y = if i & 2 == 0 { -8 } else { 8 };
+                let mut puff = AnimSprite::task_child(
+                    "sSmokescreenImpactSpriteTemplate", 55019, ANIM_TARGET, (x, y), 2,
+                    SpriteMachine::Fixed { total: 12 + u32::from(self.native_frame_open), age: 0 },
+                );
+                puff.flip = (x > 0, y > 0);
+                self.sprites.push(puff);
+            }
             self.pc += 1;
             return;
-        } else if name == "AnimTask_AnimateGustTornadoPalette" {
-            let mut cycle = gust::PaletteCycle { delay: arg(0) as u16, counter: 0, remaining: arg(1) as u16 };
-            if self.main_move_controller && !self.native_frame_open && !cycle.step(&mut self.gust_palette_rotation) {
+        } else if name == "AnimTask_AnimateGustTornadoPalette" || name == "AnimTask_RotateAuroraRingColors" {
+            let (delay, remaining) = if name == "AnimTask_RotateAuroraRingColors" {
+                (2, arg(0) as u16)
+            } else {
+                (arg(0) as u16, arg(1) as u16)
+            };
+            let mut cycle = battle_palette::PaletteCycle { delay, counter: 0, remaining };
+            if self.main_move_controller && !self.native_frame_open && !cycle.step(&mut self.sprite_palette_rotation) {
                 self.pc += 1;
                 return;
             }
-            (TaskMachine::GustPalette(cycle), arg(1) as u16 as u32)
+            (TaskMachine::SpritePaletteCycle(cycle), u32::from(remaining))
         } else if name == "AnimTask_HorizontalShake" {
             // AnimTask_HorizontalShake (battle_anim_ground.c:555-640): the
             // target is args[0] — 5 the terrain, 4 every visible battler, 0-3
@@ -379,6 +404,9 @@ impl<'a> MoveAnim<'a> {
             // family's pair, so the creation frame is where the first toggle
             // lands (`AnimTask_HorizontalShake`'s init has no such call, which
             // is why its own arm does not step here).
+            // These RunTasks writes are uploaded by the following VBlank.
+            self.uploaded_shake_bg3.get_or_insert(0);
+            self.uploaded_shake_bg3_y.get_or_insert(0);
             let mut terrain = ShakeBattleTerrain::new(&argv);
             let lifetime = terrain.lifetime();
             let alive = terrain.step();
@@ -458,7 +486,11 @@ impl<'a> MoveAnim<'a> {
             // including the foot offset left by an active scaling task.
             if let Some(id) = slot.filter(|_| !matches!(kind, ShakeKind::InPlace)) {
                 self.battlers[id].x2 = 0;
-                self.battlers[id].y2 = 0;
+                // In the combined tick, the affine task has already applied
+                // the later RunTasks write to y2. Preserve that grounded offset.
+                let scale_writes_y = !self.native_frame_open && self.visual_tasks.iter().any(|task|
+                    matches!(&task.machine, TaskMachine::BattlerAffine(scale) if scale.slot == id));
+                if !scale_writes_y { self.battlers[id].y2 = 0; }
             }
             let before_shake = slot.map(|id| self.shakes[id]);
             let mut shake = ShakeMon::new(kind, slot, &a, &mut self.shakes);
@@ -474,12 +506,18 @@ impl<'a> MoveAnim<'a> {
             // already back to 0.
             // The visible OBJ uses what BuildOamBuffer saw between the init
             // and RunTasks. A battler copied onto BG follows the later write.
-            if let Some(id) = slot.filter(|&id|
-                !self.mon_bg_copies.iter().flatten().any(|copy| copy.id == id)) {
+            // A later scale task can re-enable the OBJ while the BG copy
+            // remains active. They still sample different shake phases.
+            if let Some(id) = slot {
                 if self.native_frame_open {
                     self.queued_task_oam[id].get_or_insert(before_shake.unwrap());
                 } else {
                     self.queued_task_oam[id] = Some(self.shakes[id]);
+                    // The older task runs between the new task's CB1 init and
+                    // its first CB2 step. Beat Up overlaps the two on one tick.
+                    if std::mem::take(&mut self.shake_released[id]) {
+                        self.shakes[id] = [0, 0];
+                    }
                 }
             }
             let alive = !shake.dead && (self.native_frame_open || shake.step(&mut self.shakes));
@@ -507,19 +545,16 @@ impl<'a> MoveAnim<'a> {
             let cycles = arg(2).max(0) as u32;
             let attacker = self.battler_slot_of(ANIM_ATTACKER);
             let target = self.battler_slot_of(ANIM_TARGET);
-            begin_script_fade(
-                &mut self.palette_fade,
-                arg(0),
-                arg(1),
-                0,
-                arg(4),
-                arg(5),
-                attacker,
-                target,
-                self.double_participants.is_some(),
-            );
+            let by_tag = name == "AnimTask_BlendColorCycleByTag";
+            if by_tag {
+                begin_tag_fade_range(&mut self.palette_fade, arg(0), arg(1), 0, arg(4), arg(5));
+            } else {
+                begin_script_fade(&mut self.palette_fade, arg(0), arg(1), 0, arg(4), arg(5),
+                    attacker, target, self.double_participants.is_some());
+            }
             (
                 TaskMachine::ColorCycle {
+                    by_tag,
                     cycles_left: cycles.saturating_sub(1),
                     restore: true,
                     initial: arg(3),
@@ -530,35 +565,57 @@ impl<'a> MoveAnim<'a> {
                 },
                 0,
             )
-        } else if name == "AnimTask_BlendBattleAnimPal" {
-            let mut mask = self.selected_palette_mask(arg(0));
-            for (bit,id) in [(7,0),(8,2),(9,1),(10,3)] {
-                if self.visible_anim_battler(id) && arg(0)&(1<<bit)!=0 {mask|=1<<(16+id);}
-            }
+        } else if matches!(name.as_str(), "AnimTask_BlendBattleAnimPal" |
+            "AnimTask_BlendBattleAnimPalExclude" | "AnimTask_BlendParticle")
+        {
+            let tag = (name == "AnimTask_BlendParticle").then_some(arg(0));
+            let mask = if tag.is_some() {
+                0
+            } else if name == "AnimTask_BlendBattleAnimPalExclude" {
+                let attacker = self.attacker_slot();
+                let target = self.battler_slot_of(ANIM_TARGET);
+                let mut mask = if arg(0) == 6 { 0 } else { 0xE };
+                for id in 0..4 {
+                    let skip = match arg(0) {
+                        0 => id == attacker,
+                        1 => id == target,
+                        2 => id == attacker || id == target,
+                        3 => id & 1 == target & 1,
+                        4 => id & 1 == attacker & 1,
+                        _ => false,
+                    };
+                    if !skip && self.visible_anim_battler(id) { mask |= 1 << (16 + id); }
+                }
+                mask
+            } else {
+                let mut mask = self.selected_palette_mask(arg(0));
+                for (bit,id) in [(7,0),(8,2),(9,1),(10,3)] {
+                    if self.visible_anim_battler(id) && arg(0)&(1<<bit)!=0 {mask|=1<<(16+id);}
+                }
+                mask
+            };
             let mut task = battle_palette::BattlePaletteTask {
-                mask, delay: arg(1) as u16, counter: 0, amount: arg(2) as i16,
+                mask, tag, delay: arg(1) as u16, counter: 0, amount: arg(2) as i16,
                 target: arg(3) as i16, color: rgb555_target(arg(4)),
             };
             // StartBlendAnimSpriteColor calls Step2 immediately. The CB2
             // pass visits surviving tasks in priority and insertion order.
             if !task.step(&mut self.bg_palette_blend, &mut self.mon_palette_blend,
-                          &self.raw_bg_base, &mut self.raw_bg_faded) {
+                          &self.raw_bg_base, &mut self.raw_bg_faded, &mut self.tag_palette) {
                 self.pc += 1;
                 return;
             }
             (TaskMachine::BattlePal(task),0)
-        } else if name == "AnimTask_BlendBattleAnimPalExclude"
-            || name == "AnimTask_BlendParticle"
-        {
-            // AnimTask_BlendSpriteColor_Step2: one blendY step per
-            // delay+1 frames (first step chained at init), destroyed on
-            // the step finding y == target: a1 + |a3−a2|×(a1+1).  All three
-            // inits funnel into `StartBlendAnimSpriteColor`, which reads
-            // args[1..4] as delay/start/end/colour.
-            let delay = arg(1).max(0) as u32;
-            let steps = (arg(3) - arg(2)).abs().max(0) as u32;
-            (TaskMachine::Fixed { total: arg(1).max(0) as u32 + steps * (delay + 1), age: 0 }, steps * (delay + 1))
-        } else if matches!(name.as_str(), "AnimTask_MetallicShine" | "AnimTask_StatusClearedEffect" | "AnimTask_CreateSurfWave") {
+        } else if name == "AnimTask_SetAllNonAttackersInvisiblity" {
+            let actor = self.attacker_slot();
+            for id in 0..4 {
+                if id != actor && self.battler_visible[id] {
+                    self.hidden[id] = arg(0) != 0;
+                }
+            }
+            self.pc += 1;
+            return;
+        } else if matches!(name.as_str(), "AnimTask_MetallicShine" | "AnimTask_DrawFallingWhiteLinesOnAttacker" | "AnimTask_StatusClearedEffect" | "AnimTask_CreateSurfWave") {
             if !matches!(self.video_work, Some(VideoWork::LoadWindow { .. })) {
                 // Cmd_createvisualtask increments its count only after the
                 // initializer finishes decompressing and uploading BG1.
@@ -569,13 +626,13 @@ impl<'a> MoveAnim<'a> {
             self.video_work = None;
             let actor = self.attacker_slot();
             if name == "AnimTask_CreateSurfWave" {
-                self.video_work = Some(VideoWork::FinishWaveLoad { frame: self.frame });
+                self.video_work = Some(VideoWork::FinishBgLoad { frame: self.frame });
                 self.surf = Some(SurfWave { opponent: actor & 1 != 0, muddy: arg(0) != 0, age: 0 });
                 (TaskMachine::SurfWave, 139)
             } else if name == "AnimTask_StatusClearedEffect" {
                 let partner = actor ^ 2;
                 self.cure = Some(CureBubbles {
-                    actor,
+                    actor, party: arg(0) != 0,
                     partner: (arg(0) != 0 && self.double_participants.is_some()
                         && self.battler_visible[partner]).then_some(partner),
                     age: u8::from(self.main_move_controller && !self.native_frame_open),
@@ -585,15 +642,19 @@ impl<'a> MoveAnim<'a> {
                 let partner = actor ^ 2;
                 let higher_partner = (self.double_participants.is_some() && matches!(actor, 0 | 3)
                     && self.battler_visible[partner]).then_some(partner);
-                self.gray[actor] = arg(1) == 0;
-                self.mon_palette_blend[actor] = (arg(1) != 0).then(|| (11, rgb555_target(arg(2))));
+                let falling = name == "AnimTask_DrawFallingWhiteLinesOnAttacker";
+                if !falling {
+                    self.gray[actor] = arg(1) == 0;
+                    self.mon_palette_blend[actor] = (arg(1) != 0).then(|| (11, rgb555_target(arg(2))));
+                }
+                let origin_x = if falling { 32 } else { 96 };
                 self.metal = Some(MetallicShine {
-                    actor, higher_partner, restore: arg(0) == 0,
+                    actor, higher_partner, falling, restore: !falling && arg(0) == 0,
                     age: u8::from(self.main_move_controller && !self.native_frame_open),
-                    origin: (96 - self.battlers[actor].coord_x(),
+                    origin: (origin_x - self.battlers[actor].coord_x(),
                         32 - self.battlers[actor].pic_offset_y_default_of(self.species_at(actor), actor & 1 == 0)),
                 });
-                (TaskMachine::MetallicShine, 96)
+                (TaskMachine::MetallicShine, if falling { 64 } else { 96 })
             }
         } else if name == "AnimTask_ShakeTargetBasedOnMovePowerOrDmg" {
             let slot = self.battler_slot_of(ANIM_TARGET);
@@ -625,14 +686,25 @@ impl<'a> MoveAnim<'a> {
             );
             return;
         } else if name == "AnimTask_ShakeTargetInPattern" {
-            // AnimTask_ShakeTargetInPattern: tShakeNum counts one shake a
-            // frame and the args[0]th shake destroys the task.
-            let total = arg(0).max(0) as u32;
-            (TaskMachine::Fixed { total, age: 0 }, total)
+            let slot = self.battler_slot_of(ANIM_TARGET);
+            // The initializer changes the live offset before this frame's
+            // OAM has been displayed. Keep the old image for that upload.
+            let first = if self.native_frame_open {
+                self.shakes[slot]
+            } else {
+                extra_tasks::ExtraTask::pattern_offset(1, self.args[3] != 0, arg(2) == 1, arg(1))
+            };
+            self.queued_task_oam[slot].get_or_insert(first);
+            let task = extra_tasks::ExtraTask::PatternShake {
+                slot, tick: 0, total: arg(0) as u16,
+                vertical: arg(2) == 1, alternate: self.args[3] != 0,
+            };
+            self.push_extra_task(&name, task, true);
+            return;
         } else if let Some(program) = battler_affine::Program::for_task(&name) {
             let role = if name == "AnimTask_StretchTargetUp" {
                 ANIM_TARGET
-            } else if name == "AnimTask_UproarDistortion" {
+            } else if matches!(name.as_str(), "AnimTask_UproarDistortion" | "AnimTask_DeepInhale") {
                 arg(0)
             } else {
                 ANIM_ATTACKER
@@ -642,7 +714,11 @@ impl<'a> MoveAnim<'a> {
                 return;
             };
             let id = self.battler_slot_of(side);
-            if program.shake { self.shakes[id][0] = 4; }
+            if program.shake && self.shakes[id][0] == 0 {
+                // A concurrent ShakeMon2 owns the same x2. Its earlier priority
+                // can already have flipped the initial sign in a combined tick.
+                self.shakes[id][0] = 4;
+            }
             let mut task = battler_affine::Scaling::new(id, 64 - 2 * self.picture_y_delta(id, false), program);
             // The first CB1 write can coincide with a shake. This display
             // still uses the OAM built before either initializer ran.
@@ -657,28 +733,23 @@ impl<'a> MoveAnim<'a> {
                 task.step(&mut self.battlers[id], &mut self.picture_matrix[id], &mut self.shakes[id]);
             }
             (TaskMachine::BattlerAffine(task), 0)
-        } else if name == "AnimTask_DeepInhale" {
-            // sDeepInhaleAffineAnimCmds: 4 + 16 + 4 + 24 + 16 = 64 frames of
-            // affine anim, then the end-observing step destroys the task.
-            (TaskMachine::Fixed { total: 65, age: 0 }, 65)
         } else if name == "AnimTask_WindUpLunge" {
-            // AnimTask_WindUpLunge_Step1 winds up for args[3] frames, Step2
-            // waits args[4] more before running the args[6]-frame lunge.
-            let total = arg(3).max(0) as u32 + arg(4).max(0) as u32 + arg(6).max(0) as u32;
-            (TaskMachine::Fixed { total, age: 0 }, total)
-        } else if name == "AnimTask_PainSplitMovement" {
-            // AnimTask_PainSplitMovement: the first step faces the mon, the
-            // following ones wait for data[1] to reach 13.
-            (TaskMachine::Fixed { total: 14, age: 0 }, 14)
-        } else if name == "AnimTask_MoveSeismicTossBg" {
-            // AnimTask_MoveSeismicTossBg: data[0] counts to 120 before the
-            // task toggles the bg mode back and dies.
-            (TaskMachine::Fixed { total: 121, age: 0 }, 121)
+            let id = self.battler_slot_of(arg(0));
+            let mut task = WindUpLunge::new(id, [arg(1), arg(2)], arg(3), arg(4), arg(5), arg(6));
+            self.queued_shake_oam_x[id] = Some(self.battlers[id].x2);
+            self.queued_shake_oam_y[id] = Some(self.battlers[id].y2);
+            if !self.native_frame_open && !task.step(&mut self.battlers[id]) {
+                self.pc += 1;
+                return;
+            }
+            (TaskMachine::WindUpLunge(task), 0)
         } else if name == "AnimTask_HardwarePaletteFade" {
             // BeginHardwarePaletteFade(args[0..5]) — only delay/y/targetY
             // matter for the task's own lifetime.
             if self.hw_fade.is_none_or(|f| !f.active) {
-                self.hw_fade = Some(HwFade::begin(arg(1), arg(2), arg(3)));
+                let mut fade = HwFade::begin(arg(1), arg(2), arg(3));
+                fade.window = self.spotlight_window;
+                self.hw_fade = Some(fade);
             }
             (TaskMachine::HardwareFade, 0)
         } else if name == "AnimTask_SlideOffScreen" {
@@ -690,6 +761,12 @@ impl<'a> MoveAnim<'a> {
             match self.anchor_side_of(arg(0)) {
                 Some(side) => {
                     let speed = if self.target_is_player { -arg(1) } else { arg(1) };
+                    let id = self.battler_slot_of(side);
+                    self.queued_shake_oam_x[id] = Some(self.battlers[id].x2);
+                    if !self.native_frame_open && !slide_off_screen(&mut self.battlers[id], speed) {
+                        self.pc += 1;
+                        return;
+                    }
                     (TaskMachine::SlideOffScreen { side, speed }, 0)
                 }
                 None => {
@@ -759,7 +836,7 @@ impl<'a> MoveAnim<'a> {
                         flip: (false, false),
                         subpriority: 35,
                         oam_priority: ANIM_OAM_PRIORITY,
-                        oam_order: usize::MAX, gust_palette_rotation: 0,
+                        oam_order: usize::MAX, sprite_palette_rotation: 0,
                         age: 0,
                         machine: SpriteMachine::VoltBolt { left: 13 },
                         default_lifetime: false,
@@ -771,10 +848,8 @@ impl<'a> MoveAnim<'a> {
                     *x3 += sign * 16;
                     (sign == 1 && *x3 >= x4) || (sign == -1 && *x3 <= x4)
                 };
-                if spawn_one(self, &mut x3, &mut x6) {
+                if spawn_one(self, &mut x3, &mut x6) || spawn_one(self, &mut x3, &mut x6) {
                     state = 2;
-                } else {
-                    spawn_one(self, &mut x3, &mut x6);
                 }
             }
             (
@@ -790,24 +865,6 @@ impl<'a> MoveAnim<'a> {
                 },
                 0,
             )
-        } else if name == "AnimTask_AttackerStretchAndDisappear" {
-            // PrepareAffineAnimInTaskData + RunAffineAnimFromTaskData:
-            // sStretchAttackerAffineAnimCmds is 8 frames (+1 for the step
-            // that observes the end).
-            (TaskMachine::Fixed { total: 9, age: 0 }, 9)
-        } else if name == "AnimTask_SlackOffSquish" {
-            // sSlackOffSquishAffineAnimCmds: 56 frames + the end step.
-            (TaskMachine::Fixed { total: 57, age: 0 }, 57)
-        } else if name == "AnimTask_ShakeAndSinkMon" {
-            // The init runs one step itself, and the step destroys the task
-            // when data[4] (args[4]) hits 0, so it lives args[4] - 1 frames.
-            let total = arg(4).max(1) as u32 - 1;
-            (TaskMachine::Fixed { total, age: 0 }, total)
-        } else if name == "AnimTask_AttackerFadeFromInvisible" {
-            // Sixteen BLDALPHA steps, one every args[0]+1 calls
-            // (battle_anim_dark.c:...): 16 * (args[0] + 1) frames.
-            let total = 16 * (arg(0).max(0) as u32 + 1);
-            (TaskMachine::Fixed { total, age: 0 }, total)
         } else if name == "AnimTask_EruptionLaunchRocks" {
             let actor = self.attacker_slot();
             let picture_y = self.battlers[actor].coord_y() + self.picture_y_delta(actor, true);
@@ -821,17 +878,21 @@ impl<'a> MoveAnim<'a> {
             let steps = arg(2).max(1) as i16;
             let obj_mode = arg(4) as u8;
             self.mon_bg_hidden[slot] = false;
+            // PrepareBattlerSpriteForRotScale enables affine drawing before
+            // BuildOamBuffer, while the first scale delta lands in RunTasks.
+            self.picture_matrix[slot] = Some((256, 0, 0, 256));
             if (self.native_frame_open && self.scaling_oam[slot].is_none())
                 || (self.main_move_controller && !self.native_frame_open)
             {
-                self.scaling_oam[slot] = Some(battler_affine::Oam::capture(
+                let mut oam = battler_affine::Oam::capture(
                     &self.battlers[slot],
                     self.picture_matrix[slot],
                     self.shakes[slot],
-                ));
+                );
+                oam.blend = obj_mode == 1;
+                self.scaling_oam[slot] = Some(oam);
             }
             self.picture_alpha[slot] = if obj_mode == 1 { self.blend_eva.unwrap_or(16) } else { 16 };
-            self.picture_matrix[slot] = Some((256, 0, 0, 256));
             self.push_extra_task(
                 &name,
                 extra_tasks::ExtraTask::ScaleMonAndRestore {
@@ -906,18 +967,8 @@ impl<'a> MoveAnim<'a> {
             }
             (TaskMachine::BlendMon(battle_palette::MonBlend::new(slot, rgb555_target(arg(1)),
                 arg(2) as i16, arg(3) as i16, arg(4) as i16)), 0)
-        } else if name == "AnimTask_CreateSpotlight" {
-            // `AnimTask_CreateSpotlight` (src/battle_anim_effects_3.c:1653-1682):
-            // ENCORE's and FLATTER's spotlight.  It is the `RemoveSpotlight`
-            // arm's twin below — the init sets `WININ` and `WIN1`'s own ranges
-            // (in a contest a `152..240 × 0..160` band, in a battle the full
-            // width's bottom third, `120..160`, with `DISPCNT`'s window 1 bit
-            // on) and then destroys the task in the same callback, so
-            // `waitforvisualfinish` right after it passes on the spot.  The
-            // port's battle renderer draws no window planes, so the arm's
-            // whole effect is that account — the same shape as its twin, and
-            // the reason ENCORE's script is not held for the declared fallback
-            // any more.
+        } else if matches!(name.as_str(), "AnimTask_CreateSpotlight" | "AnimTask_RemoveSpotlight") {
+            self.spotlight_window = name == "AnimTask_CreateSpotlight";
             self.pc += 1;
             return;
         } else if name == "AnimTask_SetGrayscaleOrOriginalPal" {
@@ -930,12 +981,24 @@ impl<'a> MoveAnim<'a> {
             }
             self.pc += 1;
             return;
+        } else if name == "AnimTask_InvertScreenColor" {
+            // Only playfield and participating battler palettes are selected.
+            // The UI and move particles keep their own OBJ colours.
+            if arg(0) & 0x100 != 0 {
+                self.inverted_palettes ^= 0b1110;
+                for palette in self.raw_bg_faded[1..=3].iter_mut().flatten() {
+                    for color in palette { *color ^= 0x7fff; }
+                }
+            }
+            for (index, side) in [(1, ANIM_ATTACKER), (2, ANIM_TARGET)] {
+                if arg(index) & 0x100 != 0 {
+                    self.inverted_palettes ^= 1 << (16 + self.battler_slot_of(side));
+                }
+            }
+            self.pc += 1;
+            return;
         } else if name == "AnimTask_MusicNotesRainbowBlend"
             || name == "AnimTask_MusicNotesClearRainbowBlend"
-            || name == "AnimTask_RemoveSpotlight"
-            || name == "AnimTask_SetAllNonAttackersInvisiblity"
-            || name == "AnimTask_CopyPalUnfadedFromBackup"
-            || name == "AnimTask_InvertScreenColor"
             || name == "AnimTask_AllocBackupPalBuffer"
             || name == "AnimTask_FreeBackupPalBuffer"
             || name == "AnimTask_FreeMusicNotesPals"
@@ -1012,13 +1075,8 @@ impl<'a> MoveAnim<'a> {
                         0
                     }
                 }
-                "AnimTask_GetAttackerSide" => {
-                    if self.attacker_is_player {
-                        1
-                    } else {
-                        0
-                    }
-                }
+                // GetBattlerSide returns B_SIDE_PLAYER = 0, B_SIDE_OPPONENT = 1.
+                "AnimTask_GetAttackerSide" => (self.attacker_slot() & 1) as i32,
                 // not a contest; attacker and target are on opposite sides
                 _ => 0,
             };

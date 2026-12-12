@@ -597,19 +597,30 @@
         let b=g.battle.as_ref().unwrap();
         assert_eq!((b.rng.state(),b.rng.calls()),before,"battle starts on the existing full Random audit");
         let mut input=InputState::new();let mut business=false;let mut returned=false;
-        for frame in 0..3000 {
+        // The extra battle VBlank draw changes damage rolls. Allow the last
+        // Scratch, faint and exp callbacks to finish even after a low roll.
+        let mut move_frames = 0;
+        for frame in 0..4000 {
             input.begin_frame();
             if frame%8==0 {input.press(GbButton::A);} else {input.release(GbButton::A);}
+            let steady_move = g.battle.as_ref().and_then(|b| b.move_anim.as_ref())
+                .is_some_and(|a| matches!(a.script_label(), "Move_SCRATCH" | "Move_SPLASH")
+                    && (5..15).contains(&a.frame));
             let before=(g.rng.state(),g.rng.calls());
             g.update(&input);
             let draws=g.rng.calls()-before.1;
+            if steady_move {
+                assert_eq!(draws, 2, "VBlankIntr and VBlankCB_Battle each call Random once");
+                move_frames += 1;
+            }
             assert!(draws>=1,"VBlank continues while battle owns the screen");
             assert_eq!(g.rng.state(),(0..draws).fold(before.0,|s,_|rand_step(s)),"all battle draws commit to field Random");
-            business|=draws>1;
+            business|=draws>2;
             if let Some(b)=&g.battle {
                 assert_eq!((b.rng.state(),b.rng.calls()),(g.rng.state(),g.rng.calls()),"live battle and field owner agree");
             } else {returned=true;break;}
         }
+        assert!(move_frames >= 10, "sample an uninterrupted stretch of move animation");
         assert!(business,"a real attack spends accuracy/damage/AI business calls");
         assert!(returned,"real fight and exit return controls to the field");
         let before=(g.rng.state(),g.rng.calls());idle_frames(&mut g,1);

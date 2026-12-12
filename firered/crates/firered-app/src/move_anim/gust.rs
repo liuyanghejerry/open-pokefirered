@@ -51,23 +51,3 @@ impl Gust {
         }
     }
 }
-
-#[derive(Clone, Debug)]
-pub(super) struct PaletteCycle {
-    pub delay: u16,
-    pub counter: u16,
-    pub remaining: u16,
-}
-
-impl PaletteCycle {
-    pub(super) fn step(&mut self, rotation: &mut u8) -> bool {
-        if self.counter == self.delay {
-            self.counter = 0;
-            *rotation = (*rotation + 1) & 7;
-        } else {
-            self.counter = self.counter.wrapping_add(1);
-        }
-        self.remaining = self.remaining.wrapping_sub(1);
-        self.remaining != 0
-    }
-}

@@ -27,6 +27,7 @@ pub(crate) mod reaction;
 pub(crate) mod safari_throw;mod safari_monbg;
 pub use api::*;
 pub(crate) use palettes::Palettes as ObjPalettes;
+pub(crate) use assets::{healthbar_palette, picture_palette, picture_tiles};
 pub(crate) use sprites::{Pool as ObjPool, Slot as ObjSlot};
 pub(crate) mod backgrounds;mod obj_composite;mod reshow;
 use firered_data::{Mon,Growth};

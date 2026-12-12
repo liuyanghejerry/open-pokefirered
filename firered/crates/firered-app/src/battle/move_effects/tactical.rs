@@ -705,6 +705,7 @@ pub(super) fn try_dispatch_tactical(
         let locked = if attacker_is_player { b.player_lock_enemy > 0 } else { b.enemy_lock_player > 0 };
         let reachable = locked || (!context.protected && semi_target_move(b, attacker_is_player).is_none());
         if !subbed && reachable {
+            let before = [b.player.hp, b.enemy.hp];
             let avg = ((b.player.hp as u32 + b.enemy.hp as u32) / 2).max(1) as u16;
             let new_player_hp = avg.min(b.player.max_hp);
             let new_enemy_hp = avg.min(b.enemy.max_hp);
@@ -715,9 +716,21 @@ pub(super) fn try_dispatch_tactical(
             if let Some(lead) = b.party.first_mut() {
                 lead.hp = b.player.hp;
             }
+            // The animation precedes both healthbar updates. The action
+            // planner already knows the final HP, so hold both old values.
+            let after = [new_player_hp, new_enemy_hp];
+            for (side, hp) in before.into_iter().enumerate() {
+                if hp != after[side] { steps.push(Step::HoldHp { enemy: side == 1, hp }); }
+            }
             emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
+            for enemy in [attacker_is_player, !attacker_is_player] {
+                let i = usize::from(enemy);
+                if before[i] != after[i] {
+                    steps.push(Step::ChangeHp { enemy, before: before[i], after: after[i] });
+                }
+            }
             steps.push(Step::ShowText("The two mons shared their pain!".into()));
         } else {
             // `BattleScript_EffectPainSplit` (:1239 `accuracycheck` and
@@ -740,6 +753,7 @@ pub(super) fn try_dispatch_tactical(
         };
         let half = (max_hp / 2).max(1);
         if hp > half && atk_stage < 6 {
+            steps.push(Step::HoldHp { enemy: !attacker_is_player, hp });
             emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(), damage: 0, eff_x10: 10, missed: false,
                 dyn_power: None,
             });
@@ -753,6 +767,7 @@ pub(super) fn try_dispatch_tactical(
             // `BattleScript_EffectBellyDrum`'s `datahpupdate
             // BS_ATTACKER` (:1780-1781) banks the self-cut too.
             b.bide_feed(attacker_is_player, half as u32);
+            steps.push(Step::ChangeHp { enemy: !attacker_is_player, before: hp, after: hp - half });
             steps.push(Step::ShowText(format!(
                 "{} cut its own HP and maximized its ATTACK!",
                 name

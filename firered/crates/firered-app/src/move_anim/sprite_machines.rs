@@ -115,8 +115,304 @@ impl LinearFlight {
     }
 }
 
+/// Feather Dance alternates between the near and far sides of an ellipse.
+/// A quadrant transition can consume a callback without moving vertically.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Feather {
+    pub init: (i16, i16),
+    pub x: i32,
+    pub fall: i32,
+    pub behind: bool,
+    angle: u8,
+    speed: u8,
+    step_y: i32,
+    limit: i32,
+    radii: [i32; 2],
+    radius: usize,
+    pause: bool,
+}
+
+impl Feather {
+    pub(super) fn new(init: (i16, i16), angle: u8, speed: u8, step_y: i32, radii: i32, distance: i32) -> Self {
+        Self {
+            init, x: 0, fall: 0, behind: (64..192).contains(&angle),
+            angle, speed, step_y, limit: distance * 256,
+            radii: [radii & 255, (radii >> 8) & 255], radius: 0, pause: false,
+        }
+    }
+
+    pub(super) fn step(&mut self) -> bool {
+        if self.fall >= self.limit { return false; }
+        if std::mem::take(&mut self.pause) { return true; }
+        let a = self.angle;
+        if self.fall != 0 && a & 63 == 0 {
+            self.pause = a != 192;
+            if a == 0 { self.radius ^= 1; }
+        }
+        if a & 63 != 0 { self.behind = (64..192).contains(&a); }
+        self.x = firered_data::trig::sin_scaled(a, self.radii[self.radius]);
+        self.fall += self.step_y;
+        self.angle = a.wrapping_add(self.speed);
+        true
+    }
+}
+
+/// Superpower's rocks rise independently at 8.8 speed before being swept
+/// along the attack vector. The second leg stores screen positions in 12.4.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct PowerRock {
+    pub start: (i32, i32),
+    pub init: (i16, i16),
+    pub tile: i32,
+    pub left: i32,
+    pub speed: i32,
+    pub delta: (i32, i32),
+    pub pos: (i32, i32),
+}
+impl PowerRock {
+    pub(super) fn step(&mut self) -> bool {
+        if self.left > 0 {
+            self.pos.1 -= self.speed;
+        } else if self.left == 0 {
+            self.pos.1 = (self.pos.1 >> 8) * 16;
+        } else {
+            self.pos.0 += self.delta.0;
+            self.pos.1 += self.delta.1;
+        }
+        self.left -= 1;
+        (-8..=248).contains(&(self.pos.0 >> 4)) && (-8..=120).contains(&self.y())
+    }
+
+    fn y(&self) -> i32 { self.pos.1 >> if self.left >= 0 { 8 } else { 4 } }
+
+    pub(super) fn offset(&self) -> (i32, i32) {
+        ((self.pos.0 >> 4) - self.start.0, self.y() - self.start.1)
+    }
+}
+
+/// Air Cutter's three projectiles follow the same path a few frames apart.
+/// The first leg moves at constant speed. The next reverses acceleration
+/// halfway through, overshoots, then stays on the last sample for 30 ticks.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct AirWave {
+    pub first_leg: i16,
+    pub init_y: i16,
+    pub subpriority: i32,
+    speed: [i32; 2],
+    turn: [i32; 2],
+    acceleration: [i32; 2],
+    age: i16,
+}
+
+impl AirWave {
+    pub(super) fn new(first_leg: i16, init_y: i16, subpriority: i32, distance: [i32; 2], speed: [i32; 2]) -> Self {
+        let travel = i32::from(first_leg) + 1;
+        let turn = speed.map(|delta| delta.signum() * (delta.abs() * travel >> 8));
+        // Q8.8 reciprocal of 1.75, applied after dividing the remaining
+        // distance by sixteen. Keep the two integer truncations separate.
+        let acceleration = std::array::from_fn(|i| {
+            let dx = distance[i] - turn[i];
+            dx.signum() * ((dx.abs() * 16 * (0x10000 / 448)) >> 8)
+        });
+        Self { first_leg, init_y, subpriority, speed, turn, acceleration, age: 0 }
+    }
+
+    pub(super) fn offset(&self) -> (i32, i32) {
+        let component = |i: usize| {
+            if self.age <= self.first_leg {
+                let speed = self.speed[i];
+                return speed.signum() * (speed.abs() * i32::from(self.age) >> 8);
+            }
+            let t = (self.age - self.first_leg - 1).min(9);
+            let rising = i32::from(t.min(4));
+            let falling = i32::from(t.saturating_sub(4).max(0));
+            let steps = rising * (rising + 1) / 2 + falling * (7 - falling) / 2;
+            let delta = self.acceleration[i];
+            self.turn[i] + delta.signum() * (delta.abs() * steps >> 8)
+        };
+        (component(0), component(1))
+    }
+
+    pub(super) fn lifetime(&self) -> i16 { self.first_leg + 41 }
+}
+
+/// The magnifier visits four corners, crosses the picture diagonally and
+/// returns to the centre. Each new leg starts at the *rounded* previous end.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Magnifier {
+    size: (i32, i32),
+    leg: u8,
+    base: (i32, i32),
+    flight: LinearFlight,
+    wait: u8,
+    pub fade: u8,
+}
+
+impl Magnifier {
+    pub(super) fn new((width, height): (i32, i32)) -> Self {
+        let mut lens = Self {
+            size: (width / 2 - 4, height / 2 - 4), leg: 0, base: (0, 0),
+            flight: LinearFlight::default(), wait: 0, fade: 0,
+        };
+        lens.aim();
+        lens
+    }
+
+    fn aim(&mut self) {
+        let (x, y) = self.size;
+        let (duration, target) = match self.leg {
+            0 => (12, (x, y)),
+            1 => (12, (x, -y)),
+            2 => (12, (-x, y)),
+            3 => (12, (-x, -y - 8)),
+            4 => (24, (x, y)),
+            _ => (6, (0, 0)),
+        };
+        self.flight = LinearFlight::new(duration, self.base, target);
+    }
+
+    pub(super) fn offset(&self) -> (i32, i32) {
+        (self.base.0 + self.flight.x2, self.base.1 + self.flight.y2)
+    }
+
+    fn step(&mut self, ctx: &mut AnimCtx) -> bool {
+        if self.leg == 6 {
+            self.fade += 1;
+            if self.fade > 32 { return false; }
+            *ctx.blend_eva = Some(16 - (self.fade + 1) / 2);
+            *ctx.blend_evb = Some(self.fade / 2);
+        } else if self.wait != 0 {
+            self.wait -= 1;
+            if self.wait == 0 { self.aim(); }
+        } else if !self.flight.step_direct() {
+            self.base = self.offset();
+            self.flight = LinearFlight::default();
+            self.leg += 1;
+            self.wait = if self.leg < 5 { 5 } else { 1 };
+        }
+        true
+    }
+}
+
+/// Shadow Ball uses signed 12.4 coordinates. It stops halfway, then
+/// recalculates its velocity from the stopping point for the final leg.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::move_anim) struct ShadowBall {
+    delta: [i32; 2],
+    position: [i32; 2],
+    velocity: [i32; 2],
+    travel: i32,
+    pause: i32,
+    finish: i32,
+}
+
+impl ShadowBall {
+    pub(super) fn new(delta: [i32; 2], travel: i32, pause: i32, finish: i32) -> Self {
+        let velocity = delta.map(|v| (v << 3) / travel.max(1));
+        Self { delta, position: [0; 2], velocity, travel, pause, finish }
+    }
+
+    pub(super) fn step(&mut self) -> bool {
+        if self.travel > 0 {
+            self.travel -= 1;
+        } else if self.pause > 0 {
+            self.pause -= 1;
+            if self.pause == 0 {
+                for i in 0..2 {
+                    self.velocity[i] = ((self.delta[i] << 4) - self.position[i]) / self.finish.max(1);
+                }
+            }
+            return true;
+        } else if self.finish > 0 {
+            self.finish -= 1;
+        } else {
+            return false;
+        }
+        for i in 0..2 { self.position[i] += self.velocity[i]; }
+        true
+    }
+
+    pub(super) fn offset(&self) -> (i32, i32) {
+        (self.position[0] >> 4, self.position[1] >> 4)
+    }
+}
+
+/// Bubble and Petal Dance add an ellipse to a linear path. The phase
+/// accumulator keeps eight fractional bits even for integer increments.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct OrbitFlight {
+    pub flight: LinearFlight,
+    radius: (i32, i32),
+    phase: u16,
+    speed: u16,
+}
+
+impl OrbitFlight {
+    pub(super) fn launch(flight: LinearFlight, radius: (i32, i32), angle: u8,
+                         speed: u16, native_frame_open: bool) -> Self {
+        let mut path = Self { flight, radius, phase: u16::from(angle) << 8, speed };
+        path.step();
+        if !native_frame_open { path.step(); }
+        path
+    }
+
+    fn step(&mut self) -> bool {
+        if !self.flight.step_direct() { return false; }
+        let angle = (self.phase >> 8) as u8;
+        self.flight.x2 += firered_data::trig::sin_scaled(angle, self.radius.0);
+        self.flight.y2 += firered_data::trig::cos_scaled(angle, self.radius.1);
+        self.phase = self.phase.wrapping_add(self.speed);
+        true
+    }
+
+    pub(super) fn petal_flipped(&self) -> bool {
+        !(64..192).contains(&(self.phase >> 8))
+    }
+}
+
+/// Each projectile samples the shared sine timer once at birth. Its half-wave
+/// then advances independently, discarding overshoot on each sign change.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::move_anim) struct WaveFlight {
+    pub(in crate::move_anim) flight: LinearFlight,
+    phase: u8,
+    amplitude: i32,
+}
+
+impl WaveFlight {
+    pub(in crate::move_anim) const DURATION: i32 = 30;
+
+    pub(in crate::move_anim) fn image_age(&self) -> u32 {
+        // The first flight step and BeginAnim share the initializer.
+        (Self::DURATION - self.flight.left - 1) as u32
+    }
+
+    pub(in crate::move_anim) fn new(flight: LinearFlight, phase: u8, amplitude: i32) -> Self {
+        let (phase, amplitude) = if phase > 127 {
+            (phase - 127, -amplitude)
+        } else {
+            (phase, amplitude)
+        };
+        Self { flight, phase, amplitude }
+    }
+
+    pub(in crate::move_anim) fn step(&mut self) -> bool {
+        if !self.flight.step_direct() {
+            return false;
+        }
+        self.flight.y2 += firered_data::trig::sin_scaled(self.phase, self.amplitude);
+        self.phase += 7;
+        if self.phase > 127 {
+            self.phase = 0;
+            self.amplitude = -self.amplitude;
+        }
+        true
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(in crate::move_anim) struct FlashingSpark {
+    pub(super) flight: Option<LinearFlight>,
     pub(in crate::move_anim) init: (i16, i16),
     pub(in crate::move_anim) left: i32,
     pub(in crate::move_anim) radius: i32,
@@ -132,6 +428,11 @@ impl FlashingSpark {
     pub(in crate::move_anim) fn step(&mut self) -> bool {
         self.offset = (firered_data::trig::sin_scaled(self.angle, self.radius),
                        firered_data::trig::cos_scaled(self.angle, self.radius));
+        if let Some(flight) = &mut self.flight {
+            flight.advance();
+            self.offset.0 += flight.x2;
+            self.offset.1 += flight.y2;
+        }
         self.angle = self.angle.wrapping_add(self.increment);
         // The retail signed remainder helper returns zero on division by zero.
         if self.blink_divisor == 0 || u16::from(self.angle) % self.blink_divisor == 0 {
@@ -156,6 +457,20 @@ pub(in crate::move_anim) struct ArcFlight {
 }
 
 impl ArcFlight {
+    /// Pin Missile samples the following point to face along the tangent.
+    /// Only x2/y2 and the rotation survive the lookahead. The translation
+    /// accumulators and the arc phase still advance once per callback.
+    pub(super) fn face_next_point(&mut self) {
+        let mut next = *self;
+        if next.step() {
+            let dx = next.flight.x2 - self.flight.x2;
+            let dy = next.flight.y2 - self.flight.y2;
+            self.flight.rot = Some(arc_tan2_neg(dx, dy).wrapping_add(0xC000));
+            self.flight.x2 = next.flight.x2;
+            self.flight.y2 = next.flight.y2;
+        }
+    }
+
     pub(in crate::move_anim) fn new(
         speed: i32,
         init: (i16, i16),
@@ -163,6 +478,10 @@ impl ArcFlight {
         dest: (i32, i32),
         amplitude: i32,
     ) -> ArcFlight {
+        Self::unstepped(speed, start, dest, amplitude).spawned(init)
+    }
+
+    pub(super) fn unstepped(speed: i32, start: (i32, i32), dest: (i32, i32), amplitude: i32) -> Self {
         let flight = LinearFlight::new(speed, start, dest);
         ArcFlight {
             flight,
@@ -170,7 +489,6 @@ impl ArcFlight {
             angle_step: 0x8000 / speed.max(1),
             angle: 0,
         }
-        .spawned(init)
     }
 
     /// InitAnimArcTranslation's own two words (`data[6] = 0x8000 / speed`,
@@ -469,12 +787,16 @@ pub(in crate::move_anim) enum SpriteMachine {
     FlashingHitSplat { age: u8, hidden: bool, init: (i16, i16) },
     SwallowOrb { init: (i16, i16), velocity: i16, y2: i16 },
     Recycle { age: u8, top_offset: i16 },
+    /// AnimLightWall fades the wall in, rotates palette entries 1..8
+    /// sixteen times and holds the visual count through the cleanup.
+    LightWall { age: u8, init: (i16, i16), first_eva: u8 },
     TrickBag(trick_bag::Bag),
     CuttingSlice(cutting_slice::Slice),
     BatonPass(baton_pass::Ball),
     SafariProjectile(safari::Projectile),
     AffineOnMon { init: (i16, i16), store_destroy: bool },
     FallingAngerMark { init: (i16, i16), wait: u8, falling: u8, y2: i16, direction: i16 },
+    Conversion { init: (i16, i16) },
     Conversion2 { sprite: conversion2::Sprite, image: SpriteImage, init: (i16, i16), actor_pic_delta: i16 },
     PresentBag(PresentBag),
     /// AnimPresentHealParticle's init is itself its first upward callback.
@@ -483,15 +805,15 @@ pub(in crate::move_anim) enum SpriteMachine {
     PresentOnMon {image:SpriteImage,init:(i16,i16)},
     /// effects_3.c:2405-2492. One counted parent, two uncounted children;
     /// children skip the random initializer and wait for the parent reveals.
-    GreenStar {group:std::sync::Arc<std::sync::Mutex<GreenStarGroup>>,part:usize,init:(i16,i16)},
+    GreenStar {
+        group: std::sync::Arc<std::sync::Mutex<GreenStarGroup>>,
+        part: usize,
+        init: (i16, i16),
+        oam: Option<GreenStarParticle>,
+    },
     ConstrictBinding {released:bool,repeats:i32,restart:bool,init:(i16,i16)},
-    /// Countdown in data[0]: WaitAnimForDuration (BasicFistOrFoot,
-    /// Electricity), TranslateSpriteLinear* (FireSpread),
-    /// StartAnimLinearTranslation (DirtScatter, TealAlert,
-    /// WeatherBallDown — its init chains the first step on the spawn
-    /// frame), AnimBlackSmoke.  Destroyed on the first step finding the
-    /// counter 0.
-    Countdown { left: i32 },
+    DizzyDuck { init: (i16, i16), tick: i32, speed: i32, height: i32 },
+    WeatherBallUp { start_y: i32, dx: i32, dy: i32, vx: i32, vy: i32 },
     /// DoHorizontalLunge/DoVerticalDip: TranslateSpriteLinearById adds vel
     /// to the anchor mon's x2/y2 for `leg` frames, then the
     /// Reverse*Direction callback flips vel and mirrors back.
@@ -509,11 +831,20 @@ pub(in crate::move_anim) enum SpriteMachine {
     /// fixed velocity (sixteenths of a pixel a frame) and dies once it leaves
     /// the screen — x outside [-16, 256], y outside [-16, 128]
     /// (battle_anim_effects_1.c:5381-5410).
-    MusicNote { x: i32, y: i32, vx: i32, vy: i32 },
+    MusicNote { x: i32, y: i32, vx: i32, vy: i32, tick: i32, palette: i32, delay: i32 },
+    Barrage { arc: ArcFlight, tick: u8 },
+    Hailstone { tick: i16, steps: i16, impact: Option<(i16, i16)> },
+    HailImpact { tick: u8 },
+    HelpingHand { tick: i32, direction: i32, init: (i16, i16) },
+    BouncingRock { tick: u8, drift: i32, init: (i16, i16) },
     /// Affine/anim-table terminated templates (RunStoredCallbackWhenAffine
     /// AnimEnds / AnimSpriteOnMonPos) — fixed table durations.
     Fixed { total: u32, age: u32 },
     PlacedFixed { total: u32, age: u32, init: (i16, i16) },
+    FlyBall(takeoff::Ball),
+    Tornado(takeoff::Tornado),
+    DiveSplash { tick: i32, init: (i16, i16) },
+    RisingBubble { samples: u32, age: u32, init: (i16, i16) },
     Bite {
         dx: i16,
         dy: i16,
@@ -574,7 +905,7 @@ pub(in crate::move_anim) enum SpriteMachine {
         y2: i32,
     },
     /// AnimFlatterConfetti: data[3] hits 31.
-    Confetti { count: u32 },
+    Confetti { init: (i16, i16), tile: i32, dir: i32, vx: i32, vy: i32, tick: i32 },
     /// AnimSimplePaletteBlend: invisible sprite destroyed by its step the
     /// first frame it observes !gPaletteFade.active.
     FadeBound,
@@ -588,6 +919,26 @@ pub(in crate::move_anim) enum SpriteMachine {
     FallingRock(eruption::FallingRock),
     /// Task-created Skill Swap orb: no init-time translation callback.
     SkillSwapOrb(ArcFlight),
+    PinMissile(ArcFlight),
+    Bonemerang { arc: ArcFlight, origin: (i32, i32), base: (i32, i32), returning: bool },
+    Sharpen { timer: u8, period: u8, hidden: bool, init: (i16, i16) },
+    Spikes { arc: ArcFlight, resting: u8 },
+    Magnifier(Magnifier),
+    AirWave(AirWave),
+    BlockX { tick: u8 },
+    WhirlwindLine { tick: u16, duration: u16, phase: u16, direction: i32, init: (i16, i16) },
+    LeechSeed { arc: ArcFlight, landed: u8 },
+    SwirlingDirt { tick: i32, duration: i32, rise: i32, spin: i32, radius: i32, init: (i16, i16) },
+    NeedleArm { origin: (i32, i32), velocity: (i32, i32), left: i32, rotation: u16 },
+    KnockOff { tick: u8, direction: i32 },
+    FallingCoin { tick: u8, direction: i32, init: (i16, i16) },
+    Sword { tick: u8, init: (i16, i16) },
+    DriftingBubble { speed: (i32, i32), ticks: i32 },
+    SprayDroplet { velocity: (i32, i32), offset: (i32, i32), ticks: u8, init: (i16, i16) },
+    SludgeSplinter(poison::Splinter),
+    Ingrain { init: (i16, i16), tick: i32, duration: i32, orbit: Option<(i32, i32)> },
+    Gas(poison::Gas),
+    Smog(poison::Cloud),
     /// AnimVoltTackleBolt (battle_anim_electric.c:1078-1086): the bolt lives
     /// thirteen callbacks and then frees its slot in the task's live count.
     VoltBolt { left: u32 },
@@ -608,7 +959,20 @@ pub(in crate::move_anim) enum SpriteMachine {
     /// AnimWaterGunDroplet): the sprite walks `data[0]` calls of its deltas
     /// to the destination its init callback parked in data[2]/data[4] and
     /// then runs the callback stored in data[6] (`DestroyAnimSprite`).
+    BellNote { flight: LinearFlight, tile: i32, palette: usize },
+    VoiceRing(LinearFlight),
     LinearFlight(LinearFlight),
+    HyperBeam { flight: LinearFlight, angle: u8, priority: i32 },
+    PowerRock(PowerRock),
+    SuperpowerOrb { hold: u8, flight: LinearFlight },
+    PsychoBoost { init: (i16, i16), rise: u8 },
+    RockScatter {
+        init: (i16, i16),
+        amplitude: i32,
+        tick: u8,
+        offset: (i32, i32),
+    },
+    ChargingParticle { delay: u8, flight: LinearFlight },
     ElectricBoltSegment { tile: i32, wide: bool, ticks: u8 },
     ThunderWave { ticks: u8, right_half: bool },
     Electricity { init: (i16, i16), tile: i32, remaining: i32 },
@@ -618,6 +982,16 @@ pub(in crate::move_anim) enum SpriteMachine {
     Gust(gust::Gust),
     LeafParticle(razor_leaf::LeafParticle),
     WebThread { flight: LinearFlight, angle: u8, amplitude: i32 },
+    WaveFlight(WaveFlight),
+    BubbleFlight { path: OrbitFlight, burst: u8 },
+    Petal { path: OrbitFlight, priority: Option<i32> },
+    ShadowBall(ShadowBall),
+    AuroraRing(LinearFlight),
+    StartFlight(LinearFlight),
+    InwardSpiral { start_angle: u8, tick: u8 },
+    TriAttack { flight: LinearFlight, tick: i32 },
+    Snow(snow::Snow),
+    IceCrystalHit { flash: Option<u8>, init: (i16, i16) },
     SineWaveProjectile {
         arc: ArcFlight, origin: (i32, i32), same_side: bool, blink: u8, hidden: bool,
     },
@@ -718,17 +1092,7 @@ pub(in crate::move_anim) enum SpriteMachine {
     /// AnimFlyingSandCrescent (battle_anim_rock.c:484-523): the crescent
     /// crosses the screen at args[1]/256 px a frame (dropping args[2]/256)
     /// and dies at x + x2 outside [-32, DISPLAY_WIDTH + 32].
-    FlyingSand {
-        x: i32,
-        x2: i32,
-        frac_x: i32,
-        frac_y: i32,
-        vx: i32,
-        vy: i32,
-        /// data[5]: the sprite flies right (dies off x = 272) or, for an
-        /// enemy attacker's flipped copy, left (dies off x = -32).
-        leftward: bool,
-    },
+    FlyingSand { init: (i16, i16), vx: i32, vy: i32, tick: i32 },
     /// `RunStoredCallbackWhenAffineAnimEnds` (battle_anim_mons.c:701-705) with
     /// a stored destroy: the hit-splat family's four affine-driven callbacks
     /// (battle_anim_normal.c:911-969) leave the sprite's life to its own affine
@@ -1007,6 +1371,65 @@ pub(in crate::move_anim) enum SpriteMachine {
         who: i32,
         val: i32,
     },
+    Pencil { age: i32, strokes: i32, init: (i16, i16) },
+    ThoughtBubble { tick: u32, wait: u32, init: (i16, i16), task_child: bool },
+    ReversalOrb { tick: i32, start: i32, duration: i32, priority: i32, wait_signal: bool },
+    OrbScatter { tick: i32, start: (i32, i32), velocity: (i32, i32) },
+    ScentPetal { init: (i16, i16), tick: i32, right: bool },
+    Spore { init: (i16, i16), tick: i32, start: i32, duration: i32 },
+    PinkHeart { tick: i32, speed: i32, arc: i32, phase: i32 },
+    SweatDrop { tick: i32, dx: i32 },
+    FirePlume { tick: i32, lifetime: i32, travel: i32, dx: i32, dy: i32 },
+    FireOrbit(fire::Flame),
+    Outrage { tick: i32, duration: i32, vx: i32, vy: i32, blink: i32 },
+    PainSplit { age: u8, y: i32, vy: i32, bounced: bool, height: i32 },
+    DestinyShadow { tick: i32, velocity: (i32, i32) },
+    Whirlpool { init: (i16, i16), tick: i32, lifetime: i32, phase_step: i32, radius: i32, speed: i32 },
+    RapidSpin { init: (i16, i16), tick: i32, phase_step: i32, start: i32, end: i32, speed: i32 },
+    DanceOrb { tick: i32, angle: u8 },
+    WindDrift { tick: i32, init: (i16, i16), phase: i32, speed: i32, amplitude: i32, delta: i32 },
+    Moonlight { tick: i32, sparkle: bool, init: (i16, i16), released: bool },
+    DancingNote { tick: i32, x: i32, vx: i32, dy: i32 },
+    MilkBottle { tick: i32 },
+    SoftBoiled { tick: i32, init: (i16, i16), y: i32, upper: bool, released: bool },
+    IceBall { arc: ArcFlight, impact: u8 },
+    IceShard { tick: i32, vx: i32, vy: i32 },
+    BlackSmoke { tick: i32, speed: i32, duration: i32 },
+    DrumNote { tick: i32, dir: i32, phase: i32, palette: i32 },
+    DrumHand { tick: i32, x: i16 },
+    LockOn(lock_on::Reticle),
+    Protect { tick: i32, hold: i32, init: (i16, i16), dir: i32 },
+    FalseSwipe { tick: i32, init: (i16, i16), moving: bool },
+    Guillotine { tick: i32, reverse: bool },
+    MeanLookEye { tick: i32 },
+    CurseNail { tick: i32, dir: i32 },
+    CurseGhost { tick: i32, dir: i32 },
+    Meteor { init: (i16, i16), delta: (i32, i32), duration: i32, tick: i32 },
+    BulletSeed { flight: LinearFlight, tick: i32, bounce: i32, speed: i32, pan: i32 },
+    Twister { init: (i16, i16), tick: i32, duration: i32, rise: i32, angle: u8,
+              speed: u8, radius: i32, accelerate: i32 },
+    WaterPulse(water::Pulse),
+    PulseDrop { tick: i32, velocity: (i32, i32) },
+    PulseBubble { tick: i32, duration: i32, rise: i32, speed: i32, radius: i32, init: (i16, i16) },
+    WaterJet { order: usize },
+    WaterImpact { age: u8 },
+    SpeedDust { age: u8, phase: u8 },
+    Feather(Feather),
+    Overheat { init: (i16, i16), velocity: (i32, i32), tick: i32, duration: i32 },
+    LeafTrail { age: u8 },
+    MudSport { init: (i16, i16), tick: i32, y: i32, dir: i32 },
+    WispOrb { init: (i16, i16), tick: i32, dir: i32, flight: LinearFlight, lead: bool },
+    WispFire { tick: i32, start: i32 },
+    ConfuseRayBounce { init: (i16, i16), flight: LinearFlight, tick: i32, travel: i32 },
+    ConfuseRaySpiral { tick: i32 },
+    Spotlight { init: (i16, i16), tick: i32, hold: i32, sway: bool },
+    PerishNote { init: (i16, i16), tick: i32, phase: i32, drop: i32, velocity: i32, bounces: i32 },
+    Hands { init: (i16, i16), dir: i32, tick: i32, cycles: i32, clap: bool },
+    Exclamation { init: (i16, i16), tick: i32, interval: i32, count: i32 },
+    SpinningLimb { tick: i32, spin: i32 },
+    GrudgeFlame { angle: i32, bob: i32, tick: u8 },
+    JaggedNote { tick: i32, delta: (i32, i32), tile: i32 },
+    MimicOrb { age: i32, flight: LinearFlight },
     LetterZ {
         age: i32,
         dx: i32,
@@ -1072,6 +1495,23 @@ impl SpriteMachine {
                 *velocity -= 96;
                 i32::from(init.1) + i32::from(*y2) <= 0
             }
+            Self::LightWall { age, first_eva, .. } => {
+                *age += 1;
+                let eva = if *age == 1 { *first_eva } else {
+                    (*age + 1).min(13).min(58u8.saturating_sub(*age))
+                };
+                *ctx.blend_eva = Some(eva);
+                *ctx.blend_evb = Some(16 - eva);
+                if (14..=44).contains(age) && *age % 2 == 0 {
+                    *ctx.sprite_palette_rotation = (*ctx.sprite_palette_rotation + 1) & 7;
+                }
+                // The BG clear spans two extra VBlanks. Concurrent sparkles
+                // retain their OAM and animation counters through both.
+                if *age == 58 {
+                    *ctx.video_work = Some(VideoWork::ClearWindow { resume: ctx.frame + 3 });
+                }
+                *age < 60
+            }
             Self::Recycle { age, .. } => {
                 *age += 1;
                 // AnimRecycle_Step changes one coefficient every two callbacks.
@@ -1108,6 +1548,7 @@ impl SpriteMachine {
                 }
                 *y2 <= 64
             }
+            SpriteMachine::Conversion { .. } => *ctx.arg7 as i16 != -1,
             SpriteMachine::Conversion2 {sprite,image,actor_pic_delta,..} => {
                 let actor = &ctx.battlers[ctx.attacker_slot];
                 let alive = sprite.step([actor.coord_x() as i16, (actor.coord_y() as i16).wrapping_add(*actor_pic_delta)]);
@@ -1127,13 +1568,15 @@ impl SpriteMachine {
                 if image.state.ended || affine_ended {false} else {image.advance(); true}
             }
             SpriteMachine::GreenStar {group,part,..}=>group.lock().unwrap().step(*part),
-            SpriteMachine::Countdown { left } => {
-                if *left > 0 {
-                    *left -= 1;
-                    true
-                } else {
-                    false
-                }
+            SpriteMachine::DizzyDuck { tick, .. } => {
+                *tick += 1;
+                *tick <= 40
+            }
+            SpriteMachine::WeatherBallUp { start_y, dx, dy, vx, vy } => {
+                *dx += *vx;
+                *dy += *vy;
+                *vy = (*vy + 1).min(-20);
+                *start_y + *dy / 10 >= -32
             }
             SpriteMachine::Lunge {
                 leg,
@@ -1449,40 +1892,10 @@ impl SpriteMachine {
                     // from the same anchor as this sprite, so its own
                     // placement is this one's plus the drift, and its rank is
                     // one behind the parent's (battle_anim_effects_3.c:2103-2107).
-                    let rand = ctx.random() & 3;
-                    let mut y_jitter = ctx.random() & 7;
-                    if y_jitter > 3 {
-                        y_jitter = -y_jitter;
-                    }
-                    ctx.spawned.push(AnimSprite {
-                        template: "gMiniTwinklingStarSpriteTemplate".to_string(),
-                        kind: SpriteKind::Particle,
-                        side: *side,
-                        x: init.0 + *x2 as i16,
-                        y: init.1 + *y2 as i16,
-                        anchor_override: None,
-                        tag: *tag,
-                        // `oam.tileNum += 4`, or 5 unless `Random() & 3 == 0`
-                        // drew the first of the sheet's two 8x8 bottom tiles.
-                        variant: usize::from(rand != 0),
-                        flip: (false, false),
-                        subpriority: ctx.sprite_subpriority + 1,
-                        oam_priority: ANIM_OAM_PRIORITY,
-                        oam_order: usize::MAX, gust_palette_rotation: 0,
-                        age: 0,
-                        machine: SpriteMachine::MiniStar {
-                            age: 0,
-                            blink: 0,
-                            hidden: false,
-                            y2: y_jitter,
-                        },
-                        default_lifetime: false,
-                        affine: None,
-                        // `CreateSpriteAndAnimate` adds nothing to
-                        // `gAnimVisualTaskCount`, so no `waitforvisualfinish`
-                        // can see the starlets.
-                        counted: false,
-                    });
+                    let mut child = AnimSprite::mini_star(*side, *tag,
+                        (init.0 + *x2 as i16, init.1 + *y2 as i16), ctx.sprite_subpriority + 1);
+                    child.init_mini_star(ctx.random(), ctx.random(), true);
+                    ctx.spawned.push(child);
                 }
                 (*x + *x2 + 32) as u32 <= (DISPLAY_WIDTH + 64) as u32
             }
@@ -1548,6 +1961,275 @@ impl SpriteMachine {
                     }
                     false
                 }
+            }
+            SpriteMachine::ThoughtBubble { tick, wait, task_child, .. } => {
+                *tick += 1;
+                *tick <= *wait + 18 - u32::from(*task_child)
+            }
+            SpriteMachine::ReversalOrb { tick, duration, wait_signal, .. } => {
+                *tick += 1;
+                if *wait_signal { *ctx.arg7 as i16 != -1 } else { *tick < 2 * *duration }
+            }
+            SpriteMachine::OrbScatter { tick, start, velocity } => {
+                *tick += 1;
+                let x = start.0 + velocity.0 * *tick;
+                let y = start.1 + velocity.1 * *tick;
+                (-16..=256).contains(&x) && (-16..=160).contains(&y)
+            }
+            SpriteMachine::ScentPetal { tick, .. } => {
+                *tick += 1;
+                *tick * 5 <= DISPLAY_WIDTH
+            }
+            SpriteMachine::Spore { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::PinkHeart { tick, phase, .. } => {
+                *tick += 1;
+                if *tick == 24 { *phase = ctx.random() % 180; }
+                *tick <= 54
+            }
+            SpriteMachine::FlyBall(ball) => ball.step(),
+            SpriteMachine::Tornado(tornado) => tornado.advance(),
+            SpriteMachine::DiveSplash { tick, .. } => {
+                *tick += 1;
+                *tick < 24
+            }
+            SpriteMachine::FireOrbit(flame) => flame.step(),
+            SpriteMachine::Outrage { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::PainSplit { age, y, vy, bounced, height } => {
+                *age += 1;
+                *y += *vy >> 8;
+                if !*bounced && *y > *height {
+                    *bounced = true;
+                    *vy = (-*vy / 3) * 2;
+                }
+                *vy += 128;
+                *age < 19
+            }
+            SpriteMachine::DestinyShadow { tick, .. } => {
+                *tick += 1;
+                *tick <= 95
+            }
+            SpriteMachine::Whirlpool { tick, lifetime, .. } => {
+                *tick += 1;
+                *tick <= *lifetime
+            }
+            SpriteMachine::RapidSpin { tick, start, end, speed, .. } => {
+                *tick += 1;
+                let y = *start + *tick * *speed;
+                if *start > *end { y >= *end } else { y <= *end }
+            }
+            SpriteMachine::DanceOrb { tick, angle } => {
+                *angle = angle.wrapping_sub((1 + *tick / 6) as u8);
+                *tick += 1;
+                *tick <= 81
+            }
+            SpriteMachine::WindDrift { tick, speed, .. } => {
+                *tick += 1;
+                let dx = *tick * *speed;
+                dx > -(DISPLAY_WIDTH + 32) && dx < DISPLAY_WIDTH + 24
+            }
+            SpriteMachine::Moonlight { tick, released, .. } => {
+                *tick += 1;
+                !*released
+            }
+            SpriteMachine::DancingNote { tick, .. } => {
+                *tick += 1;
+                *tick <= 47
+            }
+            SpriteMachine::MilkBottle { tick } => {
+                *tick += 1;
+                *tick <= 103
+            }
+            SpriteMachine::SoftBoiled { tick, y, released, .. } => {
+                if *released { return false; }
+                if *tick < 51 {
+                    *y -= (896 - 32 * *tick) >> 8;
+                }
+                *tick += 1;
+                *released = *ctx.arg7 as i16 == -1;
+                true
+            }
+            SpriteMachine::IceBall { arc, impact } => {
+                if arc.step() { return true; }
+                *impact += 1;
+                *impact <= 18
+            }
+            SpriteMachine::IceShard { tick, .. } => {
+                *tick += 1;
+                *tick <= 20
+            }
+            SpriteMachine::BlackSmoke { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::DrumNote { tick, .. } => {
+                *tick += 1;
+                *tick <= 40
+            }
+            SpriteMachine::DrumHand { tick, .. } => {
+                *tick += 1;
+                *tick < 9
+            }
+            SpriteMachine::LockOn(reticle) => reticle.step(ctx),
+            SpriteMachine::Protect { tick, hold, .. } => {
+                *tick += 1;
+                *tick < *hold + 20
+            }
+            SpriteMachine::PerishNote { tick, drop, velocity, bounces, .. } => {
+                *tick += 1;
+                // The falling notes first orbit for 121 callbacks, then
+                // pause for eleven callbacks while starting the half turn.
+                if *tick > 132 {
+                    *drop += *velocity;
+                    *velocity += 1;
+                    if *drop > 48 && *velocity > 0 {
+                        *velocity = *bounces - 5;
+                        *bounces += 1;
+                    }
+                }
+                *bounces < 4
+            }
+            SpriteMachine::Spotlight { tick, hold, .. } => {
+                *tick += 1;
+                *tick <= 43 + *hold
+            }
+            SpriteMachine::Hands { tick, cycles, clap, .. } => {
+                *tick += 1;
+                *tick < if *clap { 12 * *cycles } else { 32 + 14 * *cycles }
+            }
+            SpriteMachine::Exclamation { tick, interval, count, .. } => {
+                *tick += 1;
+                *tick < *interval * (2 * *count - 1)
+            }
+            SpriteMachine::ConfuseRayBounce { tick, travel, .. } => {
+                *tick += 1;
+                *tick <= *travel + 8
+            }
+            SpriteMachine::ConfuseRaySpiral { tick } => {
+                *tick += 1;
+                *tick <= 60
+            }
+            SpriteMachine::Meteor { tick, duration, .. } => {
+                *tick += 1;
+                *tick < *duration
+            }
+            SpriteMachine::BulletSeed { tick, flight, bounce, speed, pan } => {
+                *tick += 1;
+                if *tick <= 20 { flight.step_direct(); }
+                if *tick == 22 {
+                    // The stored callback runs one tick after the linear
+                    // translation ends. It restarts rotation and plays the hit.
+                    ctx.emit_se(159, *pan);
+                    *bounce = -12 - (ctx.random() & 7);
+                    *speed = 160 + ctx.random() % 160;
+                }
+                *tick <= 37
+            }
+            SpriteMachine::Twister { tick, duration, angle, speed, accelerate, .. } => {
+                if *duration - *tick < *accelerate { *angle = angle.wrapping_add(*speed); }
+                *angle = angle.wrapping_add(*speed);
+                *tick += 1;
+                *tick < *duration
+            }
+            SpriteMachine::WaterPulse(pulse) => pulse.step(ctx),
+            SpriteMachine::PulseBubble { tick, duration, .. } => {
+                *tick += 1;
+                *tick < *duration
+            }
+            SpriteMachine::PulseDrop { tick, .. } => {
+                *tick += 1;
+                *tick < 20
+            }
+            // Water Spout and Water Sport publish a fresh sample after RunTasks.
+            SpriteMachine::WaterJet { .. } | SpriteMachine::WaterImpact { .. } => false,
+            SpriteMachine::SpeedDust { age, .. } => {
+                *age += 1;
+                *age < 17
+            }
+            SpriteMachine::Feather(feather) => feather.step(),
+            SpriteMachine::Overheat { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::LeafTrail { age } => {
+                *age += 1;
+                *age < 18
+            }
+            SpriteMachine::MudSport { tick, y, dir, .. } => {
+                *tick += 1;
+                if *dir != 0 { *y - 4 * *tick >= -4 } else { *tick < (*y + 3) / 4 + 10 }
+            }
+            SpriteMachine::WispOrb { tick, flight, lead, .. } => {
+                *tick += 1;
+                if *tick <= 32 { return true; }
+                if !flight.step_direct() { return false; }
+                let angle = (4 * (*tick - 33)) as u8;
+                if *lead && (angle == 0 || angle > 196) && angle.wrapping_add(4) != 0 {
+                    ctx.emit_se(137, *ctx.custom_pan);
+                }
+                true
+            }
+            SpriteMachine::WispFire { tick, .. } => {
+                *tick += 1;
+                *tick < 30
+            }
+            SpriteMachine::CurseNail { tick, .. } => {
+                *tick += 1;
+                // Three four-callback impacts, then a 30-frame hold and
+                // a 16-step fade, with separate setup and cleanup callbacks.
+                *tick <= 60 + 3 * 4 + 2 * 40 + 30 + 2 + 3 * 16
+            }
+            SpriteMachine::CurseGhost { tick, .. } => {
+                *tick += 1;
+                *tick <= 40
+            }
+            SpriteMachine::MeanLookEye { tick } => {
+                *tick += 1;
+                // Three hidden callbacks, with the OAM held during ClearMonBg.
+                *tick <= 157
+            }
+            SpriteMachine::Guillotine { tick, .. } => {
+                *tick += 1;
+                *tick < 64
+            }
+            SpriteMachine::FalseSwipe { tick, moving, .. } => {
+                *tick += 1;
+                *tick < if *moving { 57 } else { 17 }
+            }
+            SpriteMachine::SpinningLimb { tick, spin } => {
+                *tick += 1;
+                *tick < *spin + 23
+            }
+            SpriteMachine::FirePlume { tick, lifetime, .. } => {
+                *tick += 1;
+                *tick < *lifetime
+            }
+            SpriteMachine::SweatDrop { tick, .. } => {
+                *tick += 1;
+                *tick <= 6
+            }
+            SpriteMachine::GrudgeFlame { angle, bob, tick } => {
+                *tick += 1;
+                *angle = (*angle - 2) & 255;
+                *bob = (*bob + 8) & 255;
+                *tick <= 85
+            }
+            SpriteMachine::JaggedNote { tick, .. } => {
+                *tick += 1;
+                *tick <= 16
+            }
+            SpriteMachine::Pencil { age, strokes, .. } => {
+                *age += 1;
+                *age <= 34 + 4 * *strokes
+            }
+            SpriteMachine::MimicOrb { age, flight } => {
+                *age += 1;
+                *age <= 16 || flight.step()
             }
             SpriteMachine::LetterZ { age, dx, dy, acc_x, acc_y, x0, x2, y2, .. } => {
                 *age += 1;
@@ -1616,6 +2298,97 @@ impl SpriteMachine {
                 true
             }
             SpriteMachine::CuttingSlice(slice) => slice.step(),
+            SpriteMachine::Magnifier(lens) => lens.step(ctx),
+            SpriteMachine::AirWave(wave) => {
+                wave.age += 1;
+                wave.age < wave.lifetime()
+            }
+            SpriteMachine::BlockX { tick } => {
+                *tick += 1;
+                *tick <= 135
+            }
+            SpriteMachine::WhirlwindLine { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::Spikes { arc, resting } => {
+                if arc.step() { return true; }
+                *resting += 1;
+                *resting <= 47
+            }
+            SpriteMachine::LeechSeed { arc, landed } => {
+                if arc.step() { return true; }
+                // Two WaitAnimForDuration calls with a stored callback after
+                // each. The 10-frame buried phase precedes 60 frames of growth.
+                *landed += 1;
+                *landed <= 74
+            }
+            SpriteMachine::SwirlingDirt { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::NeedleArm { origin, velocity, left, .. } => {
+                origin.0 += velocity.0;
+                origin.1 += velocity.1;
+                *left -= 1;
+                *left >= 0
+            }
+            SpriteMachine::KnockOff { tick, .. } => {
+                *tick += 1;
+                *tick <= 8
+            }
+            SpriteMachine::FallingCoin { tick, .. } => {
+                *tick += 1;
+                // Two half-sine bounces. The second landing destroys the OBJ.
+                *tick < 52
+            }
+            SpriteMachine::Sword { tick, .. } => {
+                *tick += 1;
+                *tick <= 54
+            }
+            SpriteMachine::Bonemerang { arc, origin, base, returning } => {
+                if arc.step() { return true; }
+                if *returning { return false; }
+                // The second arc starts at the *rounded* end of the first.
+                // One callback only changes the base and seeds the return leg.
+                *base = (arc.flight.x2, arc.flight.y2);
+                let turn = (origin.0 + base.0, origin.1 + base.1);
+                *arc = ArcFlight::unstepped(20, turn, *origin, 40);
+                *returning = true;
+                true
+            }
+            SpriteMachine::Sharpen { timer, period, hidden, .. } => {
+                *timer += 1;
+                if *timer >= *period {
+                    if *period == 17 { return false; }
+                    *timer = 0;
+                    *hidden = !*hidden;
+                    if !*hidden { *period += 1; }
+                }
+                true
+            }
+            SpriteMachine::DriftingBubble { ticks, .. } => {
+                *ticks += 1;
+                *ticks <= 20
+            }
+            SpriteMachine::SprayDroplet { velocity, offset, ticks, .. } => {
+                *ticks += 1;
+                offset.0 += velocity.0;
+                offset.1 -= velocity.1 >> 8;
+                velocity.1 -= 32;
+                *ticks <= 30
+            }
+            SpriteMachine::RisingBubble { samples, age, .. } => {
+                *age += 1;
+                *age <= *samples
+            }
+            SpriteMachine::SludgeSplinter(particle) => particle.step(),
+            SpriteMachine::Ingrain { tick, duration, .. } => {
+                *tick += 1;
+                *tick <= *duration
+            }
+            SpriteMachine::Gas(gas) => gas.step(),
+            SpriteMachine::Smog(cloud) => cloud.step(),
             SpriteMachine::Fixed { total, age }
             | SpriteMachine::PlacedFixed { total, age, .. } => {
                 *age += 1;
@@ -1747,9 +2520,9 @@ impl SpriteMachine {
                     *steps <= 19
                 }
             }
-            SpriteMachine::Confetti { count } => {
-                *count += 1;
-                *count < 31
+            SpriteMachine::Confetti { tick, .. } => {
+                *tick += 1;
+                *tick < 31
             }
             SpriteMachine::FadeBound => ctx.fade_active(),
             SpriteMachine::ComplexBlend(blend) => {
@@ -1777,9 +2550,46 @@ impl SpriteMachine {
                 *y2 = *frac_y >> 8;
                 *left != 0
             }
-            SpriteMachine::MusicNote { x, y, vx, vy } => {
+            SpriteMachine::Hailstone { tick, steps, impact } => {
+                *tick += 1;
+                if *tick < *steps { return true; }
+                if let Some(position) = *impact {
+                    // The newly allocated crystal is visited later in the
+                    // same AnimateSprites pass. It inherits the hail task's
+                    // pending child until its own last callback.
+                    let mut crystal = AnimSprite::task_child("gIceCrystalHitLargeSpriteTemplate", 10141,
+                        ANIM_ATTACKER, position, 18, SpriteMachine::HailImpact { tick: 1 });
+                    crystal.start_task_affine(0);
+                    ctx.spawned.push(crystal);
+                } else {
+                    *ctx.awaited -= 1;
+                }
+                false
+            }
+            SpriteMachine::HailImpact { tick } => {
+                *tick += 1;
+                if *tick < 20 { return true; }
+                *ctx.awaited -= 1;
+                false
+            }
+            SpriteMachine::HelpingHand { tick, .. } => {
+                *tick += 1;
+                *tick < 60
+            }
+            SpriteMachine::BouncingRock { tick, .. } => {
+                *tick += 1;
+                *tick < 49
+            }
+            SpriteMachine::Barrage { arc, tick } => {
+                *tick += 1;
+                // Advance the arc on alternate callbacks up to its apex.
+                if *tick <= 24 && (*tick > 16 || *tick & 1 == 0) { arc.step(); }
+                *tick < 56
+            }
+            SpriteMachine::MusicNote { x, y, vx, vy, tick, .. } => {
                 *x += *vx;
                 *y += *vy;
+                *tick += 1;
                 let (sx, sy) = (*x >> 4, *y >> 4);
                 sx >= -16
                     && sx <= DISPLAY_WIDTH + 16
@@ -1788,29 +2598,56 @@ impl SpriteMachine {
             }
             SpriteMachine::EruptionRock(rock) => rock.step(),
             SpriteMachine::FallingRock(rock) => rock.step(),
-            SpriteMachine::FlyingSand {
-                x,
-                x2,
-                frac_x,
-                frac_y,
-                vx,
-                vy,
-                leftward,
-            } => {
-                *frac_x += *vx;
-                *frac_y += *vy;
-                *x2 += *frac_x >> 8;
-                *frac_x &= 0xFF;
-                *frac_y &= 0xFF;
-                let px = *x + *x2;
-                // Only the far edge is tested, per the flight's direction.
-                if *leftward {
-                    px >= -32
-                } else {
-                    px <= DISPLAY_WIDTH + 32
-                }
+            SpriteMachine::FlyingSand { vx, tick, .. } => {
+                // Check the previous position before moving the crescent.
+                let dx = (*vx * *tick) >> 8;
+                *tick += 1;
+                dx.abs() <= DISPLAY_WIDTH + 96
             }
-            SpriteMachine::LinearFlight(flight) => flight.step(),
+            SpriteMachine::VoiceRing(flight) => flight.step_direct(),
+            SpriteMachine::HyperBeam { flight, angle, .. } => {
+                *angle = angle.wrapping_add(24);
+                flight.step_direct()
+            }
+            SpriteMachine::BellNote { flight, .. } | SpriteMachine::LinearFlight(flight) => flight.step(),
+            SpriteMachine::WaveFlight(wave) => wave.step(),
+            SpriteMachine::Petal { path, .. } => path.step(),
+            SpriteMachine::BubbleFlight { path, burst } => {
+                if !path.step() {
+                    // Unpause the two burst cells, then wait ten frames
+                    // plus the callback handoffs before freeing the OBJ.
+                    *burst += 1;
+                }
+                *burst <= 24
+            }
+            SpriteMachine::ShadowBall(ball) => ball.step(),
+            SpriteMachine::AuroraRing(flight) => flight.step_direct(),
+            SpriteMachine::StartFlight(flight) => {
+                *self = Self::LinearFlight(*flight);
+                true
+            }
+            SpriteMachine::Snow(particle) => particle.step(),
+            SpriteMachine::TriAttack { flight, tick } => {
+                *tick += 1;
+                *tick < 60 || flight.step()
+            }
+            SpriteMachine::InwardSpiral { tick, .. } => {
+                // After 30 samples, one pass installs the destroy callback.
+                *tick += 1;
+                *tick <= 30
+            }
+            SpriteMachine::IceCrystalHit { flash, .. } => {
+                // The affine end callback installs the blink callback. The
+                // first toggle happens on the following AnimateSprites pass.
+                if let Some(ticks) = flash {
+                    *ticks += 1;
+                    return *ticks < 20;
+                }
+                if affine_ended {
+                    *flash = Some(0);
+                }
+                true
+            }
             SpriteMachine::ElectricOrb { left, period, blink, hidden, .. } => {
                 *blink -= 1;
                 if *blink == -1 {
@@ -1823,6 +2660,39 @@ impl SpriteMachine {
             SpriteMachine::FlashingSpark(spark) => spark.step(),
             SpriteMachine::LeafParticle(leaf) => leaf.step(),
             SpriteMachine::Gust(gust) => gust.step(affine_ended),
+            SpriteMachine::PowerRock(rock) => rock.step(),
+            SpriteMachine::SuperpowerOrb { hold, flight } => {
+                if *hold > 0 {
+                    *hold -= 1;
+                    if *hold == 0 {
+                        *ctx.blend_eva = None;
+                        *ctx.blend_evb = None;
+                    }
+                    true
+                } else {
+                    flight.step()
+                }
+            }
+            SpriteMachine::PsychoBoost { rise, .. } => {
+                if affine_ended { *rise += 1; }
+                *rise <= 25
+            }
+            SpriteMachine::RockScatter { init, amplitude, tick, offset } => {
+                *tick += 1;
+                offset.0 += i32::from(init.0) * i32::from(*tick) / 40;
+                offset.1 -= firered_data::trig::sin_scaled(*tick * 8, *amplitude);
+                *tick * 8 <= 140
+            }
+            SpriteMachine::ChargingParticle { delay, flight } => {
+                if *delay != 0 {
+                    *delay -= 1;
+                } else if flight.left > 0 {
+                    flight.advance();
+                } else {
+                    return false;
+                }
+                true
+            }
             SpriteMachine::ElectricBoltSegment { ticks, .. } => {
                 *ticks += 1;
                 *ticks < 15
@@ -1858,6 +2728,11 @@ impl SpriteMachine {
                 }
                 flight.x2 += firered_data::trig::sin_scaled(*angle, *amplitude);
                 *angle = angle.wrapping_add(13);
+                true
+            }
+            SpriteMachine::PinMissile(arc) => {
+                if !arc.step() { return false; }
+                arc.face_next_point();
                 true
             }
             SpriteMachine::ArcFlight(arc) | SpriteMachine::SkillSwapOrb(arc) => arc.step(),
@@ -1951,18 +2826,45 @@ impl SpriteMachine {
         }
     }
 
-    /// The sprite's own anchor-relative x/y when its init callback re-places
-    /// it (`SetAnimSpriteInitialXOffset` / `InitSpritePosToAnimTarget`): the
-    /// raw createsprite argv are only the *caller's* offsets, and the ROM's
-    /// `sprite->x` is what the flight and the renderer both start from.
-    /// None = the argv already are the placement.
+    pub(super) fn orbit_priority(&self) -> Option<i32> {
+        if let Self::HyperBeam { angle, priority, .. } = *self {
+            return Some(priority + i32::from(angle > 126));
+        }
+        if let Self::Petal { path, priority: Some(base) } = self {
+            let angle = path.phase.wrapping_sub(path.speed) >> 8;
+            return Some(*base + if (64..192).contains(&angle) { -1 } else { 1 });
+        }
+        let Self::ReversalOrb { tick, start, priority, wait_signal, .. } = *self else { return None };
+        // Hidden Power tests depth at the displayed angle. Reversal has
+        // advanced its accumulator by the time it selects subpriority.
+        let angle = (start + 9 * (tick - i32::from(wait_signal))) as u8;
+        let behind = if wait_signal { (64..192).contains(&angle) } else { (64..=195).contains(&angle) };
+        Some(priority + if behind { 1 } else { -1 })
+    }
+
+    /// Placement after the sprite callback, relative to the renderer's anchor.
+    /// None keeps the offsets originally supplied by createsprite.
     pub(in crate::move_anim) fn init_offsets(&self) -> Option<(i16, i16)> {
         match self {
+            SpriteMachine::WeatherBallUp { .. } => Some((0, 0)),
+            SpriteMachine::DizzyDuck { init, .. } => Some(*init),
+            SpriteMachine::PowerRock(rock) => Some(rock.init),
+            SpriteMachine::SuperpowerOrb { .. } => Some((0, 0)),
+            SpriteMachine::PsychoBoost { init, .. } | SpriteMachine::RockScatter { init, .. } => Some(*init),
             SpriteMachine::CuttingSlice(slice) => Some(slice.init),
+            SpriteMachine::MimicOrb { flight, .. } => Some(flight.init),
+            SpriteMachine::Pencil { init, .. } => Some(*init),
+            SpriteMachine::FlyBall(ball) => Some(ball.init),
+            SpriteMachine::Tornado(tornado) => Some(tornado.init),
+            SpriteMachine::DiveSplash { init, .. } => Some(*init),
+            SpriteMachine::BouncingRock { init, .. } => Some(*init),
+            SpriteMachine::HelpingHand { init, .. } => Some(*init),
+            SpriteMachine::ThoughtBubble { init, .. } => Some(*init),
+            SpriteMachine::JaggedNote { .. } | SpriteMachine::MusicNote { .. } => Some((0, 0)),
             SpriteMachine::BatonPass(_) => Some((0, 0)),
             SpriteMachine::SafariProjectile(projectile) => Some(projectile.init),
             SpriteMachine::AffineOnMon {init,..} | SpriteMachine::FallingAngerMark {init,..} => Some(*init),
-            SpriteMachine::Conversion2 {init,..} | SpriteMachine::SwallowOrb {init,..} => Some(*init),
+            SpriteMachine::Conversion { init } | SpriteMachine::Conversion2 {init,..} | SpriteMachine::SwallowOrb {init,..} => Some(*init),
             SpriteMachine::SpitUpOrb { .. } => Some((0, 0)),
             SpriteMachine::Recycle { top_offset, .. } => Some((0, *top_offset)),
             SpriteMachine::TrickBag(bag) => Some(bag.init),
@@ -1976,8 +2878,18 @@ impl SpriteMachine {
             SpriteMachine::LeafParticle(_) => Some((0, 0)),
             SpriteMachine::Gust(gust) => Some(gust.initial()),
             SpriteMachine::StaticSpark { init, .. } | SpriteMachine::Electricity { init, .. } => Some(*init),
-            SpriteMachine::LinearFlight(flight) | SpriteMachine::WebThread { flight, .. } => Some(flight.init),
-            SpriteMachine::ArcFlight(arc) | SpriteMachine::SineWaveProjectile { arc, .. } => Some(arc.flight.init),
+            SpriteMachine::InwardSpiral { .. } | SpriteMachine::ShadowBall(_) => Some((0, 0)),
+            SpriteMachine::TriAttack { flight, .. } => Some(flight.init),
+            SpriteMachine::FlyingSand { init, .. } => Some(*init),
+            SpriteMachine::Snow(particle) => Some(particle.initial()),
+            SpriteMachine::IceCrystalHit { init, .. } => Some(*init),
+            SpriteMachine::BubbleFlight { path, .. } | SpriteMachine::Petal { path, .. } => Some(path.flight.init),
+            SpriteMachine::WaveFlight(WaveFlight { flight, .. })
+            | SpriteMachine::AuroraRing(flight) | SpriteMachine::StartFlight(flight)
+            | SpriteMachine::BellNote { flight, .. } | SpriteMachine::VoiceRing(flight) | SpriteMachine::LinearFlight(flight)
+            | SpriteMachine::WebThread { flight, .. } | SpriteMachine::HyperBeam { flight, .. } => Some(flight.init),
+            SpriteMachine::PinMissile(arc) | SpriteMachine::ArcFlight(arc)
+            | SpriteMachine::IceBall { arc, .. } | SpriteMachine::SineWaveProjectile { arc, .. } => Some(arc.flight.init),
             // `InitSpritePosToAnimTarget(sprite, TRUE)` leaves the foot on the
             // target's own origin plus args[0]/args[1].
             SpriteMachine::SlidingKick(kick) => Some(kick.flight.init),
@@ -1990,6 +2902,30 @@ impl SpriteMachine {
             SpriteMachine::SplatAffine { init, .. } => Some(*init),
             SpriteMachine::CrossImpact { init, .. } => Some(*init),
             SpriteMachine::StringWrap { init, .. } => Some(*init),
+            SpriteMachine::FireOrbit(flame) => Some(flame.init),
+            SpriteMachine::DanceOrb { .. } => Some((0, 0)),
+            SpriteMachine::Whirlpool { init, .. } | SpriteMachine::RapidSpin { init, .. } |
+            SpriteMachine::WindDrift { init, .. } | SpriteMachine::Moonlight { init, .. } => Some(*init),
+            SpriteMachine::DancingNote { x, dy, .. } => Some((*x as i16, *dy as i16)),
+            SpriteMachine::MilkBottle { .. } => Some((0, -24)),
+            SpriteMachine::SoftBoiled { init, .. } => Some(*init),
+            SpriteMachine::DrumNote { .. } => Some((0, 8)),
+            SpriteMachine::DrumHand { x, .. } => Some((*x, 8)),
+            SpriteMachine::LockOn(_) => Some((0, 0)),
+            SpriteMachine::Guillotine { .. } => Some((0, 0)),
+            SpriteMachine::Spotlight { init, .. } => Some(*init),
+            SpriteMachine::PerishNote { init, .. } => Some(*init),
+            SpriteMachine::ConfuseRayBounce { init, .. } => Some(*init),
+            SpriteMachine::Meteor { init, .. } => Some(*init),
+            SpriteMachine::BulletSeed { flight, .. } => Some(flight.init),
+            SpriteMachine::Twister { init, .. } | SpriteMachine::PulseBubble { init, .. } => Some(*init),
+            SpriteMachine::WaterPulse(_) => Some((0, 0)),
+            SpriteMachine::Feather(feather) => Some(feather.init),
+            SpriteMachine::Overheat { init, .. } | SpriteMachine::MudSport { init, .. } | SpriteMachine::WispOrb { init, .. } => Some(*init),
+            SpriteMachine::WispFire { .. } => Some((0, 0)),
+            SpriteMachine::Confetti { init, .. } => Some(*init),
+            SpriteMachine::Hands { init, .. } | SpriteMachine::Exclamation { init, .. } => Some(*init),
+            SpriteMachine::FalseSwipe { init, .. } | SpriteMachine::Protect { init, .. } => Some(*init),
             SpriteMachine::LinearFixedPoint { init, .. } => Some(*init),
             SpriteMachine::SleepLetterZ { init, .. } => Some(*init),
             SpriteMachine::YawnCloud { init, .. } => Some(*init),
@@ -2009,7 +2945,9 @@ impl SpriteMachine {
             | SpriteMachine::LetterZ { init, .. }
             | SpriteMachine::RedHeartRising { init, .. }
             | SpriteMachine::ElectricPuff { init, .. }
+            | SpriteMachine::LightWall { init, .. }
             | SpriteMachine::PlacedFixed { init, .. }
+            | SpriteMachine::RisingBubble { init, .. }
             | SpriteMachine::Bite { init, .. }
             | SpriteMachine::Lick { init, .. }
             | SpriteMachine::HornHit { init, .. }
@@ -2017,7 +2955,22 @@ impl SpriteMachine {
             SpriteMachine::ViceGrip { flight, .. }
             | SpriteMachine::StompFoot { flight, .. }
             | SpriteMachine::RedHeartProjectile { flight, .. } => Some(flight.init),
-            SpriteMachine::ParticleBurst { .. } => Some((0, 0)),
+            SpriteMachine::ReversalOrb { .. } | SpriteMachine::OrbScatter { .. } => Some((0, 0)),
+            SpriteMachine::ScentPetal { init, .. } | SpriteMachine::Spore { init, .. } => Some(*init),
+            SpriteMachine::ParticleBurst { .. } | SpriteMachine::PinkHeart { .. } => Some((0, 0)),
+            SpriteMachine::SludgeSplinter(_) => Some((0, 0)),
+            SpriteMachine::Spikes { arc, .. } => Some(arc.flight.init),
+            SpriteMachine::WhirlwindLine { init, .. } => Some(*init),
+            SpriteMachine::Magnifier(_) => Some((0, 0)),
+            SpriteMachine::LeechSeed { arc, .. } => Some(arc.flight.init),
+            SpriteMachine::SwirlingDirt { init, .. } | SpriteMachine::FallingCoin { init, .. } => Some(*init),
+            SpriteMachine::NeedleArm { .. } => Some((0, 0)),
+            SpriteMachine::Sword { init, .. } => Some(*init),
+            SpriteMachine::Bonemerang { .. } => Some((0, 0)),
+            SpriteMachine::Sharpen { init, .. } | SpriteMachine::SprayDroplet { init, .. } => Some(*init),
+            SpriteMachine::Ingrain { init, .. } => Some(*init),
+            SpriteMachine::Gas(_) => Some((0, 0)),
+            SpriteMachine::Smog(cloud) => Some(cloud.init),
             _ => None,
         }
     }

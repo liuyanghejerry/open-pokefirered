@@ -16,6 +16,7 @@ impl DoubleBattle {
             crate::move_anim::MoveAnim::new(firered_data::move_anims::MoveAnimsDb::shared(), source,
                 attacker_player, target_player, turn)
         }?;
+        anim.bind_field(self.terrain, self.eff_weather());
         anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
         anim.friendship = std::array::from_fn(|id| {
             let (side, slot) = battler_at(id);
@@ -29,6 +30,7 @@ impl DoubleBattle {
     /// starting or advancing any of the live battle callbacks.
     #[cfg(feature = "studio-preview")]
     pub fn prepare_studio_animation_preview(&mut self, mut anim: crate::move_anim::MoveAnim<'static>, attacker: usize, target: usize) {
+        anim.bind_field(self.terrain, self.eff_weather());
         let species = std::array::from_fn(|position| {
             let (side, slot) = battler_at(position);
             self.battler(side, slot).mon.species.clone()
@@ -97,6 +99,13 @@ impl DoubleBattle {
         });
         if anim.configure_doubles(battler_index(action.side,action.slot),
             battler_index(target_side,target),species).is_err() { return; }
+        let user = if action.side == Side::Player {
+            &checkpoint.actors.0[action.slot].mon
+        } else {
+            &checkpoint.actors.1[action.slot].mon
+        };
+        anim.bind_user_types(&user.type_ids);
+        anim.bind_field(self.terrain, self.eff_weather());
         anim.move_power = mv.power;
         anim.friendship = std::array::from_fn(|id| {
             let (side, slot) = battler_at(id);
@@ -133,7 +142,7 @@ impl DoubleBattle {
         for b in active.actors.0.iter_mut().chain(&mut active.actors.1) {
             if let Some(picture) = &mut b.transform_picture {picture.publish();}
         }
-        active.anim.tick();
+        active.anim.tick_shared(&mut self.rng);
         if active.anim.transform_graphics_applied() {
             let id = active.positions[0];
             let (side,slot) = battler_at(id);
@@ -159,6 +168,22 @@ impl DoubleBattle {
         }
         if active.anim.is_done() { self.active_animation = None; }
         true
+    }
+
+    pub(crate) fn move_animation_vblank(&self) -> bool {
+        if !self.required_party_battle_vblank() { return false; }
+        // A live strike owns its interpreter directly. The presentation
+        // queue only holds moves without a live action controller.
+        self.active_animation.is_some()
+            || self.native_present_animation().is_some()
+            || self.live_strike.as_ref().is_some_and(|page| {
+                page.position == 0 && page.anim.is_some()
+                    && matches!(page.phase, DoubleStrikePhase::Animation | DoubleStrikePhase::UtilityAnimation)
+            })
+            || self.pursuit_animation().is_some()
+            || self.live_roar_animation().is_some()
+            || self.live_baton_pass_animation().is_some()
+            || self.live_transform_animation().is_some()
     }
 
     pub(super) fn draw_move_particles(&self, fb: &mut FrameBuffer, band: crate::move_anim::AnimBand) {

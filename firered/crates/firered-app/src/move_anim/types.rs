@@ -131,9 +131,8 @@ pub struct CryCue {
     pub side: i32,
 }
 
-/// How long the double-cry / echo tasks wait before their second call: the
-/// ROM polls `IsCryPlaying` (src/battle_anim_sound_tasks.c:201-300), the port
-/// uses a typical cry's length (0.75 s) as the stand-in.
+/// Fallback for unbound species (including standalone script audits) and
+/// echo cues that do not yet poll the primary cry link.
 pub(in crate::move_anim) const CRY_HOLD_FRAMES: u32 = 45;
 
 /// Visual choreography events the renderer consumes.
@@ -271,8 +270,8 @@ impl AffineAnim {
             self.add_relative(x, y, rot);
             self.delay = dur - 1;
         } else {
-            self.x_scale = x;
-            self.y_scale = y;
+            self.x_scale = i32::from(x as i16);
+            self.y_scale = i32::from(y as i16);
             self.rotation = rot << 8;
             self.delay = 0;
         }
@@ -282,8 +281,10 @@ impl AffineAnim {
     /// add, the rotation adds in the 8.8 domain with the low byte masked off,
     /// and the matrix follows from `ConvertScaleParam`.
     pub(in crate::move_anim) fn add_relative(&mut self, x: i32, y: i32, rot: i32) {
-        self.x_scale += x;
-        self.y_scale += y;
+        // The script can encode a negative step either as a signed literal
+        // or a raw halfword (the shrinking notes use 0xfff4).
+        self.x_scale = i32::from((self.x_scale + x) as i16);
+        self.y_scale = i32::from((self.y_scale + y) as i16);
         self.rotation = (self.rotation + (rot << 8)) & !0xFF;
     }
 
@@ -414,18 +415,33 @@ impl AffineAnim {
     /// the scales are Q8.8 and turn into `0x10000 / scale`, the rotation is
     /// applied through the sine table a 1/256 turn a step.
     pub fn matrix(&self) -> (i32, i32, i32, i32) {
-        let table = firered_data::trig::sine_table();
-        let index = (self.rotation >> 8) as usize & 0xFF;
-        let sin = table[index] as i32;
-        let cos = table[(index + 64) & 0xFF] as i32;
+        // ObjAffineSet uses finer coefficients than the 8-bit game
+        // movement table. Keep sin(i * π / 128) rounded to Q24 so a
+        // small scale doesn't amplify rounding before the final division.
+        fn sine(angle: u8) -> i32 {
+            const QUARTER: [i32; 65] = [
+                0, 411733, 823219, 1234209, 1644455, 2053710, 2461729, 2868265,
+                3273072, 3675909, 4076531, 4474698, 4870169, 5262706, 5652074, 6038037,
+                6420363, 6798821, 7173184, 7543226, 7908725, 8269459, 8625213, 8975771,
+                9320922, 9660458, 9994176, 10321873, 10643353, 10958422, 11266890, 11568571,
+                11863283, 12150850, 12431097, 12703856, 12968963, 13226258, 13475586, 13716797,
+                13949745, 14174291, 14390298, 14597637, 14796184, 14985817, 15166424, 15337895,
+                15500126, 15653022, 15796488, 15930439, 16054795, 16169479, 16274424, 16369565,
+                16454846, 16530216, 16595628, 16651044, 16696429, 16731757, 16757007, 16772163,
+                16777216,
+            ];
+            let phase = angle & 63;
+            let value = QUARTER[usize::from(if angle & 64 == 0 { phase } else { 64 - phase })];
+            if angle < 128 { value } else { -value }
+        }
+        let index = (self.rotation >> 8) as u8;
+        let sin = sine(index);
+        let cos = sine(index.wrapping_add(64));
         let sx = if self.x_scale != 0 { 0x10000 / self.x_scale } else { 0 };
         let sy = if self.y_scale != 0 { 0x10000 / self.y_scale } else { 0 };
-        (
-            (cos * sx) >> 8,
-            (-sin * sx) >> 8,
-            (sin * sy) >> 8,
-            (cos * sy) >> 8,
-        )
+        // Truncate each signed component toward zero only after scaling.
+        let component = |value: i32, scale: i32| (i64::from(value) * i64::from(scale) / (1 << 24)) as i32;
+        (component(cos, sx), component(-sin, sx), component(sin, sy), component(cos, sy))
     }
 }
 
@@ -458,7 +474,7 @@ pub struct AnimSprite {
     pub oam_priority: i32,
     /// Previous front-to-back OAM position for stable equal-priority, equal-Y ties.
     pub(in crate::move_anim) oam_order: usize,
-    pub(crate) gust_palette_rotation: u8,
+    pub(crate) sprite_palette_rotation: u8,
     pub age: u32,
     /// Destroy-decision state machine (decomp sprite callback port).
     pub(in crate::move_anim) machine: SpriteMachine,
@@ -479,6 +495,89 @@ pub struct AnimSprite {
 }
 
 impl AnimSprite {
+    /// MusicNotesRainbowBlend fills entries 1..5 in four consecutive
+    /// palettes. Each note changes its OBJ bank on its own callback timer.
+    pub(crate) fn note_colors(&self) -> Option<&'static [u16]> {
+        // Heal Bell packs two colors into each sheet, using palette
+        // indices 2..6 and 10..14. The first pair uses the sheet's palette.
+        const BELL: [[u16; 14]; 2] = [
+            [31709, 29621, 28590, 26503, 25472, 20192, 0, 25176, 31709, 31541, 31374, 31207, 32064, 25824],
+            [31709, 31604, 31500, 26250, 22056, 17830, 0, 25176, 32767, 27516, 23289, 18038, 13844, 10639],
+        ];
+        if let SpriteMachine::BellNote { palette, .. } = self.machine {
+            return BELL.get(palette.wrapping_sub(1)).map(|p| p.as_slice());
+        }
+        const NOTES: [[u16; 5]; 4] = [
+            [32767, 29535, 27359, 25151, 22975],
+            [32767, 27641, 22516, 17391, 13290],
+            [32767, 25599, 18431, 11263, 4095],
+            [32767, 32666, 32597, 32528, 32460],
+        ];
+        if let SpriteMachine::DrumNote { palette, .. } = self.machine {
+            return NOTES.get(palette as usize).map(|p| p.as_slice());
+        }
+        let SpriteMachine::MusicNote { tick, palette, delay, .. } = self.machine else { return None };
+        let changes = if delay > 0 { tick / (delay + 1) } else { 0 };
+        Some(&NOTES[((palette + changes) & 3) as usize])
+    }
+
+    // Wish chains the first blink with the initializer. Meteor Mash
+    // calls CreateSprite, so a lower slot keeps tile zero until next CB2.
+    pub(super) fn mini_star(side: i32, tag: i32, at: (i16, i16), sub: i32) -> Self {
+        Self::task_child("gMiniTwinklingStarSpriteTemplate", tag, side, at, sub,
+            SpriteMachine::MiniStar { age: -1, blink: 0, hidden: false, y2: 0 })
+    }
+
+    pub(super) fn init_mini_star(&mut self, tile: i32, offset: i32, chain: bool) {
+        self.variant = usize::from(tile & 3 != 0);
+        let y = offset & 7;
+        let age = i32::from(chain);
+        self.age = age as u32;
+        self.machine = SpriteMachine::MiniStar {
+            age, blink: age, hidden: false, y2: if y > 3 { -y } else { y },
+        };
+    }
+
+    /// Sprites made by a visual task do not themselves block the script.
+    pub(super) fn task_child(template: &str, tag: i32, side: i32, offset: (i16, i16),
+                             subpriority: i32, machine: SpriteMachine) -> Self {
+        Self {
+            template: template.to_owned(), kind: SpriteKind::Particle, tag, side,
+            x: offset.0, y: offset.1, anchor_override: Some(side),
+            variant: 0, flip: (false, false), subpriority, oam_priority: ANIM_OAM_PRIORITY,
+            oam_order: usize::MAX, sprite_palette_rotation: 0, age: 0, machine,
+            default_lifetime: false, affine: None, counted: false,
+        }
+    }
+
+    pub(crate) fn blends(&self, template_blend: bool) -> bool {
+        // AnimSporeParticle turns on OBJ blend only for its second image.
+        template_blend || (self.template == "gSporeParticleSpriteTemplate" && self.variant == 1)
+    }
+
+    pub(super) fn start_task_affine(&mut self, index: usize) {
+        self.affine = firered_data::move_anim_gfx::MoveAnimGfx::shared()
+            .template(&self.template)
+            .and_then(|template| template.affine.as_ref())
+            .and_then(|table| table.variants.get(index))
+            .map(|ops| {
+                let mut anim = AffineAnim::new_variant(*ops, index);
+                anim.tick();
+                anim
+            });
+    }
+
+    pub(crate) fn locked_reticle(&self) -> bool {
+        matches!(&self.machine, SpriteMachine::LockOn(r) if r.locked())
+    }
+
+    pub(crate) fn protect_rotation(&self) -> usize {
+        match self.machine {
+            SpriteMachine::Protect { tick, .. } => ((tick + 1) / 2) as usize,
+            _ => 0,
+        }
+    }
+
     pub(in crate::move_anim) fn uses_buffered_oam(&self) -> bool {
         matches!(self.template.as_str(), "gScratchSpriteTemplate" | "gClawSlashSpriteTemplate" | "gSpinningBoneSpriteTemplate" | "gSpinningSparkleSpriteTemplate"
             | "gVineWhipSpriteTemplate" | "gSlamHitSpriteTemplate" | "gFurySwipesSpriteTemplate"
@@ -486,10 +585,94 @@ impl AnimSprite {
             | "gHornHitSpriteTemplate" | "gConstrictBindingSpriteTemplate" | "gViceGripSpriteTemplate"
             | "gSlashSliceSpriteTemplate" | "gStompFootSpriteTemplate" | "gRainDropSpriteTemplate"
             | "gAssistPawprintSpriteTemplate" | "gBatonPassPokeballSpriteTemplate"
-            | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate"
+            | "gSilverWindBigSparkSpriteTemplate" | "gSilverWindMediumSparkSpriteTemplate"
+            | "gSilverWindSmallSparkSpriteTemplate" | "gMistCloudSpriteTemplate"
+            | "gAromatherapySmallFlowerSpriteTemplate" | "gAromatherapyBigFlowerSpriteTemplate"
+            | "gIngrainRootSpriteTemplate" | "gIngrainOrbSpriteTemplate" | "gPoisonGasCloudSpriteTemplate"
+            | "gFrenzyPlantRootSpriteTemplate" | "gGreenStarSpriteTemplate"
+            | "gHydroCannonChargeSpriteTemplate" | "gHydroCannonBeamSpriteTemplate"
+            | "gHyperBeamOrbSpriteTemplate"
+            | "gIceGroundSpikeSpriteTemplate" | "gFlyingSandCrescentSpriteTemplate" | "gSunlightRaySpriteTemplate" | "gWhirlpoolSpriteTemplate"
+            | "gRapidSpinSpriteTemplate" | "gDragonDanceOrbSpriteTemplate" | "sDestinyBondWhiteShadowSpriteTemplate"
+            | "gBellSpriteTemplate" | "gHealBellMusicNoteSpriteTemplate" | "gSparklingStarsSpriteTemplate"
+            | "gBlendThinRingExpandingSpriteTemplate" | "gPersistHitSplatSpriteTemplate" | "gFocusPunchFistSpriteTemplate"
+            | "gBasicHitSplatSpriteTemplate" | "gWaterHitSplatSpriteTemplate" | "gRandomPosHitSplatSpriteTemplate" | "gMonEdgeHitSplatSpriteTemplate"
             | "gHandleInvertHitSplatSpriteTemplate" | "gFlashingHitSplatSpriteTemplate"
             | "gAngerMarkSpriteTemplate" | "gThinRingExpandingSpriteTemplate" | "gThinRingShrinkingSpriteTemplate"
             | "gWaterGunProjectileSpriteTemplate" | "gEggThrowSpriteTemplate" | "gAbsorptionOrbSpriteTemplate"
+            | "gIceBeamOuterCrystalSpriteTemplate" | "gIceBeamInnerCrystalSpriteTemplate"
+            | "gGoldRingSpriteTemplate" | "gMetalSoundSpriteTemplate"
+            | "gScreechRingSpriteTemplate" | "gSupersonicRingSpriteTemplate"
+            | "gOctazookaBallSpriteTemplate" | "gMistBallSpriteTemplate" | "gOctazookaSmokeSpriteTemplate"
+            | "gSuperFangSpriteTemplate" | "gEndureEnergySpriteTemplate" | "gEyeSparkleSpriteTemplate"
+            | "gFirePlumeSpriteTemplate" | "gLargeFlameSpriteTemplate" | "gLargeFlameScatterSpriteTemplate"
+            | "gSpiderWebSpriteTemplate" | "gFireSpreadSpriteTemplate" | "gFireBlastCrossSpriteTemplate"
+            | "gFireSpiralOutwardSpriteTemplate" | "gFireSpiralInwardSpriteTemplate" | "gTriAttackTriangleSpriteTemplate"
+            | "gFireSpinSpriteTemplate" | "gFireBlastRingSpriteTemplate"
+            | "gDragonRageFireSpitSpriteTemplate" | "gDragonRageFirePlumeSpriteTemplate"
+            | "gMegahornHornSpriteTemplate" | "gTealAlertSpriteTemplate"
+            | "gOpeningEyeSpriteTemplate" | "gWhiteHaloSpriteTemplate"
+            | "gSleepLetterZSpriteTemplate" | "gMoonSpriteTemplate" | "gMoonlightSparkleSpriteTemplate"
+            | "gMilkBottleSpriteTemplate" | "gSoftBoiledEggSpriteTemplate"
+            | "sSmokescreenImpactSpriteTemplate" | "gBlackSmokeSpriteTemplate" | "gBlackBallSpriteTemplate"
+            | "gIceBallChunkSpriteTemplate" | "gIceBallImpactShardSpriteTemplate"
+            | "gRevengeSmallScratchSpriteTemplate" | "gRevengeBigScratchSpriteTemplate"
+            | "gMagentaHeartSpriteTemplate" | "gQuestionMarkSpriteTemplate" | "gBentSpoonSpriteTemplate"
+            | "gKinesisZapEnergySpriteTemplate" | "gMegaPunchKickSpriteTemplate" | "gHyperVoiceRingSpriteTemplate"
+            | "gFastFlyingMusicNotesSpriteTemplate" | "gPsychUpSpiralSpriteTemplate" | "gLusterPurgeCircleSpriteTemplate"
+            | "gSlowFlyingMusicNotesSpriteTemplate" | "gBellyDrumHandSpriteTemplate"
+            | "gTearDropSpriteTemplate" | "gYawnCloudSpriteTemplate"
+            | "gPainSplitProjectileSpriteTemplate" | "gLockOnTargetSpriteTemplate" | "gLockOnMoveTargetSpriteTemplate"
+            | "gOutrageFlameSpriteTemplate" | "gProtectSpriteTemplate" | "gSpinningHandOrFootSpriteTemplate"
+            | "gFalseSwipeSliceSpriteTemplate" | "gFalseSwipePositionedSliceSpriteTemplate"
+            | "gGuillotineSpriteTemplate"
+            | "gSmellingSaltsHandSpriteTemplate" | "gSmellingSaltExclamationSpriteTemplate"
+            | "gClappingHandSpriteTemplate" | "gClappingHand2SpriteTemplate"
+            | "gSpotlightSpriteTemplate" | "gFlatterSpotlightSpriteTemplate"
+            | "gFlatterConfettiSpriteTemplate"
+            | "gPerishSongMusicNoteSpriteTemplate"
+            | "gMeanLookEyeSpriteTemplate"
+            | "gCurseNailSpriteTemplate" | "gCurseGhostSpriteTemplate"
+            | "gConfuseRayBallSpiralSpriteTemplate" | "gConfuseRayBallBounceSpriteTemplate"
+            | "gWillOWispOrbSpriteTemplate" | "gWillOWispFireSpriteTemplate"
+            | "gPoisonBubbleSpriteTemplate" | "gToxicBubbleSpriteTemplate" | "gFangSpriteTemplate"
+            | "gSludgeProjectileSpriteTemplate" | "gSludgeBombHitParticleSpriteTemplate"
+            | "gAcidPoisonBubbleSpriteTemplate" | "gAcidPoisonDropletSpriteTemplate" | "gSmogCloudSpriteTemplate"
+            | "gArmThrustHandSpriteTemplate" | "gStockpileAbsorptionOrbSpriteTemplate"
+            | "gEmberSpriteTemplate" | "gEmberFlareSpriteTemplate"
+            | "gRockBlastRockSpriteTemplate" | "gAncientPowerRockSpriteTemplate"
+            | "gSonicBoomSpriteTemplate" | "gRoarNoiseLineSpriteTemplate"
+            | "gKnockOffStrikeSpriteTemplate" | "gCoinThrowSpriteTemplate" | "gFallingCoinSpriteTemplate"
+            | "gLeechSeedSpriteTemplate" | "gNeedleArmSpikeSpriteTemplate" | "gSwirlingDirtSpriteTemplate"
+            | "gBlockXSpriteTemplate" | "gWhirlwindLineSpriteTemplate" | "gGuardRingSpriteTemplate"
+            | "gForesightMagnifyingGlassSpriteTemplate"
+            | "gHiddenPowerOrbScatterSpriteTemplate" | "gHiddenPowerOrbSpriteTemplate"
+            | "gReversalOrbSpriteTemplate" | "gDevilSpriteTemplate" | "gAngelSpriteTemplate" | "gPinkHeartSpriteTemplate" | "gSporeParticleSpriteTemplate"
+            | "gZapCannonBallSpriteTemplate" | "gDragonBreathFireSpriteTemplate" | "gAirWaveCrescentSpriteTemplate"
+            | "gSweetScentPetalSpriteTemplate" | "gDizzyPunchDuckSpriteTemplate" | "gWeatherBallUpSpriteTemplate"
+            | "gWeatherBallNormalDownSpriteTemplate" | "gWeatherBallFireDownSpriteTemplate"
+            | "gWeatherBallWaterDownSpriteTemplate" | "gWeatherBallRockDownSpriteTemplate" | "gWeatherBallIceDownSpriteTemplate"
+            | "gSuperpowerOrbSpriteTemplate" | "gSuperpowerFireballSpriteTemplate" | "gSuperpowerRockSpriteTemplate"
+            | "gTailGlowOrbSpriteTemplate" | "gPsychoBoostOrbSpriteTemplate" | "gRockScatterSpriteTemplate"
+            | "sChargingParticleSpriteTemplate" | "gGrowingChargeOrbSpriteTemplate" | "gGrowingShockWaveOrbSpriteTemplate"
+            | "gMeteorMashStarSpriteTemplate" | "gBulletSeedSpriteTemplate" | "gTwisterLeafSpriteTemplate" | "gTwisterRockSpriteTemplate"
+            | "gWaterPulseRingSpriteTemplate" | "gWaterPulseBubbleSpriteTemplate"
+            | "sWaterSpoutOrbSpriteTemplate" | "sWaterSpoutImpactSpriteTemplate"
+            | "sSpeedDustSpriteTemplate" | "gFallingFeatherSpriteTemplate" | "gOverheatFlameSpriteTemplate" | "sLeafBladeSpriteTemplate" | "gMudsportMudSpriteTemplate"
+            | "sIceCubeTopLeftSpriteTemplate" | "sIceCubeTopRightSpriteTemplate"
+            | "sIceCubeBottomLeftSpriteTemplate" | "sIceCubeBottomRightSpriteTemplate"
+            | "sElectricBoltSegmentSpriteTemplate" | "gLightningSpriteTemplate"
+            | "sGrudgeFlameSpriteTemplate" | "sSweatDropSpriteTemplate" | "sGlareEyeDotSpriteTemplate"
+            | "gMudSlapMudSpriteTemplate" | "sImprisonOrbSpriteTemplate" | "sAirCutterProjectileSpriteTemplate"
+            | "gRedXSpriteTemplate" | "gSandAttackDirtSpriteTemplate" | "gWishStarSpriteTemplate" | "gMiniTwinklingStarSpriteTemplate"
+            | "gDirtPlumeSpriteTemplate" | "gMovementWavesSpriteTemplate"
+            | "gUproarRingSpriteTemplate" | "gTauntFingerSpriteTemplate" | "gMetronomeFingerSpriteTemplate"
+            | "gFollowMeFingerSpriteTemplate" | "gPowerAbsorptionOrbSpriteTemplate"
+            | "gFlyBallUpSpriteTemplate" | "gDiveBallSpriteTemplate" | "gBounceBallShrinkSpriteTemplate"
+            | "gDiveWaterSplashSpriteTemplate" | "gRazorWindTornadoSpriteTemplate"
+            | "gDirtMoundSpriteTemplate"
+            | "gCrossChopHandSpriteTemplate" | "gCrossImpactSpriteTemplate" | "gLeerSpriteTemplate"
+            | "gSpecialScreenSparkleSpriteTemplate" | "gReflectSparkleSpriteTemplate" | "gEclipsingOrbSpriteTemplate"
             | "gLinearStingerSpriteTemplate" | "gLeechLifeNeedleSpriteTemplate"
             | "gJumpKickSpriteTemplate" | "gKarateChopSpriteTemplate"
             | "gFistFootSpriteTemplate" | "gFistFootRandomPosSpriteTemplate"
@@ -497,7 +680,22 @@ impl AnimSprite {
             | "gLetterZSpriteTemplate" | "gRedHeartProjectileSpriteTemplate" | "gRedHeartBurstSpriteTemplate"
             | "gRedHeartRisingSpriteTemplate" | "gElectricPuffSpriteTemplate" | "gVoltTackleOrbSlideSpriteTemplate"
             | "gVoltTackleBoltSpriteTemplate" | "sSkillSwapOrbSpriteTemplate" | "gWaterGunDropletSpriteTemplate") || matches!(self.machine,
-            SpriteMachine::FallingAngerMark { .. } | SpriteMachine::LinearFixedPoint { .. } | SpriteMachine::WebThread { .. } | SpriteMachine::StringWrap { .. } | SpriteMachine::CuttingSlice(_)
+            SpriteMachine::Petal { .. } | SpriteMachine::BubbleFlight { .. } | SpriteMachine::WaveFlight(_) | SpriteMachine::Snow(_)
+            | SpriteMachine::MimicOrb { .. } | SpriteMachine::Pencil { .. }
+            | SpriteMachine::Conversion { .. } | SpriteMachine::Conversion2 { .. }
+            | SpriteMachine::ThoughtBubble { .. } | SpriteMachine::JaggedNote { .. }
+            | SpriteMachine::MusicNote { .. } | SpriteMachine::Barrage { .. }
+            | SpriteMachine::BouncingRock { .. } | SpriteMachine::RockTomb { .. }
+            | SpriteMachine::HelpingHand { .. }
+            | SpriteMachine::Hailstone { .. } | SpriteMachine::HailImpact { .. }
+            | SpriteMachine::ShadowBall(_) | SpriteMachine::AuroraRing(_) | SpriteMachine::LightWall { .. }
+            | SpriteMachine::PinMissile(_) | SpriteMachine::RisingBubble { .. }
+            | SpriteMachine::Sharpen { .. } | SpriteMachine::PowderParticle { .. }
+            | SpriteMachine::DriftingBubble { .. } | SpriteMachine::SprayDroplet { .. }
+            | SpriteMachine::Bonemerang { .. }
+            | SpriteMachine::Spikes { .. } | SpriteMachine::Sword { .. }
+            | SpriteMachine::InwardSpiral { .. } | SpriteMachine::IceCrystalHit { .. }
+            | SpriteMachine::FallingAngerMark { .. } | SpriteMachine::LinearFixedPoint { .. } | SpriteMachine::WebThread { .. } | SpriteMachine::StringWrap { .. } | SpriteMachine::CuttingSlice(_)
             | SpriteMachine::SineWaveProjectile { .. } | SpriteMachine::LeafParticle(_)
             | SpriteMachine::SpitUpOrb { .. } | SpriteMachine::SwallowOrb { .. } | SpriteMachine::SkillSwapOrb(_)
             | SpriteMachine::Recycle { .. } | SpriteMachine::TrickBag(_) | SpriteMachine::PresentBag(_) | SpriteMachine::PresentOnMon { .. }
@@ -615,6 +813,7 @@ pub(in crate::move_anim) fn rgb555_target(color: i32) -> [i32; 3] {
 /// RGB555 `blendColor` of its arg 4.
 #[derive(Clone, Copy, Debug)]
 pub struct ScriptFade {
+    sprite_tag: Option<i32>,
     pub(in crate::move_anim) walk: crate::fade::PaletteFade,
     /// `gPaletteFade_selectedPalettes`: bits 0-15 are the BG palettes, bits
     /// 16+ the OBJ ones (`GetBattlePalettesMask`).
@@ -640,6 +839,7 @@ impl ScriptFade {
     ) -> ScriptFade {
         let target5 = rgb555_target(color);
         ScriptFade {
+            sprite_tag: None,
             walk: crate::fade::PaletteFade::begin_target5(
                 delay,
                 start.clamp(0, 16) as u8,
@@ -719,13 +919,47 @@ pub(in crate::move_anim) fn sync_raw_palette(bank:usize,value:Option<(u8,[i32;3]
     }
 }
 
-pub(in crate::move_anim) fn apply_fade_pass(fade:ScriptFade,pass:crate::fade::FadePass,
+/// FlashAnimTagWithColor targets a loaded OBJ palette independently of the
+/// four battler banks. The BG half of a fade leaves its previous value intact.
+#[derive(Clone, Copy, Default)]
+pub(super) struct TagPalette {
+    pub(super) pending: Option<(i32, u8, [i32; 3])>,
+    visible: Option<(i32, u8, [i32; 3])>,
+}
+
+impl TagPalette {
+    pub(super) fn publish(&mut self) { self.visible = self.pending; }
+
+    pub(super) fn pixel(&self, tag: i32, color: dotzuki_engine::render::Rgba) -> dotzuki_engine::render::Rgba {
+        match self.visible {
+            Some((id, amount, target)) if id == tag => crate::fade::blend_rgb_target(color, target, amount),
+            _ => color,
+        }
+    }
+}
+
+pub(super) fn begin_tag_fade(slot: &mut Option<ScriptFade>, tag: i32, amount: i32, color: i32) {
+    begin_tag_fade_range(slot, tag, 0, amount, amount, color);
+}
+
+pub(super) fn begin_tag_fade_range(slot: &mut Option<ScriptFade>, tag: i32, delay: i32, from: i32, to: i32, color: i32) {
+    if slot.is_some_and(|fade| fade.active()) { return; }
+    begin_script_fade(slot, 0, delay, from, to, color, 0, 1, false);
+    if let Some(fade) = slot { fade.sprite_tag = Some(tag); }
+}
+
+pub(in crate::move_anim) fn apply_fade_pass(fade:ScriptFade,pass:crate::fade::FadePass,tag_palette:&mut TagPalette,
     mon:&mut [Option<(u8,[i32;3])>;4],bg:&mut [Option<(u8,[i32;3])>;16],base:&RawBgPalettes,faded:&mut RawBgPalettes) {
     let (bank,amount)=pass;
     let value=Some((amount,fade.target5));
     match bank {
         crate::fade::FadeBank::Bg=>{for index in 0..16 {if fade.mask&(1<<index)!=0 {bg[index]=value;sync_raw_palette(index,value,base,faded);}}}
-        crate::fade::FadeBank::Obj=>{for index in 0..4 {if fade.mask&(1<<(16+index))!=0 {mon[index]=value;}}}
+        crate::fade::FadeBank::Obj => {
+            if let Some(tag) = fade.sprite_tag {
+                tag_palette.pending = (amount != 0).then_some((tag, amount, fade.target5));
+            }
+            for index in 0..4 {if fade.mask&(1<<(16+index))!=0 {mon[index]=value;}}
+        }
     }
 }
 
@@ -790,6 +1024,7 @@ pub(in crate::move_anim) struct BgFade {
 /// ahead of the frame's UpdatePaletteFade).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct HwFade {
+    pub(in crate::move_anim) window: bool,
     pub(in crate::move_anim) delay: i32,
     pub(in crate::move_anim) delay_counter: i32,
     pub(in crate::move_anim) y: i32,
@@ -806,6 +1041,7 @@ impl HwFade {
     /// `shouldResetBlendRegisters` operands only touch BLDCNT/BLDY.
     pub(crate) fn begin(delay: i32, y: i32, target: i32) -> HwFade {
         HwFade {
+            window: false,
             delay,
             delay_counter: delay,
             y,
@@ -849,6 +1085,12 @@ impl HwFade {
                 self.finishing = true;
                 self.y += 1;
             }
+        }
+        if self.window && self.finishing {
+            // This VBlank latches BLDY. The window stays up until the
+            // explicit reset even after the fade task has gone away.
+            self.finishing = false;
+            self.active = false;
         }
     }
 }
@@ -951,7 +1193,9 @@ impl BattlerAnchor {
 #[derive(Clone, Debug)]
 pub(crate) struct MonBgCopy {
     pub id: usize, pub bank: usize, pub x: i32, pub y: i32,
+    pub priority: i32,
     pub offset: [i32; 2],
+    pub fade_with_actor: bool,
     pub follow: bool, pub(in crate::move_anim) palette: Option<(u8,[i32;3])>, pub(in crate::move_anim) task_serial: u64,
 }
 
@@ -993,7 +1237,9 @@ pub(in crate::move_anim) struct AnimCtx<'a> {
     pub(in crate::move_anim) mon_bg_copies: &'a mut [Option<MonBgCopy>;2],
     pub(in crate::move_anim) drawn_mon_palette_blend: &'a mut [Option<(u8,[i32;3])>;4],
     pub(in crate::move_anim) drawn_bg_palette_blend: &'a mut [Option<(u8,[i32;3])>;16],
-    pub(in crate::move_anim) gust_palette_rotation: &'a mut u8,
+    pub(in crate::move_anim) sprite_palette_rotation: &'a mut u8,
+    pub(super) tag_palette: &'a mut TagPalette,
+    pub(super) traces: &'a mut Vec<mon_trace::TracePicture>,
     pub(in crate::move_anim) raw_bg_base: &'a mut RawBgPalettes, pub(in crate::move_anim) raw_bg_faded: &'a mut RawBgPalettes, pub(in crate::move_anim) drawn_raw_bg: &'a mut RawBgPalettes,
     pub(in crate::move_anim) minimize:&'a mut Option<MinimizeAnimation>,
     pub(in crate::move_anim) stat_change: &'a mut Option<StatChangeMask>,
@@ -1005,6 +1251,7 @@ pub(in crate::move_anim) struct AnimCtx<'a> {
     pub(in crate::move_anim) form_change: &'a mut Option<form_change::State>,
     pub(in crate::move_anim) frame:u32,pub(in crate::move_anim) sfx: &'a mut Vec<SfxEvent>,
     pub(in crate::move_anim) se_until: &'a mut [u32; 2],
+    pub(in crate::move_anim) arg1: i32,
     pub(in crate::move_anim) arg7: &'a mut i32,
     pub(in crate::move_anim) custom_pan: &'a mut i32,
     pub(in crate::move_anim) hidden: &'a mut [bool; 4],
@@ -1040,7 +1287,8 @@ impl AnimCtx<'_> {
     pub(in crate::move_anim) fn flush_initial_fade(&mut self) {
         let pending=self.fade.as_mut().and_then(|f|f.pending_initial.take().map(|pass|(*f,pass)));
         if let Some((fade,pass))=pending {
-            apply_fade_pass(fade,pass,self.mon_palette_blend,self.bg_palette_blend,self.raw_bg_base,self.raw_bg_faded);
+            apply_fade_pass(fade,pass,self.tag_palette,self.mon_palette_blend,self.bg_palette_blend,self.raw_bg_base,self.raw_bg_faded);
+            self.tag_palette.publish();
             // BeginNormalPaletteFade immediately CpuCopy32s the entire faded
             // palette buffer to PLTT, including other pending palette writes.
             *self.drawn_mon_palette_blend=*self.mon_palette_blend;
@@ -1050,7 +1298,7 @@ impl AnimCtx<'_> {
     }
     pub(in crate::move_anim) fn update_fade(&mut self) {
         let update=self.fade.as_mut().and_then(|f|f.walk.tick().map(|pass|(*f,pass)));
-        if let Some((fade,pass))=update {apply_fade_pass(fade,pass,self.mon_palette_blend,self.bg_palette_blend,self.raw_bg_base,self.raw_bg_faded);}
+        if let Some((fade,pass))=update {apply_fade_pass(fade,pass,self.tag_palette,self.mon_palette_blend,self.bg_palette_blend,self.raw_bg_base,self.raw_bg_faded);}
         if let Some(f)=self.hw_fade.as_mut() {f.tick();}
     }
 

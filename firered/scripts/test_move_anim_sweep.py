@@ -4,11 +4,115 @@ import unittest
 from pathlib import Path
 
 from move_anim_sweep import (LabParty, ROOT, compare_gate_counts, compare_setup_turn, frame_exact, lab_animation,
-                             read_rom_capture, rom_drive_tail, screen_index)
+                             entry_rng_state, read_rom_capture, rom_drive_tail, screen_index)
 from move_anim_tasks import task_streams
+from move_anim_suite import batches, fixture_args, fixtures, suite_index
 
 
 class MoveAnimSweepTests(unittest.TestCase):
+    def test_suite_covers_every_move_once_with_its_actual_trigger(self):
+        parties = fixtures()
+        self.assertEqual(len(parties), 354)
+        self.assertEqual(sum(p == LabParty() for p in parties.values()), 319)
+        groups = list(batches(list(parties), None))
+        self.assertCountEqual([m for _, _, names in groups for m in names], parties.keys())
+        self.assertEqual(fixture_args(parties["MIRROR_COAT"]), ["--enemy-move", "WATER_GUN"])
+        self.assertEqual(fixture_args(parties["COUNTER"]),
+                         ["--setup-move", "TACKLE", "--setup-wait", "11", "--menu-wait", "3", "--enemy-move", "TACKLE"])
+        self.assertEqual(fixture_args(parties["RECYCLE"]),
+                         ["--starting-hp", "9", "--setup-move", "STOCKPILE", "--setup-wait", "3", "--held-item", "ORAN_BERRY"])
+        self.assertEqual(fixture_args(parties["SPITE"]), ["--setup-move", "GROWL", "--setup-wait", "3"])
+        self.assertEqual(fixture_args(parties["DREAM_EATER"]),
+                         ["--setup-move", "SEISMIC_TOSS", "--setup-enemy-move", "REST"])
+        self.assertEqual(parties["NIGHTMARE"], parties["DREAM_EATER"])
+        self.assertEqual(fixture_args(parties["HELPING_HAND"]), ["--double-battle"])
+
+    def test_magnitude_menu_delay_is_an_explicit_fixture_on_both_sides(self):
+        self.assertEqual(fixture_args(fixtures()["MAGNITUDE"]), [])
+        self.assertEqual(fixture_args(fixtures(19)["MAGNITUDE"]), ["--menu-wait", "19"])
+        self.assertEqual(fixtures(36)["COUNTER"], fixtures()["COUNTER"])
+        with self.assertRaisesRegex(AssertionError, "negative Magnitude"):
+            fixtures(-1)
+
+    def test_ghost_type_is_assigned_only_to_the_live_battler_at_selection(self):
+        normal = rom_drive_tail(Path("."), "test", LabParty())
+        ghost = LabParty(ghost_user=True)
+        self.assertEqual(fixture_args(ghost), ["--ghost-user"])
+        self.assertEqual(rom_drive_tail(Path("."), "test", ghost), normal + ["set_ghost_user"])
+
+    def test_suite_rejects_an_exact_movie_with_a_different_live_counter(self):
+        capture = dict(status="complete", frames=2, move_id=1)
+        result = dict(frame_exact=True, aligned=False, port_capture=capture,
+                      same_index=dict(compared=2, total_px=0, different=[]))
+        gate = dict(passed=False, differences=[dict(frame=1, rom=[1, 0], port=[0, 0])],
+                    rom_frames=2, port_frames=2)
+        report = dict(rom_sha1="rom", port_binary_sha256="port", frames_cap=100, moves=["POUND"],
+                      rom_move_menu_checked=True, rom_captures={"POUND": capture},
+                      results={"POUND": result}, gate_comparisons={"POUND": gate})
+        with tempfile.TemporaryDirectory(dir=ROOT.parent / "tmp") as work:
+            path = Path(work) / "report.json"
+            path.write_text(json.dumps(report))
+            self.assertEqual(suite_index([path], ["POUND"])["aligned"], 0)
+            result["aligned"] = True
+            path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(AssertionError, "inconsistent verdict"):
+                suite_index([path], ["POUND"])
+            path.write_text(json.dumps(dict(report, sync_entry_rng=True)))
+            with self.assertRaisesRegex(AssertionError, "diagnostic RNG"):
+                suite_index([path], ["POUND"])
+
+    def test_shared_entry_suite_requires_both_handoff_and_continuous_rng_checks(self):
+        rom = dict(status="complete", frames=2, move_id=1)
+        port = dict(rom, rng_before_sync=0)
+        result = dict(frame_exact=True, aligned=True, port_capture=port,
+                      same_index=dict(compared=2, different=[], total_px=0))
+        gate = dict(passed=True, differences=[], rom_frames=2, port_frames=2)
+        report = dict(rom_sha1="rom", port_binary_sha256="port", frames_cap=100, moves=["POUND"],
+                      rom_move_menu_checked=True, rom_captures={"POUND": rom}, sync_entry_rng=True,
+                      results={"POUND": result}, gate_comparisons={"POUND": gate})
+        with tempfile.TemporaryDirectory(dir=ROOT.parent / "tmp") as work:
+            path = Path(work) / "report.json"
+
+            def index():
+                path.write_text(json.dumps(report))
+                return suite_index([path], ["POUND"], sync_entry_rng=True)
+
+            with self.assertRaisesRegex(AssertionError, "missing per-frame"):
+                index()
+            gate["rng_differences"] = [1]
+            with self.assertRaisesRegex(AssertionError, "reported as equal"):
+                index()
+            gate["passed"] = result["aligned"] = False
+            self.assertEqual(index()["aligned"], 0)
+            gate["rng_differences"] = []
+            gate["passed"] = result["aligned"] = True
+            shared = index()
+            self.assertTrue(shared["sync_entry_rng"])
+            self.assertEqual(shared["aligned"], 1)
+            self.assertEqual(shared["columns"][-1], "rng_differences")
+            self.assertEqual(shared["rows"][0][-1], 0)
+            port.pop("rng_before_sync")
+            with self.assertRaisesRegex(AssertionError, "missing port RNG"):
+                index()
+
+    def test_sleep_setup_uses_rest_before_the_opponent_selects_its_first_move(self):
+        drive = rom_drive_tail(Path("."), "test", fixtures()["NIGHTMARE"])
+        slot = drive.index("set_enemy_move 156 10")
+        self.assertEqual(drive[slot + 1:slot + 4], ["wait 84", "hold A 4", "wait 90"])
+        self.assertTrue(drive[-1].startswith("prepareturn 69 "))
+        with self.assertRaisesRegex(AssertionError, "setup turn"):
+            rom_drive_tail(Path("."), "test", LabParty(setup_enemy_move="REST"))
+
+    def test_mirror_coat_sets_water_gun_before_the_rival_selects_a_slot(self):
+        party = LabParty(enemy_move="WATER_GUN")
+        drive = rom_drive_tail(Path("."), "test", party)
+        self.assertEqual(drive[-5:-1], ["set_enemy_move 55 25", "wait 84", "hold A 4", "wait 90"])
+        hit = dict(player_hp_before=20, player_hp=8, enemy_hp=19, enemy_move=55)
+        sample = dict(move_id=243, status="complete", frames=1, retaliation=hit)
+        self.assertTrue(frame_exact(sample, sample, 1, 0, party))
+        wrong = dict(sample, retaliation=dict(hit, enemy_move=33))
+        self.assertFalse(frame_exact(wrong, wrong, 1, 0, party))
+
     def test_party_conditions_and_input_delay_survive_reference_replay(self):
         party = LabParty(reserve_move="TACKLE", female_starter=True, menu_wait=9)
         drive = rom_drive_tail(Path("."), "test", party)
@@ -125,6 +229,24 @@ class MoveAnimSweepTests(unittest.TestCase):
             states[1]["sound_count"] = 1
             del states[2]
             self.assertFalse(compare_gate_counts(path, states)["passed"])
+
+    def test_entry_seed_is_read_once_and_every_subsequent_draw_matters(self):
+        scratch = ROOT.parent / "tmp"
+        scratch.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=scratch) as work:
+            path = Path(work) / "gates.tsv"
+            path.write_text("# frame active vtc stc rng_state\n0 1 1 0 0\n1 1 1 0 4294967295\n")
+            states = {i: {"visual_count": 1, "sound_count": 0, "rng_state": 0} for i in range(2)}
+            self.assertEqual(entry_rng_state(path), 0)
+            self.assertTrue(compare_gate_counts(path, states)["passed"])
+            rng = compare_gate_counts(path, states, check_rng=True)
+            self.assertFalse(rng["passed"])
+            self.assertEqual(rng["rng_differences"], [1])
+            states[1]["rng_state"] = 4294967295
+            self.assertTrue(compare_gate_counts(path, states, check_rng=True)["passed"])
+            path.write_text("# frame active vtc stc\n0 1 1 0\n")
+            with self.assertRaisesRegex(AssertionError, "missing original entry RNG"):
+                entry_rng_state(path)
 
     def test_display_clock_detects_a_held_game_frame_and_a_missing_vblank(self):
         scratch = ROOT.parent / "tmp"

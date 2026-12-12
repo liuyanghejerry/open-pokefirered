@@ -825,12 +825,29 @@ pub(crate) fn blit_affine_mon_matrix_alpha_src_clipped(
     y_limit: i32,
     paint: impl Fn(u8, u8, u8) -> Rgba,
 ) {
-    if alpha == 0 || y_limit <= 0 {
+    blit_affine_mon_blended(fb, cx, cy, m, art, (alpha.min(16), 16u8.saturating_sub(alpha)), y_limit, paint);
+}
+
+/// BLDALPHA stores two independent coefficients. During Dream Eater the
+/// last scaled frame uses 12/8 over a moving copy of the same battler.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn blit_affine_mon_blended(
+    fb: &mut dotzuki_engine::render::FrameBuffer,
+    cx: i32,
+    cy: i32,
+    m: (i32, i32, i32, i32),
+    art: MonArt<'_>,
+    (alpha, background): (u8, u8),
+    y_limit: i32,
+    paint: impl Fn(u8, u8, u8) -> Rgba,
+) {
+    if (alpha == 0 && background == 16) || y_limit <= 0 {
         return;
     }
     let y_max = y_limit.min(fb.height as i32).min(SCREEN_H);
     let fb_w = fb.width as usize;
-    let fast_direct = fb_w == SCREEN_W as usize && fb.height >= y_max as u32 && alpha >= 16;
+    let opaque = alpha >= 16 && background == 0;
+    let fast_direct = fb_w == SCREEN_W as usize && fb.height >= y_max as u32 && opaque;
     if fast_direct {
         match art {
             MonArt::Packed(packed) => {
@@ -900,17 +917,16 @@ pub(crate) fn blit_affine_mon_matrix_alpha_src_clipped(
                 let d = (y as usize * fb_w + x as usize) * 4;
                 fb.data[d..d + 4].copy_from_slice(&[fg.r, fg.g, fg.b, 255]);
             } else {
-                let color = if alpha >= 16 {
+                let color = if opaque {
                     fg
                 } else {
                     let bg = fb.get_pixel(x as u32, y as u32).unwrap_or(Rgba::BLACK);
-                    let mix = |a: u8, b: u8| {
-                        ((((u16::from(a >> 3) * u16::from(alpha)
-                            + u16::from(b >> 3) * u16::from(16 - alpha))
-                            >> 4)
-                            .min(31))
-                            << 3) as u8
-                    };
+                    // Affine battlers and animation OBJs pass through the
+                    // same hardware blend, including the 5-bit expansion.
+                    let fg = super::animation_render::expand5(fg);
+                    let bg = super::animation_render::expand5(bg);
+                    let mix = |a, b| super::animation_render::blend_alpha(
+                        a, b, u32::from(alpha), u32::from(background));
                     Rgba::rgb(mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b))
                 };
                 fb.set_pixel(x as u32, y as u32, color);
