@@ -1,10 +1,16 @@
 {
-  "source_commit": "952b1f815100aa2591c153129f265f8edf8084cf",
+  "source_commit": "59f15b0bd4852b8e51cefdfc7a8251f7a57857b9",
   "source_dirty": false,
-  "built_at": "2026-10-07T12:35:41.805890+00:00",
+  "built_at": "2026-12-12T15:25:32.715932+00:00",
   "sha256": {
-    "index.html": "f4b4c4a24f0b07d164106a81522350e3680af8bfb46138b557743dc68ec5f4a8",
-    "firered_web.js": "286ccae8c220b1eec77e3aee8b32af369b17e4b4bf647ff43752f300a40ad94a",
-    "firered_web_bg.wasm": "0f7d6e3c142088660e7c7808a99eb8d55ac9683e54d2a263223f2479d6f98ccd"
+    "index.html": "e995b3141cf201dc8113c06b3ae77402626085335c51e59e8e994a850faf00bc",
+    "firered_web.js": "0fafe6f72b9fb4440efefa3a90912e99864d710d0b94f31667d58e53018b35e5",
+    "firered_web_bg.wasm.gz": "bfe162b9174340f11a4b9fbe490542a59435484e732f0ee5b919793c7e9e0494",
+    "navigation-pointer.js": "c7f77c12e5096d65cdd0d97533d18cf52c3dab352d80d4d7797526cc0817962c",
+    "game-audio.js": "3a7aba3cd63511166977898c4ffeeda4972a1a664c8f2cea2af4fd73638d1b29",
+    "snippets/firered-app-42a7dba7688abc03/src/web_audio.js": "3b35446de787ba83eaeb27ab9c85a09bd44d30474a88178e30255f0faf4134b1",
+    "snippets/firered-web-d499f1913e612559/inline0.js": "50e91e033bfb443f13e99565e54c872722a413f4428e41d1d6f7315ee0bca308",
+    "snippets/firered-web-d499f1913e612559/inline1.js": "ac1b72fee3106ff8afb77bda9a5f4a01510f88fa12d06becbe5937b0d57c3374",
+    "snippets/firered-web-d499f1913e612559/inline2.js": "e1ea9b1442140a46f3fbbad7eefcd55490c3c908dd0f866fff4b3f6f84bb9722"
   }
 }

@@ -1,0 +1,1 @@
+export function fireRedMixerOutputMode() { if (document.hidden) return 0; const button = document.getElementById('game-audio-toggle'); if (button) return button.getAttribute('aria-pressed') === 'false' ? 1 : 2; try { return localStorage.getItem('firered.audio.muted') === 'true' ? 1 : 2; } catch { return 2; } }

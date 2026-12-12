@@ -25,11 +25,10 @@
             padding: 20px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
         }
-        #game-canvas { display: block; width: 100%; height: auto; background: #fff; border-radius: 4px; image-rendering: pixelated; }
+        #game-canvas { display: block; width: 100% !important; max-width: 100%; height: auto !important; background: #fff; border-radius: 4px; image-rendering: pixelated; touch-action: none; }
         .mode-switch { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
         .mode-switch a { color: #b9d8ce; padding: 9px 16px; border: 1px solid #42645d; border-radius: 6px; text-decoration: none; }
         .mode-switch a[aria-current="page"] { background: #315f51; color: #fff0c9; }
-        .trial-guide { text-align: center; color: #b9d8ce; margin: 0 0 14px; font: 14px/1.7 sans-serif; }
         #fps-counter {
             position: absolute; top: 8px; right: 12px;
             font-size: 11px; color: #8f8;
@@ -61,6 +60,8 @@
             border-radius: 4px;
         }
         .key { background: #333; padding: 2px 8px; border-radius: 3px; font-weight: bold; }
+        .control-button { color: inherit; font: inherit; border: 0; width: 100%; cursor: pointer; }
+        .control-button:hover, .control-button:focus-visible { background: rgba(255, 255, 255, 0.12); outline: 1px solid #79a7e3; }
         .error-message {
             position: absolute; top: 50%; left: 50%;
             transform: translate(-50%, -50%);
@@ -69,15 +70,32 @@
             padding: 20px; border-radius: 8px; z-index: 20; max-width: 80%;
         }
         .hidden { display: none; }
+        #game-audio{font:inherit;color:#ddd;background:#26343c;border:1px solid #51636e;border-radius:6px;padding:6px 12px;margin-bottom:8px;cursor:pointer}
+        .sav-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+        .sav-toolbar.hidden { display: none; }
+        .sav-btn {
+            font: inherit; font-size: 13px; color: #ddd;
+            background: #26343c; border: 1px solid #51636e;
+            border-radius: 6px; padding: 6px 12px; cursor: pointer;
+        }
+        .sav-btn:hover { background: #31444e; }
+        #sav-status { font-size: 12px; color: #b9d8ce; min-height: 1.2em; }
+        #sav-status[data-error="true"] { color: #ff6b6b; }
     </style>
 </head>
 <body>
     <div class="container">
         <nav class="mode-switch" aria-label="游戏模式">
             <a href="./" id="firered-mode">火红</a>
-            <a href="?mode=johto" id="johto-mode">城都地图体验 · MVP</a>
+            <a href="/studio/" id="map-editor-link" hidden>游戏编辑器 · 本地</a>
         </nav>
-        <p class="trial-guide hidden" id="trial-guide">若叶镇 ⇄ 29号道路 ⇄ 吉花市<br>自由探索、进屋、回复、购物与采集树果。进度仅保留本次体验。</p>
+        <button id="game-audio" type="button" aria-label="游戏声音" aria-pressed="true">声音：开</button>
+        <div class="sav-toolbar hidden" id="sav-toolbar">
+            <button class="sav-btn" id="sav-import-btn" type="button">导入 .sav</button>
+            <input id="sav-import-input" type="file" accept=".sav,.srm,application/octet-stream" hidden>
+            <button class="sav-btn" id="sav-export-btn" type="button">导出 .sav</button>
+            <span id="sav-status" role="status" aria-live="polite"></span>
+        </div>
         <div class="game-wrapper">
             <div class="loading" id="loading">
                 <div class="loading-spinner"></div>
@@ -100,6 +118,10 @@
         <div class="controls-info">
             <h3 id="controls-title">Controls</h3>
             <div class="controls-grid">
+                <div class="control-item hidden" id="click-controls">
+                    <span>Walk / 点击行走</span>
+                    <span class="key">Click / Tap · 点击 / 轻点</span>
+                </div>
                 <div class="control-item">
                     <span>D-Pad</span>
                     <span class="key">Arrow Keys / WASD</span>
@@ -108,13 +130,17 @@
                     <span>A Button</span>
                     <span class="key">Z</span>
                 </div>
-                <div class="control-item">
+                <button class="control-item control-button" id="control-b" type="button" aria-label="B Button，键盘 X">
                     <span>B Button</span>
                     <span class="key">X</span>
-                </div>
+                </button>
                 <div class="control-item">
                     <span id="start-label">Start</span>
                     <span class="key">Space / Return</span>
+                </div>
+                <div class="control-item">
+                    <span>L / R Buttons</span>
+                    <span class="key">Q / E</span>
                 </div>
                 <div class="control-item">
                     <span id="select-label">Select</span>
@@ -125,25 +151,120 @@
     </div>
 
     <script type="module">
-        import init from './firered_web.js';
+        import init, { click_to_move, cancel_navigation, pointer_event, click_navigation_enabled, export_gba_sav, import_gba_sav } from './firered_web.js';
+        import { installNavigationPointer, installControlButtons } from './navigation-pointer.js';
 
         const loading = document.getElementById('loading');
         const loadingStatus = document.getElementById('loading-status');
         const errorDiv = document.getElementById('error');
-        const johto = new URLSearchParams(location.search).get('mode') === 'johto';
-        document.getElementById(johto ? 'johto-mode' : 'firered-mode').setAttribute('aria-current', 'page');
-        if (johto) {
-            document.title = '城都地图体验 · MVP — Pokémon FireRed';
-            document.getElementById('trial-guide').classList.remove('hidden');
-            document.getElementById('controls-title').textContent = '点击画面后操作 · Z 交互 · 按住 X 奔跑';
-            document.getElementById('start-label').textContent = '地图菜单';
-            document.getElementById('select-label').textContent = '昼夜预览';
+        const params = new URLSearchParams(location.search);
+        const savModeAllowed = params.get('studio') !== '1'
+            && !params.has('embedded')
+            && !params.has('studioDebug')
+            && params.get('studio_animation_preview') !== '1'
+            && params.get('studio_scene_preview') !== '1';
+        if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+            fetch('/api/editor/projects').then(r => { if (r.ok) document.getElementById('map-editor-link').hidden = false; }).catch(() => {});
+        }
+        if (params.has('embedded')) document.querySelector('.mode-switch').style.display = 'none';
+        document.getElementById('firered-mode').setAttribute('aria-current', 'page');
+
+        function refocusCanvas(el) {
+            if (el && typeof el.blur === 'function') el.blur();
+            if (document.activeElement && document.activeElement instanceof HTMLElement && document.activeElement.id !== 'game-canvas') {
+                document.activeElement.blur();
+            }
+            const canvas = document.getElementById('game-canvas');
+            if (canvas) {
+                canvas.tabIndex = 0;
+                canvas.focus();
+            }
+        }
+
+        function installSavToolbar() {
+            const savToolbar = document.getElementById('sav-toolbar');
+            const savImportBtn = document.getElementById('sav-import-btn');
+            const savImportInput = document.getElementById('sav-import-input');
+            const savExportBtn = document.getElementById('sav-export-btn');
+            const savStatus = document.getElementById('sav-status');
+            if (!savToolbar || !savImportBtn || !savImportInput || !savExportBtn || !savStatus) return;
+
+            const setSavStatus = (msg, isError = false) => {
+                savStatus.textContent = msg;
+                if (isError) savStatus.dataset.error = 'true';
+                else delete savStatus.dataset.error;
+            };
+
+            savImportBtn.addEventListener('click', () => {
+                savImportInput.value = '';
+                savImportInput.click();
+                refocusCanvas(savImportBtn);
+            });
+
+            savImportInput.addEventListener('change', async () => {
+                const file = savImportInput.files && savImportInput.files[0];
+                savImportInput.value = '';
+                if (!file) {
+                    refocusCanvas(savImportInput);
+                    return;
+                }
+                try {
+                    const bytes = new Uint8Array(await file.arrayBuffer());
+                    const raw = import_gba_sav(bytes);
+                    const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                    setSavStatus(`已导入存档：${info.player_name} (${info.map})`, false);
+                } catch (err) {
+                    const msg = typeof err === 'string' ? err : (err && err.message ? err.message : String(err));
+                    setSavStatus(`导入失败：${msg}`, true);
+                } finally {
+                    refocusCanvas(savImportInput);
+                }
+            });
+
+            savExportBtn.addEventListener('click', () => {
+                try {
+                    const savBytes = export_gba_sav();
+                    const copy = new Uint8Array(savBytes.length);
+                    copy.set(savBytes);
+                    const blob = new Blob([copy], { type: 'application/octet-stream' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'firered.sav';
+                    link.style.display = 'none';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    setSavStatus(`已导出 firered.sav (${copy.byteLength} 字节)`, false);
+                } catch (err) {
+                    const msg = typeof err === 'string' ? err : (err && err.message ? err.message : String(err));
+                    setSavStatus(`导出失败：${msg}`, true);
+                } finally {
+                    refocusCanvas(savExportBtn);
+                }
+            });
+
+            savToolbar.classList.remove('hidden');
         }
 
         async function run() {
             try {
                 loadingStatus.textContent = 'Loading WASM module...';
-                await init();
+                const response = await fetch(new URL('./firered_web_bg.wasm.gz', import.meta.url));
+                if (!response.ok) throw new Error(`WASM download failed: HTTP ${response.status}`);
+                if (!response.body) throw new Error('WASM download returned no body');
+                const decompressed = response.body.pipeThrough(new DecompressionStream('gzip'));
+                const bytes = await new Response(decompressed).arrayBuffer();
+                await init({module_or_path: bytes});
+                if (savModeAllowed) {
+                    installSavToolbar();
+                }
+                if (click_navigation_enabled()) {
+                    document.getElementById('click-controls').classList.remove('hidden');
+                }
+                installNavigationPointer({ click: click_to_move, cancel: cancel_navigation, pointer: pointer_event, document, window });
+                installControlButtons({ document, window });
                 loadingStatus.textContent = 'Game initialized!';
                 setTimeout(() => loading.classList.add('hidden'), 500);
             } catch (e) {
