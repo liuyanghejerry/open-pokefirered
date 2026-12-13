@@ -16,6 +16,10 @@ mod direct_status;
 mod accuracy;
 #[path = "present/roar.rs"]
 mod roar;
+#[path = "present/magnitude.rs"]
+mod magnitude;
+#[path = "present/attack_prefix.rs"]
+mod attack_prefix;
 pub(super) use direct_status::effect as direct_status_effect;
 #[cfg(test)]
 #[path = "present/direct_status_tests.rs"]
@@ -78,6 +82,8 @@ pub struct Present {
     animation: move_animation::Animation,
     direct_status: Option<direct_status::Direct>,
     roar: Option<roar::Roar>,
+    magnitude: Option<magnitude::Magnitude>,
+    attack_prefix: Option<attack_prefix::AttackPrefix>,
 }
 impl Present {
     pub(super) fn new(b: &Battle, context: native_action::ActionContext) -> Self {
@@ -100,6 +106,8 @@ impl Present {
             animation: move_animation::Animation::default(),
             direct_status: None,
             roar: None,
+            magnitude: None,
+            attack_prefix: None,
         }
     }
 }
@@ -117,10 +125,12 @@ impl Battle {
         chart: &TypeChart,
         ctx: &mut native_action::ActionContext,
     ) -> Result<(), (u8, u8)> {
-        let result = if ctx.protected {
-            Err((1, 1))
-        } else if self.pokedude.is_some() {
+        let tutorial =
+            self.has_first_battle_tutorial() && ctx.player && self.oak_pages_shown & 2 == 0;
+        let result = if tutorial || self.pokedude.is_some() {
             Ok(())
+        } else if ctx.protected {
+            Err((1, 1))
         } else {
             match self.future_accuracy_gate(dex, ctx.player, &ctx.current) {
                 FutureAccuracyGate::Hit => Ok(()),
@@ -564,6 +574,8 @@ impl Battle {
         chart: &TypeChart,
     ) -> Option<Vec<Step>> {
         if p.roar.is_some() { return self.roar_script(p, dex); }
+        if p.magnitude.is_some() { return self.magnitude_script(p, dex, chart); }
+        if p.attack_prefix.is_some() { return self.attack_prefix_script(p, dex, chart); }
         if p.direct_status.is_some() {
             return self.direct_status_script(p, dex, chart);
         }
@@ -812,6 +824,16 @@ impl Battle {
                 value["pc"] = roar.phase().into();
                 value["roar"] = roar.projection();
                 value["movie"] = p.animation.movie_name().into();
+            }
+            if let Some(mag) = &p.magnitude {
+                value["script"] = "Magnitude".into();
+                value["pc"] = mag.phase().into();
+                value["magnitude"] = mag.projection();
+            }
+            if let Some(ap) = &p.attack_prefix {
+                value["script"] = "AttackPrefix".into();
+                value["pc"] = ap.phase().into();
+                value["attack_prefix"] = ap.projection();
             }
             value})
     }

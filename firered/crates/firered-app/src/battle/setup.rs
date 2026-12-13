@@ -180,6 +180,8 @@ impl Battle {
             ball_anim: None,
             pending_ball: None,
             pending_ball_enemy_action: None,
+            preselected_turn: None,
+            turn_handoff: 0,
             trainer_ball: None,
             capture_prefix: None,
             native_capture_results: firered_data::capture_native::Results::default(),

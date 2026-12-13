@@ -208,6 +208,8 @@ fn ghost_precedes_trainer_and_full_storage_precedes_both_without_a_turn() {
     let mut full = board(&d, "MASTER_BALL");
     menu(&mut full, &d, &c);
     full.set_capture_storage_full(true);
+    // First Menu frame runs HandleTurnActionSelectionState's opponent preselection once.
+    full.update(&d, &c, &InputState::new());
     let rng = (full.rng.state(), full.rng.calls());
     throw(&mut full, &d, &c);
     assert!(matches!(full.phase, BattlePhase::BagMenu));
@@ -570,6 +572,8 @@ fn ordinary_ball_refusal_empty_bag_and_cancel_preserve_useitem_entry_state() {
             b.enemy_grudge = true;
             b.bag = firered_data::Bag::default();
             if refusal != "empty" { assert!(b.bag.add("POKE_BALL", 2)); }
+            // First Menu frame runs HandleTurnActionSelectionState's opponent preselection once.
+            b.update(&d, &c, &InputState::new());
             let rng = (b.rng.state(), b.rng.calls());
             if refusal == "cancel" {
                 tap(&mut b, &d, &c, GbButton::Right);

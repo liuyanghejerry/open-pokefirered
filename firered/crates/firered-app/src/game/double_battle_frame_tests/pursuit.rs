@@ -47,11 +47,12 @@ fn fixture(id: usize, animate: bool, lethal: bool) -> FireRedGame {
     }
     g.double_battle = Some(Box::new(b));
     // These initial seeds elect the switcher for both AI Pursuit actions.
-    // Background entry and resource/data startup add 72 VBlanks before the original input
-    // sequence. Inverse-LCG advancement of the previous mixed seeds (1, 4)
-    // by 72 draws preserves that sequence's target/critical-roll preconditions.
-    // No pending action, selected target, or RNG is changed after input starts.
-    g.rng = firered_data::EncounterRng::new(if id == 2 { 0x5a99_419c } else { 0xf9a3_edf9 });
+    // Background entry, startup and VBlankCB_Battle Random() calls add
+    // deterministic VBlank draws before the AI target selection. Inverse-LCG
+    // advancement from the original mixed seeds (1, 4) preserves that
+    // sequence's target/critical-roll preconditions without touching RNG after
+    // input starts.
+    g.rng = firered_data::EncounterRng::new(if id == 2 { 0x2346_6ef5 } else { 0xcb4c_684d });
     g
 }
 

@@ -726,7 +726,9 @@
         for frame in 0..3000 {
             let mut input = InputState::new();
             if frame % 2 == 0 { input.press(GbButton::A); }
-            let before=(g.rng.state(),g.rng.calls());g.update(&input);
+            let before=(g.rng.state(),g.rng.calls());
+            let battle_vblank = !g.double_battle.as_ref().unwrap().opening_initializing();
+            g.update(&input);
             let db=g.double_battle.as_ref().unwrap();
             assert_eq!((db.rng.state(),db.rng.calls()),(g.rng.state(),g.rng.calls()));
             if db.player[0].mon.ability.as_deref()!=Some("TRACE") {
@@ -735,7 +737,9 @@
                 // original pairwise entry sort, before Trace's own draw.
                 assert_eq!(db.weather,0);assert!(!db.speed_badge);
                 let speeds=[db.player[0].mon.speed,db.enemy[0].mon.speed,db.player[1].mon.speed,db.enemy[1].mon.speed];
-                let mut expected_rng=EncounterRng::from_native_state(before.0);expected_rng.next(65536);
+                let mut expected_rng=EncounterRng::from_native_state(before.0);
+                expected_rng.next(65536); // VBlankIntr
+                if battle_vblank { expected_rng.next(65536); } // VBlankCB_Battle
                 let mut order=[0,1,2,3];let mut ties=0;
                 for i in 0..3 {for j in i+1..4 {
                     let a=speeds[order[i]];let b=speeds[order[j]];
@@ -744,10 +748,11 @@
                 }}
                 assert_eq!(ties,1,"the shared fixture exercises a real entry speed tie");
                 expected_rng.next(2);
-                assert_eq!((g.rng.state(),g.rng.calls()),(expected_rng.state(),before.1+expected_rng.calls()),"VBlank, original pairwise tie, then Trace draw");
+                assert_eq!((g.rng.state(),g.rng.calls()),(expected_rng.state(),before.1+expected_rng.calls()),"VBlankIntr + VBlankCB_Battle, original pairwise tie, then Trace draw");
                 activated=true;break;
             }
-            assert_eq!((g.rng.state(),g.rng.calls()),(rand_step(before.0),before.1+1),"intro consumes only VBlank");
+            let expected = if battle_vblank { rand_step(rand_step(before.0)) } else { rand_step(before.0) };
+            assert_eq!((g.rng.state(),g.rng.calls()),(expected,before.1+1+u64::from(battle_vblank)),"intro consumes only VBlank");
         }
         assert!(activated);
     }

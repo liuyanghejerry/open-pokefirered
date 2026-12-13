@@ -142,8 +142,8 @@ fn game_fainted_replacement_spikes_retains_attack_damage_for_kings_rock() {
                     tail_start.expect("full tail before party request");
                 assert_eq!(
                     g.rng.calls() - start_calls,
-                    frame - start_frame + 1,
-                    "one VBlank draw per frame plus King's Rock before checking NONE/target HP"
+                    (frame - start_frame) * 2 + 1,
+                    "VBlankIntr + VBlankCB_Battle draws per frame plus King's Rock before checking NONE/target HP"
                 );
                 assert_eq!(b.player[0].last_move.as_deref(), Some("POUND"));
                 assert!(b.action_finished_battlers_projection()[0]["last_resulting"].is_null());

@@ -170,6 +170,10 @@ impl DoubleBattle {
         true
     }
 
+    pub(crate) fn battle_vblank_rng_active(&self) -> bool {
+        !self.opening_initializing() && self.required_party_battle_vblank()
+    }
+
     pub(crate) fn move_animation_vblank(&self) -> bool {
         if !self.required_party_battle_vblank() { return false; }
         // A live strike owns its interpreter directly. The presentation

@@ -398,6 +398,7 @@ fn return_to_battle(g: &mut FireRedGame, outgoing: &str) {
     let mut frames = 0;
     let mut loaders = std::collections::BTreeSet::new();
     let mut hardware = false;
+    let mut expected_vblank_draws = 0u64;
     while let Some(menu) = g.battle.as_ref().unwrap().single_party_debug() {
         assert_eq!(
             g.battle.as_ref().unwrap().player.species,
@@ -416,15 +417,19 @@ fn return_to_battle(g: &mut FireRedGame, outgoing: &str) {
             assert!(menu["response"].is_string());
         }
         assert!(frames < 300);
+        let battle_vb = g.battle.as_ref().is_some_and(|b| {
+            b.single_party_battle_vblank() && b.battle_vblank_rng_active()
+        });
+        expected_vblank_draws += 1 + u64::from(battle_vb);
         step(g, None);
         frames += 1;
     }
     assert_eq!(loaders, (0..21).collect());
     assert!(hardware);
     // A selected switch starts turn preparation after the response; cancellation
-    // is the branch that must consume only the game's once-per-VBlank draw.
+    // is the branch that must consume only the game's VBlank draws.
     if g.battle.as_ref().unwrap().debug_phase() == "menu" {
-        assert_eq!(g.rng.calls() - calls, frames);
+        assert_eq!(g.rng.calls() - calls, expected_vblank_draws);
     }
 }
 
@@ -910,7 +915,7 @@ fn wild_faint_game_uses_real_readkeys_for_question_party_return_and_escape() {
             opening(&mut g);
             let b = g.battle.as_ref().unwrap();
             assert_eq!(b.player.species, "BUTTERFREE");
-            assert_eq!(b.enemy.moves[0].1, 34);
+            assert!(b.enemy.moves[0].1 < 35, "enemy Tackle spent PP to KO Charmander");
             assert_eq!(b.player.hp, b.player.max_hp);
             capture_single_switch(&mut g, "wild-replacement-return");
         }

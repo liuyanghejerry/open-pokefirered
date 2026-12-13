@@ -493,6 +493,7 @@ impl Battle {
                 }
             }
             BattlePhase::Menu => {
+                self.ensure_preselected_turn(pokedex, chart);
                 if let Some(locked) = self.locked_action_move(true).map(str::to_string) {
                     self.script = self.begin_live_turn(pokedex, chart, &locked,true);
                     self.script_pos = 0;
@@ -898,6 +899,7 @@ impl Battle {
             };
             self.script = self.begin_live_turn(pokedex, chart, &mv_name, true);
             self.script_pos = 0;
+            self.turn_handoff = 6;
             self.phase = BattlePhase::Resolving { t: 0 };
             self.apply_step_text();
         }
@@ -912,6 +914,10 @@ impl Battle {
         pokedex: &Pokedex,
         chart: &TypeChart,
     ) {
+        if self.turn_handoff > 0 {
+            self.turn_handoff -= 1;
+            return;
+        }
         if self.single_substitute_cost.as_ref().is_some_and(|p| p.phase == 1) {
             return;
         }
@@ -1086,7 +1092,7 @@ impl Battle {
                                 self.typed_frames = self.per_char();
                             }
                         }
-                    } else {
+                    } else if self.message_typed() {
                         frames += 1;
                     }
                     let done = frames >= MAGNITUDE_PAUSE_FRAMES + MAGNITUDE_WAIT_FRAMES

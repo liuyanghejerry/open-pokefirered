@@ -18,6 +18,13 @@ pub(super) struct SelectedAction {
     pub target:usize,
     pub no_valid_moves:bool,
 }
+#[derive(Clone,Copy,Debug,Default)]
+pub(super) struct PreRolledAttack {
+    pub accuracy_hit:Option<bool>,
+    pub multi_hit_count:Option<u8>,
+    pub crit_roll:Option<u32>,
+    pub damage_roll:Option<u8>,
+}
 #[derive(Clone,Debug)]
 pub(super) struct ActionContext {
     pub player:bool,
@@ -44,6 +51,7 @@ pub(super) struct ActionContext {
     pub protected:bool,
     pub present_power:Option<u16>,
     pub present_damage:Option<present::Damage>,
+    pub pre_rolled:Option<PreRolledAttack>,
 }
 impl ActionContext {
     pub fn selected(b:&Battle,player:bool,name:String,replay:bool)->Self {
@@ -63,7 +71,7 @@ impl ActionContext {
             marker:if replay{native_pp::NO_PP|ATTACKSTRING_PRINTED|ALLOW_NO_PP}else{0},
             canceller:if replay{Canceller::Complete}else{Canceller::Fresh},
             entry:if replay{Entry::Replay}else{Entry::Selected},obeyed:false,
-            pp_executed:false,call_pending:false,called_from_sleep_talk:false,not_first_strike:false,last_used_ability:b.native_last_used_ability,protected:false,present_power:None,present_damage:None}
+            pp_executed:false,call_pending:false,called_from_sleep_talk:false,not_first_strike:false,last_used_ability:b.native_last_used_ability,protected:false,present_power:None,present_damage:None,pre_rolled:None}
     }
     pub fn selected_input(b:&Battle,player:bool,name:String,input:SelectedAction)->Self {
         Self::with_selection(b,player,name,false,input.slot,input.target)

@@ -67,13 +67,21 @@ impl Host<'_> {
         sprite.priority = 2;
         sprite.start_image(vec![ImageCmd::frame(0, 1), ImageCmd::End]);
         if name == "gSimplePaletteBlendSpriteTemplate" {
-            let fade_battler = match cmd.arg(3) {
-                2 => self.state.animation_battlers[0],
-                4 => self.state.animation_battlers[1],
-                other => panic!("unadmitted F_PAL selector {other}"),
-            };
+            let selector = cmd.arg(3);
+            let mut mask = 0u32;
+            if selector & 1 != 0 {
+                // F_PAL_BG covers battle terrain / BG banks 1..=5.
+                mask |= 0b0011_1110;
+            }
+            if selector & 2 != 0 {
+                mask |= 1 << (16 + self.state.animation_battlers[0]);
+            }
+            if selector & 4 != 0 {
+                mask |= 1 << (16 + self.state.animation_battlers[1]);
+            }
+            assert!(mask != 0, "unadmitted F_PAL selector {selector}");
             self.palettes.begin_normal(
-                1 << (16 + fade_battler),
+                mask,
                 cmd.arg(4) as i8,
                 cmd.arg(5) as u8,
                 cmd.arg(6) as u8,

@@ -10,7 +10,9 @@ fn single_datahp_focus_band_draw_precedes_animation_and_hp_commit_uses_same_surv
         if player {b.enemy.held_item=Some("FOCUS_BAND".into());b.enemy_sub=if doll {1000}else{0};}else{b.player.held_item=Some("FOCUS_BAND".into());b.player_sub=if doll {1000}else{0};}
         b.script=b.begin_live_turn(&d,&c,if player {"TACKLE"}else{"SPLASH"},true);b.script_pos=0;b.phase=BattlePhase::Resolving {t:0};
         let mut expected=b.rng.clone();expected.next(100);expected.next(16);let band=expected.next(100)<10;
-        assert!(b.execute_deferred_single_step(&d,&c));let prepared=b.pending_single_damage.as_ref().unwrap();assert_eq!(prepared.flinch_focus_band,Some(band));
+        assert!(b.execute_deferred_single_step(&d,&c));
+        single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_damage.is_some());
+        let prepared=b.pending_single_damage.as_ref().unwrap();assert_eq!(prepared.flinch_focus_band,Some(band));
         assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));assert_eq!(if player {b.enemy.hp}else{b.player.hp},1);
         let predicted=if doll||band {1}else{0};assert_eq!(prepared.preview_hp,predicted);saved|=band&&!doll;
         assert!(b.commit_single_damage(&d));assert_eq!(if player {b.enemy.hp}else{b.player.hp},predicted);assert_eq!((b.rng.state(),b.rng.calls()),(expected.state(),expected.calls()));

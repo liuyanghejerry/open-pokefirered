@@ -56,8 +56,8 @@ fn live_learning_keeps_battle_cb2_running_until_summary_owns_the_screen() {
         assert_eq!(g.party[0].moves, moves);
         assert_eq!(
             g.rng.calls(),
-            rng + 1,
-            "the shared stream retains this VBlank"
+            rng + 2,
+            "the shared stream retains VBlankIntr + VBlankCB_Battle"
         );
     }
     let scene = g.battle.as_ref().unwrap().native_sendout_debug().unwrap();

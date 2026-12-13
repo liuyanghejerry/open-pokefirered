@@ -471,9 +471,15 @@ impl Battle {
                     && (0..7).all(|k| stage_of(&self.player_stages, stat_kind(k)) == 0);
                 if flat { -10 } else { 0 }
             }
-            // AI_CBM_Roar (:337-342): a target with no bench can't be dragged
-            // out (Suction Cups is not modelled).
-            MoveEffect::Roar => if foe_bench { 0 } else { -10 },
+            // AI_CBM_Roar (data/battle_ai_scripts.s:337-342, BPRE 0x1DA14A):
+            // a target with no bench or SUCTION_CUPS can't be dragged out.
+            MoveEffect::Roar => {
+                if !foe_bench || abilities::suction_cups(self.player.ability.as_deref()) {
+                    -10
+                } else {
+                    0
+                }
+            }
             // AI_CBM_LightScreen (:357-359) / AI_CBM_Reflect (:397-399).
             MoveEffect::Screen { special } => {
                 let up = if special { self.enemy_light_screen > 0 } else { self.enemy_reflect > 0 };

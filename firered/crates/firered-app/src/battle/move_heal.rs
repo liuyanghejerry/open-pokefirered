@@ -7,7 +7,7 @@ use crate::battle_sendout::Controller as SharedController;
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub(super) enum Pc {
-    AttackString,PrepareRest,PrepareRefresh,RestPause,RestString,RestWait,StatusIcon,WaitStatus,
+    AttackString,PreHeal(u8),PrepareRest,PrepareRefresh,RestPause,RestString,RestWait,StatusIcon,WaitStatus,
     AttackAnimation,NoAnimationPause,WaitAnimation,IgnoreSubstitute,HealthBar,
     DataHp,ResultString,ResultWait,FullPause,FullString,Finish,
 }
@@ -71,7 +71,9 @@ impl MoveHeal {
     }
 
     fn after_attack(&self)->Pc {
-        if self.refresh { Pc::PrepareRefresh } else if self.rest.is_some() { Pc::PrepareRest } else { Pc::AttackAnimation }
+        if self.refresh { Pc::PrepareRefresh }
+        else if self.rest.is_some() { Pc::PrepareRest }
+        else { Pc::PreHeal(0) }
     }
 }
 
@@ -121,6 +123,10 @@ impl Battle {
             Pc::AttackString=>{
                 let text=format!("{} used\n{}!",self.heal_name(p.actor),self.move_label(&p.move_name));
                 self.heal_print(p,4,text);p.pc=p.after_attack();
+            }
+            // Original ppreduce -> recoverbasedonsunlight/setdamage -> jump to PresentHealTarget.
+            Pc::PreHeal(step)=>{
+                p.pc=if step+1<3 {Pc::PreHeal(step+1)}else {Pc::AttackAnimation};
             }
             Pc::PrepareRest=>{
                 if p.actor {self.player_status=StatusCondition::Sleep(3);self.player_toxic_turns=0;}

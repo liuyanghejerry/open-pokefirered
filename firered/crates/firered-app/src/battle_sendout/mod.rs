@@ -170,7 +170,7 @@ impl Host<'_> {
             SafariProjectile(callback)=>self.safari_projectile(id,callback),
             FaintPlayerSlide|FaintOpponentStart|FaintOpponentErase=>self.faint_sprite(id),
             PartySummaryBar|PartySummaryBarExit|PartySummaryBallEnter|PartySummaryBallExit|PartySummaryBallFollow=>self.party_summary_sprite(id),
-            GrantingStar|SunlightRay|FlyingSand|Raindrop|HailParticle|HailCrystal=>self.held_weather_sprite_step(id,self.sprites.slot(id).callback),
+            GrantingStar|SunlightRay|FlyingSand|Raindrop|HailParticle|HailCrystal|HealingBlueStar|AbsorptionOrb|ItemSteal=>self.held_weather_sprite_step(id,self.sprites.slot(id).callback),
             _=>ball::sprite_callback(self,id),
         }
     }

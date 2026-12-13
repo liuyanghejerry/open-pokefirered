@@ -364,6 +364,14 @@ impl Battle {
                 steps.push(Step::FinishSingleAction);
             },
             Step::ApplySinglePostHit => self.apply_single_post_hit(pokedex,&mut steps),
+            Step::ApplySingleConfusion { player } => {
+                if let Some(turns) = self.try_confuse(player) {
+                    steps.push(Step::StatusInflict {
+                        is_player_target: player,
+                        status: StatusCondition::Confusion(turns),
+                    });
+                }
+            },
             Step::AdvanceSingleMultiHit => {
                 if self.advance_single_multi_hit(pokedex, chart, &mut steps) {
                     self.live_strike_execution=false;
@@ -429,6 +437,9 @@ impl Battle {
     }
 
     pub fn plan_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str) -> Vec<Step> {
+        // Legacy synchronous turn planner: discard any preselected live-menu
+        // decision so callers mutating `enemy.moves` after intro take effect.
+        self.preselected_turn = None;
         self.plan_turn_action(pokedex, chart, player_move, true)
     }
 
@@ -438,6 +449,41 @@ impl Battle {
         self.plan_selected_turn(pokedex, chart, player_move, if player_acts {PlayerTurn::Move} else {PlayerTurn::Item})
     }
 
+    /// `BattleBeginFirstTurn`/`BattleTurnPassed` (`gRandomTurnNumber = Random()`)
+    /// plus `HandleTurnActionSelectionState`'s opponent controller (`AI_TrySwitchOrUseItem`
+    /// and `BattleAI_ChooseMoveOrAction`) run on entering the Action Menu, before the
+    /// player picks FIGHT/BAG/POKEMON/RUN or confirms a move.
+    pub(super) fn ensure_preselected_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart) {
+        if self.preselected_turn.is_some()
+            || self.safari
+            || self.pokedude.is_some()
+            || self.enemy.hp == 0
+            || self.player.hp == 0
+        {
+            return;
+        }
+        self.roll_quick_claw_flags();
+        let prev_defer = self.defer_action_execution;
+        self.defer_action_execution = true;
+        let switch_slot = self.try_enemy_switch_slot(pokedex, chart);
+        let item_steps = if switch_slot.is_none() {
+            self.try_enemy_item_for(pokedex)
+        } else {
+            Vec::new()
+        };
+        let enemy_choice = if switch_slot.is_some() || !item_steps.is_empty() {
+            EnemyChoice::Move("NONE".into())
+        } else {
+            self.choose_enemy_action(pokedex, chart)
+        };
+        self.defer_action_execution = prev_defer;
+        self.preselected_turn = Some(PreselectedTurn {
+            switch_slot,
+            item_steps,
+            enemy_choice,
+        });
+    }
+
     fn plan_selected_turn(&mut self, pokedex: &Pokedex, chart: &TypeChart, player_move: &str, action: PlayerTurn) -> Vec<Step> {
         let player_acts = action == PlayerTurn::Move;
         let player_runs = action == PlayerTurn::Run;
@@ -445,23 +491,34 @@ impl Battle {
         // foe picks its action: a foe that spends the turn on an item or a
         // switch marks itself with the flinch below, and that mark has to
         // survive the rest of this function.
-        let saved_choice=self.pending_ball_enemy_action.take();
-        let capture_resumed=saved_choice.is_some();
-        if !capture_resumed {self.clear_turn_flags();self.roll_quick_claw_flags();}
+        let saved_choice = self.pending_ball_enemy_action.take();
+        let preselected = self.preselected_turn.take();
+        let capture_resumed = saved_choice.is_some();
+        if !capture_resumed {
+            self.clear_turn_flags();
+            if preselected.is_none() {
+                self.roll_quick_claw_flags();
+            }
+        }
         self.player_couldnt_move = false;
         self.enemy_couldnt_move = false;
         // Item use consumes the enemy's whole turn (B_ACTION_USE_ITEM): the
         // bottle message is prepended and the enemy's strike is suppressed
         // this turn via the standard flinch flag.
-        let switch_slot = self.try_enemy_switch_slot(pokedex, chart);
-        let item_steps = if switch_slot.is_none() { self.try_enemy_item_for(pokedex) } else { Vec::new() };
+        let (switch_slot, item_steps, preselected_choice) = if let Some(pre) = preselected {
+            (pre.switch_slot, pre.item_steps, Some(pre.enemy_choice))
+        } else {
+            let switch_slot = self.try_enemy_switch_slot(pokedex, chart);
+            let item_steps = if switch_slot.is_none() { self.try_enemy_item_for(pokedex) } else { Vec::new() };
+            (switch_slot, item_steps, None)
+        };
         if !item_steps.is_empty() || switch_slot.is_some() {
             // B_ACTION_USE_ITEM / B_ACTION_SWITCH: the foe has no move action
             // this turn (the strike call below is skipped, without the flinch
             // line the flag would print).
             self.enemy_action_spent = true;
         }
-        let (mut enemy_move,enemy_runs)=match saved_choice.unwrap_or_else(|| {
+        let (mut enemy_move, enemy_runs) = match saved_choice.or(preselected_choice).unwrap_or_else(|| {
             if self.enemy_action_spent { EnemyChoice::Move("NONE".into()) }
             else { self.choose_enemy_action(pokedex,chart) }
         }) {

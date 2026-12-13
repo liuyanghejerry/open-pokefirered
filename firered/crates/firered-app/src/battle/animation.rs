@@ -32,14 +32,28 @@ impl Battle {
                 self.start_move_anim(&name, attacker_is_player, power)
             }
             PendingAnim::Label { label, attacker_is_player, target_is_player, controller_behind_substitute } => {
-                if label == "General_HeldItemEffect"
-                    && attacker_is_player == target_is_player
-                    && self.queue_native_general_animation(
-                        crate::battle_sendout::GeneralAnimation::HeldItemEffect,
+                let native_anim = match label {
+                    "General_HeldItemEffect" if attacker_is_player == target_is_player => {
+                        Some(crate::battle_sendout::GeneralAnimation::HeldItemEffect)
+                    }
+                    "General_IngrainHeal" if attacker_is_player == target_is_player => {
+                        Some(crate::battle_sendout::GeneralAnimation::IngrainHeal)
+                    }
+                    "General_WishHeal" if attacker_is_player == target_is_player => {
+                        Some(crate::battle_sendout::GeneralAnimation::WishHeal)
+                    }
+                    "General_ItemSteal" => {
+                        Some(crate::battle_sendout::GeneralAnimation::ItemSteal)
+                    }
+                    _ => None,
+                };
+                if native_anim.is_some_and(|anim| {
+                    self.queue_native_general_animation(
+                        anim,
                         attacker_is_player,
                         controller_behind_substitute,
                     )
-                {
+                }) {
                     return true;
                 }
                 self.start_label_anim_with_substitute_state(

@@ -329,9 +329,14 @@ impl Battle {
                 return;
             }
             let dex=pokedex;let chart=TypeChart::load();
+            let preselected=self.preselected_turn.take();
             self.clear_turn_flags();
-            self.roll_quick_claw_flags();
-            let choice=self.choose_enemy_action(&dex,&chart);
+            let choice=if let Some(pre)=preselected {
+                pre.enemy_choice
+            } else {
+                self.roll_quick_claw_flags();
+                self.choose_enemy_action(&dex,&chart)
+            };
             self.select_single_actions(turn_actions::Action::Item,
                 if matches!(choice, EnemyChoice::Run) {turn_actions::Action::Run} else {turn_actions::Action::Move}, true);
             let mut preparation=Vec::new();

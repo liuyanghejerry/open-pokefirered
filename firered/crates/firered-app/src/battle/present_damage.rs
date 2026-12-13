@@ -10,6 +10,16 @@ use super::*;
 
 impl Battle {
     pub(super) fn present_base_damage(&self, player: bool, power: u16, crit: bool) -> u32 {
+        self.present_base_damage_for_type(player, 0, power, crit)
+    }
+
+    pub(super) fn present_base_damage_for_type(
+        &self,
+        player: bool,
+        move_type: u8,
+        power: u16,
+        crit: bool,
+    ) -> u32 {
         let (attacker, defender, atk_stages, def_stages, atk_status, def_status, reflect) = if player {
             (&self.player, &self.enemy, &self.player_stages, &self.enemy_stages,
                 self.player_status, self.enemy_status, self.enemy_reflect != 0)
@@ -17,8 +27,8 @@ impl Battle {
             (&self.enemy, &self.player, &self.enemy_stages, &self.player_stages,
                 self.enemy_status, self.player_status, self.player_reflect != 0)
         };
-        normal_base_damage(attacker,atk_stages,atk_status,defender,def_stages,def_status,
-            power,crit,player&&self.badges.atk,!player&&self.badges.def,reflect,false)
+        physical_base_damage(attacker,atk_stages,atk_status,defender,def_stages,def_status,
+            move_type,power,crit,player&&self.badges.atk,!player&&self.badges.def,reflect,false)
     }
 }
 
@@ -31,13 +41,23 @@ pub(crate) fn normal_base_damage(
     power:u16,crit:bool,attack_badge:bool,defense_badge:bool,
     reflect:bool,double_reflect:bool,
 )->u32 {
+    physical_base_damage(attacker, atk_stages, atk_status, defender, def_stages, def_status,
+        0, power, crit, attack_badge, defense_badge, reflect, double_reflect)
+}
+
+pub(crate) fn physical_base_damage(
+    attacker:&Mon,atk_stages:&StatStages,atk_status:StatusCondition,
+    defender:&Mon,def_stages:&StatStages,def_status:StatusCondition,
+    move_type:u8,power:u16,crit:bool,attack_badge:bool,defense_badge:bool,
+    reflect:bool,double_reflect:bool,
+)->u32 {
         // A zero override selects the original move-table power (Present: 1).
         let power=if power==0 {1}else {power};
         let mods = firered_data::battle::DamageModifiers {
             badges: firered_data::BadgeBoosts { atk: attack_badge, def: defense_badge, ..Default::default() },
             ..Default::default()
         };
-        let [attack, defense, _, _] = mods.raw_stats(attacker, atk_status, defender, def_status, 0); // TYPE_NORMAL
+        let [attack, defense, _, _] = mods.raw_stats(attacker, atk_status, defender, def_status, move_type);
 
         // APPLY_STAT_MOD's actual ratio table and signed32 destination.
         const RATIOS: [(i32,i32);13] = [(10,40),(10,35),(10,30),(10,25),(10,20),(10,15),

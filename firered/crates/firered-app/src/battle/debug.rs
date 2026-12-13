@@ -42,6 +42,11 @@ impl Battle {
         if let Some(mv) = enemy_move {
             let pp = pokedex.move_(mv).map(|m| m.pp).unwrap_or(20);
             self.enemy.moves = vec![(mv.to_string(), pp)];
+            if let Some(pre) = &mut self.preselected_turn {
+                pre.switch_slot = None;
+                pre.item_steps.clear();
+                pre.enemy_choice = EnemyChoice::Move(mv.to_string());
+            }
         }
         if wild_route1 {
             let mut foe = Mon::new_with_ivs(pokedex, "PIDGEY", 4, &["TACKLE"], [31; 6]);

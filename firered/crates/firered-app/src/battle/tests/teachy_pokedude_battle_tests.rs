@@ -55,7 +55,7 @@ fn teachy_pokedude_accuracy_skips_rng_and_critical_hits_are_suppressed() {
     let dex=Pokedex::shared();let chart=TypeChart::load();
     for seed in 0..64 {
         let mut b=Battle::new_pokedude(dex,0,seed,0x1234);
-        let before=b.rng.calls();assert!(b.native_accuracy_hits(1));assert_eq!(before,b.rng.calls());
+        let before=b.rng.calls();assert!(b.native_accuracy_hits(true, 1));assert_eq!(before,b.rng.calls());
         b.player_stages.accuracy=-6;b.enemy_stages.evasion=6;
         let steps=b.plan_turn(dex,&chart,"HYPER_FANG");
         assert!(!steps.iter().any(|s|matches!(s,Step::Attack{missed:true,..})),"seed{seed}");

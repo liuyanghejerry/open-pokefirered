@@ -230,8 +230,10 @@ pub(super) fn stat_label(k: StatKind) -> &'static str {
 
 impl Battle {
 
-    pub(super) fn native_accuracy_hits(&mut self,chance:u32)->bool {
-        self.pokedude.is_some() || move_hits(chance,self.rng.next(100))
+    pub(super) fn native_accuracy_hits(&mut self, attacker_is_player: bool, chance: u32) -> bool {
+        let tutorial =
+            self.has_first_battle_tutorial() && attacker_is_player && self.oak_pages_shown & 2 == 0;
+        tutorial || self.pokedude.is_some() || move_hits(chance, self.rng.next(100))
     }
 
     /// try_switch with BATON_PASS semantics: `keep_buffs` carries the ROM's

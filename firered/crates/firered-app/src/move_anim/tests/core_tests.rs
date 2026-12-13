@@ -3344,6 +3344,28 @@
         assert_eq!(written, vec![-2, -2, -2, -2]);
     }
 
+    /// Overlapping `AnimTask_ShakeMon` tasks (e.g. `ReturnStrong`'s four hits
+    /// separated by `delay 8` while each 8-shake wave runs 16 frames): the
+    /// older task's CB2 flip runs between the newer task's CB1 init (`+amp`)
+    /// and CB2 step, leaving `+amp` instead of cancelling to `0`.
+    #[test]
+    fn overlapping_live_shake_mon_tasks_keep_original_cb1_cb2_order() {
+        let d = db(
+            r#"{"E":[["createvisualtask","AnimTask_ShakeMon",5,1,6,0,8,1],
+                     ["delay",8],
+                     ["createvisualtask","AnimTask_ShakeMon",5,1,6,0,8,1],
+                     ["waitforvisualfinish"],["end"]]}"#,
+        );
+        let mut a = MoveAnim::new(&d, "TEST", true, false, 0).unwrap();
+        let mut xs = Vec::new();
+        while a.tick() {
+            xs.push(a.live_mon_shake().0);
+        }
+        // Frame 11 (index 10, after 1 create + 8 delay frames): task 1 flips
+        // 6->0, task 2 flips 0->6, staying at +6 through task 1's exit.
+        assert_eq!(&xs[10..16], &[6, 6, 6, 6, 6, 6]);
+    }
+
     /// The sides the shake tasks can and cannot reach in a single battle:
     /// GROWL's second task names side 3 (the target's partner) and the ROM
     /// destroys it on the spot — the first one is the only shake there is.
