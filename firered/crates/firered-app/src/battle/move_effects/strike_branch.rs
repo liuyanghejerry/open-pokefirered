@@ -37,6 +37,7 @@ pub(super) fn resolve_strike_branch(
     series: &mut Option<&mut HitSeries>,
     context: &mut native_action::ActionContext,
 ) -> Option<(u16, u16, bool, bool)> {
+    let pre_rolled = context.pre_rolled.take();
     let res = match move_effect(&mv) {
         MoveEffect::StatStage { stat, stages: delta } => {
             if mv.effect == "EFFECT_MINIMIZE" && b.current_move_obeyed {
@@ -57,7 +58,8 @@ pub(super) fn resolve_strike_branch(
                 return None;
             }
             // Native self boosts do not execute accuracycheck.
-            let hit = mv.target_user || b.native_accuracy_hits(acc_pct);
+            let hit = mv.target_user
+                || pre_rolled.as_ref().and_then(|r| r.accuracy_hit).unwrap_or_else(|| b.native_accuracy_hits(attacker_is_player, acc_pct));
             if hit {
                 let is_player_target = if mv.target_user {attacker_is_player} else {!attacker_is_player};
                 // MIST: a stat drop on the shielded side is blocked.
@@ -96,7 +98,7 @@ pub(super) fn resolve_strike_branch(
         }
         MoveEffect::MultiDrop { a: da, b: db } => {
             // TICKLE: target Attack & Defense -1 (fails at both min).
-            let hit = b.native_accuracy_hits(acc_pct);
+            let hit = b.native_accuracy_hits(attacker_is_player, acc_pct);
             if hit {
                 let guard = stat_drop_guard(
                     if attacker_is_player { &b.enemy } else { &b.player },
@@ -132,7 +134,7 @@ pub(super) fn resolve_strike_branch(
             // Two-stat self boost (BULK_UP family); fails when
             // both stats are already maxed (CantRaiseMultipleStats).
             // Self-targeting boosts skip accuracycheck in BPRE.
-            let hit = mv.target_user || b.native_accuracy_hits(acc_pct);
+            let hit = mv.target_user || b.native_accuracy_hits(attacker_is_player, acc_pct);
             if hit {
                 let (stages_self, is_player_self) = if attacker_is_player {
                     (&mut b.player_stages, true)
@@ -159,7 +161,7 @@ pub(super) fn resolve_strike_branch(
         }
         MoveEffect::FocusEnergy => {
             // Self-targeting Focus Energy skips accuracycheck in BPRE.
-            let hit = mv.target_user || b.native_accuracy_hits(acc_pct);
+            let hit = mv.target_user || b.native_accuracy_hits(attacker_is_player, acc_pct);
             let (focus, is_player_target) = if attacker_is_player {
                 (&mut b.player_focus, true)
             } else {
@@ -200,7 +202,7 @@ pub(super) fn resolve_strike_branch(
                     else { "It's already confused!" }.into()));
                 return None;
             }
-            let hit = b.native_accuracy_hits(acc_pct);
+            let hit = b.native_accuracy_hits(attacker_is_player, acc_pct);
             if !hit || safeguard {
                 if !hit {
                     b.native_single_move_flag(0x21);
@@ -220,7 +222,7 @@ pub(super) fn resolve_strike_branch(
             (0, 10, false, false)
         }
         MoveEffect::InflictStatus(status) => {
-            let hit = b.native_accuracy_hits(acc_pct);
+            let hit = b.native_accuracy_hits(attacker_is_player, acc_pct);
             if !hit { b.native_single_move_flag(0x21); b.native_single_clear_incoming(context.target); }
             let target_player = !attacker_is_player;
             let (old_status, sub, safeguard) = if target_player {
@@ -284,7 +286,9 @@ pub(super) fn resolve_strike_branch(
         MoveEffect::Swagger => {
             let target_player = !attacker_is_player;
             let subbed = if target_player { b.player_sub > 0 } else { b.enemy_sub > 0 };
-            if subbed || !b.native_accuracy_hits(acc_pct) {
+            let hit = pre_rolled.as_ref().and_then(|r| r.accuracy_hit)
+                .unwrap_or_else(|| b.native_accuracy_hits(attacker_is_player, acc_pct));
+            if subbed || !hit {
                 emit_attack_step(context, steps, Step::Attack { attacker_is_player, move_name: mv_name.clone(),
                     damage: 0, eff_x10: 10, missed: true, dyn_power: None });
                 return None;
@@ -308,6 +312,9 @@ pub(super) fn resolve_strike_branch(
                 riders.push(Step::ShowText("It's immune through OWN TEMPO!".into()));
             } else if safeguard {
                 riders.push(Step::ShowText("The safeguard protected it!".into()));
+            } else if b.live_strike_execution {
+                // SetMoveEffect(CONFUSION) rolls turns after attackanimation in BPRE.
+                riders.push(Step::ApplySingleConfusion { player: target_player });
             } else if let Some(turns) = b.try_confuse(target_player) {
                 riders.push(Step::StatusInflict { is_player_target: target_player,
                     status: StatusCondition::Confusion(turns) });
@@ -318,7 +325,7 @@ pub(super) fn resolve_strike_branch(
             // `BattleScript_EffectForesight` (:1551-1561): accuracy,
             // then `Cmd_setforesight` marks the *target* — the mark
             // rides on whoever was identified.
-            let hit = b.native_accuracy_hits(acc_pct);
+            let hit = b.native_accuracy_hits(attacker_is_player, acc_pct);
             if !hit {b.native_single_move_flag(1); b.native_single_clear_incoming(context.target);}
             if hit {
                 if attacker_is_player {
@@ -417,7 +424,7 @@ pub(super) fn resolve_strike_branch(
                 (true, _) => b.player_took_special,
                 (false, _) => b.enemy_took_special,
             };
-            if !b.native_accuracy_hits(acc_pct) {
+            if !b.native_accuracy_hits(attacker_is_player, acc_pct) {
                 (0, 10, true, false)
             } else {
                 let mut target = if attacker_is_player { b.enemy.clone() } else { b.player.clone() };
@@ -512,7 +519,7 @@ pub(super) fn resolve_strike_branch(
             }
         }
         MoveEffect::Bide => {
-            if !locked && !b.native_accuracy_hits(acc_pct) {
+            if !locked && !b.native_accuracy_hits(attacker_is_player, acc_pct) {
                 (0, 10, true, false)
             } else {
                 let mut target = if attacker_is_player { b.enemy.clone() } else { b.player.clone() };
@@ -656,7 +663,7 @@ pub(super) fn resolve_strike_branch(
                     // Check accuracy before absorbing (battle_util.c:1895).
                     let absorb_hit = context.present_power.is_some()
                         || (followup && mv.effect != "EFFECT_TRIPLE_KICK")
-                        || b.native_accuracy_hits(acc_pct);
+                        || pre_rolled.as_ref().and_then(|r| r.accuracy_hit).unwrap_or_else(|| b.native_accuracy_hits(attacker_is_player, acc_pct));
                     if !absorb_hit {
                         b.native_single_move_flag(1);
                         b.native_single_clear_incoming(context.target);
@@ -715,7 +722,7 @@ pub(super) fn resolve_strike_branch(
                 *dyn_power = Some(DynPower { power, magnitude: Some(magnitude) });
             }
             let missed = if context.present_power.is_some() || followup && mv.effect != "EFFECT_TRIPLE_KICK" { false }
-                else { !b.native_accuracy_hits(acc_pct) };
+                else { !pre_rolled.as_ref().and_then(|r| r.accuracy_hit).unwrap_or_else(|| b.native_accuracy_hits(attacker_is_player, acc_pct)) };
             if missed {
                 b.native_single_move_flag(1);
                 b.native_single_clear_incoming(context.target);
@@ -761,8 +768,14 @@ pub(super) fn resolve_strike_branch(
                 if let Some(s) = series.as_deref_mut() {
                     if s.index == 0 {
                         s.entered = true;
-                        s.count = firered_data::battle::MultiHitSpec::from_move(&mv)
-                            .map_or(1, |spec| u16::from(spec.count(|| b.rng.next(65536))));
+                        s.count = pre_rolled
+                            .as_ref()
+                            .and_then(|r| r.multi_hit_count)
+                            .map(u16::from)
+                            .unwrap_or_else(|| {
+                                firered_data::battle::MultiHitSpec::from_move(&mv)
+                                    .map_or(1, |spec| u16::from(spec.count(|| b.rng.next(65536))))
+                            });
                     }
                 }
                 if live_series {
@@ -1028,7 +1041,7 @@ pub(super) fn resolve_strike_branch(
                     )
                     && !abilities::crit_immune(def_mon.ability.as_deref())
                     && (context.present_power.is_none() || !b.old_man)
-                    && crit_rolls(stage, b.rng.next(65536))
+                    && crit_rolls(stage, pre_rolled.as_ref().and_then(|r| r.crit_roll).unwrap_or_else(|| b.rng.next(65536)))
                     && b.pokedude.is_none();
                 let mut dmg = if crit { (d as u32 * 2).min(u16::MAX as u32) as u16 } else { d };
                 if mv.effect == "EFFECT_FLINCH_MINIMIZE_HIT"
@@ -1070,7 +1083,11 @@ pub(super) fn resolve_strike_branch(
                             | MoveEffect::BeatUp
                     )
                 {
-                    dmg = (firered_data::damage_spread(dmg as u32, b.rng.next(16) as u8)
+                    let roll = pre_rolled
+                        .as_ref()
+                        .and_then(|r| r.damage_roll)
+                        .unwrap_or_else(|| b.rng.next(16) as u8);
+                    dmg = (firered_data::damage_spread(dmg as u32, roll)
                         .min(u16::MAX as u32)) as u16;
                 }
                 let rampage_wg = move_effect(&mv) == MoveEffect::Rampage

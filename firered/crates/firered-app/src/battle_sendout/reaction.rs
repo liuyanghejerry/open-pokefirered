@@ -62,7 +62,9 @@ impl Host<'_> {
                         name @ ("AnimTask_BlendBattleAnimPal"
                         | "AnimTask_CreateRaindrops"
                         | "AnimTask_LoadSandstormBackground"
-                        | "AnimTask_Hail") => self.held_weather_visual(&mut r, name, cmd),
+                        | "AnimTask_Hail"
+                        | "AnimTask_SetAnimAttackerAndTargetForEffectAtk"
+                        | "AnimTask_SetTargetToEffectBattler") => self.held_weather_visual(&mut r, name, cmd),
                         name=>self.safari_general_visual(&mut r,name,cmd),
                     }r.pc+=1;
                 },
@@ -95,6 +97,9 @@ impl Host<'_> {
                                 | "gThinRingExpandingSpriteTemplate"
                                 | "gSunlightRaySpriteTemplate"
                                 | "gFlyingSandCrescentSpriteTemplate"
+                                | "gHealingBlueStarSpriteTemplate"
+                                | "gAbsorptionOrbSpriteTemplate"
+                                | "gItemStealSpriteTemplate"
                         )
                     ) {
                         self.held_weather_sprite(&mut r, cmd);

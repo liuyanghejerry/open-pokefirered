@@ -321,6 +321,20 @@ pub(super) fn try_dispatch_prologue(
 
     }
     if !live_series { context.protected=native_action::protection(b,context,&mv); }
+    if b.live_strike_execution
+        && !rebound
+        && !followup
+        && !live_series
+        && series.is_none()
+        && context.present_power.is_none()
+        && context.pre_rolled.is_none()
+        && context.entry == native_action::Entry::Selected
+    {
+        if let Some(prefix) = present::Present::attack_prefix(b, context.clone(), &mv) {
+            steps.push(Step::ArmSinglePresent(Box::new(prefix)));
+            return true;
+        }
+    }
     if b.live_strike_execution && series.is_none()
         && matches!(move_effect(&mv), MoveEffect::MultiHit { .. } | MoveEffect::MultiHitStatus { .. } | MoveEffect::BeatUp) {
         b.start_single_multi_hit(context.clone(), &mv, steps);
@@ -377,6 +391,10 @@ pub(super) fn try_dispatch_prologue(
     if matches!(move_effect(&mv),MoveEffect::Present) && mv.move_type=="TYPE_NORMAL" && context.present_power.is_none() {
         if b.live_strike_execution {steps.push(Step::ArmSinglePresent(Box::new(present::Present::new(b,context.clone()))));}
         else {b.eager_present(pokedex,chart,steps,context);}
+        return true;
+    }
+    if matches!(move_effect(&mv), MoveEffect::Magnitude) && context.present_power.is_none() && b.live_strike_execution {
+        steps.push(Step::ArmSinglePresent(Box::new(present::Present::magnitude(b, context.clone()))));
         return true;
     }
     if matches!(move_effect(&mv), MoveEffect::Conversion2) {

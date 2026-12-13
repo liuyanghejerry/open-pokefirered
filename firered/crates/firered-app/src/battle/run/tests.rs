@@ -189,6 +189,8 @@ fn run_refusals_leave_rng_actions_and_residuals_untouched() {
             b.player_locked = true;
         }
         b.player_status = StatusCondition::Poison;
+        // First Menu frame runs HandleTurnActionSelectionState's opponent preselection once.
+        tick(&mut b, d, &c, false);
         let rng = (b.rng.state(), b.rng.calls());
         let hp = b.player.hp;
         let turn = b.battle_turn;
@@ -264,6 +266,8 @@ fn run_refusal_uses_the_native_paragraph_without_spending_a_turn() {
         } else if !trainer {
             b.player_locked = true;
         }
+        // First Menu frame runs HandleTurnActionSelectionState's opponent preselection once.
+        tick(&mut b, d, &c, false);
         let rng = (b.rng.state(), b.rng.calls());
         let turn = b.battle_turn;
         b.cursor = 3;
@@ -329,6 +333,8 @@ fn oak_run_warning_is_repeatable_and_does_not_spend_a_turn() {
     let mut b = battle(d);
     b.is_trainer = true;
     b.configure_early_rival(3);
+    // First Menu frame runs HandleTurnActionSelectionState's opponent preselection once.
+    tick(&mut b, d, &c, false);
     let rng = (b.rng.state(), b.rng.calls());
     let turn = b.battle_turn;
     for _ in 0..2 {

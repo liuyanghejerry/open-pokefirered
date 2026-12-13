@@ -513,10 +513,13 @@ impl<'a> MoveAnim<'a> {
                     self.queued_task_oam[id].get_or_insert(before_shake.unwrap());
                 } else {
                     self.queued_task_oam[id] = Some(self.shakes[id]);
-                    // The older task runs between the new task's CB1 init and
-                    // its first CB2 step. Beat Up overlaps the two on one tick.
-                    if std::mem::take(&mut self.shake_released[id]) {
-                        self.shakes[id] = [0, 0];
+                    // Any older shake task on this slot runs in CB2 between
+                    // the new task's CB1 init and its first CB2 step (Beat Up
+                    // release overlap and ReturnStrong live flip overlap).
+                    if !matches!(kind, ShakeKind::InPlace) {
+                        for prior in std::mem::take(&mut self.shake_cb2_steps[id]) {
+                            prior.apply(&mut self.shakes[id]);
+                        }
                     }
                 }
             }

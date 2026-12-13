@@ -424,6 +424,15 @@ impl DoubleBattle {
         self.opening_host(tasks, sfx, growth, seen, caught)
             .task_callback(id, function);
     }
+    pub(crate) fn opening_initializing(&self) -> bool {
+        (!self.opening.connected && matches!(self.phase, DPhase::Intro))
+            || self
+                .opening
+                .active
+                .as_ref()
+                .is_some_and(|o| matches!(o.stage, Stage::InitVideo | Stage::StartBattle))
+    }
+
     pub(crate) fn native_opening_vblank(&mut self) {
         if let Some(s) = &mut self.opening.active {
             s.owner.vblank();

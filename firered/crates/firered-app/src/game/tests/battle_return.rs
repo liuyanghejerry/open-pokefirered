@@ -35,7 +35,7 @@ fn battle_exit_runs_cb2_until_free_reset_then_returns_on_the_next_callback() {
             before["task_passes"].as_u64().unwrap() + 1,
             "BattleMainCB2 continues RunTasks throughout the exit fade"
         );
-        assert_eq!(g.rng.calls(), rng + 1);
+        assert_eq!(g.rng.calls(), rng + 2);
         assert_eq!(b.message, message, "exit input does not run the script");
         assert_eq!(g.battle_outcome, field_result);
         if g.battle_exit_fade.as_ref().unwrap().ready_to_return {
@@ -83,7 +83,7 @@ fn battle_exit_runs_cb2_until_free_reset_then_returns_on_the_next_callback() {
             g.battle.as_ref().unwrap().native_sendout_debug().unwrap(),
             scene
         );
-        assert_eq!(g.rng.calls(), rng + 1);
+        assert_eq!(g.rng.calls(), rng + 2);
     }
     assert!(cleaned, "FreeResetData must observe the inactive palette");
     g.update(&InputState::new());

@@ -446,7 +446,7 @@ fn caught_naming_return_retires_screen_before_next_battle_cb1_and_runs_cb2() {
         before_tail + 1,
         "BattleMainCB2 must run after the commit CB1 in the same frame"
     );
-    assert_eq!(g.rng.calls(), rng + 2);
+    assert_eq!(g.rng.calls(), rng + 3);
     assert_eq!(g.play_frames, play + 2);
     assert_eq!(g.sfx.frame(), sound + 2);
     let mut fb = FrameBuffer::new(

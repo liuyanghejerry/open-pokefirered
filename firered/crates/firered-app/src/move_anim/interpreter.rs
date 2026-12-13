@@ -608,7 +608,7 @@ impl<'a> MoveAnim<'a> {
     }
 
     pub(in crate::move_anim) fn tick_tasks(&mut self) {
-        self.shake_released = [false; 4];
+        for steps in &mut self.shake_cb2_steps { steps.clear(); }
         let clear_bg_stalled = self.clear_bg_stalled();
         // Resuming the final falling-lines callback continues RunTasks.
         // UpdatePaletteFade already ran before the interrupted BG clear.
@@ -960,8 +960,27 @@ impl<'a> MoveAnim<'a> {
                     // A lower-priority palette writer waits for the BG clear.
                     continue;
                 }
+                let shake_pre = match &t.machine {
+                    TaskMachine::Shake(shake) if !shake.dead && shake.data3 == 0 => {
+                        shake.slot.map(|slot| (slot, shake.kind, shake.amp_x, shake.amp_y, ctx.shakes[slot]))
+                    }
+                    _ => None,
+                };
                 let alive = t.machine.step(&mut ctx);
                 ctx.flush_initial_fade();
+                if let Some((slot, kind, amp_x, amp_y, before)) = shake_pre {
+                    let record = match kind {
+                        ShakeKind::Mon if !alive => ShakeCb2Step::Zero,
+                        ShakeKind::Mon => ShakeCb2Step::Mon { amp_x, amp_y },
+                        ShakeKind::Mon2 if !alive => ShakeCb2Step::Zero,
+                        ShakeKind::Mon2 => ShakeCb2Step::Mon2 { amp_x, amp_y },
+                        ShakeKind::InPlace => ShakeCb2Step::Delta {
+                            dx: ctx.shakes[slot][0] - before[0],
+                            dy: ctx.shakes[slot][1] - before[1],
+                        },
+                    };
+                    self.shake_cb2_steps[slot].push(record);
+                }
                 if let TaskMachine::Extra(extra) = &t.machine {
                     if matches!(**extra, extra_tasks::ExtraTask::MoonlightEndFade { phase: 2, timer: 0, .. }) {
                         // The task signals the moon and its five falling stars together.
@@ -987,9 +1006,6 @@ impl<'a> MoveAnim<'a> {
                         }
                     }
                 } else {
-                    if let TaskMachine::Shake(shake) = &t.machine {
-                        if let Some(slot) = shake.slot { self.shake_released[slot] = true; }
-                    }
                     // The priority-10 General script sees this priority-5
                     // task's death in the same RunTasks traversal.
                     if t.counted && !matches!(t.machine,TaskMachine::StatsChange {..}) {dead_tasks += 1;}

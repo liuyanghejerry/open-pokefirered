@@ -29,7 +29,9 @@ fn single_live_action_minimize_holds_enemy_hp_pp_and_rng_until_its_handler() {
         if b.move_anim.as_ref().is_some_and(|a|a.script_label()=="Move_MINIMIZE" && a.frame>=24) {saw=true;break;}
     }
     assert!(saw);assert_eq!(b.player.hp,177);assert_eq!(b.enemy.moves[0].1,35);assert_eq!((b.rng.state(),b.rng.calls()),rng);
-    advance_command(&mut b,&d,&c);assert_eq!(b.enemy.moves[0].1,34);assert_eq!(b.player.hp,177,"preparing damage cannot change actual HP");assert!(b.pending_single_damage.is_some());
+    advance_command(&mut b,&d,&c);
+    single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_damage.is_some());
+    assert_eq!(b.enemy.moves[0].1,34);assert_eq!(b.player.hp,177,"preparing damage cannot change actual HP");assert!(b.pending_single_damage.is_some());
     single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_damage.is_none());
     assert!(b.player.hp<177);assert!(b.rng.calls()>rng.1);
 }

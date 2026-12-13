@@ -10,7 +10,9 @@ fn single_datahp_actual_hp_waits_for_animation_hit_controller_and_complete_bar_b
     let d=Pokedex::load();let c=TypeChart::load();
     for player in [true,false] {
         let mut b=board(&d,player);b.script=b.begin_live_turn(&d,&c,if player {"TACKLE"}else{"SPLASH"},true);b.script_pos=0;b.phase=BattlePhase::Resolving {t:0};
-        assert!(b.execute_deferred_single_step(&d,&c));let preview=b.pending_single_damage.as_ref().unwrap().preview_hp;assert!(preview<300);
+        assert!(b.execute_deferred_single_step(&d,&c));
+        single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_damage.is_some());
+        let preview=b.pending_single_damage.as_ref().unwrap().preview_hp;assert!(preview<300);
         let calls=b.rng.calls();let mut animated=false;let mut bar=false;let mut intermediate=false;
         for _ in 0..1600 {
             let old=if player {b.enemy.hp}else{b.player.hp};
@@ -42,6 +44,7 @@ fn single_datahp_substitute_bide_and_survival_preview_do_not_mutate_before_commi
         if gate==1 {if player {b.enemy_endure=true;}else{b.player_endure=true;}}
         if player {b.enemy_bide_phase=1;}else{b.bide_phase=1;}
         assert!(b.execute_deferred_single_step(&d,&c));
+        single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_damage.is_some());
         let preview=b.pending_single_damage.as_ref().unwrap().preview_hp;
         assert_eq!(if player {b.enemy.hp}else{b.player.hp},before);assert_eq!(if player {b.enemy_sub}else{b.player_sub},if gate==0 {1}else{0});assert_eq!(if player {b.enemy_bide_stored}else{b.bide_stored},0);
         single_test_tick_until(&mut b,&d,&c,|b|b.pending_single_damage.is_none());

@@ -315,6 +315,13 @@ impl Battle {
         })
     }
 
+    pub(crate) fn battle_vblank_rng_active(&self) -> bool {
+        !self.single_opening_initializing()
+            && !(self.old_man && self.intro_frame == 0 && matches!(self.phase, BattlePhase::Intro))
+            && !matches!(self.phase, BattlePhase::BagMenu)
+            && self.dex_info.is_none()
+    }
+
     pub(super) fn single_party_standalone(
         &mut self,
         dex: &Pokedex,

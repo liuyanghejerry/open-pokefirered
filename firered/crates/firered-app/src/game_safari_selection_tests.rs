@@ -146,11 +146,13 @@ fn only_vblank(d: &mut Driver, frames: u32) {
     let mut expected = before.0;
     for _ in 0..frames {
         d.frame(None);
+        // VBlankIntr (08000788) + VBlankCB_Battle (080116F6).
+        expected = expected.wrapping_mul(0x41c6_4e6d).wrapping_add(0x6073);
         expected = expected.wrapping_mul(0x41c6_4e6d).wrapping_add(0x6073);
     }
     assert_eq!(d.game.sfx.frame().wrapping_sub(before.2), frames);
-    assert_eq!(d.game.rng.calls() - before.1, u64::from(frames));
-    assert_eq!(d.game.rng.state(), expected, "original VBlank Random only");
+    assert_eq!(d.game.rng.calls() - before.1, u64::from(frames) * 2);
+    assert_eq!(d.game.rng.state(), expected, "original VBlankIntr + VBlankCB_Battle Random only");
 }
 
 #[test]
@@ -197,9 +199,9 @@ fn actual_game_enemy_controller_spends_four_simulations_and_one_choice_before_pl
         let p = d.owner();
         if !p["simulated_rng"].is_null() {
             // Literal BattleAI_SetupAIData + AI_Safari consume five Random
-            // calls. The actual enclosing Game callback has one VBlank call.
-            assert_eq!(d.game.rng.calls() - before.1, 6);
-            let expected = (0..6).fold(before.0, |s, _| {
+            // calls. The actual enclosing battle VBlank has VBlankIntr + VBlankCB_Battle.
+            assert_eq!(d.game.rng.calls() - before.1, 7);
+            let expected = (0..7).fold(before.0, |s, _| {
                 s.wrapping_mul(0x41c6_4e6d).wrapping_add(0x6073)
             });
             assert_eq!(d.game.rng.state(), expected);

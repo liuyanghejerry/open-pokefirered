@@ -39,6 +39,13 @@ enum Stage {
 }
 
 impl Battle {
+    pub(super) fn single_opening_initializing(&self) -> bool {
+        self.native_sendout
+            .as_ref()
+            .and_then(|n| n.opening.as_ref())
+            .is_some_and(|o| matches!(o.stage, Stage::InitVideo | Stage::StartBattle))
+    }
+
     pub(super) fn initialize_wild_held_item(&mut self, pokedex: &Pokedex, flags: u32) {
         let empty = [None, None];
         let items = pokedex.species(&self.enemy.species)

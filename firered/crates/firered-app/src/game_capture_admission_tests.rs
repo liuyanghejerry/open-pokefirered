@@ -127,10 +127,35 @@ fn assert_no_selected_action(g: &FireRedGame) {
 fn ordinary_full_storage_refuses_in_the_real_bag_without_consuming_or_selecting_a_turn() {
     let mut g = fixture(6, None, false);
     menu(&mut g);
+    // Let HandleTurnActionSelectionState complete the opponent's one-time preselection.
+    g.update(&InputState::new());
     let before = permanent(&g);
     let count = g.bag.count("MASTER_BALL");
-    let rng = (g.rng.calls(), g.sfx.frame());
-    use_ball_from_bag(&mut g);
+    let mut expected_vblank_draws = 0u64;
+    let rng = g.rng.calls();
+    let mut step_counting = |g: &mut FireRedGame, key: Option<GbButton>| {
+        let mut input = InputState::new();
+        if let Some(k) = key {
+            input.press(k);
+        }
+        let battle_vb = g.battle.as_ref().is_some_and(|b| b.battle_vblank_rng_active());
+        expected_vblank_draws += 1 + u64::from(battle_vb);
+        g.update(&input);
+    };
+    let mut tap_counting = |g: &mut FireRedGame, key: GbButton| {
+        step_counting(g, None);
+        step_counting(g, Some(key));
+        step_counting(g, None);
+    };
+    assert_eq!(g.battle.as_ref().unwrap().debug_phase(), "menu");
+    tap_counting(&mut g, GbButton::Right);
+    tap_counting(&mut g, GbButton::A);
+    assert_eq!(g.battle.as_ref().unwrap().debug_phase(), "bag");
+    tap_counting(&mut g, GbButton::Right);
+    assert_eq!(g.battle.as_ref().unwrap().bag_state.pocket, 1);
+    tap_counting(&mut g, GbButton::A);
+    assert!(g.battle.as_ref().unwrap().bag_state.menu.is_some());
+    tap_counting(&mut g, GbButton::A);
     let b = g.battle.as_ref().unwrap();
     assert_eq!(b.debug_phase(), "bag");
     assert_eq!(b.bag_state.msg.as_deref(), Some("The BOX is full."));
@@ -139,8 +164,8 @@ fn ordinary_full_storage_refuses_in_the_real_bag_without_consuming_or_selecting_
     assert_no_selected_action(&g);
     assert_eq!(permanent(&g), before);
     assert_eq!(
-        g.rng.calls() - rng.0,
-        u64::from(g.sfx.frame().wrapping_sub(rng.1)),
+        g.rng.calls() - rng,
+        expected_vblank_draws,
         "rejected Use has only the actual Game VBlank draws, no AI or capture draw"
     );
     tap(&mut g, GbButton::B);
@@ -175,8 +200,8 @@ fn safari_full_storage_prints_native344_without_ball_or_additional_input_time_ro
     assert_eq!(permanent(&g), before);
     assert_eq!(
         g.rng.calls() - rng.0,
-        u64::from(g.sfx.frame().wrapping_sub(rng.1)),
-        "capacity rejection adds only VBlank draws at this host input boundary, no additional Safari flee/capture roll"
+        u64::from(g.sfx.frame().wrapping_sub(rng.1)) * 2,
+        "capacity rejection adds only VBlankIntr + VBlankCB_Battle draws at this host input boundary, no additional Safari flee/capture roll"
     );
     tap(&mut g, GbButton::B);
     wait(

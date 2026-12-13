@@ -45,8 +45,9 @@ fn old_man_opening_consumes_the_none_item_draw_once() {
     g.rng = firered_data::encounters::EncounterRng::from_native_state(0);
     let mut expected = g.rng.clone();
     expected.next(0x1_0000);
-    for _ in 0..5 {
-        expected.next(0x1_0000);
+    for frame in 0..5 {
+        expected.next(0x1_0000); // VBlankIntr
+        if frame > 0 { expected.next(0x1_0000); } // VBlankCB_Battle after InitVideo
         g.update(&InputState::new());
         assert!(g.battle.as_ref().unwrap().enemy.held_item.is_none());
         assert_eq!((g.rng.state(), g.rng.calls()), (expected.state(), expected.calls()));

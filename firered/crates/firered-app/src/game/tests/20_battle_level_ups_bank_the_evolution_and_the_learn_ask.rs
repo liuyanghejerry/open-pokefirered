@@ -130,7 +130,7 @@
         for _ in 0..16 {
             let calls = g.rng.calls();
             g.update(&InputState::new());
-            assert_eq!(g.rng.calls(), calls + 1, "one VBlank while the learning script waits");
+            assert_eq!(g.rng.calls(), calls + 2, "VBlankIntr + VBlankCB_Battle while the learning script waits");
             assert_eq!(g.double_battle.as_ref().unwrap().rng.calls(), g.rng.calls(),
                 "double BattleMainCB2 keeps the live shared RNG synchronized during HM text");
             assert_eq!(g.double_battle.as_ref().unwrap().messages, queue,
@@ -984,8 +984,8 @@
             assert!(g.battle.is_some(), "the battle's return callback has not run");
             assert_eq!(g.trainer_rematches.get(6), 0); assert_eq!(g.trainer_rematches.get(8), 0);
             assert_eq!(g.trainer_rematches.get(3), 3); assert_eq!(g.trainer_rematches.get(99), 5);
-            assert_eq!(g.rng.calls(), 3, "one VBlank plus one discarded face draw per matching template, even absent objects");
-            idle_frames(&mut g, 1); assert_eq!(g.rng.calls(), 4, "another VBlank; fade callbacks do not repeat cleanup");
+            assert_eq!(g.rng.calls(), 4, "VBlankIntr + VBlankCB_Battle plus one discarded face draw per matching template, even absent objects");
+            idle_frames(&mut g, 1); assert_eq!(g.rng.calls(), 6, "another battle VBlank; fade callbacks do not repeat cleanup");
         }
     }
 

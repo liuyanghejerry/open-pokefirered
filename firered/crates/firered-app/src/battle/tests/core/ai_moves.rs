@@ -168,6 +168,22 @@ fn ai_check_bad_move_refuses_wasted_moves() {
     let mut b = mk(["TACKLE", "CONFUSE_RAY"]);
     b.player_confusion = 2;
     assert_eq!(score_of(&mut b, "CONFUSE_RAY"), 95, "already confused -5");
+    // AI_CBM_Roar (:337-342): no usable target bench OR SUCTION_CUPS → -10.
+    for move_name in ["ROAR", "WHIRLWIND"] {
+        let mut no_bench = mk(["TACKLE", move_name]);
+        assert_eq!(score_of(&mut no_bench, move_name), 90, "{move_name}: no bench -10");
+        let with_bench = |ability: Option<&str>| {
+            let mut lead = Mon::new(&d, "OCTILLERY", 25, &["TACKLE"]);
+            lead.ability = ability.map(str::to_string);
+            let bench = Mon::new(&d, "PIDGEY", 20, &["GUST"]);
+            let mut b = Battle::new(&d, vec![lead, bench], "RATTATA", 28, 4);
+            b.ai_flags = 1;
+            b.enemy.moves = vec![("TACKLE".into(), 35), (move_name.into(), 20)];
+            b
+        };
+        assert_eq!(score_of(&mut with_bench(None), move_name), 100, "{move_name}: bench + normal ability 0");
+        assert_eq!(score_of(&mut with_bench(Some("SUCTION_CUPS")), move_name), 90, "{move_name}: SUCTION_CUPS -10");
+    }
     // AI_CBM_Explosion (:224-235): the losing trade is -10, the both-last
     // case only -1.
     let mk_boom = |own_bench: bool, foe_bench: bool| {
@@ -919,4 +935,43 @@ fn ai_damage_estimates_roll() {
     }
     assert!(seen.contains("TACKLE"), "the high rolls KO ({seen:?})");
     assert!(seen.contains("GROWL"), "the low rolls tie instead ({seen:?})");
+}
+
+#[test]
+fn action_menu_preselects_turn_number_and_opponent_ai_before_move_selection() {
+    let d = dex();
+    let c = chart();
+    let mut b = Battle::new_trainer(
+        &d,
+        vec![Mon::new(&d, "CHARMANDER", 5, &["SAND_ATTACK", "GROWL"])],
+        vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE", "TAIL_WHIP"])],
+        "RIVAL".into(),
+        3,
+    );
+    b.configure_early_rival(3);
+    b.player.speed = 20;
+    b.enemy.speed = 10;
+    b.phase = BattlePhase::Menu;
+    let before_menu = b.rng.calls();
+    b.update(&d, &c, &InputState::new());
+    let after_preselect = b.rng.calls();
+    assert!(after_preselect > before_menu, "HandleTurnActionSelectionState runs turn number + opponent AI");
+    // Cursor moves, FIGHT, and B-cancel back to Action Menu must not re-roll.
+    let mut input = InputState::new();
+    input.press(GbButton::A); // FIGHT
+    b.update(&d, &c, &input);
+    assert!(matches!(b.phase, BattlePhase::MoveSelect));
+    assert_eq!(b.rng.calls(), after_preselect, "opening FIGHT draws no RNG");
+    let mut cancel = InputState::new();
+    cancel.press(GbButton::B);
+    b.update(&d, &c, &cancel);
+    assert!(matches!(b.phase, BattlePhase::Menu));
+    assert_eq!(b.rng.calls(), after_preselect, "cancelling back to Action Menu does not re-roll AI");
+    let mut fight = InputState::new();
+    fight.press(GbButton::A);
+    b.update(&d, &c, &fight);
+    let mut confirm = InputState::new();
+    confirm.press(GbButton::A); // select SAND_ATTACK
+    b.update(&d, &c, &confirm);
+    assert_eq!(b.rng.calls(), after_preselect, "confirming SAND_ATTACK in Oak tutorial draws 0 extra RNG");
 }

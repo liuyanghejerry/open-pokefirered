@@ -211,7 +211,7 @@ use state::{
     MAGNITUDE_PAUSE_FRAMES, MAGNITUDE_WAIT_FRAMES, B_WAIT_TIME_LONG, PendingMagnitude,
     PendingAnim, SingleSubstituteCost, SubstituteRefusal, SingleMoveController,
     SingleDestinyBond, SingleResidual, SingleShedSkin, SingleEndTurnHeal, SingleEndTurnWeather, SingleFutureAttack,
-    FutureAccuracyGate, SingleFaint, StrikeBeat, terrain_column, EnemyChoice, FutureShot,
+    FutureAccuracyGate, SingleFaint, StrikeBeat, terrain_column, PreselectedTurn, EnemyChoice, FutureShot,
     SingleMoveSelectionPage,
 };
 pub use state::{

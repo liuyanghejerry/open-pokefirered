@@ -291,3 +291,28 @@ fn the_oak_page_runs_the_roms_own_timeline() {
         press + OAK_PAGE_END
     );
 }
+
+#[test]
+fn first_battle_tutorial_skips_player_accuracy_rng_until_damage_hint() {
+    let d = dex();
+    let mut b = Battle::new_trainer(
+        &d,
+        vec![Mon::new(&d, "CHARMANDER", 5, &["SCRATCH"])],
+        vec![Mon::new(&d, "SQUIRTLE", 5, &["TACKLE"])],
+        "RIVAL".into(),
+        3,
+    );
+    b.configure_early_rival(3);
+    let before = b.rng.calls();
+    assert!(b.native_accuracy_hits(true, 1), "Oak tutorial guarantees player hit before damage hint");
+    assert_eq!(b.rng.calls(), before, "Oak tutorial skips Random() in Cmd_accuracycheck");
+
+    let enemy_before = b.rng.calls();
+    let _ = b.native_accuracy_hits(false, 100);
+    assert_eq!(b.rng.calls(), enemy_before + 1, "enemy moves still draw accuracy RNG");
+
+    b.oak_pages_shown |= 2;
+    let after_hint = b.rng.calls();
+    let _ = b.native_accuracy_hits(true, 100);
+    assert_eq!(b.rng.calls(), after_hint + 1, "player moves draw accuracy RNG after damage hint");
+}

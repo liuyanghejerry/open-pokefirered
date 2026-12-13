@@ -8,11 +8,14 @@ use firered_data::{
     sprite_anims::AnimCmd as ImageCmd,
 };
 
+const TAG_BLUE_STAR: u16 = 10031;
 const TAG_SPARKLE_2: u16 = 10049;
 const TAG_RAIN_DROPS: u16 = 10115;
 const TAG_ICE_CRYSTALS: u16 = 10141;
+const TAG_ORBS: u16 = 10147;
 const TAG_SUNLIGHT: u16 = 10157;
 const TAG_THIN_RING: u16 = 10203;
+const TAG_ITEM_BAG: u16 = 10224;
 const TAG_FLYING_DIRT: u16 = 10261;
 const TAG_HAIL: u16 = 10263;
 
@@ -172,6 +175,19 @@ impl Host<'_> {
                 *d = [0; 16];
                 r.visual = r.visual.wrapping_add(1);
             }
+            "AnimTask_SetAnimAttackerAndTargetForEffectAtk" => {
+                // Immediate role swap for General_ItemSteal: the victim holds
+                // the bag (anim attacker) and the thief receives it (anim target).
+                let thief = self.state.animation_battlers[0];
+                let task = self.create_task(TaskFunction::SafariReactionImmediate, cmd.arg(1) as u8);
+                self.state.animation_battlers[0] = thief ^ 1;
+                self.state.animation_battlers[1] = thief;
+                self.tasks.pool.destroy(task);
+            }
+            "AnimTask_SetTargetToEffectBattler" => {
+                let task = self.create_task(TaskFunction::SafariReactionImmediate, cmd.arg(1) as u8);
+                self.tasks.pool.destroy(task);
+            }
             _ => unreachable!("held/weather visual task {name}"),
         }
     }
@@ -292,6 +308,99 @@ impl Host<'_> {
                 s.data[4] = 0;
                 s.data[5] = i16::from(leftward);
                 s.callback = SpriteFunction::FlyingSand;
+                let id = self.sprites.create(s);
+                assert!(id < 64);
+                self.sprites.animate_one(id);
+                r.visual = r.visual.wrapping_add(1);
+            }
+            "gHealingBlueStarSpriteTemplate" => {
+                let battler = if cmd.arg(5) == 0 {
+                    self.state.animation_battlers[0]
+                } else {
+                    self.state.animation_battlers[1]
+                };
+                let dx = if self.side(self.state.animation_battlers[0]) == 0 {
+                    cmd.arg(3) as i16
+                } else {
+                    -(cmd.arg(3) as i16)
+                };
+                let base_y = if cmd.arg(6) == 0 {
+                    self.coord(battler, Coord::YPictureOffset)
+                } else {
+                    self.coord(battler, Coord::Y)
+                };
+                let x = self.coord(battler, Coord::X2) + dx;
+                let y = base_y + cmd.arg(4) as i16;
+                let mut s = self.template_slot(name, TAG_BLUE_STAR, x, y, subpriority);
+                s.data[0] = 0;
+                s.callback = SpriteFunction::HealingBlueStar;
+                let id = self.sprites.create(s);
+                assert!(id < 64);
+                self.sprites.animate_one(id);
+                r.visual = r.visual.wrapping_add(1);
+            }
+            "gAbsorptionOrbSpriteTemplate" => {
+                let attacker = self.state.animation_battlers[0];
+                let target = self.state.animation_battlers[1];
+                let dx = if self.side(attacker) == 0 {
+                    cmd.arg(3) as i16
+                } else {
+                    -(cmd.arg(3) as i16)
+                };
+                let start_x = self.coord(target, Coord::X2) + dx;
+                let start_y = self.coord(target, Coord::YPictureOffset) + cmd.arg(4) as i16;
+                let dest_x = self.coord(attacker, Coord::X2);
+                let dest_y = self.coord(attacker, Coord::YPictureOffset);
+                let wave_amp = cmd.arg(5) as i16;
+                let duration = cmd.arg(6).max(1) as i16;
+                let t = MoveAnimGfx::shared().template(name).unwrap();
+                let mut s = self.template_slot(name, TAG_ORBS, start_x, start_y, subpriority);
+                if let Some(aff) = &t.affine {
+                    s.matrix = Some(self.sprites.alloc_matrix());
+                    s.start_affine(aff.variants[0].clone(), 0);
+                }
+                s.data[0] = duration;
+                s.data[1] = start_x;
+                s.data[2] = dest_x;
+                s.data[3] = start_y;
+                s.data[4] = dest_y;
+                s.data[5] = wave_amp;
+                s.data[6] = 0; // elapsed
+                s.data[7] = 0; // phase (0 = flying, 1 = pending destroy)
+                s.callback = SpriteFunction::AbsorptionOrb;
+                let id = self.sprites.create(s);
+                assert!(id < 64);
+                self.sprites.animate_one(id);
+                r.visual = r.visual.wrapping_add(1);
+            }
+            "gItemStealSpriteTemplate" => {
+                let source = self.state.animation_battlers[0];
+                let dest = self.state.animation_battlers[1];
+                let dx = if self.side(source) == 0 {
+                    cmd.arg(3) as i16
+                } else {
+                    -(cmd.arg(3) as i16)
+                };
+                let start_x = self.coord(source, Coord::X2) + dx;
+                let start_y = self.coord(source, Coord::Y) + cmd.arg(4) as i16;
+                let end_x = self.coord(dest, Coord::X2);
+                let end_y = self.coord(dest, Coord::Y) + 10;
+                let t = MoveAnimGfx::shared().template(name).unwrap();
+                let mut s = self.template_slot(name, TAG_ITEM_BAG, start_x, start_y, subpriority);
+                if let Some(aff) = &t.affine {
+                    s.matrix = Some(self.sprites.alloc_matrix());
+                    s.start_affine(aff.variants[0].clone(), 0);
+                }
+                // battle_anim_effects_1.c:AnimItemSteal_Init packed state.
+                s.data[0] = 0;
+                s.data[1] = 0;
+                s.data[2] = 0; // 0 = hopping, 1 = landed
+                s.data[3] = 3; // hops
+                s.data[4] = 60; // total flight frames
+                s.data[5] = ((i32::from(start_x) << 8) | (i32::from(start_y) & 0xFF)) as i16;
+                s.data[6] = ((i32::from(end_x) << 8) | (i32::from(end_y) & 0xFF)) as i16;
+                s.data[7] = 60 << 8;
+                s.callback = SpriteFunction::ItemSteal;
                 let id = self.sprites.create(s);
                 assert!(id < 64);
                 self.sprites.animate_one(id);
@@ -711,6 +820,111 @@ impl Host<'_> {
                     }
                 }
             }
+            SpriteFunction::HealingBlueStar => {
+                let done = {
+                    let s = self.sprites.slot_mut(id);
+                    if s.image.ended() {
+                        if s.data[0] == 0 {
+                            s.data[0] = 1;
+                            false
+                        } else {
+                            true
+                        }
+                    } else {
+                        false
+                    }
+                };
+                if done {
+                    self.sprites.destroy(id);
+                    self.state.reaction.as_mut().unwrap().visual -= 1;
+                }
+            }
+            SpriteFunction::AbsorptionOrb => {
+                let done = {
+                    let s = self.sprites.slot_mut(id);
+                    if s.data[7] != 0 {
+                        true
+                    } else {
+                        let dur = i32::from(s.data[0].max(1));
+                        let t = i32::from(s.data[6]);
+                        if t >= dur {
+                            s.x2 = s.data[2] - s.data[1];
+                            s.y2 = s.data[4] - s.data[3];
+                            s.data[7] = 1;
+                            false
+                        } else {
+                            let dx = i32::from(s.data[2] - s.data[1]) * t / dur;
+                            let dy = i32::from(s.data[4] - s.data[3]) * t / dur;
+                            let angle = ((t * 128) / dur) as u8;
+                            let arc = firered_data::trig::sin_scaled(angle, i32::from(s.data[5]));
+                            s.x2 = dx as i16;
+                            s.y2 = (dy + arc) as i16;
+                            s.data[6] += 1;
+                            false
+                        }
+                    }
+                };
+                if done {
+                    if self.sprites.slot(id).matrix.is_some() {
+                        self.sprites.free_matrix(id);
+                    }
+                    self.sprites.destroy(id);
+                    self.state.reaction.as_mut().unwrap().visual -= 1;
+                }
+            }
+            SpriteFunction::ItemSteal => {
+                let (done, restart_affine) = {
+                    let s = self.sprites.slot_mut(id);
+                    if s.data[2] != 0 {
+                        let restart = s.data[0] == 10;
+                        s.data[0] += 1;
+                        (s.data[0] > 50, restart)
+                    } else {
+                        s.data[0] += s.data[3] * 128 / s.data[4];
+                        if s.data[0] >= 128 {
+                            s.data[1] += 1;
+                            s.data[0] = 0;
+                        }
+                        s.y2 = firered_data::trig::sin_scaled(
+                            (s.data[0] + 128) as u8,
+                            i32::from(30 - s.data[1] * 8),
+                        ) as i16;
+                        let start_x = i32::from((s.data[5] >> 8) as u8);
+                        let start_y = i32::from(s.data[5] as u8);
+                        let end_x = i32::from((s.data[6] >> 8) as u8);
+                        let end_y = i32::from(s.data[6] as u8);
+                        let total = i32::from(s.data[7] >> 8);
+                        let current = i32::from(s.data[7] & 255);
+                        s.x = ((end_x - start_x) * current / total + start_x) as i16;
+                        s.y = ((end_y - start_y) * current / total + start_y) as i16;
+                        if current + 1 == total {
+                            s.y2 = 0;
+                            s.data[0] = 0;
+                            s.data[2] = 1;
+                        } else {
+                            s.data[7] = ((total << 8) | (current + 1)) as i16;
+                        }
+                        (false, false)
+                    }
+                };
+                if restart_affine {
+                    if let Some(aff) = MoveAnimGfx::shared()
+                        .template("gItemStealSpriteTemplate")
+                        .and_then(|t| t.affine.as_ref())
+                    {
+                        if let Some(variant) = aff.variants.get(1) {
+                            self.sprites.slot_mut(id).start_affine(variant.clone(), 1);
+                        }
+                    }
+                }
+                if done {
+                    if self.sprites.slot(id).matrix.is_some() {
+                        self.sprites.free_matrix(id);
+                    }
+                    self.sprites.destroy(id);
+                    self.state.reaction.as_mut().unwrap().visual -= 1;
+                }
+            }
             _ => unreachable!("held/weather sprite {function:?}"),
         }
     }
@@ -817,6 +1031,12 @@ mod tests {
         let cases = [
             (0u8, GeneralAnimation::HeldItemEffect),
             (1u8, GeneralAnimation::HeldItemEffect),
+            (0u8, GeneralAnimation::ItemSteal),
+            (1u8, GeneralAnimation::ItemSteal),
+            (0u8, GeneralAnimation::IngrainHeal),
+            (1u8, GeneralAnimation::IngrainHeal),
+            (0u8, GeneralAnimation::WishHeal),
+            (1u8, GeneralAnimation::WishHeal),
             (0u8, GeneralAnimation::Rain),
             (1u8, GeneralAnimation::Rain),
             (0u8, GeneralAnimation::Sun),
@@ -864,6 +1084,25 @@ mod tests {
                         .slots
                         .iter()
                         .any(|s| s.in_use && s.callback == SpriteFunction::GrantingStar),
+                    GeneralAnimation::ItemSteal => h
+                        .sprites
+                        .slots
+                        .iter()
+                        .any(|s| s.in_use && s.callback == SpriteFunction::ItemSteal),
+                    GeneralAnimation::IngrainHeal => h.sprites.slots.iter().any(|s| {
+                        s.in_use
+                            && matches!(
+                                s.callback,
+                                SpriteFunction::AbsorptionOrb | SpriteFunction::HealingBlueStar
+                            )
+                    }),
+                    GeneralAnimation::WishHeal => h.sprites.slots.iter().any(|s| {
+                        s.in_use
+                            && matches!(
+                                s.callback,
+                                SpriteFunction::GrantingStar | SpriteFunction::HealingBlueStar
+                            )
+                    }),
                     GeneralAnimation::Rain => h
                         .sprites
                         .slots

@@ -228,8 +228,9 @@ pub struct MoveAnim<'a> {
     /// in place), so only the callbacks' deaths are deferred — see
     /// [`MoveAnim::gate_view`].
     pub(in crate::move_anim) deferred_deaths: GateCounters,
-    /// Battlers whose older shake released x2/y2 in this combined CB2.
-    pub(super) shake_released: [bool; 4],
+    /// Older shake CB2 writes that ran earlier in this combined tick, so a
+    /// newly spawned absolute shake can replay them between CB1 init and CB2.
+    pub(super) shake_cb2_steps: [Vec<ShakeCb2Step>; 4],
     /// A native Main CB1 script callback and its following CB2 tail share
     /// one animation frame. Legacy tick never opens this split callback.
     pub(in crate::move_anim) native_frame_open: bool,
@@ -786,7 +787,7 @@ impl<'a> MoveAnim<'a> {
             visual_tasks: Vec::new(),
             sound_tasks: Vec::new(), pan_writes: Vec::new(), sound_paused_through: 0,
             deferred_deaths: GateCounters::default(),
-            shake_released: [false; 4],
+            shake_cb2_steps: Default::default(),
             native_frame_open: false,
             affine_batch_hold: None,
             resume_sprite_batch: false,

@@ -171,6 +171,7 @@ pub enum Step {
     AttackStringComplete,
     AnimationDamage(i32),
     ApplySinglePostHit,
+    ApplySingleConfusion { player: bool },
     AdvanceSingleMultiHit,
     FinishSubstituteMove(Box<SinglePreparedDamage>),
     ArmSubstituteCost {player:bool,start:u16,cost:u16},
@@ -504,6 +505,16 @@ pub(super) fn terrain_column(margin: i32, width: usize, x: i32, dx: i32) -> usiz
     (margin + x + dx).clamp(0, width as i32 - 1) as usize
 }
 
+/// Turn number and opponent action selected on entering the Action Menu
+/// (`BattleBeginFirstTurn`/`BattleTurnPassed` + `HandleTurnActionSelectionState`),
+/// before the player selects a move, switch, item or run.
+#[derive(Clone)]
+pub(super) struct PreselectedTurn {
+    pub(super) switch_slot: Option<usize>,
+    pub(super) item_steps: Vec<Step>,
+    pub(super) enemy_choice: EnemyChoice,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum EnemyChoice {
     Move(String),
@@ -678,6 +689,11 @@ pub struct Battle {
     pub ball_anim: Option<crate::ball_anim::BallAnim>,
     pub(super) pending_ball: Option<PendingBall>,
     pub(super) pending_ball_enemy_action: Option<EnemyChoice>,
+    pub(super) preselected_turn: Option<PreselectedTurn>,
+    /// Original 6-frame `HandleInputChooseMove` -> `PlayerBufferExecCompleted` ->
+    /// `HandleTurnActionSelectionState` -> `SetActionsAndBattlersTurnOrder` ->
+    /// `CheckFocusPunch` -> `RunTurnActionsFunctions` handoff after confirming a move.
+    pub(super) turn_handoff: u8,
     pub(super) trainer_ball: Option<Box<trainer_ball::TrainerBall>>,
     pub(super) capture_prefix: Option<Box<capture_prefix::Prefix>>,
     pub(super) native_capture_results: firered_data::capture_native::Results,

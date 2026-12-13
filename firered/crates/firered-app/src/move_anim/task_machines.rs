@@ -34,6 +34,36 @@ pub(in crate::move_anim) enum ShakeKind {
     InPlace,
 }
 
+/// One older shake task's CB2 write recorded during combined `tick()` so a
+/// newly created absolute shake task can replay it between CB1 init and CB2.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::move_anim) enum ShakeCb2Step {
+    Zero,
+    Mon { amp_x: i32, amp_y: i32 },
+    Mon2 { amp_x: i32, amp_y: i32 },
+    Delta { dx: i32, dy: i32 },
+}
+
+impl ShakeCb2Step {
+    pub(in crate::move_anim) fn apply(self, o: &mut [i32; 2]) {
+        match self {
+            Self::Zero => *o = [0, 0],
+            Self::Mon { amp_x, amp_y } => {
+                o[0] = if o[0] == 0 { amp_x } else { 0 };
+                o[1] = if o[1] == 0 { amp_y } else { 0 };
+            }
+            Self::Mon2 { amp_x, amp_y } => {
+                o[0] = if o[0] == amp_x { -amp_x } else { amp_x };
+                o[1] = if o[1] == amp_y { -amp_y } else { amp_y };
+            }
+            Self::Delta { dx, dy } => {
+                o[0] += dx;
+                o[1] += dy;
+            }
+        }
+    }
+}
+
 /// One of the three shake tasks above.
 pub(in crate::move_anim) struct ShakeMon {
     pub(in crate::move_anim) kind: ShakeKind,
