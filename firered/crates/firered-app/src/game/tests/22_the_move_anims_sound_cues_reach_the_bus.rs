@@ -101,7 +101,8 @@
         );
         assert_eq!(first[0], ("CHARMANDER".to_string(), crate::sfx::SOUND_PAN_ATTACKER));
         assert_eq!(second[0], first[0]);
-        // The second half waits out the first cry (CRY_HOLD_FRAMES).
+        // The second half waits out the first cry's actual m4a link length
+        // (16 frames for Charmander Growl1, vs CRY_HOLD_FRAMES fallback).
         let ev = |mode: &str| {
             g.sfx
                 .recent()
@@ -111,7 +112,7 @@
                 .frame
         };
         assert!(
-            ev("growl-2") - ev("growl-1") >= 45,
+            ev("growl-2") - ev("growl-1") >= 15,
             "growl-1 at {}, growl-2 at {}",
             ev("growl-1"),
             ev("growl-2")

@@ -45,6 +45,9 @@ impl Battle {
                     "General_ItemSteal" => {
                         Some(crate::battle_sendout::GeneralAnimation::ItemSteal)
                     }
+                    "General_ItemKnockoff" => {
+                        Some(crate::battle_sendout::GeneralAnimation::ItemKnockoff)
+                    }
                     _ => None,
                 };
                 if native_anim.is_some_and(|anim| {

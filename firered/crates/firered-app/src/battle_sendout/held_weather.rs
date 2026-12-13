@@ -406,6 +406,27 @@ impl Host<'_> {
                 self.sprites.animate_one(id);
                 r.visual = r.visual.wrapping_add(1);
             }
+            "gKnockOffItemSpriteTemplate" => {
+                let target = self.state.animation_battlers[1];
+                let x = if self.side(target) == 0 { 120 } else { 70 };
+                let y = self.coord(target, Coord::YPictureOffset);
+                let t = MoveAnimGfx::shared().template(name).unwrap();
+                let mut s = self.template_slot(name, TAG_ITEM_BAG, x, y, subpriority);
+                if let Some(aff) = &t.affine {
+                    s.matrix = Some(self.sprites.alloc_matrix());
+                    s.start_affine(aff.variants[0].clone(), 0);
+                }
+                // BPRE 0x080A37BC..0x080A38B0: arc downward until y2 > 78,
+                // then play landing wobble affine variant 1 until completion.
+                s.data[2] = y;
+                s.data[3] = 0; // state: 0 = falling, 1 = wobble
+                s.data[4] = 20; // sine angle
+                s.callback = SpriteFunction::ItemKnockoff;
+                let id = self.sprites.create(s);
+                assert!(id < 64);
+                self.sprites.animate_one(id);
+                r.visual = r.visual.wrapping_add(1);
+            }
             _ => unreachable!("held/weather sprite {name}"),
         }
     }
@@ -925,6 +946,42 @@ impl Host<'_> {
                     self.state.reaction.as_mut().unwrap().visual -= 1;
                 }
             }
+            SpriteFunction::ItemKnockoff => {
+                let (done, start_wobble) = {
+                    let s = self.sprites.slot_mut(id);
+                    if s.data[3] == 0 {
+                        if s.data[2] > 78 {
+                            s.data[3] = 1;
+                            (false, true)
+                        } else {
+                            let step = firered_data::trig::sin_scaled(s.data[4] as u8, 10) as i16;
+                            s.data[2] = s.data[2].wrapping_add(step.max(2));
+                            s.y = s.data[2];
+                            s.data[4] = s.data[4].wrapping_add(3);
+                            (false, false)
+                        }
+                    } else {
+                        (s.affine.as_ref().is_none_or(|a| a.ended), false)
+                    }
+                };
+                if start_wobble {
+                    if let Some(aff) = MoveAnimGfx::shared()
+                        .template("gKnockOffItemSpriteTemplate")
+                        .and_then(|t| t.affine.as_ref())
+                    {
+                        if let Some(variant) = aff.variants.get(1) {
+                            self.sprites.slot_mut(id).start_affine(variant.clone(), 1);
+                        }
+                    }
+                }
+                if done {
+                    if self.sprites.slot(id).matrix.is_some() {
+                        self.sprites.free_matrix(id);
+                    }
+                    self.sprites.destroy(id);
+                    self.state.reaction.as_mut().unwrap().visual -= 1;
+                }
+            }
             _ => unreachable!("held/weather sprite {function:?}"),
         }
     }
@@ -1033,6 +1090,8 @@ mod tests {
             (1u8, GeneralAnimation::HeldItemEffect),
             (0u8, GeneralAnimation::ItemSteal),
             (1u8, GeneralAnimation::ItemSteal),
+            (0u8, GeneralAnimation::ItemKnockoff),
+            (1u8, GeneralAnimation::ItemKnockoff),
             (0u8, GeneralAnimation::IngrainHeal),
             (1u8, GeneralAnimation::IngrainHeal),
             (0u8, GeneralAnimation::WishHeal),
@@ -1089,6 +1148,11 @@ mod tests {
                         .slots
                         .iter()
                         .any(|s| s.in_use && s.callback == SpriteFunction::ItemSteal),
+                    GeneralAnimation::ItemKnockoff => h
+                        .sprites
+                        .slots
+                        .iter()
+                        .any(|s| s.in_use && s.callback == SpriteFunction::ItemKnockoff),
                     GeneralAnimation::IngrainHeal => h.sprites.slots.iter().any(|s| {
                         s.in_use
                             && matches!(
