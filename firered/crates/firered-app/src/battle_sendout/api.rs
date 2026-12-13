@@ -54,7 +54,7 @@ pub enum SpriteFunction {
     FaintPlayerSlide,FaintOpponentStart,FaintOpponentErase,
     PartySummaryBar,PartySummaryBarExit,PartySummaryBallEnter,PartySummaryBallExit,PartySummaryBallFollow,
     GrantingStar,SunlightRay,FlyingSand,Raindrop,HailParticle,HailCrystal,
-    HealingBlueStar,AbsorptionOrb,ItemSteal,
+    HealingBlueStar,AbsorptionOrb,ItemSteal,ItemKnockoff,
 }
 /// Wrap in field_tasks::Function::Battle(TaskFunction), living in the same
 /// Game-owned TaskPool as Wing/ScriptMovement/Boulder/etc. No local Task Vec.

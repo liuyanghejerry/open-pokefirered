@@ -13,7 +13,7 @@
 ## 战斗招式与效果
 
 - 升级学招的 324 组招式槽／PP 结果、升级面板两页像素（0 差异）、进化学招自动推进与进化整段硬件帧（入场 16 帧淡入、祝贺 137 帧及收尾 0 差异），以及选招摘要页物种图标翻转标志均已对齐。继续扩展非实时／进化学招下 HM 拒绝分支的逐帧核对。[招式槽对照工具](../tools/compare/verify_level_move_slots.py)
-- 玩家侧动态谜芝果（52 字节布局、66 种携带效果与参数）、单打能力变化（`General_StatsChange`）、携带物发动（`General_HeldItemEffect`）及四种天气演出（`General_Rain`／`Sun`／`Sandstorm`／`Hail`）接入共享 `NativeSendout` 资源池与 `OBJWIN` 遮罩、双打受击愤怒实时顺序，以及预知未来／破灭之愿在回合末的补位穿插、命中修正、替身退场与忍耐／气势头带存活判定均已接入。继续将剩余特殊／状态通用演出（如 `General_ItemSteal`、`General_IngrainHeal` 等）迁入共享原生资源池。
-- 354 招在相同动画输入下全部通过整屏、时长、任务数和随机数对照。原场景保留双方独立随机数时通过 332 招。继续核对选招到动画启动之间的随机数推进、震级变化的威力抽取时机，以及多等 7 帧再选晨光时的背景加载差异。[两套逐招结果及条件](FIDELITY_AUDIT.md) · [全量回归](../scripts/move_anim_suite.py) · [脚本检查](../scripts/move_animation_differential.py)
+- 玩家侧动态谜芝果（52 字节布局、66 种携带效果与参数）、单打能力变化（`General_StatsChange`）、携带物发动／偷取／拍落（`General_HeldItemEffect`／`ItemSteal`／`ItemKnockoff`）、扎根／祈愿回血（`General_IngrainHeal`／`WishHeal`）及四种天气演出（`General_Rain`／`Sun`／`Sandstorm`／`Hail`）接入共享 `NativeSendout` 资源池与 `OBJWIN` 遮罩、双打受击愤怒实时顺序，以及预知未来／破灭之愿在回合末的补位穿插、命中修正、替身退场与忍耐／气势头带存活判定均已接入。继续将剩余长尾通用演出（如 `General_FocusBand`、`General_FocusPunchSetUp`、`General_TurnTrap` 等）迁入共享原生资源池。
+- 354 招在相同动画输入下全部通过整屏、时长、任务数和随机数对照；选招到动画启动之间的 VBlankCB_Battle 随机数、行动菜单 AI 预选、震级变化威力抽取、蘑菇孢子睡眠时长及 22 招随机特效前导序列已与 BPRE v1.0 对齐（选招菜单同起点 0 像素差通过）。后续继续评估硬件 CPU 解压导致的 VBlank 相位抖动（如多等 7 帧选晨光、蘑菇孢子后恶梦 `restorebg` 跨双 VBlank）及开场前独立随机数收敛。[两套逐招结果及条件](FIDELITY_AUDIT.md) · [全量回归](../scripts/move_anim_suite.py) · [脚本检查](../scripts/move_animation_differential.py)
 
 实现与测试入口见[战斗模块](battle-modules.md)。Linux 与 Web 的普通输入及持续游玩按受影响场景复测，交付时再逐端核对其余平台。

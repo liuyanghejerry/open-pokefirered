@@ -100,6 +100,7 @@ impl Host<'_> {
                                 | "gHealingBlueStarSpriteTemplate"
                                 | "gAbsorptionOrbSpriteTemplate"
                                 | "gItemStealSpriteTemplate"
+                                | "gKnockOffItemSpriteTemplate"
                         )
                     ) {
                         self.held_weather_sprite(&mut r, cmd);
