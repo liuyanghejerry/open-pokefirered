@@ -728,7 +728,20 @@ async function saveViaStartMenuDynamic(page, expectedY) {
           // Retry if a slow CI software-rendered rAF frame missed the edge press.
         }
       }
-      throw new Error(`w09 ${label} timed out: ` + JSON.stringify(await page.evaluate(() => window.__fireredState?.game?.name)));
+      throw new Error(`w09 ${label} timed out: ` + JSON.stringify(await page.evaluate(() => window.__fireredState)));
+    }
+
+    // The intro KeyZ mash loop can land one KeyZ right as naming becomes ready,
+    // typing "A" at (0, 0). Clear any stray character so the F / B checks start clean.
+    for (let i = 0; i < 8; i++) {
+      const curName = await page.evaluate(() => window.__fireredState?.game?.name?.name || "");
+      if (curName === "") break;
+      await actUntil(
+        () => tapKey(page, "KeyX", 110, 140),
+        prevLen => (window.__fireredState?.game?.name?.name || "").length < prevLen,
+        `clear stray intro char (${curName})`,
+        { arg: curName.length }
+      );
     }
 
     for (let i = 0; i < 6; i++) {
