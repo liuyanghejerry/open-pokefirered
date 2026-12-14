@@ -1,5 +1,5 @@
 {
-  "scope": "Execute unmodified original FLY bird callbacks and sprite.c affine runner.\n\nThe host supplies sprite storage, the original sine table, and a Q8 BIOS\nObjAffineSet projection. It does not emulate the CPU, map loader or OAM DMA.\n",
+  "scope": "Execute unmodified original FLY bird callbacks and sprite.c affine runner.\n\nThe host supplies sprite storage, the original sine table, and a Q24 BIOS\nObjAffineSet projection. It does not emulate the CPU, map loader or OAM DMA.\n",
   "records": 960,
   "functions": [
     "BeginAffineAnim",

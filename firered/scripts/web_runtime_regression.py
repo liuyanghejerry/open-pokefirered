@@ -718,20 +718,45 @@ async function saveViaStartMenuDynamic(page, expectedY) {
       throw new Error("w09 canvas overflows wrapper: " + JSON.stringify(canvasLayout));
     }
 
-    for (let i = 0; i < 6; i++) await tapKey(page, "ArrowRight", 70, 120);
+    async function actUntil(action, pred, label, { arg = null, tries = 10, waitMs = 1500 } = {}) {
+      for (let i = 0; i < tries; i++) {
+        await action();
+        try {
+          await page.waitForFunction(pred, arg, { timeout: waitMs });
+          return;
+        } catch (_) {
+          // Retry if a slow CI software-rendered rAF frame missed the edge press.
+        }
+      }
+      throw new Error(`w09 ${label} timed out: ` + JSON.stringify(await page.evaluate(() => window.__fireredState)));
+    }
+
+    // The intro KeyZ mash loop can land one KeyZ right as naming becomes ready,
+    // typing "A" at (0, 0). Clear any stray character so the F / B checks start clean.
+    for (let i = 0; i < 8; i++) {
+      const curName = await page.evaluate(() => window.__fireredState?.game?.name?.name || "");
+      if (curName === "") break;
+      await actUntil(
+        () => tapKey(page, "KeyX", 110, 140),
+        prevLen => (window.__fireredState?.game?.name?.name || "").length < prevLen,
+        `clear stray intro char (${curName})`,
+        { arg: curName.length }
+      );
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const targetX = i + 1;
+      await actUntil(() => tapKey(page, "ArrowRight", 110, 140), x => window.__fireredState?.game?.name?.x === x, `move to x=${targetX}`, { arg: targetX });
+    }
     const spaceKey = await page.evaluate(() => window.__fireredState.game.name);
     if (spaceKey.x !== 6 || spaceKey.y !== 0) {
       throw new Error("w09 space key is not reachable: " + JSON.stringify(spaceKey));
     }
-    await tapKey(page, "ArrowLeft", 70, 120);
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.x === 5, null, { timeout: 15000 });
-    await tapKey(page, "KeyZ", 80, 180);
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 15000 });
-    await page.click("#control-b");
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 15000 });
+    await actUntil(() => tapKey(page, "ArrowLeft", 110, 140), () => window.__fireredState?.game?.name?.x === 5, "ArrowLeft to F");
+    await actUntil(() => tapKey(page, "KeyZ", 120, 180), () => window.__fireredState?.game?.name?.name === "F", "KeyZ enter F (1)");
+    await actUntil(() => page.click("#control-b"), () => window.__fireredState?.game?.name?.name === "", "#control-b delete F");
 
-    await tapKey(page, "KeyZ", 80, 180);
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "F", null, { timeout: 15000 });
+    await actUntil(() => tapKey(page, "KeyZ", 120, 180), () => window.__fireredState?.game?.name?.name === "F", "KeyZ enter F (2)");
     const backPoint = await page.evaluate(() => {
       const canvas = document.getElementById("game-canvas");
       const rect = canvas.getBoundingClientRect();
@@ -742,8 +767,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
         y: rect.top + (116 * scale + (height - 160 * scale) / 2) * rect.height / height
       };
     });
-    await page.mouse.click(backPoint.x, backPoint.y, { delay: 60 });
-    await page.waitForFunction(() => window.__fireredState?.game?.name?.name === "", null, { timeout: 15000 });
+    await actUntil(() => page.mouse.click(backPoint.x, backPoint.y, { delay: 110 }), () => window.__fireredState?.game?.name?.name === "", "canvas BACK delete F");
     if (errors.length > 0) {
       throw new Error("w09 console/page errors: " + errors.join(" | "));
     }
