@@ -1,7 +1,7 @@
 import argparse,json,os,subprocess,threading
 from pathlib import Path
 import firered_studio as studio
-import johto_map_editor as server
+import studio_server as server
 from test_studio_menus import MenuTests
 
 def main():

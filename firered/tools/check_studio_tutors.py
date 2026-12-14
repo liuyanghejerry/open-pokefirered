@@ -3,7 +3,7 @@ import argparse,hashlib,json,os,shutil,subprocess,tempfile,threading
 from pathlib import Path
 import firered_studio as studio
 import studio_content_tools as content
-import johto_map_editor as server
+import studio_server as server
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--ai-plan',type=Path);args=p.parse_args();out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)

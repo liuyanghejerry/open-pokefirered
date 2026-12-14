@@ -45,11 +45,8 @@ class DoorArtTests(unittest.TestCase):
                 self.assertEqual(image.tobytes(),expected(studio,spec,info,frame).tobytes())
             if name=='RocketHideout_B1F':self.assertGreater(len(set(spec['banks'])),1)
 
-    def test_johto_wooden_double_copy_and_reference_guards(self):
-        info=studio.map_info('Johto_VioletCity');raw=info['map'].read_bytes();blocks=[int.from_bytes(raw[i:i+2],'little')for i in range(0,len(raw),2)];specs=doors.specifications(studio.ROOT,True);index=next(i for i,b in enumerate(blocks)if b&1023 in specs and i>=info['width']);block=blocks[index]
-        b=doors.create(studio,'wooden_door',dict(map='Johto_VioletCity',block=block,above=blocks[index-info['width']]))
-        binding=next(iter(b['door_animations'].values()))
-        for frame,id in enumerate(binding['frames']):self.assertEqual(studio_battle_art.render(b,id).tobytes(),expected(studio,specs[block&1023],info,frame).tobytes())
+    def test_double_door_copy_and_reference_guards(self):
+        b=doors.create(studio,'double_door',dict(map='CeladonCity_DepartmentStore_1F',block=1677,above=1669))
         for mutate in [lambda v:v['prefabs'].pop(),lambda v:next(m for m in v['metatiles'] if m['id']==v['source_resource']['door_metatile']).update(behavior=0),lambda v:v['prefabs'][1].update(width=2,cells=v['prefabs'][1]['cells']*2),lambda v:v['metatiles'][-1]['tiles'].__setitem__(4,copy.deepcopy(v['metatiles'][-1]['tiles'][0]))]:
             broken=copy.deepcopy(b);mutate(broken)
             with self.assertRaises(ValueError):studio_assets.validate(broken)

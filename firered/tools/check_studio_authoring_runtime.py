@@ -1768,10 +1768,10 @@ def main():
             atlas=json.loads((studio.ROOT/'assets/editor/world-maps.json').read_text())
             atlas['regions'][0]['locations'].append(dict(id='STUDIO_RUNTIME_VILLAGE',name='Studio Village',x=1,y=1,width=1,height=1,kind='city',maps=['Studio_Runtime_NewMap'],fly=dict(enabled=True,map='Studio_Runtime_NewMap',x=2,y=4,flag='FLAG_STUDIO_FLY_UNLOCK')))
             floor_bundle=dict(version=1,id='studio-runtime-floor',name='Runtime floor',palette=['#000000','#ff0000']+['#ffffff']*14,tiles=[dict(id='floor',name='Floor',pixels=[1]*64)],metatiles=[dict(id='floor',name='Floor',tiles=[dict(tile='floor')]*4+[None]*4)],prefabs=[],sprites=[])
-            import johto_editor_model
-            cave=johto_editor_model.new_cave_document('Studio_Runtime_Cave',12,10);cave['terrain'][0]='#'*12;cave['terrain'][2]='L'+'.'*11
+            import studio_cave_model
+            cave=studio_cave_model.new_cave_document('Studio_Runtime_Cave',12,10);cave['terrain'][0]='#'*12;cave['terrain'][2]='L'+'.'*11
             flow_npc=copy.deepcopy(new_npc);flow_npc.update(local_id='STUDIO_FLOW_NPC',x=4,y=3,script='Studio_Runtime_Flow')
-            legacy_cave=johto_editor_model.default_cave_document();legacy_cave['terrain'][7]=legacy_cave['terrain'][7][:14]+','+legacy_cave['terrain'][7][15:]
+            legacy_cave=studio_cave_model.default_cave_document();legacy_cave['terrain'][7]=legacy_cave['terrain'][7][:14]+','+legacy_cave['terrain'][7][15:]
             operations = [
                 dict(action='create',table='scripts',id='Studio_Runtime_Jump',value=dict(gap=None,runnable=True,stmts={
                     'Studio_Runtime_Jump':[['goto_if_eq',['VAR_STUDIO_FLOW_COUNT','0','Studio_Runtime_Shared']],['goto',['Studio_Runtime_Shared']],['setvar',['VAR_STUDIO_WRONG_LOCAL','55']],['end',[]]]})),

@@ -23,7 +23,7 @@ def layout(studio,name,overrides):
     if studio.studio_record_removal.pending(v):raise ValueError('治疗点仍引用待删除地图：'+name)
     if v is None:v=studio.studio_layouts.effective(studio.ROOT,name,studio.map_info(name))
     if v.get('source_document'):
-        import johto_editor_model as model
+        import studio_cave_model as model
         v=model.source_layout(v,v['source_document'])
     return v
 

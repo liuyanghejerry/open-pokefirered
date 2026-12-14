@@ -14,10 +14,10 @@ class AssetRemovalTests(unittest.TestCase):
         self.write('pokedex.json',{'species':[{'front_sprite':self.key}]})
         self.write('trainers.json',[{'pic':self.key}])
         self.write('item_icons.json',{'items':{'POTION':self.key}})
-        self.write('johto/Johto_Test/events.json',{'objects':[{'graphics_id':'OBJ_EVENT_GFX_'+self.key.upper()}]})
+        self.write('maps/PalletTown/events.json',{'objects':[{'graphics_id':'OBJ_EVENT_GFX_'+self.key.upper()}]})
         self.write('editor/map-layouts.json',{'maps':{'Custom_Test':{'events_json':json.dumps({'objects':[{'graphics_id':'OBJ_EVENT_GFX_'+self.key.upper()}]}),'custom_tilesets':[self.bundle]}}})
         targets={(v['target']['table'],v['target']['id']) for v in removal.locations(self.root,self.bundle['id'])}
-        self.assertEqual(targets,{('species','0'),('trainers','0'),('items','POTION'),('events','Johto_Test'),('events','Custom_Test'),('maps','Custom_Test')})
+        self.assertEqual(targets,{('species','0'),('trainers','0'),('items','POTION'),('events','PalletTown'),('events','Custom_Test'),('maps','Custom_Test')})
     def test_final_reference_overrides(self):
         self.write('pokedex.json',{'species':[{'front_sprite':self.key}]})
         self.write('trainers.json',[{'id':'BEN','pic':self.key}])

@@ -13,9 +13,6 @@ def choices(studio):
 def defaults(studio,key):
     info=studio.map_info(key)
     if info.get('template_map'):return read(studio,info['template_map'])['value']
-    if key.startswith('Johto_'):
-        show=info['show_map_name']
-        return dict(map_type='MAP_TYPE_ROUTE' if show and key.startswith('Johto_Route') else 'MAP_TYPE_TOWN' if show else 'MAP_TYPE_INDOOR',battle_scene='MAP_BATTLE_SCENE_NORMAL',music='MUS_NONE',allow_running=show,allow_cycling=False)
     row=next(r for r in json.loads((studio.ROOT/'assets/maps/index.json').read_text())['maps'] if r['name']==key)
     return {k:row.get(k,False if k.startswith('allow_') else 'MUS_NONE' if k=='music' else 'MAP_BATTLE_SCENE_NORMAL') for k in FIELDS}
 

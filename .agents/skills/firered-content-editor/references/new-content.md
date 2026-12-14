@@ -248,7 +248,7 @@ HP 条件属于该特性持有者，比较当前 HP / 最大 HP，不对百分�
 数据写入独立 `assets/editor/easy-chat.json`，不改原始 words.json。保存改字自动保留旧文字到原编号的别名，旧邮件重开后不会因为找不到原文字而清空字段；已经收到的邮件仍保存自己的正文字符串。隐藏词和词组保留恢复旧正文的能力。宝可梦组按原始种族身份筛选见闻；改聊天短语不会改变宝可梦标识。战斗招式名称仍使用独立 display 覆盖和原生拼写，聊天 MOVE 分组改字不影响战斗名称。新组按可见条件加入邮件／简介词语选择界面。整组保存前检查所有待保存词组的文字冲突并支持原子回滚。实际 Codex 四项方案、手工新组、浏览器和实际写信／读信验证见 `examples/studio-easy-chat/`。
 
 
-开局配置读取 `new-game:overview`，AI 可用 `new-game.configure` 提交完整配置，或 `record.patch` 修改字段。包含 enabled、intro（native/skip）、identity（name/rival/female）、spawn（map/x/y/facing）、money、coins、party（species/level/moves/held_item）、bag 和 pc_items（item/quantity）。默认 enabled=false，原作开局保持原行为；启用后只在标题菜单的“新游戏”交棒时应用，继续游戏、已有存档读取、显式地图预览和城都检查点不套用。native 保留原作开场、性别及玩家／劲敌命名，完成后使用配置的出生地图、队伍和物品；skip 使用 identity 并直接出生。名字1–7原生字体字符，金钱0–999999，代币0–9999。
+开局配置读取 `new-game:overview`，AI 可用 `new-game.configure` 提交完整配置，或 `record.patch` 修改字段。包含 enabled、intro（native/skip）、identity（name/rival/female）、spawn（map/x/y/facing）、money、coins、party（species/level/moves/held_item）、bag 和 pc_items（item/quantity）。默认 enabled=false，原作开局保持原行为；启用后只在标题菜单的“新游戏”交棒时应用，继续游戏、已有存档读取和显式地图预览不套用。native 保留原作开场、性别及玩家／劲敌命名，完成后使用配置的出生地图、队伍和物品；skip 使用 identity 并直接出生。名字1–7原生字体字符，金钱0–999999，代币0–9999。
 
 初始队伍最多6只、等级1–100，每只最多4个不重复招式；moves=[] 按该种族的等级招式表生成。携带道具使用 NONE 或有效道具标识，原训练家身份按开局玩家盖章。背包按原作口袋容量校验，同一物品不能重复，数量1–999；TM CASE／BERRY POUCH 自动随相应物品加入，显式配置已有盒子／袋子数量时保持精确数量。电脑物品最多30项，使用独立PC库存类型。初始队伍不自动设置原作的初始伙伴、图鉴和剧情领取标记；需要时使用初始剧情状态或出生地图入场脚本显式配置。
 
@@ -391,7 +391,7 @@ Codex CLI 可用 `python3 firered/tools/studio_content_tools.py context --id 地
 
 ### 原无名 NPC 的稳定身份与地图草稿预览
 
-部分城都原生 NPC 没有 local_id；使用地图工具栏或 NPC／事件页的「补齐 NPC 标识」，先生成方案，再应用或撤销。AI 使用 `npc.identify`，target 为地图名，args 为 `{}`。操作只补充缺失的 local_id/object_id，不移动人物、不改外观、脚本、文字、出口或顺序，也不直接保存。
+部分原生或自制 NPC 可能缺少 local_id；使用地图工具栏或 NPC／事件页的「补齐 NPC 标识」，先生成方案，再应用或撤销。AI 使用 `npc.identify`，target 为地图名，args 为 `{}`。操作只补充缺失的 local_id/object_id，不移动人物、不改外观、脚本、文字、出口或顺序，也不直接保存。
 
 缺失编号沿用引擎原有的一基模板序号；已有显式 object_id 保留。缺失名称使用 `LOCALID_STUDIO_NATIVE_<编号>`，与已存在或退役名称冲突时加 `_2` 等后缀。编号冲突、无效编号或已有重复名称会拒绝，不能通过重编号自动修复。标识建立后，可在同一方案继续 npc.update、npc.bind-ow、npc.bind-script；先预览实际生成的标识。删除原无名 NPC 前需先保存标识，再按原有引用检查删除；不得通过身份补齐同时删人或重排规避保护。
 

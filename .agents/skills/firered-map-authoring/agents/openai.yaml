@@ -1,3 +1,3 @@
 interface:
   display_name: "火红复刻地图制作"
-  short_description: "制作与修复城都像素地图，检查地形衔接、人物遮挡、碰撞及本地预览"
+  short_description: "制作与修复像素地图，检查地形衔接、人物遮挡、碰撞及本地预览"

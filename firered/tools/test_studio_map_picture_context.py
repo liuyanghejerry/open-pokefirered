@@ -30,12 +30,13 @@ class MapPictureContextTests(unittest.TestCase):
 
 
  def test_cave_before_and_after_preserve_pending_npc_art(self):
-  for directory in [self.root/'crates',self.root/'assets/johto']:
-   source=directory.resolve();directory.unlink();shutil.copytree(source,directory)
-  name='Johto_Azalea_SlowpokeWell_B1F';events=content.read_target('events',name);npc=events['value']['objects'][0]
+  import firered_studio as studio
+  name='Custom_Picture_Cave';studio.create_map(name,'MtMoon_1F',20,18,0,'cave')
+  content.save_batch(content.preview(dict(operations=[op('text.create','Studio_Cave_Npc_Text',value='Hi.$'),op('script.dialogue','Studio_Cave_Npc_Script',text='Studio_Cave_Npc_Text'),op('npc.create',name,local_id='LOCALID_CAVE_NPC',graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=5,script='Studio_Cave_Npc_Script')]))['drafts'])
+  events=content.read_target('events',name);npc=events['value']['objects'][0]
   pending=content.preview(dict(operations=[op('assets.replace',linked.BUNDLE,value=linked.bundle())]))['drafts']
   npc['graphics_id']='OBJ_EVENT_GFX_'+studio_ow.name(linked.BUNDLE,'ow').upper();pending.append(events)
-  row=next(d for d in content.preview(dict(operations=[op('cave.paint',name,material='.',points=[[15,14]])]),dict(drafts=pending))['drafts'] if d['table']=='maps')
+  row=next(d for d in content.preview(dict(operations=[op('cave.paint',name,material=',',points=[[10,10]])]),dict(drafts=pending))['drafts'] if d['table']=='maps')
   for key in ['before_image','image']:
    rendered=image(row[key]);self.assertEqual(rendered.getpixel((npc['x']*16,npc['y']*16-16)),(255,255,0,255))
 

@@ -72,7 +72,7 @@ python3 firered/tools/studio_content_tools.py preview --input /tmp/proposal.json
 - `region.connect`：`target=起点地图`，`args={target:终点地图,direction:"up"|"down"|"left"|"right",offset?:0,bidirectional?:true,align?:true,replace?:false}`。支持引用方案前面新建的地图，默认创建偏移相反的双向连接并对齐总览位置。已有方向连接默认拒绝覆盖；显式替换会移除对应的旧反向边。复用地区编辑器的边界重叠与归属校验。返回 `regions:overview` 草稿，应用后可在地区总览调整，随地图/NPC 整组保存并回滚。已验证隔离后端与浏览器流程，实际游戏已验证从真新镇走入新地图、与新 NPC 对话并恢复控制、沿反向连接返回；证据见 `firered/examples/studio-connected-map-runtime`。全部方向/偏移及出口传送不由此样例覆盖。
 - `map.create`：`target=新地图标识`，`args={template:原生地图标识,width,height,fill:u16}`。复用地图新建校验和素材模板，创建没有继承 NPC/出口的草稿；同方案可继续 `map.resize`、`map.paint`、`map.stamp`、`map.mount`。预览不写文件，返回完整图片；保存校验模板素材版本，失败回滚新地图。助手面板应用后可直接打开草稿，刷新恢复并手工绘制、调整尺寸，之后保存。同方案可先 `text.create` / `script.dialogue`，再 `npc.create` 到新地图；预览显示 NPC，保存按文本/脚本→地图→事件顺序，末步失败整组回滚。地图与事件草稿一起保存；刷新后助手恢复整组保存入口，并包含之后的手工修改。同方案最后可使用 `region.connect` 将新地图连入地区；地图、事件、地区连接统一回滚。已验证后端回滚/冲突及助手面板到地图草稿的浏览器流程（测试使用固定助手方案，未发起真实模型请求）。
 - `map.resize`：保留左上坐标，尺寸 1–255，总格数不超过 16384；不能裁掉事件。`fill` 是包含 metatile、碰撞和高度的 u16。
-- `cave.resize`：`target=Johto_Azalea_SlowpokeWell_B1F`，`args={width,height,fill:"#"}`。保留左上坐标及出口/NPC 锚点，宽 18–255、高 16–255，总格数不超过 16384；不能裁掉事件。新增区域可填岩层 `#` 或已有地面材质，上层同步扩展；预览检查地形连通及素材预算。界面使用“调整地图大小”，支持草稿、撤销和保存。
+- `cave.resize`：`target=Custom_<洞穴地图名>`，`args={width,height,fill:"#"}`。保留左上坐标及出口/NPC 锚点，宽 1–255、高 1–255，总格数不超过 16384；不能裁掉事件。新增区域可填岩层 `#` 或已有地面材质，上层同步扩展；预览检查地形连通及素材预算。界面使用“调整地图大小”，支持草稿、撤销和保存。
 - `map.settings`：`target=地图名`，`args={changes:{map_type?,battle_scene?,music?,allow_running?,allow_cycling?}}`。读取 `map-settings` 记录的 choices 获取支持的地图类型、战斗背景与已打包音乐。独立于素材模板；同方案可先 map.create 再设置属性，整组保存失败回滚。也可对 `map-settings:地图名` 使用 record.patch。
 - `map.tileset`：`target=地图名`，`args={source:原生地图名,mapping:{"旧元瓦片编号":新元瓦片编号}}`。所有使用中的图块和图外边界均需明确映射，保留每格碰撞/高度、地图身份和事件；旧扩展/挂载素材在映射后移除，可再 mount 新素材。支持原生地图与自制地图、同方案新建后切换；洞穴源项目使用语义地形笔刷。预览生成新图，保存检查目标素材版本，整组失败回滚。
 - `map.mount`：`args={asset:"素材集 ID"}`，装入已保存素材或本方案先前 `assets.replace` 创建的素材快照。
@@ -326,7 +326,7 @@ Codex 使用 `content.batch` 的 `events put` 与 `scripts/items create/put`，�
 
 ### 新游戏出生点
 
-内容创作 → 新游戏出生点提供 `firered`（正式新游戏）配置，并为既有地图制作数据保留 `johto` 兼容配置。默认均不启用。正式新游戏在开场结束时应用 `firered` 的出生地图、坐标、朝向和可选初始复活点；继续游戏仍读取已有存档。独立城都试玩入口已移除，`johto` 配置不再对应公开游戏模式。
+内容创作 → 新游戏出生点提供 `firered`（正式新游戏）配置，默认不启用。正式新游戏在开场结束时应用 `firered` 的出生地图、坐标、朝向和可选初始复活点；继续游戏仍读取已有存档。
 
 `content.batch` 只允许 `starts put` 修改这两个固定配置；关闭 `enabled` 即恢复原入口，不删除配置，也不改玩家存档。示例：
 
@@ -334,19 +334,19 @@ Codex 使用 `content.batch` 的 `events put` 与 `scripts/items create/put`，�
 {"action":"put","table":"starts","id":"firered","value":{"enabled":true,"map":"PalletTown","x":8,"y":9,"facing":"left","heal_location":"STUDIO_CAMP"}}
 ```
 
-`facing` 为 `up/down/left/right`，`heal_location` 使用复活点后缀标识或 null。可以在同组事务创建所绑定的复活点。城都出生地图须为已注册的 `Johto_` 地图。启用时拒绝越界、不可通行格及与 NPC／出入口重叠的位置。数据保存于 `assets/editor/start-points.json`，构建后进入运行时。
+`facing` 为 `up/down/left/right`，`heal_location` 使用复活点后缀标识或 null。可以在同组事务创建所绑定的复活点。启用时拒绝越界、不可通行格及与 NPC／出入口重叠的位置。数据保存于 `assets/editor/start-points.json`，构建后进入运行时。
 
 Codex 可使用 `records --table starts`、`read --table starts --id firered` 和 `content.batch`。当前只配置位置与初始复活点；初始队伍、背包和资金不是这张表的字段。
 
 ### 新游戏初始内容
 
-内容创作 → 新游戏出生点中的 `firered` / `johto` 配置支持：
+内容创作 → 新游戏出生点中的 `firered` 配置支持：
 
 - `party`: `null` 沿用默认；`[]` 清空；最多六位 `{species, level, moves, held_item}`。等级 1–100，`moves: null` 按等级学习，否则最多四个不同的招式；携带道具可为 `null`。
 - `bag`: `null` 沿用默认；`[]` 清空；道具列表 `{item, quantity}`，数量 1–999，不可重复，检查各口袋容量及自动附带的收纳盒。
 - `money`: `null` 沿用默认，或 0–999999。
 
-上述字段可省略，与出生点一起通过 `content.batch` 的 `starts put` 保存；可引用同批新增的物种、招式和道具。只有启用配置才会应用。正式新游戏在开场交接时应用，正式读档恢复玩家的队伍、背包和资金。城都刷新检查点仅恢复位置，不保存队伍或背包。
+上述字段可省略，与出生点一起通过 `content.batch` 的 `starts put` 保存；可引用同批新增的物种、招式和道具。只有启用配置才会应用。正式新游戏在开场交接时应用，正式读档恢复玩家的队伍、背包和资金。
 
 ### 地图与剧情的同组修改
 
@@ -449,13 +449,13 @@ AI 可运行 `python3 firered/tools/studio_content_tools.py audio-import --audio
 
 编辑器音频表单可导入、试听源文件和编辑循环点/音量；较大的项目草稿存入 IndexedDB，刷新、地区预览与 AI 成组应用/撤销使用同一草稿读写路径。源文件播放器播放完整文件；「试听前奏与循环」和「仅试听循环段」按游戏循环边界和音量播放，显示当前阶段与位置。修改参数、切换编辑类别或离开内容创作会停止试听。
 
-脚本 `playbgm AUDIO_THEME, 0` 可引用同批新音乐；`savebgm` / `fadenewbgm` 也校验 bgm 类型。删除或改变已引用音频类型会被拒绝。背景音乐经统一 SongName/MusicLoop 注册，网页和原生后端共用实际采样率、声道及循环起点。地图音乐属性可通过下方 `map_settings` 覆盖；未配置的城都地图默认仍为 `MUS_NONE`。
+脚本 `playbgm AUDIO_THEME, 0` 可引用同批新音乐；`savebgm` / `fadenewbgm` 也校验 bgm 类型。删除或改变已引用音频类型会被拒绝。背景音乐经统一 SongName/MusicLoop 注册，网页和原生后端共用实际采样率、声道及循环起点。地图音乐属性可通过下方 `map_settings` 覆盖。
 
 助手模型上下文中的音频会以 `sample_count` 和 `samples_omitted:true` 代替 PCM 数组，避免将音乐采样作为模型 token 发送；原始草稿仍保留供预览、事务校验与撤销。可以直接通过 `AUDIO_` 标识引用这些草稿。该摘要不是完整可写音频记录，不要将摘要作为 `audio put` 提交。
 
 ### 地图音乐属性
 
-`map_settings` 与地图绘图分开，适用于原生地图、新建地图、城都生成地图和专项洞穴。读取：`read --table map_settings --id MAP_ID`；未配置时返回 `{music:null}`。
+`map_settings` 与地图绘图分开，适用于原生地图、新建地图和专项洞穴。读取：`read --table map_settings --id MAP_ID`；未配置时返回 `{music:null}`。
 
 通过 `content.batch` 提交 `{action:"put",table:"map_settings",id:"MAP_ID",value:{music:"AUDIO_THEME"}}`：
 
@@ -480,7 +480,7 @@ AI 可运行 `python3 firered/tools/studio_content_tools.py audio-import --audio
 
 ### 通用洞穴源编译基础
 
-`johto_editor_model.new_cave_document(map_id,width,height)` 创建通用洞穴源数据：`terrain` 为地图格，`upper` 为两倍宽高的半格岩台，`props` 为地图格道具。宽高 1–255、总格数不超过 16384；仍受生成图块预算约束。
+`studio_cave_source.create(map_id,width,height)` 创建通用洞穴源数据：`terrain` 为地图格，`upper` 为两倍宽高的半格岩台，`props` 为地图格道具。宽高 1–255、总格数不超过 16384；仍受生成图块预算约束。
 
 `compile_cave_assets(document)` 纯编译返回地图碰撞和完整图块/调色板/元瓦片二进制，不写文件、不登记地图。梯口 `L` 可放在普通新洞穴任意位置；井下原有梯口、封闭 B2F 和 NPC 约束仅用于 `slowpoke-well`。`preview` 和井下实际构建共用 `compile_cave`。预览、岩台生成和修整接口已接受通用尺寸。
 
@@ -501,7 +501,7 @@ AI 可运行 `python3 firered/tools/studio_content_tools.py audio-import --audio
 
 井下地图画布提供「岩层与剧情一起编辑」，把当前岩层草稿加入项目队列，并打开 NPC/出口编辑。`maps put` 操作可携带 `source_revision`（读取地图的 revision），防止旧画布草稿覆盖其他窗口的修改。地图源文件也计入项目版本摘要。
 
-首次保存时编译洞穴源层，将完整素材与源文档保存在地图布局，并同步 `assets/johto/editor/slowpoke-well.json`；任何写入失败会回滚源文件、布局和同批剧情。旧源编辑入口在地图迁移后也通过同一保存事务更新，普通事件保存和地区连接保存保留编译后的岩层。已有独立图块覆盖层不会被自动覆盖。
+保存时编译洞穴源层，将完整素材与源文档保存在地图布局；任何写入失败会回滚布局和同批剧情。普通事件保存和地区连接保存保留编译后的岩层。已有独立图块覆盖层不会被自动覆盖。
 
 井下目前仍保持 20×18 和原剧情梯口约束；通用洞穴尺寸可自由调整。此迁移没有解除剧情约束，也没有增加自制洞穴素材或新的水岸组件。
 
@@ -1156,7 +1156,7 @@ AI 操作示例：
 
 脚本的上述地图参数可使用自制地图的注册名称；原生地图仍使用原来的 `MAP_*`
 常量。原生常量优先，不允许新建或重命名自制地图去占用它们。原生地图依赖硬编码
-剧情，暂不开放标识迁移。城都地图改名保留 `Johto_` 前缀，以保持既有素材的区域归属。
+剧情，暂不开放标识迁移。
 
 `assets/editor/map-layouts.json` 中的 `aliases` 保存压平的旧名 → 最终名，
 不允许重新占用旧名。读档迁移玩家地图、治疗落点、动态出口来源、脱离落点、推石
@@ -1166,7 +1166,7 @@ AI 操作示例：
 验证：`test_studio_map_rename.py` 检查事务、引用、源图层、别名与写入回滚；
 `test_studio_map_rename_browser.cjs` 检查表单、画布和草稿流程（拦截最终保存）；
 `check_studio_authoring_runtime.py` 在隔离工程中实际保存、构建，验证相邻地图行走、
-旧存档载入、自制脚本传送和城都检查点恢复。自制地图删除见下一节；原生地图改名及
+旧存档载入和自制脚本传送。自制地图删除见下一节；原生地图改名及
 全物种/招式/道具的统一存档迁移仍未完成。
 
 ### 自制地图删除与旧存档落点
@@ -1189,13 +1189,13 @@ AI 使用同一个 `content.batch` 操作：
 地点中的地图关联也会移除；地点本身保留。
 
 旧存档中的当前位置、治疗返回、动态出口及脱离位置会恢复到指定地图和坐标。
-已删除地图的推石状态丢弃，其他地图的推石状态保留；城都刷新检查点也使用该落点。
+已删除地图的推石状态丢弃，其他地图的推石状态保留。
 如果地图曾改名，旧名称会一并登记迁移。旧名称永久保留，不能重新用于另一张地图。
 后续再改名或删除目的地会继续迁移这组关系。
 
 迁移落点不得越界、不可通行，或与 NPC、传送口、踩格触发事件重叠。
 后续从地图画布、事件表单或区域编辑器保存时仍会检查，避免把旧存档的恢复点封死。
-只支持自制地图；原生地图及跨 `Johto_` 模式删除迁移暂不支持。
+只支持自制地图；原生地图删除迁移暂不支持。
 新脚本不能再次使用已改名或已删除的地图名，应绑定现有地图。
 
 地图与通用内容引用检查会递归扫描各 crate 的 `src` 下所有 Rust 模块，包括嵌套目录。
@@ -4161,7 +4161,7 @@ HP 条件属于该特性持有者，比较当前 HP / 最大 HP，不对百分�
 数据写入独立 `assets/editor/easy-chat.json`，不改原始 words.json。保存改字自动保留旧文字到原编号的别名，旧邮件重开后不会因为找不到原文字而清空字段；已经收到的邮件仍保存自己的正文字符串。隐藏词和词组保留恢复旧正文的能力。宝可梦组按原始种族身份筛选见闻；改聊天短语不会改变宝可梦标识。战斗招式名称仍使用独立 display 覆盖和原生拼写，聊天 MOVE 分组改字不影响战斗名称。新组按可见条件加入邮件／简介词语选择界面。整组保存前检查所有待保存词组的文字冲突并支持原子回滚。实际 Codex 四项方案、手工新组、浏览器和实际写信／读信验证见 `examples/studio-easy-chat/`。
 
 
-开局配置读取 `new-game:overview`，AI 可用 `new-game.configure` 提交完整配置，或 `record.patch` 修改字段。包含 enabled、intro（native/skip）、identity（name/rival/female）、spawn（map/x/y/facing）、money、coins、party（species/level/moves/held_item）、bag 和 pc_items（item/quantity）。默认 enabled=false，原作开局保持原行为；启用后只在标题菜单的“新游戏”交棒时应用，继续游戏、已有存档读取、显式地图预览和城都检查点不套用。native 保留原作开场、性别及玩家／劲敌命名，完成后使用配置的出生地图、队伍和物品；skip 使用 identity 并直接出生。名字1–7原生字体字符，金钱0–999999，代币0–9999。
+开局配置读取 `new-game:overview`，AI 可用 `new-game.configure` 提交完整配置，或 `record.patch` 修改字段。包含 enabled、intro（native/skip）、identity（name/rival/female）、spawn（map/x/y/facing）、money、coins、party（species/level/moves/held_item）、bag 和 pc_items（item/quantity）。默认 enabled=false，原作开局保持原行为；启用后只在标题菜单的“新游戏”交棒时应用，继续游戏、已有存档读取和显式地图预览不套用。native 保留原作开场、性别及玩家／劲敌命名，完成后使用配置的出生地图、队伍和物品；skip 使用 identity 并直接出生。名字1–7原生字体字符，金钱0–999999，代币0–9999。
 
 初始队伍最多6只、等级1–100，每只最多4个不重复招式；moves=[] 按该种族的等级招式表生成。携带道具使用 NONE 或有效道具标识，原训练家身份按开局玩家盖章。背包按原作口袋容量校验，同一物品不能重复，数量1–999；TM CASE／BERRY POUCH 自动随相应物品加入，显式配置已有盒子／袋子数量时保持精确数量。电脑物品最多30项，使用独立PC库存类型。初始队伍不自动设置原作的初始伙伴、图鉴和剧情领取标记；需要时使用初始剧情状态或出生地图入场脚本显式配置。
 
@@ -4304,7 +4304,7 @@ Codex CLI 可用 `python3 firered/tools/studio_content_tools.py context --id 地
 
 ### 原无名 NPC 的稳定身份与地图草稿预览
 
-部分城都原生 NPC 没有 local_id；使用地图工具栏或 NPC／事件页的「补齐 NPC 标识」，先生成方案，再应用或撤销。AI 使用 `npc.identify`，target 为地图名，args 为 `{}`。操作只补充缺失的 local_id/object_id，不移动人物、不改外观、脚本、文字、出口或顺序，也不直接保存。
+部分原生或自制 NPC 可能缺少 local_id；使用地图工具栏或 NPC／事件页的「补齐 NPC 标识」，先生成方案，再应用或撤销。AI 使用 `npc.identify`，target 为地图名，args 为 `{}`。操作只补充缺失的 local_id/object_id，不移动人物、不改外观、脚本、文字、出口或顺序，也不直接保存。
 
 缺失编号沿用引擎原有的一基模板序号；已有显式 object_id 保留。缺失名称使用 `LOCALID_STUDIO_NATIVE_<编号>`，与已存在或退役名称冲突时加 `_2` 等后缀。编号冲突、无效编号或已有重复名称会拒绝，不能通过重编号自动修复。标识建立后，可在同一方案继续 npc.update、npc.bind-ow、npc.bind-script；先预览实际生成的标识。删除原无名 NPC 前需先保存标识，再按原有引用检查删除；不得通过身份补齐同时删人或重排规避保护。
 

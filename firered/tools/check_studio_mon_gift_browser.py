@@ -12,7 +12,7 @@ def main():
    if source.name in ('editor','scripts','text','maps'):shutil.copytree(source,root/'assets'/source.name)
    else:(root/'assets'/source.name).symlink_to(source)
   with (out/'server.log').open('w') as log:
-   server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+   server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
    try:
     port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_mon_gift_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_LIFECYCLE_OUTPUT':str(out)});assert result.returncode==0
    finally:server.terminate();server.wait(timeout=10)

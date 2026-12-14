@@ -18,8 +18,6 @@ def apply(root,state,old,new):
     if old not in state['registry'] or not maps.get(old,{}).get('template_map'):raise ValueError('仅自制地图可迁移标识；原生地图仍有引擎剧情依赖')
     if not isinstance(new,str) or not re.fullmatch('[A-Za-z][A-Za-z0-9_]{0,79}',new):raise ValueError('地图标识使用英文字母开头，最长 80 字符')
     if new==old or new in state['registry'] or new in aliases or new in studio_layouts.reserved_map_ids(root):raise ValueError('地图标识已存在或已保留为旧存档别名')
-    # Preserve review mode membership until region-based review routing is universal.
-    if old.startswith('Johto_')!=new.startswith('Johto_'):raise ValueError('城都地图重命名需要保留 Johto_ 前缀')
     changed=set();before=copy.deepcopy(state['events'])
     for name,events in state['events'].items():
         for group,field in [('connections','map_name'),('warps','dest_map_name')]:

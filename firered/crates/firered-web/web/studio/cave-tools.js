@@ -6,7 +6,7 @@
   return {version:1,id,kind:'cave',width,height,terrain:Array(height).fill('.'.repeat(width)),upper:Array(height*2).fill('0'.repeat(width*2)),props:Array(height).fill('-'.repeat(width)),corner_mode:'native'};
  }
  function resize(value,width,height,events){
-  const old=value.source_document;if(old.id==='slowpoke-well')throw Error('井下剧情地图仍保持原尺寸');
+  const old=value.source_document;
   const doc=newDocument(old.id,width,height);
   for(const e of [...events.objects||[],...events.warps||[],...events.coord_events||[],...events.bg_events||[]])if(e.x>=width||e.y>=height)throw Error('缩图会裁掉地图事件，请先移动事件');
   for(const [key,scale] of [['terrain',1],['props',1],['upper',2]])for(let y=0;y<Math.min(height,old.height)*scale;y++){
@@ -15,7 +15,7 @@
   doc.corner_mode=old.corner_mode;
   return {...copy(value),width,height,blocks:Array(width*height).fill(0),source_document:doc};
  }
- const anchors=doc=>/^cave:Custom_[A-Za-z0-9_]+$/.test(doc.id)?[]:[[17,15],[7,11],[7,4],[6,2],[16,14]];
+ const anchors=_doc=>[];
  function setCell(doc,x,y,value,protectedCells=new Set()){
   if(value==='clear-custom'){if(!protectedCells.has(y*doc.width+x))doc.custom_cells=(doc.custom_cells||[]).filter(c=>c.x!==x||c.y!==y);return;}
   const upper=value.includes('upper'),prop=value.startsWith('prop:'),scale=upper?2:1,w=doc.width*scale,h=doc.height*scale;
@@ -58,10 +58,10 @@
   const active=()=>Boolean(state.value?.source_document),doc=()=>state.value.source_document;
   const material=()=>$('terrain-brush').value.replace(/^cave:/,''),step=()=>material().includes('upper')?8:16;
   const api=async(path,body)=>{const r=await fetch('/api/editor/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Error(d.error||r.statusText);return d;};
-  const protectedCells=()=>new Set([...state.protected||[],...(doc().id==='slowpoke-well'?[15*20+17,11*20+7,4*20+7,2*20+6,14*20+16]:[])]);
+  const protectedCells=()=>new Set(state.protected||[]);
   function issues(data){$('cave-issues').textContent=[...(data.errors||[]),...(data.warnings||[])].join('；')||'洞穴检查通过';$('cave-issues').classList.toggle('error',Boolean(data.errors?.length));}
   async function setup(authoring){++sequence;clearTimeout(timer);stroke=null;image=null;foregroundImage=null;valid=false;requested=lastKey='';$('cave-controls').hidden=!authoring;$('cave-materials').hidden=!authoring;
-   for(const id of ['resize-map','map-width','map-height'])$(id).disabled=authoring?.document.id==='slowpoke-well';$('layer').disabled=Boolean(authoring);
+   for(const id of ['resize-map','map-width','map-height'])$(id).disabled=false;$('layer').disabled=Boolean(authoring);
    for(const o of $('tool').options)if(['maze','building'].includes(o.value))o.disabled=Boolean(authoring);
    if(!authoring)return;
    const ticket=sequence;const im=new Image();im.src=authoring.preview.image;await im.decode();let fg=null;if(authoring.preview.foreground_image){fg=new Image();fg.src=authoring.preview.foreground_image;await fg.decode();}if(ticket!==sequence)return;image=im;foregroundImage=fg;
@@ -94,7 +94,7 @@
     if(tool==='paint')stroke.changed+=paintCustom(doc(),pattern,'points',{points:[p]},protectedCells());render();return;
    }
    const s=step(),p=point(e,s),value=material(),tool=$('tool').value,key=s===8?'upper':value.startsWith('prop:')?'props':'terrain';
-   if(e.button===2||tool==='picker'){const c=doc()[key]?.[p[1]]?.[p[0]];if(c!==undefined)$('terrain-brush').value='cave:'+(s===8?(c==='1'?'upper':'erase-upper'):key==='props'?'prop:'+c:c==='L'&&doc().id==='slowpoke-well'?'.':c);return;}
+   if(e.button===2||tool==='picker'){const c=doc()[key]?.[p[1]]?.[p[0]];if(c!==undefined)$('terrain-brush').value='cave:'+(s===8?(c==='1'?'upper':'erase-upper'):key==='props'?'prop:'+c:c);return;}
    stroke={before:copy(state.value),start:p,last:p,step:s,value,tool};canvas.setPointerCapture(e.pointerId);
    if(tool==='fill'){const rows=doc()[key]||Array(doc().height).fill('-'.repeat(doc().width)),target=rows[p[1]]?.[p[0]],queue=[p],seen=new Set();for(let n=0;n<queue.length;n++){const [x,y]=queue[n],k=x+','+y;if(seen.has(k)||rows[y]?.[x]!==target||target===undefined)continue;seen.add(k);paint(x,y,value,false);queue.push([x-1,y],[x+1,y],[x,y-1],[x,y+1]);}finish();return;}
    if(tool==='paint')paint(...p,value);render();},true);

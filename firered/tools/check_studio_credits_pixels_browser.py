@@ -21,7 +21,7 @@ def main():
    cfg=dict(enabled=True,commands=[copy.deepcopy(studio.studio_credits_timeline.TEMPLATES[k]) for k in ('map','mon','closing')]);cfg['commands'][1].update(sprite='asset:credits_custom/wide',frame=-1)
    op=lambda tool,target,args:dict(tool=tool,target=target,args_json=json.dumps(args));content.save_batch(content.preview(dict(operations=[op('assets.replace',bundle['id'],dict(value=bundle)),op('credits.timeline','overview',cfg)]))['drafts'])
   finally:studio.ROOT=original
-  log=open(out/'server.log','w');server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+  log=open(out/'server.log','w');server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
   try:
    port=int(server.stdout.readline().strip());base=f'http://127.0.0.1:{port}';http=build_opener(ProxyHandler({}));http.open(base+'/api/editor/job',timeout=5).read();env={**os.environ,'STUDIO_URL':base,'STUDIO_CREDITS_PIXELS_OUTPUT':str(out)}
    result=subprocess.run(['node',str(original/'tools/test_studio_credits_pixels_browser.cjs')],env=env);assert result.returncode==0

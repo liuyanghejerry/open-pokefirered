@@ -29,9 +29,7 @@ def protect_bindings(root,old,new):
     if not old:return
     removed={name(old['id'],s['id']) for s in old.get('sprites',[]) if compatible(s)}-{name(new['id'],s['id']) for s in new.get('sprites',[]) if compatible(s)}
     if not removed:return
-    documents=[]
-    for directory in ('maps','johto'):
-        documents.extend(json.loads(p.read_text()) for p in (root/'assets'/directory).glob('*/events.json'))
+    documents=[json.loads(p.read_text()) for p in (root/'assets/maps').glob('*/events.json')]
     layouts=root/'assets/editor/map-layouts.json'
     if layouts.exists():documents.extend(json.loads(v['events_json']) for v in json.loads(layouts.read_text()).get('maps',{}).values() if v.get('events_json'))
     for events in documents:

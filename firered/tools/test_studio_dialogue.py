@@ -433,10 +433,8 @@ class DialogueTests(unittest.TestCase):
         gfx=events['objects'][0]['graphics_id']
         self.assertEqual(gfx,'OBJ_EVENT_GFX_'+studio_ow.name('Art-A','walker').upper())
         self.assertIn(gfx,studio.studio_npcs.graphics(self.root))
-        # Put the isolated event record in an actual map path for the reference scan.
-        (self.root/'assets/johto').unlink()
-        (self.root/'assets/johto/Custom_Test').mkdir(parents=True)
-        (self.root/'assets/johto/Custom_Test/events.json').write_text(json.dumps(events))
+        # Put the isolated event record in a custom map layout for the reference scan.
+        studio.studio_layouts.put(self.root,'Custom_Test',dict(template_map='PalletTown',width=20,height=18,blocks=[0x3001]*360,extra=[],custom_tilesets=[],metatiles=[],events_json=json.dumps(events),tileset='stub'))
         saved=studio_assets.read(self.root,'Art-A')
         invalid=copy.deepcopy(asset);invalid['sprites'][0]['frames']=invalid['sprites'][0]['frames'][:2]
         with self.assertRaisesRegex(ValueError,'正在|正被'):studio_assets.save(self.root,invalid,saved['revision'])

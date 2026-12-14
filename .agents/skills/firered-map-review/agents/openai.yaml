@@ -1,4 +1,4 @@
 interface:
   display_name: "地图美术与实机审查"
-  short_description: "对照原作审查城都地图的布局、人物尺度、材质拼接与实机行走"
+  short_description: "对照原作审查地图的布局、人物尺度、材质拼接与实机行走"
   default_prompt: "请用 $firered-map-review 审查这批地图，对照原作和实际引擎画面列出问题、位置与验证依据。"

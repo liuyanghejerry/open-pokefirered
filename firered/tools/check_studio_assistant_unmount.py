@@ -1,7 +1,7 @@
 """Actual Codex clears cave placements and removes an unused mounted snapshot."""
 import argparse,json,shutil,subprocess,tempfile,time
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,studio_assistant as assistant,johto_editor_model as model
+import firered_studio as studio,studio_content_tools as content,studio_assistant as assistant,studio_cave_model as model
 from check_studio_assistant_world import hashes
 MAP='Johto_Azalea_SlowpokeWell_B1F';ASSET='custom_tile_lights'
 def main():
@@ -15,7 +15,7 @@ def main():
   studio.ROOT=model.ROOT=root
   try:
    content.save_batch(content.preview(seed_job['plan'],seed_context)['drafts'])
-   with(out/'seed-export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'seed-export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    context=content.read_target('maps',MAP);doc=context['value']['source_document'];cells=doc['custom_cells'];xs=[c['x']for c in cells];ys=[c['y']for c in cells];rect=[min(xs),min(ys),max(xs),max(ys)];(out/'context.json').write_text(json.dumps(context,ensure_ascii=False,indent=2))
    prompt='清理当前洞穴自制测试地砖。严格两项操作：cave.paint，target='+MAP+'，args={"material":"clear-custom","rect":'+json.dumps(rect)+'}；map.unmount，target='+MAP+'，args={"asset":"'+ASSET+'"}。保留地形、岩台、出口、NPC及素材库原件，不删除像素素材。不要写文件，只给整组审阅方案。'
    (out/'prompt.txt').write_text(prompt);initial=hashes(root);job=json.loads(args.replay.read_text())if args.replay else assistant.start(prompt,context)

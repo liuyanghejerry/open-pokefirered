@@ -394,8 +394,8 @@ class ContentTransactionTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.preview(bad)
         bad=copy.deepcopy(ops);bad[0]['value'].update(x=0,y=0)
         with self.assertRaises(ValueError):self.preview(bad)
-        bad=copy.deepcopy(ops);bad[0]['id']='johto'
-        with self.assertRaisesRegex(ValueError,'城都地图'):self.preview(bad)
+        bad=copy.deepcopy(ops);bad[0]['id']='invalid_profile'
+        with self.assertRaisesRegex(ValueError,'firered'):self.preview(bad)
         content.save_batch(self.preview(ops)['drafts'])
         self.assertEqual(content.read_target('starts','firered')['value'],point)
         with self.assertRaisesRegex(ValueError,'仍被引用'):self.preview([dict(action='delete',table='heal_locations',id='STUDIO_START_CAMP')])
@@ -424,44 +424,8 @@ class ContentTransactionTests(unittest.TestCase):
         self.assertEqual(content.read_target('world_maps','atlas')['value'],value)
         self.assertIn('Studio_Atlas_Map',studio.map_registry())
 
-    def test_legacy_cave_source_and_content_share_atomic_save(self):
-        import johto_editor_model as model,studio_caves
-        name='Johto_Azalea_SlowpokeWell_B1F'
-        source=studio_caves.legacy_path(self.root,name);source.parent.mkdir(parents=True,exist_ok=True)
-        doc=model.default_cave_document();source.write_text(json.dumps(doc))
-        changed=copy.deepcopy(doc);changed['terrain'][7]=changed['terrain'][7][:14]+','+changed['terrain'][7][15:]
-        self.assertEqual(model.diagnostics(changed),[])
-        events=copy.deepcopy(authoring.snapshot()['events'][name]);events['objects'][-1]['script']='Studio_Well_Script'
-        ops=[dict(action='put',table='maps',id=name,value=dict(width=20,height=18,source_document=changed)),dict(action='create',table='texts',id='Studio_Well_Text',value='A new cave.$'),dict(action='create',table='scripts',id='Studio_Well_Script',value=dict(gap=None,runnable=True,stmts={'Studio_Well_Script':[['msgbox',['Studio_Well_Text']],['end',[]]]})),dict(action='put',table='events',id=name,value=events)]
-        ops[0]['source_revision']=studio.map_revision(studio.map_info(name))
-        planned=self.preview(ops);before_source=source.read_bytes();before_layout=(self.root/'assets/editor/map-layouts.json').read_bytes()
-        replace=Path.replace
-        def fail_source(path,dest):
-            if Path(dest)==source:raise OSError('test interrupted source save')
-            return replace(path,dest)
-        with patch.object(Path,'replace',fail_source),self.assertRaises(OSError):content.save_batch(planned['drafts'])
-        self.assertEqual(source.read_bytes(),before_source);self.assertEqual((self.root/'assets/editor/map-layouts.json').read_bytes(),before_layout)
-        self.assertNotIn('Studio_Well_Text',authoring.snapshot()['tables']['texts'])
-        content.save_batch(planned['drafts'])
-        saved=studio.read_map(name);self.assertEqual(saved['authoring']['document'],changed)
-        self.assertEqual(json.loads(source.read_text()),changed)
-        self.assertEqual(saved['events']['objects'][-1]['script'],'Studio_Well_Script')
-        record=studio.read_record('events',name)
-        studio.save_record('events',name,record['value'],record['revision'])
-        self.assertEqual(studio.read_map(name)['authoring']['document'],changed)
-        self.assertIn('cave_assets',json.loads((self.root/'assets/editor/map-layouts.json').read_text())['maps'][name])
-        with self.assertRaisesRegex(FileExistsError,'地图源版本'):authoring.plan(ops)
-
-        # Legacy editor also updates the compiled overlay, rather than leaving stale graphics.
-        with patch.object(model,'ROOT',self.root):
-            current,revision=model.read_document('slowpoke-well');current['terrain'][7]=current['terrain'][7][:14]+';'+current['terrain'][7][15:]
-            model.save_document(current,revision)
-            self.assertEqual(studio.read_map(name)['authoring']['document'],current)
-        stale=authoring.read()['revision'];source.write_text(json.dumps(changed))
-        with self.assertRaises(FileExistsError):authoring.save(dict(operations=[dict(action='put',table='maps',id=name,value=dict(width=20,height=18,source_document=changed))]),stale)
-
     def test_generic_cave_atomic_source_events_and_resize(self):
-        import johto_editor_model as model
+        import studio_cave_model as model
         doc=model.new_cave_document('Studio_Cave_Test',12,10);doc['terrain'][0]='#'*12
         doc['terrain'][2]='L'+'.'*11
         npc=copy.deepcopy(authoring.snapshot()['events']['PalletTown']['objects'][0]);npc.update(x=3,y=3)

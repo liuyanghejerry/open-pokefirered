@@ -1293,9 +1293,6 @@
         let mut count = [0usize; 4];
         let mut maps_with = [0usize; 4];
         for name in reg.names() {
-            // This fixed audit describes the original FRLG maps. Johto's
-            // authored ledges have their own physical interaction coverage.
-            if name.starts_with("Johto_") { continue; }
             let Some(m) = reg.find(name) else { continue };
             let (w, h) = (m.map_width() as i32, m.map_height() as i32);
             let mut seen = [false; 4];

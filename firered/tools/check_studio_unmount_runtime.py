@@ -2,7 +2,7 @@
 import argparse,json,os,shutil,subprocess,tempfile,base64,io
 from pathlib import Path
 from PIL import Image
-import firered_studio as studio,studio_content_tools as content,johto_editor_model as model
+import firered_studio as studio,studio_content_tools as content,studio_cave_model as model
 from check_studio_assistant_script_catalog import hashes
 TEST=r'''
 #[cfg(test)]mod studio_authored_unmount_runtime{
@@ -24,10 +24,10 @@ def main():
   manifest=(original/'Cargo.toml').read_text();(root/'Cargo.toml').write_text('[workspace]\nresolver="2"\nmembers=["crates/firered-app","crates/firered-data"]\n\n[workspace.package]'+manifest.split('[workspace.package]',1)[1]);shutil.copy2(original/'Cargo.lock',root/'Cargo.lock');studio.ROOT=model.ROOT=root
   try:
    seed=original/'examples/studio-cave-mounted-assets/actual-ai';seed_job=json.loads((seed/'result.json').read_text());seed_context=json.loads((seed/'context.json').read_text());content.save_batch(content.preview(seed_job['plan'],seed_context)['drafts'])
-   with(out/'seed-export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'seed-export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    old_layer=studio.studio_layouts.entry(root,name);assert old_layer['graphics']['animations'] and old_layer['source_overlays']
    proposal=content.preview(job['plan'],context);assert proposal['drafts']==job['proposal']['drafts'];content.save_batch(proposal['drafts']);doc=content.read_target('maps',name)['value']['source_document'];picture=model.preview(doc)['image'];image=Image.open(io.BytesIO(base64.b64decode(picture.split(',',1)[1]))).convert('RGBA');image.save(out/'preview.png');(out/'preview.rgba').write_bytes(image.tobytes())
-   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    info=studio.map_info(name);(out/'native-map.bin').write_bytes(info['map'].read_bytes());layer=studio.studio_layouts.entry(root,name);assert not layer['graphics'].get('animations') and layer['source_overlays']==[] and layer['metatiles']==[];assert studio.studio_assets.read(root,'custom_tile_lights')['value'];(out/'expected.json').write_text('{}');(out/'exported-layer.json').write_text(json.dumps(layer,ensure_ascii=False,indent=2))
    target=root/'crates/firered-app/src/game.rs';target.write_text(target.read_text()+TEST)
    with(out/'test.log').open('w')as log:result=subprocess.run(['cargo','test','--offline','--manifest-path',str(root/'Cargo.toml'),'-p','firered-app','--lib','--no-default-features','studio_authored_unmount_runtime','--','--nocapture'],env={**os.environ,'STUDIO_DIALOGUE_OUTPUT':str(out),'CARGO_TARGET_DIR':str(original/'target/studio-dialogue-runtime')},stdout=log,stderr=subprocess.STDOUT)

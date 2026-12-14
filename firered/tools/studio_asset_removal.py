@@ -37,10 +37,8 @@ def references(root,key,overrides=None):
     for name in ('pokedex.json','trainers.json','item_icons.json','editor/map-layouts.json','credits_timeline.json'):
         path=root/'assets'/name
         if path.exists():visit(json.loads(path.read_text()),name)
-    for path in (root/'assets/johto/editor').glob('*.json'):visit(json.loads(path.read_text()),str(path.relative_to(root/'assets')))
-    for directory in ('maps','johto'):
-        for path in (root/'assets'/directory).glob('*/events.json'):
-            visit(json.loads(path.read_text()),str(path.relative_to(root/'assets')))
+    for path in (root/'assets/maps').glob('*/events.json'):
+        visit(json.loads(path.read_text()),str(path.relative_to(root/'assets')))
     if overrides:
         replacements={}
         trainers_path=root/'assets/trainers.json'
@@ -57,11 +55,10 @@ def references(root,key,overrides=None):
 
 
 def reference_target(ref):
-    if ref.startswith('johto/editor/slowpoke-well.json/') :return dict(table='maps',id='Johto_Azalea_SlowpokeWell_B1F')
     if ref.startswith('credits_timeline.json/'):
         match=re.match(r'^credits_timeline\.json/commands/(\d+)',ref)
         return dict(table='credits-timeline',id='overview',**({'index':int(match[1])} if match else {}))
-    for pattern,table in ((r'^pokedex\.json/species/(\d+)/','species'),(r'^trainers\.json/(\d+)/','trainers'),(r'^item_icons\.json/items/([^/ ]+)','items'),(r'^(?:maps|johto)/([^/]+)/events\.json/','events')):
+    for pattern,table in ((r'^pokedex\.json/species/(\d+)/','species'),(r'^trainers\.json/(\d+)/','trainers'),(r'^item_icons\.json/items/([^/ ]+)','items'),(r'^maps/([^/]+)/events\.json/','events')):
         match=re.match(pattern,ref)
         if match:return dict(table=table,id=match[1])
     match=re.match(r'^editor/map-layouts\.json/maps/([^/]+)/([^/]+)',ref)

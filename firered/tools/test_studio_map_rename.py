@@ -82,7 +82,7 @@ class MapRename(unittest.TestCase):
         self.assertEqual((self.root/'assets/editor/map-layouts.json').read_bytes(),before)
         self.assertIn(self.old,a.snapshot()['tables']['map_settings'])
     def test_cave_sources_and_revision_guard_follow_new_identity(self):
-        import johto_editor_model as model
+        import studio_cave_model as model
         doc=model.new_cave_document(self.old,12,10);doc['terrain'][0]='#'*12
         op=dict(action='create',table='maps',id=self.old,value=dict(template_map='MtMoon_1F',width=12,height=10,fill=12289,source_document=doc))
         self.save([op,self.rename()])
@@ -102,11 +102,10 @@ class MapRename(unittest.TestCase):
         positions=next(r['positions'] for r in result['state']['region_layout']['regions'] if self.new in r['positions'])
         self.assertEqual(positions[self.new],{'x':4321,'y':-123});self.assertNotIn(self.old,positions)
 
-    def test_unknown_script_operand_and_prefix_change_rejected(self):
+    def test_unknown_script_operand_rejected(self):
         self.save([self.create()])
         script=dict(runnable=True,gap=None,stmts={'Studio_Bad_Map':[['setvar',['VAR_RESULT',self.old]],['end',[]]]})
         self.save([dict(action='create',table='scripts',id='Studio_Bad_Map',value=script)])
         with self.assertRaisesRegex(ValueError,'脚本参数'):a.plan([self.rename()])
-        with self.assertRaisesRegex(ValueError,'前缀'):a.plan([self.rename(new='Johto_Renamed')])
 
 if __name__=='__main__':unittest.main()

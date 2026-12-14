@@ -23,24 +23,12 @@ use std::collections::HashMap;
 use dotzuki_engine::render::Rgba;
 
 use crate::maps_gen::{MapFiles, MAP_ASSETS};
-#[cfg(feature = "johto")]
-use crate::johto_maps_gen::JOHTO_MAP_ASSETS;
 
 include!(concat!(env!("OUT_DIR"), "/static_map_headers.rs"));
 
-#[cfg(feature = "johto")]
-fn all_map_files() -> impl Iterator<Item = &'static MapFiles> {
-    MAP_ASSETS.iter().chain(JOHTO_MAP_ASSETS.iter())
-}
-
-#[cfg(not(feature = "johto"))]
 fn all_map_files() -> impl Iterator<Item = &'static MapFiles> {
     MAP_ASSETS.iter()
 }
-
-#[cfg(all(test, feature = "johto"))]
-#[path = "johto_map_tests.rs"]
-mod johto_tests;
 
 // ── dimensions / constants shared by every map ──────────────────────────────
 
@@ -400,8 +388,6 @@ fn intern_tileset_key(raw: &'static str) -> &'static str {
         "gTileset_SSAnne" => return "ssanne",
         "gTileset_PokemonMansion" => return "pokemonmansion",
         "gTileset_GameCorner" => return "gamecorner",
-        "gTileset_Johto" => return "johto",
-        "gTileset_JohtoRooms" => return "johtorooms",
         "gTileset_StudioCave" => return "studiocave",
         _ => {}
     }
@@ -1063,7 +1049,7 @@ impl GameMap {
             } else {
                 // Existing semantic cave packets predate explicit native identity.
                 self.primary_tileset = "gTileset_General";
-                self.secondary_tileset = "gTileset_JohtoRooms";
+                self.secondary_tileset = "gTileset_StudioCave";
             }
             self.custom_animations = &[];
             self.custom_doors = &[];
@@ -1180,7 +1166,7 @@ impl GameMap {
         }
     }
 
-    /// Door ids belong to their tileset; Johto's generated ids overlap ROM ids.
+    /// Door ids belong to their tileset; generated cave ids must not borrow ROM door sheets.
     pub fn is_authored_door(&self, metatile_id:u16)->bool {
         self.custom_doors.iter().any(|d|d.metatile_id==metatile_id)
     }
@@ -1188,17 +1174,8 @@ impl GameMap {
     pub fn door_anim(&self, metatile_id: u16) -> Option<&'static crate::doors_gen::DoorAnim> {
         let authored:&'static [StudioDoorAnimation]=self.custom_doors;
         if let Some(d)=authored.iter().find(|d|d.metatile_id==metatile_id) {return Some(d.sheet());}
-        if metatile_id>=640 && (metatile_id as usize>=640+self.native_secondary_count || self.secondary_tileset=="gTileset_JohtoRooms"){return None;}
-        if self.secondary_tileset == "gTileset_Johto" {
-            #[cfg(feature = "johto")]
-            {
-                crate::johto_doors_gen::JOHTO_DOOR_ANIMS.iter().find(|d|d.metatile_id==metatile_id)
-            }
-            #[cfg(not(feature = "johto"))]
-            {
-                None
-            }
-        } else {door_anim(metatile_id)}
+        if metatile_id>=640 && (metatile_id as usize>=640+self.native_secondary_count || self.secondary_tileset=="gTileset_StudioCave"){return None;}
+        door_anim(metatile_id)
     }
 
     /// Decode one map from the embedded asset table (None if the name is unknown).
@@ -1361,14 +1338,6 @@ impl GameMap {
     fn native_map_header(name: &str) -> (&'static str, &'static str, &'static str, Option<bool>, Option<bool>, Option<bool>, i8, &'static str) {
         if let Some(template) = studio_layouts().get(name).and_then(|l| l.template_map.as_deref()) {
             return Self::native_map_header(template);
-        }
-        #[cfg(feature = "johto")]
-        if let Some(f) = JOHTO_MAP_ASSETS.iter().find(|f| f.name == name) {
-            return (
-                if f.show_map_name && name.starts_with("Johto_Route") { "MAP_TYPE_ROUTE" }
-                else if f.show_map_name { "MAP_TYPE_TOWN" } else { "MAP_TYPE_INDOOR" },
-                "MAP_BATTLE_SCENE_NORMAL", "MUS_NONE", Some(f.show_map_name), Some(false), Some(false), 0, "WEATHER_NONE",
-            );
         }
         STATIC_MAP_HEADERS
             .binary_search_by_key(&name, |&(k, _)| k)
@@ -2287,7 +2256,6 @@ mod tests {
         assert_eq!(GameMap::map_header_with_settings("PalletTown",settings), ("MAP_TYPE_INDOOR","MAP_BATTLE_SCENE_GYM","MUS_ROUTE1",Some(false),Some(true)));
         assert_eq!(GameMap::map_header_with_settings("Custom_Settings",settings), ("MAP_TYPE_ROUTE","MAP_BATTLE_SCENE_NORMAL","MUS_PALLET",Some(true),Some(false)));
         assert_eq!(GameMap::map_header_with_settings("ViridianCity",settings),GameMap::map_header_base("ViridianCity"));
-        assert_eq!(GameMap::map_header_with_settings("Johto_NewBarkTown",settings),GameMap::map_header_base("Johto_NewBarkTown"));
     }
 
     #[test]
@@ -2323,7 +2291,14 @@ mod tests {
         assert!(std::ptr::eq(sheet,map.door_anim(id as u16).unwrap()));
         let unbound:StudioLayout=serde_json::from_value(serde_json::json!({"width":1,"height":1,"blocks":[id],"metatiles":[{"entries":vec![0u16;8],"attributes":105}],"graphics":{"tiles":[],"palettes":[]}})).unwrap();
         let mut other=GameMap::load("PalletTown").unwrap();other.apply_studio_layout(Box::leak(Box::new(unbound)));assert!(other.door_anim(id as u16).is_none());
-        assert!(super::door_anim(675).is_some());assert!(GameMap::load("Johto_Azalea_SlowpokeWell_B1F").unwrap().door_anim(675).is_none(),"generated cave metatile numbers never borrow unrelated native door art");
+        let mut cave=GameMap::load("PalletTown").unwrap();
+        let cave_layout:StudioLayout=serde_json::from_value(serde_json::json!({
+            "source_project":"cave:Custom_DoorGuard","width":1,"height":1,"blocks":[675],"border_fill":0,
+            "source_tileset":{"tiles":vec![vec![2u8;64];640],"palettes":vec![vec![[30u8,40,50,255];16];13],"primary":vec![serde_json::json!({"entries":vec![1u16;8],"attributes":0});640],"secondary":vec![serde_json::json!({"entries":vec![1u16;8],"attributes":0});36]},
+            "metatiles":[]
+        })).unwrap();
+        cave.apply_studio_layout(Box::leak(Box::new(cave_layout)));
+        assert!(super::door_anim(675).is_some());assert!(cave.door_anim(675).is_none(),"generated cave metatile numbers never borrow unrelated native door art");
     }
 
     #[test]
@@ -2361,7 +2336,7 @@ mod tests {
         assert_eq!(map.palettes[8][1],Rgba::new(30,40,50,255));assert_eq!(map.palettes[12][1],Rgba::new(80,90,100,255));
         assert_eq!(map.metatile(641).unwrap().entries,[49792;8]);
         assert_eq!(map.custom_animation_cycle("studio:cave:test"),Some(8));
-        assert_eq!((map.primary_tileset,map.secondary_tileset),("gTileset_General","gTileset_JohtoRooms"));
+        assert_eq!((map.primary_tileset,map.secondary_tileset),("gTileset_General","gTileset_StudioCave"));
     }
 
     #[test]
@@ -2417,7 +2392,7 @@ mod tests {
         let overlay = Box::leak(Box::new(super::StudioLayout {
             cave_assets: None,
             tileset_map: None, source_tileset: None, source_overlays: vec![],
-            template_map: None, source_project:Some("slowpoke-well".into()),graphics:None,
+            template_map: None, source_project:Some("cave:Custom_Overlay".into()),graphics:None,
             width:0,height:0,blocks:vec![],metatiles:vec![],border_pattern:None,border_fill:None,
             events_json:Some("{\"objects\":[]}".into()),
         }));

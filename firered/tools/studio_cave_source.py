@@ -7,10 +7,10 @@ group save, rollback, map revisions and deletion own their lifecycle.
 import re
 import struct
 
-import johto_editor_model as model
+import studio_cave_model as model
 import studio_cave_mounts as mounts
-from johto_cave_catalog import FLOORS
-from johto_rock_terraces import terrace_footprint
+from studio_cave_catalog import FLOORS
+from studio_rock_terraces import terrace_footprint
 
 TEMPLATE = 'MtMoon_1F'
 

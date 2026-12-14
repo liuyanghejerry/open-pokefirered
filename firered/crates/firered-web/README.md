@@ -20,7 +20,6 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   自制声音与背景音乐保留独立 PCM 所有权，背景音乐保留素材循环点。
   浏览器混音器目前使用 ScriptProcessorNode；Linux 原生窗口声音使用 `cargo run -p firered-app --features audio`，
   构建依赖 `pkg-config` 和 ALSA 开发文件（Ubuntu 的 `libasound2-dev`）。
-  城都地图默认音乐为 `MUS_NONE`，可在 Studio「地图属性 / 音乐」绑定原生或自制 BGM。
 
 ## 前置要求
 
@@ -197,18 +196,12 @@ cargo run -p firered-web
 ```
 
 
-## 本地地图工坊
+## 游戏内容编辑器
 
-`make serve` 同时启动游戏和 <http://127.0.0.1:8080/editor/>。
-可编辑井下地形/岩台与桧皮镇建筑组件，支持撤销、JSON 导入导出和保存后构建试玩。
-详见 [地图工坊工作流](../../docs/johto-map-editor.md)。编辑器源文件直接提供服务，
-不复制进 `web/pkg`；本地服务需要 Python 3 和 Pillow。
-
-### 游戏内容编辑器
-
-本地服务同时提供 [FireRed Studio](../../docs/firered-studio.md)：
-<http://127.0.0.1:8080/studio/>。整合地图工坊、全地图浏览与画笔、NPC/出口、宝可梦、
+`make serve` 同时启动游戏和 [FireRed Studio](../../docs/firered-studio.md)：
+<http://127.0.0.1:8080/studio/>。整合洞穴源图编辑、全地图浏览与画笔、NPC/出口、宝可梦、
 招式、训练师、道具、遭遇、脚本参数和对话表单；通过同一构建流程更新本地试玩。
+编辑器源文件直接提供服务，不复制进 `web/pkg`；本地服务需要 Python 3 和 Pillow。
 
 ## dotzuki 运行时依赖
 

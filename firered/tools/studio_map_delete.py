@@ -45,7 +45,6 @@ def apply(root,state,name,point):
     if name not in state['registry'] or not maps.get(name,{}).get('template_map'):raise ValueError('仅可删除自制地图；原生地图仍有引擎依赖')
     validate_point(point,state['registry'],state['overlays'],state['events'],root)
     if point['map']==name:raise ValueError('旧存档迁移目标不能是正在删除的地图')
-    if name.startswith('Johto_')!=point['map'].startswith('Johto_'):raise ValueError('城都地图删除后需要迁移到 Johto_ 地图')
     names={name}|{old for old,target in aliases.items() if target==name}
     refs=[]
     for other,events in state['events'].items():

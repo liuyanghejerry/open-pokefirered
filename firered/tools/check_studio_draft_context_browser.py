@@ -17,7 +17,7 @@ def main():
    job=json.loads(a.base.read_text());staged=content.preview(job['plan'])['drafts'];context=dict(drafts=staged);extra=content.preview(dict(operations=[dict(tool='text.create',target='Studio_Context_B_Text',args_json=json.dumps(dict(value='New unsaved greeting.$'))),dict(tool='script.dialogue',target='Studio_Context_B',args_json=json.dumps(dict(text='Studio_Context_B_Text')))]),context);staged+=extra['drafts'];(out/'input.json').write_text(json.dumps(dict(drafts=staged)))
   finally:studio.ROOT=original
   with (out/'server.log').open('w') as log:
-   server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+   server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
    try:
     port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_draft_context_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_DRAFT_CONTEXT_OUTPUT':str(out)});assert result.returncode==0
    finally:server.terminate();server.wait(timeout=10)

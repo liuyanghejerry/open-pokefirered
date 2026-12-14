@@ -87,7 +87,7 @@ def read(studio, name, value=None):
     base = studio.map_info(value.get('template_map', name))
     doc = value.get('source_document')
     if doc:
-        import johto_editor_model as model
+        import studio_cave_model as model
         import studio_cave_mounts
         import studio_cave_source
         ts, art, border = model.compile_cave(doc, fixed=not studio_cave_source.independent(doc))

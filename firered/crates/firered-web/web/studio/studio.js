@@ -413,13 +413,12 @@ async function load(entry,supplied=null){
   state.growth={...clone(template.growth),id:entry.id,revision:'new'};
  }
  if(data.authoring&&!state.value.source_document){state.value=clone(state.baseline);message('旧图块草稿已保留；洞穴现在使用源图层笔刷');}
- if(data.authoring&&!recovered){try{const old=JSON.parse(localStorage.getItem('johto.map-editor.draft.v1.'+data.authoring.document.id)||'null');if(old&&old.revision===data.authoring.revision){state.value.source_document=old.document;recovered=true;}}catch{}}
  $('export-conflict').hidden=!localStorage.getItem(draftKey()+'.conflict');
  if(state.activity==='trainers'&&data.value){entry.label=data.value.name+' · '+data.value.id;populateList();}
- $('empty').hidden=true;$('content').hidden=false;$('title').textContent=entry.label||entry.id;$('source').textContent=state.map?`${data.width} × ${data.height} · ${data.generated?'城都地图':'火红地图'}`:data.source;
+ $('empty').hidden=true;$('content').hidden=false;$('title').textContent=entry.label||entry.id;$('source').textContent=state.map?`${data.width} × ${data.height} · 火红地图`:data.source;
  if(state.value?._studio_delete){state.map=null;document.body.classList.remove('map-mode');$('map-tools').hidden=true;$('map-area').hidden=true;$('form').hidden=false;renderForm();dirty();populateList();return;}
  $('map-tools').hidden=!state.map;$('map-area').hidden=!state.map;$('form').hidden=Boolean(state.map);
- $('notice').textContent=state.map?(data.readonly?'这张城都地图由生成器管理；请在地图工坊编辑已接入的源项目。此处可查看图块、NPC 和出口。':'选择元瓦片绘制地形；碰撞与高度分别编辑。NPC 显示初始精灵，方框表示事件脚下位置；包含剧情隐藏对象，未解析的动态外观保留方框。事件格碰撞受保护。'):(['scripts','map-scripts','trigger-scripts'].includes(state.activity)?'脚本支持流程查看和参数编辑；可执行脚本可启用结构编辑，新增分支或增删、移动指令。保存后构建试玩验证剧情。':state.activity==='menus'?'选项编号从 0 开始；按 B 取消返回 127。已有菜单的标识和选项数量固定，改文字后构建试玩生效。':state.activity==='trainers'?'可配置 1–6 名队伍成员及每名成员的 0–4 个招式。空招式按等级生成；保存后构建试玩生效。':'修改先保存在本机草稿。保存内容后，构建试玩查看效果。');
+ $('notice').textContent=state.map?'选择元瓦片绘制地形；碰撞与高度分别编辑。NPC 显示初始精灵，方框表示事件脚下位置；包含剧情隐藏对象，未解析的动态外观保留方框。事件格碰撞受保护。':(['scripts','map-scripts','trigger-scripts'].includes(state.activity)?'脚本支持流程查看和参数编辑；可执行脚本可启用结构编辑，新增分支或增删、移动指令。保存后构建试玩验证剧情。':state.activity==='menus'?'选项编号从 0 开始；按 B 取消返回 127。已有菜单的标识和选项数量固定，改文字后构建试玩生效。':state.activity==='trainers'?'可配置 1–6 名队伍成员及每名成员的 0–4 个招式。空招式按等级生成；保存后构建试玩生效。':'修改先保存在本机草稿。保存内容后，构建试玩查看效果。');
  if(state.activity==='encounters')$('notice').textContent='按地形启用遭遇表，配置宝可梦、等级范围和遭遇率。槽位数量沿用游戏概率分配；地图上还需放置可触发相应遭遇的草丛、水面或碎岩。';
  if(state.activity==='encounters'&&pendingMap?.revision==='new')$('notice').textContent+=' 当前地图尚未保存，请使用保存全部草稿，让地图与遭遇表一起生效。';
  if(creating&&state.activity==='events')$('notice').textContent='新地图的 NPC 与出口草稿：可修改位置、外观和朝向；使用保存全部草稿，让地图及关联脚本、对话一起生效。';
@@ -439,7 +438,6 @@ async function load(entry,supplied=null){
   if(!data.readonly&&(state.catalog.maps.some(m=>m.id===data.id&&m.custom)||(state.draftMap&&data.template_map!==data.id))){const b=document.createElement('button');b.textContent='重命名本地图';b.onclick=async()=>{try{const id=data.id;if(!state.draftMap&&state.dirty){const geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);}await activate('project');authoring.editMapIdentity(id);}catch(e){message(e.message);}};$('events').append(b);}
   if(!data.readonly&&(state.catalog.maps.some(m=>m.id===data.id&&m.custom)||(state.draftMap&&data.template_map!==data.id))){const b=document.createElement('button');b.textContent='删除本地图';b.onclick=async()=>{try{const id=data.id;if(!state.draftMap&&state.dirty){const geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);}await activate('project');authoring.editMapDeletion(id);}catch(e){message(e.message);}};$('events').append(b);}
   if(data.authoring&&!state.draftMap){const b=document.createElement('button');b.textContent='岩层与剧情一起编辑';b.onclick=async()=>{try{const id=data.id,geometry=clone(state.value),revision=state.revision,key=draftKey();await authoring.stageMap(id,geometry,revision);await writeEditorDraft(key,null);await activate('project');await authoring.editMapEvents(id);message('岩层已加入内容草稿，可与 NPC、对话和出口一起保存。');}catch(e){message(e.message);}};$('events').append(b);}
-  if(data.building_project){const b=document.createElement('button');b.textContent='编辑建筑组件像素';b.onclick=()=>{$('component-frame').src='/editor/?embedded=1&components=1&project='+encodeURIComponent(data.building_project);$('component-dialog').showModal();};$('events').append(b);}
 
  }
  state.loadedGeneration=generation;state.loading=null;notifyContextChanged();render();populateList();message(conflict?'源文件已变化；旧草稿保留为冲突备份，导出草稿可取回。':recovered?'已恢复未保存草稿':'内容已载入');
@@ -451,7 +449,6 @@ function renderMapEventList(data,creating=false){
   const addEvent=document.createElement('button');addEvent.textContent='新增告示牌 / 踩格事件 / 隐藏道具';addEvent.onclick=()=>newMapInteraction().catch(e=>message(e.message));$('events').append(addEvent);
   const encounters=document.createElement('button');encounters.textContent='配置本地图野生遭遇';encounters.onclick=()=>openContent({table:'encounters',id:data.id}).catch(e=>message(e.message));$('events').append(encounters);
   if(!data.readonly){const b=document.createElement('button');b.textContent='编辑本地图的 NPC 与出口';b.onclick=()=>openContent({table:'events',id:data.id}).catch(e=>message(e.message));$('events').append(b);}
-  if(data.building_project){const b=document.createElement('button');b.textContent='编辑建筑组件像素';b.onclick=()=>{$('component-frame').src='/editor/?embedded=1&components=1&project='+encodeURIComponent(data.building_project);$('component-dialog').showModal();};$('events').append(b);}
   for(const [kind,items] of Object.entries(data.events))if(Array.isArray(items)&&['objects','warps','bg_events','coord_events'].includes(kind))for(const e of items){const b=document.createElement('button');b.textContent=`${({warps:'出口',objects:'NPC',bg_events:e.type==='hidden_item'?'隐藏道具':'背景交互',coord_events:'踩格事件'})[kind]} (${e.x}, ${e.y}) · ${e.dest_map_name||e.local_id||e.graphics_id||''}`;
   b.onclick=()=>{if(kind==='warps'&&state.entries.some(r=>r.id===e.dest_map_name))load(state.entries.find(r=>r.id===e.dest_map_name)).catch(err=>message(err.message));else openMapContext(kind,items.indexOf(e));};$('events').append(b);if(kind==='warps'){const edit=document.createElement('button');edit.textContent=`编辑出口 (${e.x}, ${e.y})`;edit.onclick=()=>openMapContext('warps',items.indexOf(e));$('events').append(edit);}}
 }
@@ -602,7 +599,6 @@ $('new-text-form').onsubmit=async e=>{e.preventDefault();try{
 }catch(error){$('new-text-error').textContent=error.message;}};
 $('search').oninput=populateList;
 $('show-reserved').onchange=populateList;
-$('close-components').onclick=()=>$('component-dialog').close();
 let dialogueTarget=null,npcOptions=[];
 const choiceActions={yes:[],no:[]};
 function renderChoiceActions(branch){
@@ -838,7 +834,6 @@ $('save').onclick=async()=>{
    await writeEditorDraft(key,null);
   }catch(e){message('提交的版本已保存；本机草稿已保留，请先导出并重新载入核对：'+e.message);return;}
   state.revision=result.revision;state.baseline=value;state.undo=[];state.redo=[];
-  if(value.source_document)try{localStorage.removeItem('johto.map-editor.draft.v1.'+value.source_document.id);}catch{}
   dirty();message('已保存；构建试玩后游戏使用新内容');
  }catch(e){message(e.message);}finally{pendingRecordSaves.delete(key);}
 };
@@ -860,13 +855,13 @@ $('import-file').onchange=async e=>{try{
  const file=e.target.files[0];if(!file)return;if(file.size>262144)throw Error('草稿超过 256KB');
  const data=JSON.parse(await file.text());
  if(data.activity!==state.activity||data.id!==state.selected)throw Error('请先选择草稿对应的模块与记录');
- if(state.map?.readonly)throw Error('城都生成地图请在地图工坊导入源项目');
+ if(state.map?.readonly)throw Error('只读生成地图请先编辑源项目');
  if(state.map){if(!data.value||!Number.isInteger(data.value.width)||!Number.isInteger(data.value.height)||!Array.isArray(data.value.blocks)||data.value.blocks.length!==data.value.width*data.value.height)throw Error('地图草稿尺寸错误');}else if(['credits','credits-scenes','credits-timeline','move-animations'].includes(state.activity)){const result=await api('content-preview',{plan:{operations:[{tool:state.activity==='move-animations'?'animation.program':state.activity==='credits'?'credits.replace':state.activity==='credits-timeline'?'credits.timeline':'credits.scenes',target:state.activity==='move-animations'?state.selected:'overview',args_json:JSON.stringify(data.value)}]},context:await contentContext()});data.value=result.drafts[0].value;}else if(!sameShape(state.baseline,data.value))throw Error('草稿格式错误');
  beginChange();state.value=data.value;render();message('草稿已导入，保存时会校验字段、引用及文件版本');
  }catch(error){message(error.message);}finally{e.target.value='';}};
 
 function syncLayout(){
- if(!state.map)return false;if(!syncMounts())return false;$('source').textContent=`${state.value.width} × ${state.value.height} · ${state.map.generated?'城都地图':'火红地图'}`;state.map.width=state.value.width;state.map.height=state.value.height;
+ if(!state.map)return false;if(!syncMounts())return false;$('source').textContent=`${state.value.width} × ${state.value.height} · ${state.map.generated?'生成地图':'火红地图'}`;state.map.width=state.value.width;state.map.height=state.value.height;
  state.protected=new Set(['objects','warps','coord_events','bg_events'].flatMap(k=>(state.map.events[k]||[]).map(e=>e.y*state.value.width+e.x)));
  $('map-width').value=state.value.width;$('map-height').value=state.value.height;
  // Expand the atlas with exact 8px quadrants; source hardware tile indices and

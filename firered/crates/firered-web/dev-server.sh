@@ -9,4 +9,4 @@ echo ""
 echo "Starting local server..."
 echo "Open http://127.0.0.1:8080 in your browser"
 echo ""
-exec python3 ../../tools/johto_map_editor.py serve
+exec python3 ../../tools/studio_server.py serve

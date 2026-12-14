@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from PIL import Image
 
-import johto_editor_model as model
+import studio_cave_model as model
 import studio_cave_source as cave
 import studio_cave_mounts as mounts
 import studio_custom_tile_animation_fixture as fixture
@@ -140,19 +140,6 @@ class CaveSourceTests(unittest.TestCase):
         doc = scene();doc['custom_cells'][0]['x'] = 0
         with self.assertRaisesRegex(ValueError, '普通洞穴地面'):
             cave.compile(doc)
-
-    def test_fixed_well_policy_remains_protected(self):
-        doc, _ = model.read_document('slowpoke-well')
-        self.assertEqual(model.preview(doc)['errors'], [])
-        self.assertEqual(len(model.preview(doc)['anchors']), 5)
-        self.assertEqual(mounts.anchors(doc), mounts.ANCHORS)
-        with self.assertRaises(ValueError):
-            model.resize_cave(doc, 9, 7)
-        doc = copy.deepcopy(doc)
-        doc['terrain'][15] = doc['terrain'][15][:17]+'#'+doc['terrain'][15][18:]
-        self.assertTrue(any('出口' in error for error in model.diagnostics(doc)))
-        with self.assertRaisesRegex(ValueError, '未知项目'):
-            model.project_path(cave.create('Custom_Not_Registered')['id'])
 
 
 if __name__ == '__main__':

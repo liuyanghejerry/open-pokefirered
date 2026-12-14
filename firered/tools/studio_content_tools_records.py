@@ -133,7 +133,7 @@ TOOLS={
  'map.unmount':'target=map ID; args={asset:mounted bundle ID}. Remove an unused snapshot from ordinary maps or semantic caves. Refuse live grid/border/source placements; replace or clear those first. Keep library asset, other mounts and map metadata. Remaining numeric references are remapped including borders. Supports pending drafts and atomic save.',
  'map.mount':'target=map name; args={asset:tileset id}. Mount a saved tileset or one created earlier in this proposal. Semantic caves keep a named snapshot in source_document; map.stamp supports mounted asset:prefab there without replacing terrain.',
  'cave.stamp':'target=semantic cave map; args={prefab:mounted asset:prefab,mode:points|rect|fill,points:[[originX,originY],...] or rect:[l,t,r,b] or start:[x,y],global?:bool (fill only)}. Points place whole footprints or skip invalid origins. Rect/fill tile and clip the named stencil, leaving nulls untouched. Skip walls/water/source props/anchors/events. Fill matches source floor material plus existing custom asset/metatile, connected by4 neighbours; global:true includes disconnected matching floor. Preserve source grids. Guard final path reachability and budgets.',
- 'cave.paint':'target=Johto_Azalea_SlowpokeWell_B1F; args={material:"#"|"~"|"."|","|":"|";"|"s"|"p"|"upper"|"erase-upper"|"prop:r"...|"clear-custom",points or rect}. clear-custom removes only named custom placements; terrain remains. Upper coordinates are 8px; other coordinates 16px.',
+ 'cave.paint':'target=Custom_CaveMap; args={material:"#"|"~"|"."|","|":"|";"|"s"|"p"|"upper"|"erase-upper"|"prop:r"...|"clear-custom",points or rect}. clear-custom removes only named custom placements; terrain remains. Upper coordinates are 8px; other coordinates 16px.',
  'cave.terraces':'target=cave map; args={repair:true|false}. Generate or repair supported upper terraces.',
  'assets.copy-pattern':'target=new tileset ID; args={map,width:1..32,height:1..32,blocks:[raw block or null],name?}. Copy a native rectangular selection into editable tiles/metatiles and prefab selection. Preserve each cell collision/elevation and holes, deduplicate tiles, retain layers/flips. Preserves up to 13 native palettes using per-tile palette_index.',
  'assets.copy-metatile':'target=new tileset ID; args={map:source native map ID,block:raw 16-bit block,name?:display name}. Copy native metatile into editable 8x8 tiles plus two-layer metatile, preserving flips, behavior, collision and elevation. Lossless only (max 15 combined opaque colors). Does not flatten or overwrite source. Generated/extra/mounted metatiles are not supported.',
@@ -230,7 +230,7 @@ process.stdout.write(JSON.stringify(out));
         raise ValueError(f'{tool}：'+(reason[:500] if isinstance(reason,str) and reason else '地图工具执行失败，未保存修改'))
     edited=json.loads(result.stdout)
     if edited.get('source_document'):
-        import johto_editor_model as model
+        import studio_cave_model as model
         edited=model.source_layout(edited,edited['source_document'])
     return edited
 
@@ -531,7 +531,7 @@ def preview(plan,context=None):
             data['value']=studio.resize_cave_map(id,value,args.get('width'),args.get('height'),args.get('fill','#'),events)
         elif tool=='cave.border':
             if not value or not value.get('source_document'):raise ValueError('此地图没有洞穴源图层')
-            from johto_cave_border import validate as validate_border
+            from studio_cave_border import validate as validate_border
             validate_border(args)
             value['source_document']['border']=copy.deepcopy(args)
         elif tool=='map.border':
@@ -1067,12 +1067,12 @@ def preview(plan,context=None):
                         if not isinstance(start,list) or len(start)!=2 or any(type(n)is not int for n in start) or not 0<=start[0]<doc['width'] or not 0<=start[1]<doc['height'] or 'global' in args and type(args['global'])is not bool:raise ValueError('桶填需要有效 start 和 global')
                     data['value']=node_edit(tool,value,info,args)
                 elif tool=='cave.terraces':
-                    from johto_editor_model import cave_cells
-                    from johto_rock_terraces import resolve_upper,terrace_footprint
+                    from studio_cave_model import cave_cells
+                    from studio_rock_terraces import resolve_upper,terrace_footprint
                     if args.get('repair'):doc['upper'],_=resolve_upper(cave_cells(doc),doc['upper'])
                     else:
                         mask=terrace_footprint(cave_cells(doc));doc['upper']=[''.join('1' if (x,y) in mask else '0' for x in range(doc['width']*2)) for y in range(doc['height']*2)]
-                    data['value']=__import__('johto_editor_model').source_layout(value,doc)
+                    data['value']=__import__('studio_cave_model').source_layout(value,doc)
                 else:
                     material=args.get('material');allowed={m['value'] for m in info['authoring']['materials']}|{'~','erase-upper','prop:-','clear-custom'}
                     if material not in allowed:raise ValueError('未知洞穴素材')
@@ -1080,7 +1080,7 @@ def preview(plan,context=None):
                     data['value']=node_edit(tool,value,info,args)
             else:
                 if value.get('source_document') and tool=='map.stamp':
-                    import studio_cave_mounts,johto_editor_model as model
+                    import studio_cave_mounts,studio_cave_model as model
                     doc=studio_cave_mounts.stamp(value['source_document'],args);data['value']=model.source_layout(value,doc);data['value']['source_document']=doc;continue
                 if value.get('source_document'):raise ValueError('洞穴源地图请使用 cave 工具')
                 if tool in ('map.paint','map.smart-path'):args['points']=points(args,value['width'],value['height'])
@@ -1277,7 +1277,7 @@ def preview(plan,context=None):
             studio.studio_species.validate_cry(studio.ROOT,data['value']['cry'],data['value']['name'],[i for (t,i),d in {**local,**drafts}.items() if t=='audio' and d.get('value') and not studio.studio_record_removal.pending(d['value']) and d['value']['kind']=='sfx'])
         elif data['table']=='maps' and data['value'].get('source_document'):
 
-            import johto_editor_model as model
+            import studio_cave_model as model
             __import__('studio_cave_mounts').protect(data['value']['source_document'],map_events(data['id'],True))
             p=model.preview(data['value']['source_document'])
             if p['errors']:raise ValueError('；'.join(p['errors']))
@@ -1354,11 +1354,8 @@ def save_batch(drafts):
         elif d['table']=='assets':paths=[studio_assets.path(studio.ROOT)]
         elif d['table']=='audio-bindings':paths=[studio_audio_bindings.path(studio.ROOT)]
         elif d['table']=='audio':paths=[studio_audio_import.path(studio.ROOT),studio_audio_import.wav_path(studio.ROOT,d['id'])]
-        elif d['table']=='maps' or d['table']=='events' and (d['revision']=='new' or d['id'].startswith('Johto_') or studio.studio_layouts.entry(studio.ROOT,d['id'])):
+        elif d['table']=='maps' or d['table']=='events' and (d['revision']=='new' or studio.studio_layouts.entry(studio.ROOT,d['id'])):
             paths=[studio.studio_layouts.path(studio.ROOT)]
-            if d['table']=='maps' and d['value'].get('source_document') and not __import__('studio_cave_source').independent(d['value']['source_document']):
-                import johto_editor_model as model
-                paths.append(model.project_path(d['value']['source_document']['id']))
         elif d['table']=='events':paths=[studio.map_info(d['id'])['events']]
         else:paths=[studio.table_root(d['table'])[0]]
         if d['table']=='species':paths.extend(studio.ROOT/'assets'/name for name in __import__('studio_species_records').FILES)

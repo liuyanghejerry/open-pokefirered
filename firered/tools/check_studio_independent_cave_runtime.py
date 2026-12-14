@@ -1,7 +1,7 @@
 """Save the actual cave proposal, export, then load/play the named native map."""
 import argparse,hashlib,json,os,shutil,subprocess,tempfile
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,johto_editor_model as model
+import firered_studio as studio,studio_content_tools as content,studio_cave_model as model
 from studio_map_composition import decode
 
 TEST=r'''
@@ -33,7 +33,7 @@ def main():
   try:
    proposal=content.preview(job['plan']);assert proposal['drafts']==job['proposal']['drafts'];content.save_batch(proposal['drafts'])
    value=content.read_target('maps','Custom_AI_Independent_Cave')['value'];image=decode(model.preview(value['source_document'])['image']);image.save(out/'terrain.png');(out/'terrain.rgba').write_bytes(image.tobytes())
-   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    layer=studio.studio_layouts.entry(root,'Custom_AI_Independent_Cave');assert layer['source_document']==value['source_document'];(out/'saved-layer.json').write_text(json.dumps(layer))
    target=root/'crates/firered-app/src/game.rs';target.write_text(target.read_text()+TEST)
    with(out/'native.log').open('w')as log:result=subprocess.run(['cargo','test','--offline','--manifest-path',str(root/'Cargo.toml'),'-p','firered-app','--lib','--no-default-features','studio_independent_cave_runtime','--','--nocapture'],env={**os.environ,'CARGO_TARGET_DIR':str(original/'target/studio-dialogue-runtime'),'STUDIO_DIALOGUE_OUTPUT':str(out)},stdout=log,stderr=subprocess.STDOUT)

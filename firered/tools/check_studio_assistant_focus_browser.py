@@ -20,7 +20,7 @@ def main():
    plan=json.loads(a.plan.read_text()) if a.plan else fixture.plan();proposal=content.preview(plan);(out/'input.json').write_text(json.dumps(dict(drafts=proposal['drafts'],proposal=proposal)))
   finally:studio.ROOT=original
   with (out/'server.log').open('w') as log:
-   server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+   server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
    try:
     port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools'/a.browser_script)],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FOCUS_OUTPUT':str(out),**({'STUDIO_FOCUS_REPLAY':str(a.replay.resolve())} if a.replay else {})});assert result.returncode==0
    finally:server.terminate();server.wait(timeout=10)

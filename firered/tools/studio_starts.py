@@ -5,21 +5,19 @@ import studio_layouts
 
 DEFAULTS={'version':1,'profiles':{
     'firered':dict(enabled=False,map='PalletTown_PlayersHouse_2F',x=6,y=6,facing='down',heal_location=None),
-    'johto':dict(enabled=False,map='Johto_NewBarkTown',x=8,y=10,facing='down',heal_location=None),
 }}
 def path(root):return root/'assets/editor/start-points.json'
 def attach(root,state,digest):
     source=path(root);raw=source.read_bytes() if source.exists() else b''
     doc=json.loads(raw) if raw else copy.deepcopy(DEFAULTS)
-    if doc.get('version')!=1 or set(doc.get('profiles',{}))!={'firered','johto'}:raise ValueError('出生点配置格式无效')
+    if doc.get('version')!=1 or set(doc.get('profiles',{}))!={'firered'}:raise ValueError('出生点配置格式无效')
     state['docs'][source]=doc;state['tables']['starts']=doc['profiles'];digest.update(str(source).encode()+raw)
 
 def validate(root,id,value,state):
-    if id not in ('firered','johto') or not isinstance(value,dict) or not {'enabled','map','x','y','facing','heal_location'}<=set(value) or set(value)-{'enabled','map','x','y','facing','heal_location','party','bag','money'}:raise ValueError('出生点需要 firered / johto 配置和完整字段')
+    if id!='firered' or not isinstance(value,dict) or not {'enabled','map','x','y','facing','heal_location'}<=set(value) or set(value)-{'enabled','map','x','y','facing','heal_location','party','bag','money'}:raise ValueError('出生点需要 firered 配置和完整字段')
     if type(value['enabled']) is not bool or value['facing'] not in ('up','down','left','right'):raise ValueError('出生点启用状态或朝向无效')
     name=value['map'];info=state['registry'].get(name) if isinstance(name,str) else None
     if not info:raise ValueError('出生点地图不存在')
-    if id=='johto' and not name.startswith('Johto_'):raise ValueError('城都试玩出生点需要城都地图')
     layout=state['overlays']['maps'].get(name,{})
     if 'blocks' not in layout:layout=studio_layouts.effective(root,name,info)
     x,y=value['x'],value['y']

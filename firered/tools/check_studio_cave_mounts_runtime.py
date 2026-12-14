@@ -2,7 +2,7 @@
 import argparse,json,os,shutil,subprocess,tempfile,base64,io
 from pathlib import Path
 from PIL import Image
-import firered_studio as studio,studio_content_tools as content,johto_editor_model as model
+import firered_studio as studio,studio_content_tools as content,studio_cave_model as model
 from check_studio_assistant_script_catalog import hashes
 TEST=r'''
 #[cfg(test)]mod studio_authored_cave_mount_runtime{
@@ -28,7 +28,7 @@ def main():
    if args.manual_source:
     saved=content.read_target('maps',name);v=saved['value'];manual=json.loads(args.manual_source.read_text());studio.save_map(name,v['blocks'],saved['revision'],manual['width'],manual['height'],source_document=manual,custom_tilesets=manual.get('custom_tilesets',[]))
    doc=content.read_target('maps',name)['value']['source_document'];picture=model.preview(doc)['image'];image=Image.open(io.BytesIO(base64.b64decode(picture.split(',',1)[1]))).convert('RGBA');image.save(out/'preview.png');(out/'preview.rgba').write_bytes(image.tobytes())
-   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    info=studio.map_info(name);(out/'native-map.bin').write_bytes(info['map'].read_bytes());layer=studio.studio_layouts.entry(root,name);a=layer['graphics']['animations'][0];c=doc['custom_cells'][0];(out/'expected.json').write_text(json.dumps(dict(animation=a,x=c['x'],y=c['y'])));(out/'exported-layer.json').write_text(json.dumps(layer,ensure_ascii=False,indent=2))
    target=root/'crates/firered-app/src/game.rs';target.write_text(target.read_text()+TEST)
    with(out/'test.log').open('w')as log:result=subprocess.run(['cargo','test','--offline','--manifest-path',str(root/'Cargo.toml'),'-p','firered-app','--lib','--no-default-features','studio_authored_cave_mount_runtime','--','--nocapture'],env={**os.environ,'STUDIO_DIALOGUE_OUTPUT':str(out),'CARGO_TARGET_DIR':str(original/'target/studio-dialogue-runtime')},stdout=log,stderr=subprocess.STDOUT)

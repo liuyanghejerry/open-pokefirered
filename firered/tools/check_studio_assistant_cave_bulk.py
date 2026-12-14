@@ -1,7 +1,7 @@
 """Actual Codex bucket-fills a pending prefab on semantic cave source."""
 import argparse,json,shutil,subprocess,tempfile,time
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,studio_assistant as assistant,johto_editor_model as model,studio_cave_mounts as mounts
+import firered_studio as studio,studio_content_tools as content,studio_assistant as assistant,studio_cave_model as model,studio_cave_mounts as mounts
 import studio_custom_tile_animation_fixture as fixture
 from check_studio_assistant_world import hashes
 MAP='Johto_Azalea_SlowpokeWell_B1F'

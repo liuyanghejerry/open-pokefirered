@@ -51,8 +51,9 @@ class DraftCreditsTests(unittest.TestCase):
   drafts.append(dict(table='assets',id=bundle['id'],value=bundle,revision='new'));v=dict(enabled=True,commands=[dict(studio.studio_credits_timeline.TEMPLATES['closing'])]);a=self.image(v,0,None);b=self.image(v,0,dict(drafts=drafts));self.assertNotEqual(a.tobytes(),b.tobytes());self.assertGreater(b.tobytes().count(bytes.fromhex('12cafe')+b'\xff'),0)
   record=studio.read_record('credits-scenes','overview');legacy=record['value'];legacy['scenes']=[dict(sprite='charizard_1',ground='none',halo=False,pages=1,x=40,y=40,frame_ticks=8)];v=dict(enabled=True,commands=[dict(studio.studio_credits_timeline.TEMPLATES['legacy'])]);record.update(table='credits-scenes',id='overview');left=self.image(v,0,dict(drafts=[record]));record['value']['scenes'][0]['x']=160;right=self.image(v,0,dict(drafts=[record]));self.assertNotEqual(left.tobytes(),right.tobytes());self.assertEqual(before,hashes(self.root))
  def test_cave_source_raster_in_current_snapshot(self):
-  import johto_editor_model as model
-  name='Johto_Azalea_SlowpokeWell_B1F';draft=content.read_target('maps',name);doc=draft['value']['source_document'];before=hashes(self.root);point=next((x,y) for y,row in enumerate(doc['terrain']) for x,c in enumerate(row) if c in model.FLOORS and doc.get('props',['-'*doc['width']]*doc['height'])[y][x]=='-' and (x,y) not in [(17,15),(7,11),(7,4),(6,2),(16,14)])
+  import studio_cave_model as model
+  name='Custom_Credits_Cave';studio.create_map(name,'MtMoon_1F',20,18,0,'cave')
+  draft=content.read_target('maps',name);doc=draft['value']['source_document'];before=hashes(self.root);point=next((x,y) for y,row in enumerate(doc['terrain']) for x,c in enumerate(row) if c in model.FLOORS and doc.get('props',['-'*doc['width']]*doc['height'])[y][x]=='-')
   x,y=point;c=dict(studio.studio_credits_timeline.TEMPLATES['map'],map=name,x=x,y=y,avatar='none',ground='none',pan_frames=0);v=dict(enabled=True,commands=[c]);context=dict(drafts=[draft]);a=self.image(v,0,context);found=False
   for material in model.FLOORS:
    changed=copy.deepcopy(context);row=list(changed['drafts'][0]['value']['source_document']['terrain'][y]);row[x]=material;changed['drafts'][0]['value']['source_document']['terrain'][y]=''.join(row);b=self.image(v,0,changed)

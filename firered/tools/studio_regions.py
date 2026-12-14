@@ -23,15 +23,15 @@ def snapshot(state=None):
         if studio.source_project(name):layer={**layer,**{k:v for k,v in layouts.effective(studio.ROOT,name,info).items() if k in ('width','height')}}
         events=state['events'][name] if state is not None else json.loads(layer.get('events_json') or info['events'].read_text());template=info.get('template_map',name)
         kind=studio_map_settings.preview_settings(studio.ROOT,name,dict(registry=registry,tables=dict(map_settings=settings)),headers)['map_type']
-        outdoors=kind in ('MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE') if kind else template.startswith('Johto_') and info.get('show_map_name',False)
-        nodes.append(dict(map_settings=copy.deepcopy(settings.get(name,{})),id=name,width=layer.get('width',info['width']),height=layer.get('height',info['height']),custom=bool(info.get('template_map')),outdoors=outdoors,region='johto' if template.startswith('Johto_') else 'kanto',connections=events.get('connections',[]),warps=events.get('warps',[])))
+        outdoors=kind in ('MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE') if kind else False
+        nodes.append(dict(map_settings=copy.deepcopy(settings.get(name,{})),id=name,width=layer.get('width',info['width']),height=layer.get('height',info['height']),custom=bool(info.get('template_map')),outdoors=outdoors,region='kanto',connections=events.get('connections',[]),warps=events.get('warps',[])))
     raw=path().read_bytes() if path().exists() else b''
     revision=hashlib.sha256(raw+json.dumps(nodes,sort_keys=True).encode()+json.dumps(overlays,sort_keys=True).encode()).hexdigest()
     return nodes,revision
 
 def defaults(nodes):
     lookup={n['id']:n for n in nodes};regions=[]
-    for id,name in [('kanto','关都'),('johto','城都')]:
+    for id,name in [('kanto','关都')]:
         members=[n for n in nodes if n['region']==id];positions={};cursor_x=cursor_y=row_height=0
         for start in sorted(members,key=lambda n:(not n['outdoors'],n['id'])):
             if start['id'] in positions:continue
@@ -182,12 +182,9 @@ def draft_thumbnail(name,value=None,events=None,bundles=()):
     if not isinstance(events,dict) or not isinstance(events.get('objects',[]),list):raise ValueError('地图事件草稿格式错误')
     if not isinstance(bundles,(list,tuple)):raise ValueError('像素草稿需要列表')
     source_doc=layout.get('source_document')
-    if source_doc is None and not is_new and studio.source_project(name):
-        import johto_editor_model as model
-        source_doc=model.read_document(studio.source_project(name))[0]
     if source_doc is not None:
-        import johto_editor_model as model
-        if not isinstance(source_doc,dict) or source_doc.get('id') not in {studio.source_project(name),'cave:'+name,name}:raise ValueError('洞穴源图层与地图不匹配')
+        import studio_cave_model as model
+        if not isinstance(source_doc,dict) or source_doc.get('id') not in {'cave:'+name,name}:raise ValueError('洞穴源图层与地图不匹配')
         preview=model.preview(source_doc)
         import studio_map_composition as composition
         image=composition.decode(preview['image'])

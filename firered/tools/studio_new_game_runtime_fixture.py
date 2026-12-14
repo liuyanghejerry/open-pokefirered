@@ -3,7 +3,7 @@ GAME=r'''
 #[cfg(test)]mod studio_new_game_runtime {
  use super::*;
  fn out()->std::path::PathBuf{std::env::var("STUDIO_RUNTIME_OUT").unwrap().into()}
- #[test]fn explicit_map_preview_keeps_native_initial_state(){let g=FireRedGame::new("Johto_NewBarkTown").unwrap();assert_eq!(g.map.name(),"Johto_NewBarkTown");assert_eq!(g.money,3000);assert!(g.party.is_empty());assert_eq!(g.bag.count("AI_START_SUPPLY"),0);}
+ #[test]fn explicit_map_preview_keeps_native_initial_state(){let g=FireRedGame::new("ViridianCity").unwrap();assert_eq!(g.map.name(),"ViridianCity");assert_eq!(g.money,3000);assert!(g.party.is_empty());assert_eq!(g.bag.count("AI_START_SUPPLY"),0);}
  #[test]fn file_load_preserves_saved_state_instead_of_reapplying_new_game(){let mut g=FireRedGame::new("Route1").unwrap();g.teleport(8,8);g.money=777;g.coins=9;g.player_name="SAVED".into();g.party=vec![Mon::new(&g.pokedex,"MAGIKARP",12,&["SPLASH"])];g.bag.slots.clear();assert!(g.bag.add("POTION",9));let path=out().join("isolated-existing-save.json");g.save_to_file(&path).unwrap();let restored=FireRedGame::load_from_file(&path).unwrap();assert_eq!(restored.map.name(),"Route1");assert_eq!(restored.actor.tile(),(8,8));assert_eq!(restored.player_name,"SAVED");assert_eq!(restored.money,777);assert_eq!(restored.coins,9);assert_eq!(restored.party[0].species,"MAGIKARP");assert_eq!(restored.bag.count("POTION"),9);assert_eq!(restored.bag.count("AI_START_SUPPLY"),0);}
 }
 '''

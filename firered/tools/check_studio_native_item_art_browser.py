@@ -2,7 +2,7 @@
 import argparse,hashlib,json,os,shutil,subprocess,tempfile,threading
 from pathlib import Path
 import firered_studio as studio
-import johto_map_editor as server
+import studio_server as server
 import studio_content_tools as content
 import studio_ow
 

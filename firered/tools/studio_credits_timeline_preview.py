@@ -50,7 +50,7 @@ class Resources:
   signature=tuple(hashlib.sha256(info[k].read_bytes()).digest() for k in fields)
   if existing is None or signature!=existing[3]:
    layout=copy.deepcopy(pending['value'] if pending else studio.studio_layouts.effective(studio.ROOT,name,info));tileset=studio.studio_tilesets.info(studio,info,layout)
-   if pending and layout.get('tileset_revision') and layout['tileset_revision']!=studio.studio_layouts.signature(tileset):raise FileExistsError('片尾地图素材源版本已变化：'+name)
+   if pending and layout.get('tileset_revision') and not layout.get('source_document') and layout['tileset_revision']!=studio.studio_layouts.signature(tileset):raise FileExistsError('片尾地图素材源版本已变化：'+name)
    atlas,valid=studio.atlas(tileset,layout.get('extra',[]),mounts=layout.get('custom_tilesets',[]));valid=set(valid)
    w,h=layout.get('width'),layout.get('height');blocks=layout.get('blocks')
    if any(type(n)is not int or not 1<=n<=255 for n in (w,h)) or w*h>16384 or not isinstance(blocks,list) or len(blocks)!=w*h or any(type(n)is not int or not 0<=n<=65535 or n&1023 not in valid for n in blocks):raise ValueError('片尾地图草稿尺寸或图块无效')
@@ -58,9 +58,9 @@ class Resources:
    fill=layout.get('border_fill')
    if fill is not None and (type(fill)is not int or not 0<=fill<=65535 or fill&1023 not in valid):raise ValueError('片尾地图边框图块无效')
    if pending and layout.get('source_document') is not None:
-    import johto_editor_model as model,base64,io
+    import studio_cave_model as model,base64,io
     doc=layout['source_document']
-    if not isinstance(doc,dict) or studio.source_project(name)!=doc.get('id'):raise ValueError('片尾洞穴源图层与地图不匹配')
+    if not isinstance(doc,dict) or doc.get('id') not in {'cave:'+name,name}:raise ValueError('片尾洞穴源图层与地图不匹配')
     rendered=model.preview(doc);layout=model.source_layout(layout,doc);layout['_raster']=Image.open(io.BytesIO(base64.b64decode(rendered['image'].split(',',1)[1]))).convert('RGBA')
     if rendered.get('border_image'):layout['_raster_border']=Image.open(io.BytesIO(base64.b64decode(rendered['border_image'].split(',',1)[1]))).convert('RGBA')
    if len(self.maps)>=16:self.maps.pop(next(iter(self.maps)))
@@ -70,7 +70,7 @@ class Resources:
 _CACHE={}
 def cached_resources(studio):
  root=studio.ROOT
- paths=[root/'assets/credits.json',root/'assets/pokedex.json',root/'assets/battle_fronts.json',root/'assets/maps/index.json',root/'assets/johto/index.json',*sorted((root/'assets/editor').glob('*.json'))]
+ paths=[root/'assets/credits.json',root/'assets/pokedex.json',root/'assets/battle_fronts.json',root/'assets/maps/index.json',*sorted((root/'assets/editor').glob('*.json'))]
  signature=tuple((str(p),hashlib.sha256(p.read_bytes()).digest() if p.exists() else None) for p in paths)
  key=str(root);existing=_CACHE.get(key)
  if existing is None or existing[0]!=signature:

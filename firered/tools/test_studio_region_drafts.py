@@ -34,7 +34,8 @@ class RegionDraftTests(unittest.TestCase):
  def test_export_border_does_not_shift_region_preview(self):
   v=self.layout();a=image(regions.draft_thumbnail('Custom_Region_Draft',v));v['border_pattern']=dict(width=1,height=1,blocks=[1]);b=image(regions.draft_thumbnail('Custom_Region_Draft',v));self.assertEqual(a.size,b.size);self.assertEqual(a.tobytes(),b.tobytes())
  def test_cave_source_snapshot_and_event_composition(self):
-  before=hashes(self.root);name='Johto_Azalea_SlowpokeWell_B1F';v=content.read_target('maps',name)['value'];result=regions.draft_thumbnail(name,v,dict(objects=[]));self.assertEqual((result['width'],result['height']),(v['width']*16,v['height']*16));self.assertEqual(before,hashes(self.root));self.assertEqual(image(result).tobytes(),image(regions.draft_thumbnail(name,events=dict(objects=[]))).tobytes())
+  name='Custom_Draft_Cave';studio.create_map(name,'MtMoon_1F',20,18,0,'cave')
+  before=hashes(self.root);v=content.read_target('maps',name)['value'];result=regions.draft_thumbnail(name,v,dict(objects=[]));self.assertEqual((result['width'],result['height']),(v['width']*16,v['height']*16));self.assertEqual(before,hashes(self.root));self.assertEqual(image(result).tobytes(),image(regions.draft_thumbnail(name,events=dict(objects=[]))).tobytes())
   bad=copy.deepcopy(v);bad['source_document']['id']='wrong_project'
   with self.assertRaises(ValueError):regions.draft_thumbnail(name,bad)
  def test_reject_invalid_new_map_and_blocks_without_writes(self):

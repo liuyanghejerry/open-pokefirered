@@ -1,7 +1,7 @@
 """Actual model fixes the selected metatile property and refreshes both snapshots."""
 import argparse,json,shutil,subprocess,tempfile,time
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,studio_assistant as assistant,johto_editor_model as model
+import firered_studio as studio,studio_content_tools as content,studio_assistant as assistant,studio_cave_model as model
 import studio_map_occlusion_fixture as fixture
 from check_studio_assistant_world import hashes
 

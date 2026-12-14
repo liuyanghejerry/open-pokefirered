@@ -19,7 +19,7 @@ def main():
   studio.ROOT=root
   try:content.save_batch(content.preview(dict(operations=[op('audio.import','MUS_STUDIO_RUNTIME',**args()),op('audio.import','SE_STUDIO_RUNTIME',**args('sfx')),op('audio.import','MUS_STUDIO_KEEP',**args())]))['drafts'])
   finally:studio.ROOT=original
-  wav=out/'replacement.wav';wav.write_bytes(base64.b64decode(replacement()));log=open(out/'server.log','w');server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+  wav=out/'replacement.wav';wav.write_bytes(base64.b64decode(replacement()));log=open(out/'server.log','w');server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
   try:
    port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_audio_bindings_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_AUDIO_EDIT_OUTPUT':str(out),'STUDIO_AUDIO_REPLACEMENT':str(wav),'STUDIO_AUDIO_PROPOSAL':str(a.proposal.resolve()) if a.proposal else ''});assert result.returncode==0
    assert before==hashes(original)

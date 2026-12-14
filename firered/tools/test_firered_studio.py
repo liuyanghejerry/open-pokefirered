@@ -8,7 +8,7 @@ import threading
 from http.server import ThreadingHTTPServer
 from urllib.request import Request, build_opener, ProxyHandler
 from urllib.error import HTTPError
-from johto_map_editor import Handler
+from studio_server import Handler
 from pathlib import Path
 from unittest.mock import patch
 import firered_studio as studio
@@ -78,7 +78,7 @@ class StudioTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):studio.save_map('PalletTown',doc['blocks'],doc['revision'])
             event=doc['events']['warps'][0];i=event['y']*doc['width']+event['x'];blocks[i]^=3072
             with self.assertRaises(ValueError):studio.save_map('PalletTown',blocks,revision)
-            with self.assertRaises(ValueError):studio.save_map('Johto_AzaleaTown',blocks,revision)
+            with self.assertRaises(ValueError):studio.save_map('Unknown_Map',blocks,revision)
 
     def test_prefabs_persist_masks_filter_tilesets_and_detect_conflicts(self):
         info=self.map_fixture()
@@ -130,7 +130,7 @@ class StudioTests(unittest.TestCase):
     def test_registry_matches_all_runtime_assets(self):
         with patch.object(studio,'ROOT',self.real_root):
             registry=studio.map_registry()
-            expected={p.parent.name for base in ['maps','johto'] for p in (self.real_root/'assets'/base).glob('*/map.bin')}
+            expected={p.parent.name for p in (self.real_root/'assets/maps').glob('*/map.bin')}
             self.assertEqual(set(registry),expected)
             for info in registry.values():
                 self.assertEqual(len(info['map'].read_bytes()),info['width']*info['height']*2)

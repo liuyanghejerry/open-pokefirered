@@ -84,7 +84,7 @@ def validate_landing(fly,layout):
 
 def landing_layout(layout):
     if layout.get('source_document'):
-        import johto_editor_model as model
+        import studio_cave_model as model
         model.validate(layout['source_document'])
         return model.source_layout(layout,layout['source_document'])
     return layout

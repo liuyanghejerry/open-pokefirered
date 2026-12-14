@@ -10,7 +10,7 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer
 from unittest.mock import patch
 import studio_assistant as a
-import johto_map_editor as server
+import studio_server as server
 root=Path(sys.argv[1]);a.job_store.directory=lambda:root/'jobs'
 def run(id,*args):
  with (root/'calls').open('a') as f:f.write('codex\\n')

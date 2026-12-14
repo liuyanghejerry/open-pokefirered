@@ -1,7 +1,7 @@
 """Compile exact actual-model snapshot refresh and compare static objects in native field draws."""
 import argparse,json,os,shutil,subprocess,tempfile
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,johto_editor_model as model,studio_map_composition as comp
+import firered_studio as studio,studio_content_tools as content,studio_cave_model as model,studio_map_composition as comp
 from check_studio_assistant_script_catalog import hashes
 TEST=r'''
 #[cfg(test)]mod studio_map_occlusion_runtime{
@@ -27,7 +27,7 @@ def main():
    for name,key in [('Custom_Occlusion','ordinary'),('Johto_Azalea_SlowpokeWell_B1F','source')]:
     d=next(d for d in proposal['drafts']if d['table']=='maps'and d['id']==name);image=comp.decode(d['image']);image.save(out/(name+'.png'));(out/(name+'.rgba')).write_bytes(image.tobytes());scenes.append(dict(map=name,coords=positions[key]))
    (out/'scenes.json').write_text(json.dumps(scenes))
-   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    source=root/'crates/firered-app/src/game.rs';source.write_text(source.read_text()+TEST)
    with(out/'test.log').open('w')as log:r=subprocess.run(['cargo','test','--offline','--manifest-path',str(root/'Cargo.toml'),'-p','firered-app','--lib','--no-default-features','studio_map_occlusion_runtime','--','--nocapture'],env={**os.environ,'CARGO_TARGET_DIR':str(original/'target/studio-dialogue-runtime'),'STUDIO_DIALOGUE_OUTPUT':str(out)},stdout=log,stderr=subprocess.STDOUT)
   finally:studio.ROOT=original;model.ROOT=mr

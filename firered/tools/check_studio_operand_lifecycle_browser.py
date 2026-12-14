@@ -21,7 +21,7 @@ def main():
    plan=dict(operations=[op('record.patch','scripts:Studio_Operand_Gift',path=['stmts','Studio_Operand_Gift',0,1,0],value='ITEM_POTION'),op('record.remove','items:STUDIO_OPERAND_TOKEN'),op('record.remove','trainers:'+str(custom_index))]);proposal=content.preview(plan,dict(drafts=[native]));(out/'input.json').write_text(json.dumps(dict(context=dict(drafts=[native]),proposal=proposal,plan=plan,trainer_fixture=trainer_plan(),native_index=native_index,custom_index=custom_index)));(out/'base.json').write_text(json.dumps(job))
   finally:studio.ROOT=original
   with (out/'server.log').open('w') as log:
-   server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+   server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
    try:
     port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_operand_lifecycle_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_OPERAND_LIFECYCLE_OUTPUT':str(out)});assert result.returncode==0
    finally:server.terminate();server.wait(timeout=10)

@@ -115,10 +115,6 @@ pub mod ram_script_native;
 pub mod native_easy_chat;
 pub mod movement;
 pub mod maps;
-#[cfg(feature = "johto")]
-pub mod johto_maps_gen;
-#[cfg(feature = "johto")]
-mod johto_doors_gen;
 pub mod field_tileset_palettes;
 pub mod metatile_texts;
 pub mod move_anims;

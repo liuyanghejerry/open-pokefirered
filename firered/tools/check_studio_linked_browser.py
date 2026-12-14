@@ -21,7 +21,7 @@ def main():
    (out/'input.json').write_text(json.dumps(dict(context=context,proposal=proposal)))
   finally:studio.ROOT=original
   with (out/'server.log').open('w') as log:
-   server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+   server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
    try:
     port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_linked_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_LINK_OUTPUT':str(out),'STUDIO_LINK_INPUT':str(out/'input.json')});assert result.returncode==0
    finally:server.terminate();server.wait(timeout=10)

@@ -224,7 +224,7 @@ pub fn region_of_section(id: &str) -> &'static str {
     worlds().iter().find(|w| w.locations.iter().any(|l| l.id == id)).map(|w| w.id.as_str()).unwrap_or("kanto")
 }
 pub fn region_of_map(name: &str) -> &'static str {
-    section_of_map(name).map(|s| region_of_section(s.id)).unwrap_or(if name.starts_with("Johto_") { "johto" } else { "kanto" })
+    section_of_map(name).map(|s| region_of_section(s.id)).unwrap_or("kanto")
 }
 /// Stable section IDs preserve the existing fly destination and visitation rules.
 /// Newly drawn locations stay visual-only unless an explicit flight configuration is enabled.
@@ -313,13 +313,12 @@ mod tests {
 
     #[test]
     fn studio_worlds_bind_locations_without_granting_new_flight() {
-        let johto=world("johto").unwrap();
-        assert_eq!(johto.cells.len(),johto.width*johto.height);
-        assert_eq!(region_of_map("Johto_NewBarkTown"),"johto");
-        let location=section_of_map("Johto_NewBarkTown").unwrap();
-        assert_eq!(location.id,"Johto_NewBarkTown");
+        let kanto=world("kanto").unwrap();
+        assert_eq!(kanto.cells.len(),kanto.width*kanto.height);
+        assert_eq!(region_of_map("Route1"),"kanto");
+        let location=section_of_map("Route1").unwrap();
+        assert_eq!(location.id,"ROUTE_1");
         assert!(location.fly.is_none());
-        assert_eq!(fly_sections_in("johto").count(),0);
         assert_eq!(fly_sections_in("kanto").count(),20);
         for native in MAP_SECTIONS.iter().filter(|s| s.fly.is_some()) {
             assert_eq!(sections().iter().find(|s| s.id==native.id).unwrap().fly,native.fly);

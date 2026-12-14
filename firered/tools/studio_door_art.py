@@ -3,9 +3,8 @@ import copy,re
 import studio_metatile_copy
 
 
-def specifications(root, johto=False):
-    filename='johto_doors_gen.rs' if johto else 'doors_gen.rs'
-    source=(root/'crates/firered-data/src'/filename).read_text();result={}
+def specifications(root):
+    source=(root/'crates/firered-data/src/doors_gen.rs').read_text();result={}
     for body in re.findall(r'DoorAnim\s*\{(.*?)\n\s*\}',source,re.S):
         number=re.search(r'metatile_id:\s*(\d+)',body)
         if not number:continue
@@ -61,9 +60,8 @@ def create(studio,identity,args,info=None):
     from studio_terrain import definitions
     _,attrs=definitions(info)
     if attrs.get(mt,0)&511!=0x69:raise ValueError('来源元瓦片不是门（行为105）')
-    johto=info['secondary_tileset']=='gTileset_Johto'
-    spec=specifications(studio.ROOT,johto).get(mt)
-    if info['secondary_tileset']=='gTileset_JohtoRooms' and mt>=640:spec=None
+    spec=specifications(studio.ROOT).get(mt)
+    if info['secondary_tileset']=='gTileset_StudioCave' and mt>=640:spec=None
     if spec is None:raise ValueError('来源门没有可复制的原生开合动画')
     height=spec['height'];above=args.get('above')
     if height==32 and (type(above)is not int or not 0<=above<=65535):raise ValueError('两格高的门还需要 above 上方格')

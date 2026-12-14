@@ -1598,17 +1598,6 @@ impl FireRedGame {
                 if (self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&script))
                     || firered_data::object_scripts::is_authored(&script))
                     && self.start_authored_event_script(&script) { return true; }
-                if script == "Johto_Berry" {
-                    let picked="johto_route29_berry";
-                    let message=if self.picked_items.iter().any(|s|s==picked) {
-                        "The tree has no more BERRIES today."
-                    } else if self.add_bag_item("ORAN_BERRY",1) {
-                        self.picked_items.push(picked.into());
-                        "Picked an ORAN BERRY!"
-                    } else { "The BAG is full." };
-                    self.dialogue=Some(Dialogue::new(message));
-                    return true;
-                }
                 // FAME CHECKER grants on signs too (PewterCity gym sign →
                 // BROCK page 0, famechecker script calls in the decomp).
                 for (key, page) in firered_data::fame_checker::FameChecker::grants_for(&script)

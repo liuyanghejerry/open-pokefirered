@@ -15,7 +15,7 @@ def main():
    elif source.name=='heal_locations.json':shutil.copy2(source,root/'assets'/source.name)
    else:(root/'assets'/source.name).symlink_to(source)
   with (out/'server.log').open('w') as log:
-   server=subprocess.Popen([sys.executable,'-u','-c',"from johto_map_editor import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
+   server=subprocess.Popen([sys.executable,'-u','-c',"from studio_server import Handler;from http.server import ThreadingHTTPServer;s=ThreadingHTTPServer(('127.0.0.1',0),Handler);print(s.server_port,flush=True);s.serve_forever()"],cwd=root/'tools',stdout=subprocess.PIPE,stderr=log,text=True)
    try:
     port=int(server.stdout.readline().strip());result=subprocess.run(['node',str(original/'tools/test_studio_move_description_browser.cjs')],env={**os.environ,'STUDIO_URL':f'http://127.0.0.1:{port}','STUDIO_FERRY_OUTPUT':str(out),'STUDIO_FERRY_PROPOSAL':str(a.proposal.resolve())});assert result.returncode==0
    finally:server.terminate();server.wait(timeout=10)

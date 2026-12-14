@@ -12,12 +12,11 @@ serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 
 [features]
-default = ["std", "serde", "studio", "johto", "pcm-assets"]
+default = ["std", "serde", "studio", "pcm-assets"]
 std = ["serde?/std", "serde_json?/std"]
 serde = ["dep:serde", "dep:serde_json"]
 studio = ["serde"]
 studio-preview = ["studio", "std"]
-johto = []
 pcm-assets = []
 m4a-soundbank = []
 

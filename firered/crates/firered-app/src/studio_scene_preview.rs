@@ -601,15 +601,13 @@ impl ScenePreview {
   }
  }
  #[test]
- fn authored_berry_sign_overrides_legacy_reward() {
-  let value=serde_json::json!({"map":"Johto_Route29","script":"Entry","x":25,"y":7,"inputs":[{"frame":10,"button":"Up"},{"frame":20,"button":"A"}],"draft":{"entry":"Entry","branches":{"Entry":[["end",[]]],"Johto_Berry":[["setflag",["FLAG_STUDIO_BERRY_OVERRIDE"]],["giveitem",["ITEM_POTION","2"]],["end",[]]]}}});
+ fn authored_sign_overrides_native_sign_script() {
+  let value=serde_json::json!({"map":"PalletTown","script":"Entry","x":4,"y":8,"inputs":[{"frame":10,"button":"Up"},{"frame":20,"button":"A"}],"draft":{"entry":"Entry","branches":{"Entry":[["end",[]]],"PalletTown_EventScript_PlayersHouseSign":[["setflag",["FLAG_STUDIO_SIGN_OVERRIDE"]],["giveitem",["ITEM_POTION","2"]],["end",[]]]}}});
   let mut scene=ScenePreview::new(&value.to_string()).unwrap();
-  let berries=scene.game.bag.count("ORAN_BERRY");let potions=scene.game.bag.count("POTION");
+  let potions=scene.game.bag.count("POTION");
   scene.render(100).unwrap();
-  assert!(scene.game.has_flag("FLAG_STUDIO_BERRY_OVERRIDE"));
+  assert!(scene.game.has_flag("FLAG_STUDIO_SIGN_OVERRIDE"));
   assert_eq!(scene.game.bag.count("POTION"),potions+2);
-  assert_eq!(scene.game.bag.count("ORAN_BERRY"),berries);
-  assert!(!scene.game.picked_items.iter().any(|s|s=="johto_route29_berry"));
  }
  #[test]
  fn authored_service_npcs_use_current_script_instead_of_builtin_service() {

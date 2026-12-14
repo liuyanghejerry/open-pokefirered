@@ -190,7 +190,7 @@ export function createContentAuthoring({container,api,message,header,openDraftMa
    if(mode==='states'){record={kind:'flag',label:'新剧情开关',description:''};drawState();}
    if(mode==='texts'){record='你好！$';drawText();}
    if(mode==='scripts'){recordEntry=id.value;record={gap:null,runnable:true,stmts:{[id.value]:[['lock',[]],['faceplayer',[]],['end',[]]]}};drawScript();}
-   if(mode==='starts')editor.append(el('p','选择 firered（正式新游戏）或 johto（旧地图制作兼容配置），载入后编辑。读档优先于出生点；独立城都试玩入口已移除。'));
+   if(mode==='starts')editor.append(el('p','选择 firered（正式新游戏）载入后编辑。读档优先于自定义出生点。'));
    if(mode==='heal_locations')editor.append(el('p','载入一个复活点模板，再设置目标地图、坐标与恢复剧情。脚本先恢复队伍，再设置复活点，之后全灭会返回这里。'));
    if(mode==='pokemon')editor.append(el('p','载入物种模板，统一编辑属性、图鉴、学习表、进化及资源来源。新物种追加编号，不改变已有物种的顺序。'));
    if(mode==='trainers')editor.append(el('p','选择训练师模板后载入，可修改队伍并以新标识加入游戏。'));
@@ -264,7 +264,7 @@ export function createContentAuthoring({container,api,message,header,openDraftMa
    const player=el('audio');player.controls=true;player.setAttribute('aria-label','音频试听');audioUrl=URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}));player.src=audioUrl;audioPlayer=player;player.onplay=()=>audioPreview?.stop();editor.append(player);if(record.kind==='bgm'){audioPreview=createMusicPreview(()=>record,()=>player.pause());editor.append(audioPreview.element);}editor.append(el('p','音乐支持最长 120 秒、保留立体声；叫声和音效最多 10 秒，转为单声道。音乐由 playbgm 触发。上方音频条播放完整源文件；循环试听按游戏中的循环点和音量播放。'),btn('加入草稿',()=>add({action:action.value,table:'audio',id:id.value.trim(),value:clone(record)})));
  }
  function drawStart(){editor.replaceChildren();const fields=el('div');fields.className='fields';const enabled=input('','checkbox');enabled.checked=record.enabled;enabled.onchange=()=>record.enabled=enabled.checked;fields.append(field('启用自定义出生点',enabled));
-   const map=select(mapNames().filter(v=>id.value!=='johto'||v.startsWith('Johto_')),record.map);map.onchange=()=>record.map=map.value;fields.append(field('出生地图',map));for(const k of ['x','y']){const f=input(record[k],'number');f.oninput=()=>record[k]=Number(f.value);fields.append(field('出生 '+k.toUpperCase(),f));}
+   const map=select(mapNames(),record.map);map.onchange=()=>record.map=map.value;fields.append(field('出生地图',map));for(const k of ['x','y']){const f=input(record[k],'number');f.oninput=()=>record[k]=Number(f.value);fields.append(field('出生 '+k.toUpperCase(),f));}
    const facing=select([['down','向下'],['up','向上'],['left','向左'],['right','向右']],record.facing);facing.onchange=()=>record.facing=facing.value;fields.append(field('初始朝向',facing));const heal=select([['','沿用原有复活点'],...names('heal_locations')],record.heal_location||'');heal.onchange=()=>record.heal_location=heal.value||null;fields.append(field('初始复活点',heal));
    const money=input(record.money??'','number');money.min=0;money.max=999999;money.oninput=()=>record.money=money.value===''?null:Number(money.value);fields.append(field('初始资金（留空沿用默认）',money));editor.append(fields);
    const choices=k=>[...new Set([...(schema[k]||[]),...names(k==='species'?'pokemon':k)])].filter(v=>v!=='NONE');

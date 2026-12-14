@@ -1,7 +1,7 @@
 """Owned export and native render/animation/dialogue validation of the AI plan."""
 import argparse,hashlib,json,os,shutil,subprocess,tempfile
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,johto_editor_model as model
+import firered_studio as studio,studio_content_tools as content,studio_cave_model as model
 from studio_map_composition import decode
 from check_studio_assistant_material_trim import MAP
 
@@ -42,7 +42,7 @@ def main():
   try:
    proposal=content.preview(job['plan']);assert proposal['drafts']==job['proposal']['drafts'];content.save_batch(proposal['drafts'])
    value=content.read_target('maps',MAP)['value'];image=decode(content.map_preview(MAP,value,{}));image.save(out/'terrain.png');(out/'terrain.rgba').write_bytes(image.tobytes())
-   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    layer=studio.studio_layouts.entry(root,MAP);assert layer['material_trim']==value['material_trim'];(out/'saved-layer.json').write_text(json.dumps(layer))
    target=root/'crates/firered-app/src/game.rs';target.write_text(target.read_text()+TEST)
    with(out/'native.log').open('w')as log:result=subprocess.run(['cargo','test','--offline','--manifest-path',str(root/'Cargo.toml'),'-p','firered-app','--lib','--no-default-features','studio_material_trim_runtime','--','--nocapture'],env={**os.environ,'CARGO_TARGET_DIR':str(original/'target/studio-dialogue-runtime'),'STUDIO_DIALOGUE_OUTPUT':str(out)},stdout=log,stderr=subprocess.STDOUT)

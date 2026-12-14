@@ -1,6 +1,6 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process');
 (async()=>{const temp=fs.mkdtempSync(path.join(os.tmpdir(),'studio-image-result-'));
-const code=`import sys\nfrom pathlib import Path\nfrom http.server import ThreadingHTTPServer\nimport johto_map_editor as server\nserver.ROOT=Path(sys.argv[1])\ns=ThreadingHTTPServer(('127.0.0.1',0),server.Handler)\nprint(s.server_port,flush=True)\ns.serve_forever()`;
+const code=`import sys\nfrom pathlib import Path\nfrom http.server import ThreadingHTTPServer\nimport studio_server as server\nserver.ROOT=Path(sys.argv[1])\ns=ThreadingHTTPServer(('127.0.0.1',0),server.Handler)\nprint(s.server_port,flush=True)\ns.serve_forever()`;
 const proc=spawn('python3',['-u','-c',code,temp],{env:{...process.env,PYTHONPATH:__dirname},stdio:['ignore','pipe','pipe']});let stderr='',browser;proc.stderr.on('data',d=>stderr+=d);
 try{const port=await new Promise((ok,no)=>{proc.stdout.once('data',d=>ok(Number(String(d).trim())));proc.once('exit',()=>no(Error(stderr)));});browser=await chromium.launch();const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route(`http://127.0.0.1:${port}/studio/`,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}));

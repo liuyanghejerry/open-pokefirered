@@ -1,11 +1,11 @@
 """Stable named custom placements above a cave's regenerating source terrain."""
 import copy,re,struct
 import studio_assets
-from johto_cave_catalog import FLOORS
-ANCHORS={(17,15),(7,11),(7,4),(6,2),(16,14)}
+from studio_cave_catalog import FLOORS
+
 def anchors(doc):
- identity=doc.get('id')
- return set() if isinstance(identity,str) and re.fullmatch(r'cave:Custom_[A-Za-z0-9_]+',identity) else ANCHORS
+ del doc
+ return set()
 
 class BytesResource:
  def __init__(self,raw):self.raw=bytes(raw)
@@ -72,7 +72,7 @@ def compile(info,doc):
  return dict(graphics=mounted['graphics'],metatiles=metas,source_overlays=[dict(x=x,y=y,block=b) for x,y,b in blocks(doc)],custom_start=mounted['start'],custom_packs=mounted['packs'])
 
 def ts_info(ts):
- return dict(primary_tileset='gTileset_General',secondary_tileset='gTileset_JohtoRooms',tiles=BytesResource(ts.tiles),palettes=BytesResource(ts.pal),metatiles_primary=BytesResource(ts.primary),attributes_primary=BytesResource(ts.attributes),metatiles_secondary=BytesResource(b''.join(struct.pack('<8H',*row) for row in ts.extra)),attributes_secondary=BytesResource(b''.join(struct.pack('<I',a) for a in ts.attrs)))
+ return dict(primary_tileset='gTileset_General',secondary_tileset='gTileset_StudioCave',tiles=BytesResource(ts.tiles),palettes=BytesResource(ts.pal),metatiles_primary=BytesResource(ts.primary),attributes_primary=BytesResource(ts.attributes),metatiles_secondary=BytesResource(b''.join(struct.pack('<8H',*row) for row in ts.extra)),attributes_secondary=BytesResource(b''.join(struct.pack('<I',a) for a in ts.attrs)))
 
 def render(ts,doc,image):
  if not doc.get('custom_tilesets')and not doc.get('palette_overrides'):return image,None
@@ -80,7 +80,7 @@ def render(ts,doc,image):
  ts.tiles.extend(bytes(i for row in compiled['graphics']['tiles'] for i in row))
  for p in compiled['graphics']['palettes']:ts.pal[p['bank']*64:(p['bank']+1)*64]=bytes(i for c in p['colors'] for i in c)
  ts.extra.extend(m['entries'] for m in compiled['metatiles']);ts.attrs.extend(m['attributes'] for m in compiled['metatiles'])
- import johto_editor_model as model
+ import studio_cave_model as model
  for c in compiled['source_overlays']:
   tile=model.render_metatiles(ts,[[c['block']&1023]]);image.paste(tile,(c['x']*16,c['y']*16))
  return image,compiled

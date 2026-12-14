@@ -1,7 +1,7 @@
 """Exact palette plan: exported source pixels, isolated native colors and original/custom animation clocks."""
 import argparse,json,os,shutil,subprocess,tempfile
 from pathlib import Path
-import firered_studio as studio,studio_content_tools as content,johto_editor_model as model,studio_map_composition as comp
+import firered_studio as studio,studio_content_tools as content,studio_cave_model as model,studio_map_composition as comp
 from check_studio_assistant_script_catalog import hashes
 TEST=r'''
 #[cfg(test)]mod studio_map_palettes_runtime{
@@ -33,7 +33,7 @@ def main():
    for name in ['Custom_Map_Palettes','Johto_Azalea_SlowpokeWell_B1F']:
     v=content.read_target('maps',name)['value'];url=model.preview(v['source_document'])['image']if v.get('source_document')else content.map_preview(name,v,dict(objects=[]));image=comp.decode(url);image.save(out/(name+'.png'));(out/(name+'.rgba')).write_bytes(image.tobytes())
    (out/'native-pallet-palettes.bin').write_bytes(studio.map_info('PalletTown')['palettes'].read_bytes())
-   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+   with(out/'export.log').open('w')as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    layer=studio.studio_layouts.entry(root,'Custom_Map_Palettes');colors={}
    import studio_map_palettes
    for name in ['Custom_Map_Palettes','Johto_Azalea_SlowpokeWell_B1F']:

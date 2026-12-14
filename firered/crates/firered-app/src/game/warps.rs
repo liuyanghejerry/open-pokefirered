@@ -123,8 +123,7 @@ impl FireRedGame {
                 self.fade_level = w.frame as f32 / stage_len as f32;
                 if w.frame >= stage_len {
                     let (m, x, y) = w.dest.clone();
-                    let authored_departure = self.map.name().starts_with("Johto_")
-                        || self.map.is_authored_door(GameMap::block_metatile_id(self.map.block_at(w.door.0,w.door.1)));
+                    let authored_departure = self.map.is_authored_door(GameMap::block_metatile_id(self.map.block_at(w.door.0,w.door.1)));
                     let from_type = GameMap::map_type(self.map.name());
                     let preview=self.cave_preview_for_destination(&m,from_type);
                     let forest=self.forest_preview_for_destination(&m);
@@ -135,7 +134,7 @@ impl FireRedGame {
                         // Authored doors retain their complete open/walk/close
                         // timeline, including the plain fade into the room.
                         w.stage=4;w.frame=0;
-                        self.prepare_door_arrival(w,x,y,false);
+                        self.prepare_door_arrival(w,x,y);
                     } else {
                         self.start_destination_transition(w,from_type,preview,forest);
                     }
@@ -153,12 +152,11 @@ impl FireRedGame {
 
     /// Authored doors open on arrival, then close after the walk onto the
     /// front tile. Native ROM door timelines keep their existing behavior.
-    pub(super) fn prepare_door_arrival(&mut self,w:&mut WarpAnim,x:i32,y:i32,johto_fade:bool) {
+    pub(super) fn prepare_door_arrival(&mut self,w:&mut WarpAnim,x:i32,y:i32) {
         let id=GameMap::block_metatile_id(self.map.block_at(x,y));
         let custom=self.map.is_authored_door(id)
             && y+1<(self.map.map_height()as i32) && !self.map.is_blocked(x,y+1);
-        if (custom || johto_fade&&self.map.name().starts_with("Johto_"))
-            && self.map.behavior_at(x,y)==MB_WARP_DOOR && self.map.door_anim(id).is_some() {
+        if custom && self.map.behavior_at(x,y)==MB_WARP_DOOR && self.map.door_anim(id).is_some() {
             w.kind=WarpKind::DoorExit;w.door=(x,y);w.stage=0;
             self.actor.place(x,y,Direction::Down);
         }
@@ -421,7 +419,7 @@ impl FireRedGame {
 
     pub(super) fn start_destination_transition(&mut self,w:&mut WarpAnim,from_type:&str,preview:Option<crate::map_preview::CavePreviewTask>,forest:Option<crate::map_preview::ForestPreviewTask>) {
         let (x,y)=self.actor.tile();
-        self.prepare_door_arrival(w,x,y,true);
+        self.prepare_door_arrival(w,x,y);
         if matches!(w.kind,WarpKind::DoorExit) {w.frame=0;return;}
         if let Some(task)=preview {
             self.screen_fade=None;self.freeze_rope_field();
@@ -819,7 +817,7 @@ pub(super) enum WarpKind {
     FlashEnter { task: crate::map_preview::FlashEnterTask },
     CavePreview { task: crate::map_preview::CavePreviewTask },
     Door,
-    /// Arrival through an authored Johto door: fade in, open, walk out, close.
+    /// Arrival through an authored custom door: fade in, open, walk out, close.
     DoorExit,
     Fade,
     /// Task_ExitDoor phases 6/7/8/9/4; NonAnimDoor 1/2; NonDoor 10.

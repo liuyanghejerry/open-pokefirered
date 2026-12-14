@@ -63,9 +63,6 @@ def snapshot():
     world_path=studio_world_map.path();digest.update(world_path.read_bytes() if world_path.exists() else b'')
     region_path=studio_regions.path();digest.update(region_path.read_bytes() if region_path.exists() else b'')
     overlays=studio_layouts.document(studio.ROOT)
-    for name in studio_caves.LEGACY:
-        doc=studio_caves.legacy_document(studio.ROOT,name)
-        digest.update(str(studio_caves.legacy_path(studio.ROOT,name)).encode()+json.dumps(doc,sort_keys=True).encode())
     assets=studio_assets.library(studio.ROOT);digest.update(json.dumps(assets,sort_keys=True).encode())
     for name,info in registry.items():
         raw=info['events'].read_bytes();digest.update(name.encode()+raw)
@@ -449,10 +446,6 @@ def plan(operations,with_state=False):
             value=op.get('value')
             if 'source_revision' in op and op['source_revision']!=(map_revisions.get(id) or studio.map_revision(state['registry'][id])):raise FileExistsError('地图源版本已变化，请重新载入后加入内容草稿')
             if action=='put' and (not isinstance(value,dict) or not {'width','height'}<=set(value) or not ('blocks' in value or 'source_document' in value)):raise ValueError('地图事务需要完整尺寸，以及图块或洞穴源文档')
-            if studio.source_project(id):
-                if not value.get('source_document'):raise ValueError('井下修改必须提供源图层')
-                previous=state['overlays']['maps'].get(id)
-                if previous and not previous.get('source_project'):raise ValueError('井下有独立图块覆盖，请先迁移后再编辑源图层')
             changed[(table,id)]=copy.deepcopy(op);summary.append(dict(action=action,table=table,id=id));continue
         if table=='items' and id in state['docs'][studio_items.identity_path(studio.ROOT)].get('retired',{}):
             raise ValueError('道具标识已保留为旧存档别名或已删除标识，不能复用')
@@ -522,7 +515,7 @@ def plan(operations,with_state=False):
         if table=='states' and id in state['docs'][studio_states.path(studio.ROOT)].get('aliases',{}):
             raise ValueError('此标识已保留为旧存档别名，不能重新使用')
         if table=='ui_scenes' and not studio_ui.studio_interfaces.custom_id(id) and (action!='put' or id not in studio_ui.SCENES):raise ValueError('界面使用 ui_scenes put；enabled=false 恢复原画面')
-        if table=='starts' and (action!='put' or id not in ('firered','johto')):raise ValueError('出生点只能修改 firered / johto 配置，使用 enabled 开关恢复默认')
+        if table=='starts' and (action!='put' or id!='firered'):raise ValueError('出生点只能修改 firered 配置，使用 enabled 开关恢复默认')
         if table not in CREATABLE:raise ValueError('此类内容的新增流程尚未接入：'+str(table))
         rows=state['tables'][table];key=lookup(rows,id)
         if action=='delete':
@@ -775,7 +768,6 @@ def plan(operations,with_state=False):
         elif table=='regions':writes[studio_regions.path()]=dict(version=1,**state['region_layout'])
         elif table=='maps':
             writes[studio_layouts.path(studio.ROOT)]=state['overlays']
-            if id in studio_caves.LEGACY:writes[studio_caves.legacy_path(studio.ROOT,id)]=state['overlays']['maps'][id]['source_document']
         elif table=='assets':writes[studio_assets.path(studio.ROOT)]=state['assets']
         elif table=='abilities':writes[studio_abilities.path(studio.ROOT)]=state['docs'][studio_abilities.path(studio.ROOT)]
         elif table=='starts':writes[studio_starts.path(studio.ROOT)]=state['docs'][studio_starts.path(studio.ROOT)]
@@ -788,8 +780,7 @@ def plan(operations,with_state=False):
             for path in studio_species.paths(studio.ROOT):writes[path]=state['docs'][path]
         elif table=='events':
             info=state['registry'][id];layout=state['overlays']['maps'][id] if ('maps',id) in changed else studio_layouts.effective(studio.ROOT,id,info)
-            if studio.source_project(id) and not state['overlays']['maps'].get(id,{}).get('cave_assets') and (not state['overlays']['maps'].get(id) or state['overlays']['maps'][id].get('source_project')):layout=dict(source_project=studio.source_project(id))
-            else:layout=dict(layout,tileset=studio_layouts.signature(info))
+            layout=dict(layout,tileset=studio_layouts.signature(info))
             state['overlays']['maps'][id]=dict(layout,events_json=json.dumps(state['events'][id],ensure_ascii=False))
             writes[studio_layouts.path(studio.ROOT)]=state['overlays']
         else:

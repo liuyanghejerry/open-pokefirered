@@ -157,12 +157,17 @@ class ProjectIntegrityTests(unittest.TestCase):
         self.assertEqual(state,before)
 
     def test_native_dynamic_cases_are_not_invented_errors(self):
-        result=integrity.inspect(copy.deepcopy(self.base))
+        state=copy.deepcopy(self.base)
+        result=integrity.inspect(state)
         self.assertGreater(result['skipped'].get('dynamic_warps',0),0)
         self.assertGreater(result['skipped'].get('dynamic_texts',0),0)
-        self.assertTrue(any(i['code']=='native_script_unresolved' and i['severity']=='warning' for i in result['issues']))
+        self.assertEqual(result['counts']['error'],0)
         self.assertFalse(any('gStringVar4' in i['message'] for i in result['issues']))
         self.assertEqual(result['counts']['error'],sum(i['severity']=='error' for i in result['issues']))
+        script_id=state['events']['PalletTown']['objects'][0]['script']
+        state['tables']['scripts'].pop(script_id,None)
+        warned=integrity.inspect(state)
+        self.assertTrue(any(i['code']=='native_script_unresolved' and i['severity']=='warning' for i in warned['issues']))
 
     def test_draft_projection_and_failed_projection_are_explicit(self):
         op=dict(action='create',table='texts',id='Studio_Check_Text',value='Check.$')

@@ -353,22 +353,6 @@
         assert_eq!(shed.hp, 1);
     }
 
-    /// The key item's region view must not offer or execute party FLY.
-    #[test]
-    fn town_map_uses_johto_artwork_and_does_not_offer_kanto_flights() {
-        let mut g = game_on("Johto_NewBarkTown", 10, 6);
-        g.bag.add("TOWN_MAP", 1);
-        g.menu=Some(crate::battle::StartMenu::new(1,true));
-        let idx=g.bag.slots.iter().position(|(n,_)| n=="TOWN_MAP").unwrap();
-        g.use_bag_item_on(idx,0);
-        assert_eq!(g.menu.as_ref().unwrap().world_region,"johto");
-        let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));
-        g.draw(&mut fb);
-        assert_eq!(fb.get_pixel(6,18).map(|c| (c.r,c.g,c.b)),Some((147,188,128)),"uses the saved Johto land color");
-        press(&mut g,GbButton::A);
-        assert_eq!(g.map.name(),"Johto_NewBarkTown");
-    }
-
     #[test]
     fn registered_town_map_browses_the_islands_from_indoors_and_returns_to_field() {
         let mut g = game_on("OneIsland_PokemonCenter_1F", 15, 7);

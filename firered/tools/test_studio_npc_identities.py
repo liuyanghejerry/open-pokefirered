@@ -29,12 +29,13 @@ class IdentityTests(unittest.TestCase):
   self.assertEqual(npcs.identity_shape(old,value),old)
 
 
-class JohtoIdentityTests(unittest.TestCase):
+class UnlabeledNpcIdentityTests(unittest.TestCase):
  def setUp(self):
   fixture.NewGameTests.setUp(self)
-  for directory in [self.root/'crates',self.root/'assets/johto']:
-   source=directory.resolve();directory.unlink();shutil.copytree(source,directory)
-  self.name='Johto_Azalea_SlowpokeWell_B1F';self.original=content.read_target('events',self.name)
+  self.name='Custom_Unlabeled_Npcs';studio.create_map(self.name,'PalletTown',20,18,0x3001)
+  raw_events=dict(objects=[dict(graphics_id='OBJ_EVENT_GFX_BOY',x=5,y=5,movement_type='MOVEMENT_TYPE_FACE_DOWN',script='PalletTown_EventScript_FatMan',flag='0'),dict(graphics_id='OBJ_EVENT_GFX_WOMAN_1',x=8,y=5,movement_type='MOVEMENT_TYPE_FACE_DOWN',script='PalletTown_EventScript_SignLady',flag='0')],warps=[],coord_events=[],bg_events=[],connections=[])
+  layer=studio.studio_layouts.entry(self.root,self.name);layer['events_json']=json.dumps(raw_events);studio.studio_layouts.put(self.root,self.name,layer)
+  self.original=content.read_target('events',self.name)
  def tearDown(self):fixture.NewGameTests.tearDown(self)
  def test_identify_and_move_same_group_then_save_reload(self):
   before=copy.deepcopy(self.original['value']);self.assertTrue(any(not n.get('local_id') for n in before['objects']))

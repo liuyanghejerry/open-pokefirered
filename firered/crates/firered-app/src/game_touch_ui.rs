@@ -1105,8 +1105,8 @@ mod traditional_frame_tests {
 
     #[test]
     fn default_build_discards_stale_pointer_frames_and_render_caches() {
-        let mut g=FireRedGame::new("Johto_NewBarkTown").unwrap();
-        g.enter_map("Johto_NewBarkTown",8,10);
+        let mut g=FireRedGame::new("PalletTown").unwrap();
+        g.enter_map("PalletTown",6,8);
         g.text_speed=0;
         g.dialogue=Some(Dialogue::new("Traditional controls."));
         for _ in 0..200 {g.update(&InputState::new());}

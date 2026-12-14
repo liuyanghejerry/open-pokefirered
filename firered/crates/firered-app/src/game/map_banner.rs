@@ -312,7 +312,6 @@ pub(super) fn banner_text(name: &str) -> String {
 }
 
 pub(super) fn default_banner_text(name: &str) -> String {
-    let name = name.strip_prefix("Johto_").unwrap_or(name);
     let clean = name.replace('_', " ");
     let cs: Vec<char> = clean.chars().collect();
     let mut out = String::new();

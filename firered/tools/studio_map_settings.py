@@ -69,11 +69,7 @@ def preview_settings(root,name,state,headers=None):
     while state['registry'][name].get('template_map'):
         if name in seen:raise ValueError('地图属性模板循环')
         seen.add(name);name=state['registry'][name]['template_map']
-    info=state['registry'][name]
-    if name.startswith('Johto_'):
-        shown=info.get('show_map_name',False)
-        base=dict(map_type='MAP_TYPE_ROUTE' if shown and name.startswith('Johto_Route') else 'MAP_TYPE_TOWN' if shown else 'MAP_TYPE_INDOOR',battle_scene='MAP_BATTLE_SCENE_NORMAL',music='MUS_NONE',allow_running=shown,allow_cycling=False)
-    else:base=headers.get(name,{})
+    base=headers.get(name,{})
     overrides=state['tables']['map_settings'].get(original,{})
     def resolve(key,default):
         value=overrides.get(key)

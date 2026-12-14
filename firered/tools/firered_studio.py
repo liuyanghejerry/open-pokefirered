@@ -152,7 +152,7 @@ def catalog():
     tables.append(dict(id='ui_scenes',label='游戏界面',count=4))
     tables.append(dict(id='events', label='NPC 与出口', count=len(map_registry())))
     return dict(tables=tables, maps=[dict(id=k, width=v['width'], height=v['height'],
-                generated=k.startswith('Johto_'),custom=bool(v.get('template_map'))) for k, v in map_registry().items()])
+                generated=False,custom=bool(v.get('template_map'))) for k, v in map_registry().items()])
 
 
 def records(table):
@@ -596,9 +596,9 @@ def save_record(table, key, value, expected, event_targets=None, warp_shape=None
                     if warp not in (-1,255) and not 0<=warp<len(warps): raise ValueError('目标出口编号不存在')
         import studio_map_delete
         studio_map_delete.protect_destination(ROOT,key,layout,value)
-        if key.startswith('Johto_') or studio_layouts.entry(ROOT,key):
+        if studio_layouts.entry(ROOT,key):
             raw=json.dumps(value,ensure_ascii=False,indent=2)+'\n'
-            studio_layouts.put(ROOT,key,dict(source_project=source_project(key),events_json=raw) if source_project(key) and not layout.get('cave_assets') and (not studio_layouts.entry(ROOT,key) or studio_layouts.entry(ROOT,key).get('source_project')) else dict(layout,events_json=raw,tileset=studio_layouts.source_signature(info)))
+            studio_layouts.put(ROOT,key,dict(layout,events_json=raw,tileset=studio_layouts.source_signature(info)))
             return revision(raw.encode())
         return write_checked(path,(json.dumps(value,ensure_ascii=False,indent=2)+'\n').encode(),expected)
     path, raw, doc, source = table_root(table,key)
@@ -688,7 +688,7 @@ def save_record(table, key, value, expected, event_targets=None, warp_shape=None
 
 def map_registry(native_only=False):
     result = {}
-    for file in ('maps_gen.rs', 'johto_maps_gen.rs'):
+    for file in ('maps_gen.rs',):
         source = ROOT/'crates/firered-data/src'/file
         text = source.read_text()
         blobs = {
@@ -729,29 +729,20 @@ def map_info(name):
 
 
 def source_project(name):
-    return 'slowpoke-well' if name=='Johto_Azalea_SlowpokeWell_B1F' else None
+    del name
+    return None
 
 
 def source_authoring(name):
-    project=source_project(name)
-    import johto_editor_model as model
-    if project:
-        import studio_caves
-        doc=studio_caves.legacy_document(ROOT,name);rev=revision(json.dumps(doc,sort_keys=True).encode())
-    else:
-        layer=studio_layouts.entry(ROOT,name) or {};doc=layer.get('source_document')
-        if not isinstance(doc,dict) or doc.get('kind')!='cave':return None
-        rev=revision(json.dumps(doc,sort_keys=True).encode())
+    import studio_cave_model as model
+    layer=studio_layouts.entry(ROOT,name) or {};doc=layer.get('source_document')
+    if not isinstance(doc,dict) or doc.get('kind')!='cave':return None
+    rev=revision(json.dumps(doc,sort_keys=True).encode())
     return dict(document=doc,revision=rev,materials=model.material_catalog(independent=__import__('studio_cave_source').independent(doc)),preview=model.preview(doc))
 
 
 def map_revision(info):
-    source=b''
-    if source_project(info.get('name')):
-        import johto_editor_model as model
-        import studio_caves
-        source=json.dumps(studio_caves.legacy_document(ROOT,info['name']),sort_keys=True).encode()
-    return revision(info['map'].read_bytes()+info['events'].read_bytes()+json.dumps(studio_layouts.entry(ROOT,info.get('name','')),sort_keys=True).encode()+source)
+    return revision(info['map'].read_bytes()+info['events'].read_bytes()+json.dumps(studio_layouts.entry(ROOT,info.get('name','')),sort_keys=True).encode())
 
 
 def png(image):
@@ -809,10 +800,11 @@ def read_map(name,info=None,layout=None):
         info=studio_tilesets.info(__import__(__name__),info,layout)
     if __import__('studio_cave_source').independent(layout.get('source_document')):
         layout=__import__('studio_cave_source').geometry(layout,layout['source_document'])
-    authoring=source_authoring(name)
     if layout.get('source_document'):
-        import johto_editor_model as model
+        import studio_cave_model as model
         doc=layout['source_document'];authoring=dict(document=doc,revision=map_revision(saved_info),materials=model.material_catalog(independent=__import__('studio_cave_source').independent(doc)),preview=model.preview(doc))
+    else:
+        authoring=source_authoring(name)
     info=studio_tilesets.info(__import__(__name__),info,{**layout,**({'source_document':layout.get('source_document')or authoring['document']}if authoring else {})})
     image, valid=atlas(info,layout.get('extra'),mounts=layout.get('custom_tilesets'),cave_assets=layout.get('cave_assets'))
     mounted=studio_assets.compile_mounts(info,layout.get('extra',[]),layout.get('custom_tilesets',[])) if layout.get('custom_tilesets') else None
@@ -821,14 +813,13 @@ def read_map(name,info=None,layout=None):
                 custom_tilesets=layout.get('custom_tilesets',[]),custom_start=mounted['start'] if mounted else 1024,custom_packs=mounted['packs'] if mounted else [],events=events,atlas=png(image),layers=metatile_layers(info,layout.get('extra'),layout.get('custom_tilesets')),foreground_atlas=png(atlas(info,layout.get('extra'),foreground=True,mounts=layout.get('custom_tilesets'))[0]),valid=valid,material_groups=studio_terrain.material_groups(info,valid),door_tiles=[i for i,a in studio_terrain.definitions(info)[1].items() if a&511==0x69],terrain=studio_terrain.brushes(info),extra_start=640+len(info['metatiles_secondary'].read_bytes())//16,
                 palette_banks=authoring['preview']['native_palettes']if authoring else __import__('studio_map_palettes').catalog(info),npcs=studio_resources.npc_sprites(ROOT,events),
                 authoring=authoring,revision=map_revision(saved_info),prefabs=prefab_library(info),readonly=False,
-                generated=name.startswith('Johto_'),
-                building_project='azalea-houses' if name=='Johto_AzaleaTown' else None)
+                generated=False)
 
 
 def resize_cave_map(name,value,width,height,fill='#',events=None):
-    import johto_editor_model as model
+    import studio_cave_model as model
     doc=value.get('source_document') if isinstance(value,dict) else None
-    if not doc or doc.get('id') not in {source_project(name),'cave:'+name,name}:raise ValueError('目标不是可编辑洞穴源地图')
+    if not doc or doc.get('id') not in {'cave:'+name,name}:raise ValueError('目标不是可编辑洞穴源地图')
     if events is None:
         if value.get('events_json') is not None:events=json.loads(value['events_json'])
         else:
@@ -845,7 +836,7 @@ def save_map(name, blocks, expected, width=None, height=None, extra=None, border
     info=map_info(name)
     original=studio_layouts.effective(ROOT,name,info)
     if map_revision(info)!=expected: raise FileExistsError('地图已改变，请重新载入')
-    if original.get('source_document') and not __import__('studio_cave_source').independent(original['source_document']) and (original.get('cave_assets') or not source_project(name)):
+    if original.get('source_document') and not __import__('studio_cave_source').independent(original['source_document']):
         import studio_authoring
         value=dict(width=width or original['width'],height=height or original['height'],source_document=source_document)
         studio_authoring.save(dict(operations=[dict(action='put',table='maps',id=name,value=value)]),studio_authoring.read()['revision'])
@@ -869,29 +860,7 @@ def save_map(name, blocks, expected, width=None, height=None, extra=None, border
         for key in ('tileset_map','tileset_revision','palette_overrides'):layer.pop(key,None)
         studio_layouts.put(ROOT,name,layer)
         return map_revision(info)
-    if source_document is not None and not source_project(name):raise ValueError('普通地图不能直接写入洞穴源项目，请新建洞穴地图')
-    if source_project(name):
-        if border_pattern is not _UNSET and border_pattern is not None:raise ValueError('洞穴源图层暂不支持独立边界图案')
-        import johto_editor_model as model
-        if not isinstance(source_document,dict) or source_document.get('id')!=source_project(name):raise ValueError('此洞穴请使用地形笔刷编辑源图层')
-        layer=studio_layouts.entry(ROOT,name)
-        if layer and not layer.get('source_project'):raise ValueError('此地图有独立图块覆盖层，请先导出并迁移，避免洞穴源图层覆盖已有修改')
-        _,rev=model.read_document(source_project(name))
-        events=json.loads(original.get('events_json') or info['events'].read_text())
-        model.validate(source_document)
-        __import__('studio_cave_mounts').protect(source_document,(heal_values or {}).get(('events',name),events))
-        import studio_world_map
-        studio_world_map.validate_map_landings(name,dict(original,source_document=source_document),world_value)
-        studio_ferry_ports.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):dict(original,source_document=source_document)})
-        studio_heal_locations.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):dict(original,source_document=source_document)})
-        studio_new_game.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):dict(original,source_document=source_document)})
-        studio_layouts.bounds(events,source_document['width'],source_document['height'])
-        studio_credits_timeline.validate_scopes(__import__(__name__),{**(heal_values or {}),('maps',name):dict(width=source_document['width'],height=source_document['height']),**({('credits-timeline','overview'):timeline_value} if timeline_value is not None else {})})
-        model.save_document(source_document,rev)
-        if source_document.get('custom_tilesets') or source_document.get('palette_overrides') or layer:
-            saved={k:v for k,v in (layer or {}).items() if k not in ('graphics','metatiles','source_overlays')}
-            saved['source_project']=source_document['id'];studio_layouts.put(ROOT,name,saved)
-        return map_revision(info)
+    if source_document is not None:raise ValueError('普通地图不能直接写入洞穴源项目，请新建洞穴地图')
     trim=original.get('material_trim') if material_trim is _UNSET else material_trim
     # Start with the raw source so restoring a trimmed map can recover its tails.
     import studio_material_trim
@@ -1014,7 +983,7 @@ def remap_mount_blocks(value,old,new):
 def unmount_asset(name,layout,bundle_id):
     value=copy.deepcopy(layout)
     if value.get('source_document'):
-        import johto_editor_model as model
+        import studio_cave_model as model
         doc=value['source_document'];mounts=doc.get('custom_tilesets',[])
         if not any(b['id']==bundle_id for b in mounts):raise ValueError('此素材未挂载到洞穴')
         if any(c['asset']==bundle_id for c in doc.get('custom_cells',[])):raise ValueError('洞穴仍有此素材的放置，请先擦除或替换')
@@ -1030,7 +999,7 @@ def unmount_asset(name,layout,bundle_id):
 
 def mount_asset(name,layout,bundle_id,bundle=None,info=None):
     if layout.get('source_document'):
-        import studio_cave_mounts as mounts,johto_editor_model as model
+        import studio_cave_mounts as mounts,studio_cave_model as model
         value=copy.deepcopy(layout);doc=value['source_document'];bundle=copy.deepcopy(bundle or studio_assets.read(ROOT,bundle_id)['value'])
         if bundle['id']!=bundle_id:raise ValueError('素材集标识不一致')
         bundle={k:v for k,v in bundle.items() if k not in ('sprites','tileset_animations','player_sheets','window_frames','ui_icons')};bundle['sprites']=[]

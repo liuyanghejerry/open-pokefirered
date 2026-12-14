@@ -15,10 +15,9 @@ path = "src/bin/studio_animation_preview.rs"
 required-features = ["studio-preview"]
 
 [features]
-default = ["std", "desktop", "studio", "johto", "debug-state"]
+default = ["std", "desktop", "studio", "debug-state"]
 std = ["firered-data/std", "firered-data/serde", "firered-data/pcm-assets", "serde/std", "serde_json/std"]
 studio = ["firered-data/studio"]
-johto = ["firered-data/johto"]
 debug-state = []
 # Optional pointer navigation, dialogue taps and touch cards. Traditional controls are the default.
 click-navigation = []

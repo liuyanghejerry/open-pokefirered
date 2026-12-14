@@ -4,7 +4,7 @@ from pathlib import Path
 import firered_studio as studio
 import studio_content_tools as content
 import studio_credits_timeline_preview as preview
-import johto_editor_model as model
+import studio_cave_model as model
 from check_studio_assistant_script_catalog import hashes
 
 import studio_credits_timeline_runtime_fixture as fixture
@@ -28,7 +28,7 @@ def main():
    if drafts:content.save_batch(drafts)
    exported=any(d['table']=='maps' and isinstance(d['value'],dict) and d['value'].get('source_document') for d in drafts)
    if exported:
-    with (out/'export.log').open('w') as log:subprocess.run(['python3',str(root/'tools/johto_map_editor.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
+    with (out/'export.log').open('w') as log:subprocess.run(['python3',str(root/'tools/studio_server.py'),'export'],cwd=root,stdout=log,stderr=subprocess.STDOUT,check=True)
    resources=preview.Resources(studio);saved=[preview.frame(studio,timeline,i,0,resources=resources).tobytes() for i in range(len(timeline['commands']))];assert pending==saved,'saved/exported frames differ from reviewed workspace'
    fixture.expected(studio,out);details=dict(samples=len(json.loads((out/'cases.json').read_text())));target=root/'crates/firered-app/src/game.rs';target.write_text(target.read_text()+fixture.TEST)
    with (out/'test.log').open('w') as log:result=subprocess.run(['cargo','test','--offline','--manifest-path',str(root/'Cargo.toml'),'-p','firered-app','--lib','--no-default-features','studio_authored_dialogue_runtime_credits_timeline','--','--nocapture'],env={**os.environ,'STUDIO_DIALOGUE_OUTPUT':str(out),'CARGO_TARGET_DIR':str(original/'target/studio-dialogue-runtime')},stdout=log,stderr=subprocess.STDOUT)

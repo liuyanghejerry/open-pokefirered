@@ -350,8 +350,8 @@ class RegionTests(unittest.TestCase):
         saved=next(l for r in world.read()['value']['regions'] for l in r['locations'] if l['id']==loc['id']);self.assertEqual(saved['fly'],moved['fly'])
 
     def test_world_fly_uses_cave_source_collision_before_export(self):
-        import johto_editor_model as model
-        doc=model.default_cave_document();w,h=doc['width'],doc['height'];doc['terrain']=['.'*w for _ in range(h)];doc['props']=['-'*w for _ in range(h)]
+        import studio_cave_model as model
+        doc=model.new_cave_document('Cave',12,10);w,h=doc['width'],doc['height'];doc['terrain']=['.'*w for _ in range(h)];doc['props']=['-'*w for _ in range(h)]
         layout=dict(width=w,height=h,blocks=[0x3000]*(w*h),source_document=doc)
         atlas=dict(regions=[dict(locations=[dict(fly=dict(map='Cave',x=2,y=3))])])
         world.validate_map_landings('Cave',layout,atlas)

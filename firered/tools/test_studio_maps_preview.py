@@ -87,7 +87,7 @@ class MapsPreview(unittest.TestCase):
         self.assertFalse(result['PalletTown']['settings']['requires_flash'])
 
     def test_cave_projection_uses_compiled_layers_not_template_art(self):
-        import johto_editor_model as model
+        import studio_cave_model as model
         doc=model.new_cave_document('Studio_Preview_Cave',12,10)
         ops=[dict(action='create',table='maps',id=doc['id'],value=dict(template_map='MtMoon_1F',width=12,height=10,fill=12289,source_document=doc))]
         state=a.plan(ops,with_state=True)['state'];source=state['overlays']['maps'][doc['id']]

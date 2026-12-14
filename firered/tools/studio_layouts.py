@@ -29,11 +29,6 @@ def source_signature(info):
 def effective(root,name,info):
     layer=entry(root,name)
     base=dict(width=info['width'],height=info['height'],blocks=[v[0] for v in struct.iter_unpack('<H',info['map'].read_bytes())],extra=[])
-    if name=='Johto_Azalea_SlowpokeWell_B1F' and (not layer or layer.get('source_project')) and not (layer or {}).get('cave_assets'):
-        import johto_editor_model as model
-        doc,_=model.read_document('slowpoke-well');model.validate(doc)
-        if layer and 'events_json' in layer:base['events_json']=layer['events_json']
-        return model.source_layout(base,doc)
     if layer:
         if not layer.get('cave_assets') and layer.get('tileset')!=source_signature(info):
             raise ValueError(f'{name}: 素材集已变化，请先迁移 assets/editor/map-layouts.json 中的地图图块，避免错配')

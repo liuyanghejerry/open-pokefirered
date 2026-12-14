@@ -92,11 +92,6 @@ impl FireRedGame {
     /// PrintSavingDontTurnOffPower registers DoSave as the next callback;
     /// RunSaveDialogCB does not invoke it until the printer finishes.
     pub(super) fn save_write(&mut self) {
-        if self.map.name().starts_with("Johto_") {
-            self.save_dialog = None;
-            self.dialogue = Some(Dialogue::new("Map trial progress is temporary."));
-            return;
-        }
         // SaveQuestLogData cuts the live recording before sorting Sav1.
         self.cut_quest_log_recording();
         self.quest_log.sort_for_save();

@@ -368,8 +368,8 @@ mod tests {
     use super::*;
 
     fn game() -> FireRedGame {
-        let mut game = FireRedGame::new("Johto_NewBarkTown").unwrap();
-        game.enter_map("Johto_NewBarkTown", 8, 10);
+        let mut game = FireRedGame::new("PalletTown").unwrap();
+        game.enter_map("PalletTown", 6, 8);
         game
     }
 
@@ -383,11 +383,11 @@ mod tests {
     #[test]
     fn navigation_walks_and_stops_at_the_clicked_tile() {
         let mut g = game();
-        assert!(click(&mut g, (9, 10)));
+        assert!(click(&mut g, (7, 8)));
         for _ in 0..80 {
             g.update(&InputState::new());
         }
-        assert_eq!(g.actor.tile(), (9, 10));
+        assert_eq!(g.actor.tile(), (7, 8));
         assert!(!g.actor.is_moving());
         assert_eq!(g.navigation_target(), None);
         assert!(g.navigation.failure.is_none());
@@ -405,24 +405,24 @@ mod tests {
         ] {
             assert!(!g.click_to_move(x, y));
         }
-        assert!(click(&mut g, (9, 10)));
+        assert!(click(&mut g, (7, 8)));
         g.dialogue = Some(Dialogue::new("Hello"));
         g.update(&InputState::new());
         assert_eq!(g.navigation_target(), None);
-        assert!(!click(&mut g, (9, 10)));
+        assert!(!click(&mut g, (7, 8)));
     }
 
     #[test]
     fn keyboard_and_map_changes_cancel_navigation() {
         let mut g = game();
-        assert!(click(&mut g, (9, 10)));
+        assert!(click(&mut g, (7, 8)));
         let mut input = InputState::new();
-        input.press(GbButton::Up);
+        input.press(GbButton::Right);
         g.update(&input);
         assert_eq!(g.navigation_target(), None);
         g.cancel_navigation();
-        g.navigation.target = Some((9, 10));
-        g.enter_map("Johto_NewBarkTown", 8, 10);
+        g.navigation.target = Some((7, 8));
+        g.enter_map("PalletTown", 6, 8);
         assert_eq!(g.navigation_target(), None);
     }
 
@@ -434,13 +434,14 @@ mod tests {
             .flat_map(|y| (0..g.map.map_width() as i32).map(move |x| (x, y)))
             .find(|&(x, y)| {
                 g.map.is_blocked(x, y)
+                    && (x, y) != (4, 7)
                     && (0.0..240.0).contains(&((x * MT + 8) as f32 - g.camera.position.x.round()))
                     && (0.0..160.0).contains(&((y * MT + 8) as f32 - g.camera.position.y.round()))
             })
             .unwrap();
         assert!(click(&mut g, target));
         g.update(&InputState::new());
-        assert_eq!(g.actor.tile(), (8, 10));
+        assert_eq!(g.actor.tile(), (6, 8));
         assert_eq!(g.navigation.failure, Some((target, 45)));
         for _ in 0..45 {
             g.update(&InputState::new());
@@ -450,8 +451,9 @@ mod tests {
 
     #[test]
     fn navigation_click_npc_head_walks_to_speaker_and_talks() {
-        let mut g = game();
-        let i = g.npcs.iter().position(|n| n.tile() == (6, 7)).unwrap();
+        let mut g = FireRedGame::new("PalletTown_PlayersHouse_1F").unwrap();
+        g.enter_map("PalletTown_PlayersHouse_1F", 6, 5);
+        let i = g.npcs.iter().position(|n| n.tile() == (8, 4)).unwrap();
         let npc = &g.npcs[i];
         let (_, sheet) = g
             .sprites
@@ -470,16 +472,16 @@ mod tests {
         assert!(matches!(g.navigation.intent, Intent::Npc(n) if n == i));
         for _ in 0..240 {
             g.update(&InputState::new());
-            if g.dialogue.is_some() {
+            if g.dialogue.is_some() || g.script_run.is_some() {
                 break;
             }
         }
         assert!(
-            g.dialogue.is_some(),
+            g.dialogue.is_some() || g.script_run.is_some(),
             "clicking the head must open the NPC's existing dialogue"
         );
         assert_eq!(
-            g.actor.tile().0.abs_diff(6) + g.actor.tile().1.abs_diff(7),
+            g.actor.tile().0.abs_diff(8) + g.actor.tile().1.abs_diff(4),
             1
         );
         assert_eq!(g.navigation_target(), None);
@@ -488,22 +490,22 @@ mod tests {
     #[test]
     fn navigation_click_sign_walks_to_approach_and_reads() {
         let mut g = game();
-        assert!(click(&mut g, (8, 8)));
+        assert!(click(&mut g, (4, 7)));
         for _ in 0..160 {
             g.update(&InputState::new());
-            if g.dialogue.is_some() {
+            if g.dialogue.is_some() || g.script_run.is_some() {
                 break;
             }
         }
-        assert_eq!(g.actor.tile(), (8, 9));
+        assert_eq!(g.actor.tile(), (4, 8));
         assert_eq!(g.actor.facing(), Direction::Up);
-        assert!(g.dialogue.is_some());
+        assert!(g.dialogue.is_some() || g.script_run.is_some());
         assert_eq!(g.navigation_target(), None);
     }
 
     #[test]
     fn navigation_click_door_and_lintel_runs_entry_animation() {
-        for tile in [(3, 11), (3, 10)] {
+        for tile in [(6, 7), (6, 6)] {
             let mut g = game();
             assert!(click(&mut g, tile));
             assert!(matches!(g.navigation.intent, Intent::Enter));
@@ -511,12 +513,12 @@ mod tests {
             for _ in 0..360 {
                 g.update(&InputState::new());
                 animated |= g.warp_anim.is_some();
-                if g.current_map_name() != "Johto_NewBarkTown" {
+                if g.current_map_name() != "PalletTown" {
                     break;
                 }
             }
             assert!(animated, "door clicks must use the existing animation");
-            assert_eq!(g.current_map_name(), "Johto_NeighborsHouse");
+            assert_eq!(g.current_map_name(), "PalletTown_PlayersHouse_1F");
             assert_eq!(g.navigation_target(), None);
         }
     }
@@ -528,12 +530,12 @@ mod tests {
         assert!(click(&mut g, (2, 3)));
         for _ in 0..160 {
             g.update(&InputState::new());
-            if g.shop.is_some() || g.dialogue.is_some() {
+            if g.shop.is_some() || g.dialogue.is_some() || g.script_run.is_some() {
                 break;
             }
         }
         assert_eq!(g.actor.tile(), (2, 5));
-        assert!(g.shop.is_some() || g.dialogue.is_some());
+        assert!(g.shop.is_some() || g.dialogue.is_some() || g.script_run.is_some());
         assert_eq!(g.navigation_target(), None);
     }
 
@@ -542,11 +544,11 @@ mod tests {
         for (start, target) in [
             ((4, 8), (4, 8)),
             ((5, 8), (4, 8)),
-            ((4, 7), (3, 8)),
+            ((4, 7), (4, 8)),
             ((4, 6), (5, 8)),
         ] {
-            let mut g = FireRedGame::new("Johto_NeighborsHouse").unwrap();
-            g.enter_map("Johto_NeighborsHouse", start.0, start.1);
+            let mut g = FireRedGame::new("PalletTown_PlayersHouse_1F").unwrap();
+            g.enter_map("PalletTown_PlayersHouse_1F", start.0, start.1);
             g.actor.set_facing(Direction::Up);
             assert!(click(&mut g, target));
             assert!(
@@ -562,12 +564,12 @@ mod tests {
             for _ in 0..240 {
                 g.update(&InputState::new());
                 animated |= g.warp_anim.is_some();
-                if g.current_map_name() != "Johto_NeighborsHouse" {
+                if g.current_map_name() != "PalletTown_PlayersHouse_1F" {
                     break;
                 }
             }
             assert!(animated);
-            assert_eq!(g.current_map_name(), "Johto_NewBarkTown");
+            assert_eq!(g.current_map_name(), "PalletTown");
             assert_eq!(g.navigation_target(), None);
         }
     }
@@ -578,8 +580,8 @@ mod traditional_control_tests {
     use super::*;
 
     fn game()->FireRedGame {
-        let mut game=FireRedGame::new("Johto_NewBarkTown").unwrap();
-        game.enter_map("Johto_NewBarkTown",8,10);
+        let mut game=FireRedGame::new("PalletTown").unwrap();
+        game.enter_map("PalletTown",6,8);
         game
     }
 
