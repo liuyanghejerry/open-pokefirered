@@ -223,7 +223,9 @@ def xt01_future_typeless():
 
         _run_one_turn_to_next_menu(g2, 0, enemy_move="DOOM_DESIRE")
         _run_one_turn_to_next_menu(g2, 0, enemy_move="SPLASH")
-        msgs_dd = _run_one_turn_to_next_menu(g2, 0, enemy_move="SPLASH", pin_future_seed=3864)
+        # VBlankCB_Battle Random() advances RNG twice per frame during the 64-frame wait;
+        # seed 374 keeps draws 115..155 strictly < 85 so 85%-accuracy DOOM_DESIRE always hits.
+        msgs_dd = _run_one_turn_to_next_menu(g2, 0, enemy_move="SPLASH", pin_future_seed=374)
         b_dd = g2.st().get("battle") or {}
         shed_fainted = any(m.get("species") == "SHEDINJA" and m.get("hp") == 0 for m in (b_dd.get("party") or []))
         require(shed_fainted or b_dd.get("hp") == 0 or b_dd.get("phase") == "switch",

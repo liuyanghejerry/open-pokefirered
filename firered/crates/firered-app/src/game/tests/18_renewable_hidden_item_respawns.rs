@@ -1154,13 +1154,15 @@
             b.enemy.max_hp = 200;
         }
         choose_move(&mut g, 0);
-        // Resolving begins: the attack step arms the enemy shake.
+        // Resolving begins: turn handoff + native AttackPrefix + SCRATCH anim
+        // run before the strike arms the enemy hit shake.
         let mut seen_anim = false;
-        for _ in 0..40 {
+        for _ in 0..240 {
             mash_frame(&mut g, GbButton::A);
             if let Some(b) = g.battle.as_ref() {
                 if b.hit_anim.is_some() {
                     seen_anim = true;
+                    break;
                 }
             }
             if g.battle.is_none() {

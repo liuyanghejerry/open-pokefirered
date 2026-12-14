@@ -2803,9 +2803,10 @@
         // (M867: `attackstring` → `waitanimation` → the damage beats →
         // `resultmessage`, so the animation is *waited out* rather than cut by
         // the message clock) plus the battle's own exit fade
-        // (`BeginFastPaletteFade`, 16 frames — M715). 600 is a turn's worth
-        // with the longest ported move animations in it.
-        for _ in 0..600 {
+        // (`BeginFastPaletteFade`, 16 frames — M715) and the 6-frame turn
+        // handoff + native AttackPrefix scripts. 1000 frames covers a full
+        // turn and victory exit fade with the longest ported move animations.
+        for _ in 0..1000 {
             if let Some(b) = g.battle.as_ref() {
                 // A battle that already has its outcome is on its way out (the
                 // exit fade, M715) — step until it is gone rather than

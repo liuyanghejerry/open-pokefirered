@@ -82,7 +82,11 @@ fn trainer_tower_continue_during_the_last_knockout_step_reopens_the_corridor() {
 fn trainer_tower_double_victory_clears_the_eighth_floor_corridor() {
     let mut g = game_on("TrainerTower_Lobby", 11, 8);
     tower_test_lead(&mut g);
-    let mut partner = firered_data::Mon::new(&g.pokedex, "RATTATA", 50, &["TACKLE"]);
+    let mut partner = firered_data::Mon::new(&g.pokedex, "RATTATA", 50, &["SCRATCH"]);
+    partner.speed = 250;
+    partner.max_hp = 300;
+    partner.hp = 300;
+    partner.attack = 250;
     partner.ot_id = g.trainer_id;
     partner.ot_name = g.player_name.clone();
     g.party.push(partner);

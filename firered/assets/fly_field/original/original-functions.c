@@ -455,10 +455,26 @@ static void CalcCenterToCornerVec(struct Sprite*s,int a,int b,int c){}
 static void StartSpriteAnim(struct Sprite*s,int n){s->animNum=n;}
 static s16 Sin(u8 n,s16 a){return (gSineTable[n]*a)>>8;}
 static s16 Cos(u8 n,s16 a){return Sin(n+64,a);}
+static s32 BiosObjAffineSine(u8 angle){
+ static const s32 quarter[65]={
+  0,411733,823219,1234209,1644455,2053710,2461729,2868265,
+  3273072,3675909,4076531,4474698,4870169,5262706,5652074,6038037,
+  6420363,6798821,7173184,7543226,7908725,8269459,8625213,8975771,
+  9320922,9660458,9994176,10321873,10643353,10958422,11266890,11568571,
+  11863283,12150850,12431097,12703856,12968963,13226258,13475586,13716797,
+  13949745,14174291,14390298,14597637,14796184,14985817,15166424,15337895,
+  15500126,15653022,15796488,15930439,16054795,16169479,16274424,16369565,
+  16454846,16530216,16595628,16651044,16696429,16731757,16757007,16772163,
+  16777216,
+ };
+ u8 phase=angle&63;
+ s32 v=quarter[(angle&64)==0?phase:(64-phase)];
+ return angle<128?v:-v;
+}
 static void ObjAffineSet(struct ObjAffineSrcData*s,struct OamMatrix*d,int count,int stride){
- int n=s->rotation>>8;int sin=gSineTable[n],cos=gSineTable[(n+64)&255];
- d->a=(cos*s->xScale)>>8;d->b=(-sin*s->xScale)>>8;
- d->c=(sin*s->yScale)>>8;d->d=(cos*s->yScale)>>8;
+ u8 n=(u8)(s->rotation>>8);s32 sin=BiosObjAffineSine(n),cos=BiosObjAffineSine((u8)(n+64));
+ d->a=(s16)(((int64_t)cos*s->xScale)/(1<<24));d->b=(s16)(((int64_t)-sin*s->xScale)/(1<<24));
+ d->c=(s16)(((int64_t)sin*s->yScale)/(1<<24));d->d=(s16)(((int64_t)cos*s->yScale)/(1<<24));
 }
 
 void BeginAffineAnim(struct Sprite *sprite);
