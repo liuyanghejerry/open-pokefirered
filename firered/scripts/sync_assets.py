@@ -187,10 +187,21 @@ def run_extra_extractors(ref: Path, out: Path, env: dict[str, str], missing_only
     scripts = FIRERED_ROOT / "scripts"
     conv = FIRERED_ROOT / "tools" / "firered-asset-converter"
 
-    # Order matters: object_graphics.json must exist before object_* scripts;
-    # convert.py outputs (battle_fronts.json, maps/TrainerTower_*F) must exist
-    # before extract_backs.py and extract_tower_layouts.py.
+    # Order matters: extract_fronts.py generates battle_fronts.json before
+    # extract_backs.py; object_graphics.json must exist before object_* scripts;
+    # convert.py outputs (maps/TrainerTower_*F) must exist before extract_tower_layouts.py.
     steps: list[tuple[str, list[str], list[str]]] = [
+        ("extract_fronts.py", [sys.executable, str(conv / "extract_fronts.py"), r, "--out", str(out)], [
+            "battle_fronts.bin", "battle_fronts.json", "unown_fronts.bin",
+        ]),
+        ("convert.extract_move_anim_bgs", [
+            sys.executable, "-c",
+            f"import sys, pathlib; sys.path.insert(0, {str(conv)!r}); import convert; "
+            f"convert.extract_move_anim_bgs(pathlib.Path({r!r}), pathlib.Path({str(out)!r}))",
+        ], [
+            "move_anim_bgs.bin", "move_anim_bgs.json",
+            "move_anim_bgs_indexed.bin", "move_anim_bgs_screen.bin",
+        ]),
         ("extract_backs.py", [sys.executable, str(conv / "extract_backs.py"), r], [
             "battle_backs.bin", "battle_backs.json", "unown_backs.bin", "unown_backs.json",
         ]),

@@ -128,3 +128,13 @@
 /vars.json
 /weather/default.gbapal
 /weather/fog_horizontal.bin
+
+# Batch 3: battle front sprites and move animation backgrounds reproduced
+# byte-for-byte from pret/pokefirered.
+/battle_fronts.bin
+/battle_fronts.json
+/move_anim_bgs.bin
+/move_anim_bgs.json
+/move_anim_bgs_indexed.bin
+/move_anim_bgs_screen.bin
+/unown_fronts.bin
