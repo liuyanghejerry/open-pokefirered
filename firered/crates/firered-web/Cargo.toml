@@ -2,6 +2,7 @@
 name = "firered-web"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "FireRed web (wasm32) build — dotzuki-web game shell over the shared firered-app game"
 
 [lib]

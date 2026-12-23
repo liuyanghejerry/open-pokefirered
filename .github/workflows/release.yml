@@ -46,6 +46,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Sync official assets from pinned pret/pokefirered
+        run: |
+          python -m pip install Pillow
+          python -B firered/scripts/sync_assets.py --clone --missing-only
       - name: Install Rust
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
 

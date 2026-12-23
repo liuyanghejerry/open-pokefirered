@@ -13,6 +13,7 @@
 [**参与贡献**](#一起把它变得更好)
 
 [![CI](https://github.com/liuyanghejerry/open-pokefirered/actions/workflows/ci.yml/badge.svg)](https://github.com/liuyanghejerry/open-pokefirered/actions/workflows/ci.yml)
+[![License: GPL v3+](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](firered/Cargo.toml)
 [![WebAssembly](https://img.shields.io/badge/WebAssembly-browser-654ff0?logo=webassembly&logoColor=white)](firered/crates/firered-web/README.md)
 [![Platforms](https://img.shields.io/badge/release-7%20platforms-2ea44f)](firered/docs/RELEASE.md)
@@ -66,12 +67,21 @@ open-pokefirered 以美版 **BPRE v1.0** 为参照，用 Rust 重建《宝可梦
 
 ### 桌面版：从源码运行
 
-需要 Rust 工具链；CI 当前使用 Rust `1.99.0`。
+需要 Rust 工具链与 Python 3（含 Pillow）；CI 当前使用 Rust `1.99.0`。首次构建前，请先从社区 `pret/pokefirered` checkout 生成官方衍生资源：
 
 ```bash
 git clone https://github.com/liuyanghejerry/open-pokefirered.git
-cd open-pokefirered/firered
+cd open-pokefirered
+python3 -m pip install Pillow
+python3 -B firered/scripts/sync_assets.py --clone --missing-only
+cd firered
 cargo run --locked -p firered-app
+```
+
+已有本地 `pret/pokefirered` checkout 时，可改用 `--ref /path/to/pokefirered` 或设置环境变量 `POKEFIRERED_DIR`。查看仍需 ROM 或待迁入自动提取管的剩余资源，可运行：
+
+```bash
+python3 -B firered/scripts/sync_assets.py --print-gaps
 ```
 
 默认构建不启用音频设备。需要原生音频时：
@@ -193,6 +203,14 @@ python3 -B firered/scripts/bdd.py
 
 **最小贡献也很珍贵：一个可复现的存档、一段差异录像、一条准确的测试步骤，都能让这段旅程更接近原作。**
 
+## 许可证与版权声明
+
+本项目原创源代码、构建脚本、工具及原创文档采用 **GNU General Public License v3.0 or later ([GPL-3.0-or-later](LICENSE))** 授权：允许学习、修改与再分发，但任何修改后的衍生作品也必须以兼容协议开源，不能闭源商用。
+
+- **依赖协议**：共享引擎 [dotzuki](https://github.com/liuyanghejerry/dotzuki) 采用 Apache-2.0（与 GPL-3.0-or-later 兼容）。详细第三方署名见 [NOTICE](NOTICE)。
+- **商业 IP 排除**：GPL-3.0-or-later 许可证**仅适用于本项目原创代码与文档**，不涵盖且不授予任何 Nintendo、GAME FREAK、Creatures Inc. 或 The Pokémon Company 拥有的商标、角色名称、音乐、音效、文本、剧本、精灵图、图块或衍生游戏数据权利。
+- **官方资源迁移**：我们正在将官方衍生资源切换为通过本地 [pret/pokefirered](https://github.com/pret/pokefirered) checkout 按需生成（固定 commit `037335f4c725d7c9aecdac87066f2002b4bd7e14`），并逐步移除仓库中托管的官方提取资产。
+
 ---
 
 <div align="center">
@@ -205,6 +223,6 @@ python3 -B firered/scripts/bdd.py
 
 <sub>
 
-本项目为非官方粉丝复刻与技术研究项目，与 Nintendo、GAME FREAK、Creatures Inc. 或 The Pokémon Company 无关联，亦未获得其认可。Pokémon、宝可梦及原作相关素材与名称的权利归各自权利人所有。请遵守所在地区的法律法规，并仅使用你合法取得的原作 ROM 与资料。
+本项目为非官方粉丝复刻与技术研究项目，与 Nintendo、GAME FREAK、Creatures Inc. 或 The Pokémon Company 无关联，亦未获得其认可。Pokémon、宝可梦及原作相关素材与名称的权利归各自权利人所有。请遵守所在地区的法律法规，并仅使用你合法取得的原作 ROM 与参考资料。
 
 </sub>

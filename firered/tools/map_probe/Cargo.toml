@@ -2,6 +2,7 @@
 name = "map_probe"
 version = "0.1.0"
 edition = "2021"
+license.workspace = true
 
 [dependencies]
 firered-data = { path = "../../crates/firered-data" }

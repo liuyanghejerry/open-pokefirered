@@ -6345,11 +6345,17 @@ def extract_summary(ref: Path, out_root: Path) -> None:
     (dest / "move_text.json").write_text(
         json.dumps({k: mdescr[v].replace("\\n", "\n") for k, v in mtable.items() if v in mdescr},
                    indent=1, ensure_ascii=False) + "\n")
-    # The ability texts carry them too (Magic Guard's line break).
-    (dest / "ability_text.json").write_text(
-        json.dumps({k: v.replace("\\n", "\n") for k, v in
-                    json.loads((dest / "ability_text.json").read_text()).items()},
-                   indent=1, ensure_ascii=False) + "\n")
+    # The ability texts come straight from src/data/text/abilities.h.
+    ab_src = (ref / "src" / "data" / "text" / "abilities.h").read_text()
+    ab_descr = dict(re.findall(r'static const u8 (s\w+Description)\[\] = _\("((?:[^"\\]|\\.)*)"\);', ab_src))
+    ab_table = re.findall(r"\[ABILITY_(\w+)\]\s*=\s*(s\w+Description)", ab_src)
+    ab_out = {k: ab_descr[v].replace("\\n", "\n") for k, v in ab_table if v in ab_descr}
+    ab_path = dest / "ability_text.json"
+    if ab_path.is_file():
+        for k, v in json.loads(ab_path.read_text()).items():
+            ab_out.setdefault(k, v.replace("\\n", "\n"))
+    ab_path.write_text(
+        json.dumps(ab_out, indent=1, ensure_ascii=False) + "\n")
 
     # The page-progress bar (`PokeSum_DrawPageProgressTiles`): BG3 tiles
     # `PAGE_PROGRESS_BASE_TILE_NUM + 16 + c` (row 0) / `+ 32 + c` (row 1) laid
@@ -8839,10 +8845,10 @@ def main() -> None:
     extract_pokedex_entries(args.ref, args.out)
     extract_title_logo(args.ref, args.out)
     extract_title_layers(args.ref, args.out)
+    extract_pokedex_moves(args.ref, args.out)
     extract_icons(args.ref, args.out)
     extract_footprints(args.ref, args.out)
     extract_wild_encounters(args.ref, args.out, metas, map_ids)
-    extract_pokedex_moves(args.ref, args.out)
     extract_type_chart(args.ref, args.out)
     extract_items(args.ref, args.out)
     extract_growth(args.ref, args.out)

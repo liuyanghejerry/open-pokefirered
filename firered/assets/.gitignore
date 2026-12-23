@@ -1,0 +1,70 @@
+# Official game assets regenerated locally from pret/pokefirered via:
+#   python3 firered/scripts/sync_assets.py --clone --missing-only
+#
+# Only paths verified byte-identical (or JSON-equivalent) against the pinned
+# pret/pokefirered commit (037335f4c725d7c9aecdac87066f2002b4bd7e14) are ignored
+# here. Repository-owned configs (e.g. editor/) remain tracked.
+
+/bag/
+/battle_balls/
+/battle_entry/
+/berry_pouch/
+/boot/
+/cries/
+/deoxys_rock/
+/dex_footprints.json
+/easy_chat/
+/egg_icon.bin
+/encounters.json
+/growth.json
+/hatch/
+/interface/
+/intro/
+/item_pc/
+/learn_move/
+/mail/
+/map_numbers.json
+/menu_descs.json
+/menu_info/
+/mon_coords.json
+/naming/
+/object_graphics_numbers.json
+/object_graphics_sizes.json
+/pokedex/
+/pokedex_entries.json
+/pokemon_icons.bin
+/pokemon_storage/
+/prizes.json
+/script_menu/
+/shiny_map.json
+/silph_doors.json
+/ss_anne/
+/summary/
+/text_window/
+/tileset_anims.bin
+/tileset_anims.json
+/title_bg_pal.bin
+/title_box_art.bin
+/title_box_pal.bin
+/title_copy_art.bin
+/title_field_art.bin
+/title_logo.bin
+/title_logo_art.bin
+/title_logo_pal.bin
+/title_slash_mask.bin
+/trainer_back_pics/
+/trainer_card/
+/trainer_pics/
+/trainer_tower_appearance.json
+/typechart.json
+
+# Mixed directories: generated WAVs and maps are ignored while non-generated
+# fixtures, ROM-only files, and maps awaiting alignment stay tracked.
+/bgm/*.wav
+/sfx/*.wav
+/maps/*
+!/maps/index.json
+!/maps/sections.json
+!/maps/CinnabarIsland_Gym/
+!/maps/MtEmber_RubyPath_B3F/
+!/maps/ThreeIsland_DunsparceTunnel/

@@ -1,0 +1,48 @@
+open-pokefirered
+Copyright (c) 2026 open-pokefirered contributors
+
+This project's original source code, build scripts, tools, and original
+documentation are licensed under the GNU General Public License v3.0 or later
+(GPL-3.0-or-later). See the LICENSE file in the repository root for full terms.
+
+================================================================================
+COMMERCIAL IP & GAME ASSET EXCLUSION
+================================================================================
+
+The GPL-3.0-or-later license applies ONLY to original code and documentation
+authored for this repository. It does NOT grant any rights to, and does NOT
+cover, any trademarks, names, characters, designs, music, sound effects, text,
+scripts, sprites, tile data, or other intellectual property owned by:
+
+  - Nintendo Co., Ltd.
+  - GAME FREAK inc.
+  - Creatures Inc.
+  - The Pokémon Company / The Pokémon Company International
+
+This repository is an unofficial fan recreation and technical research project.
+It is not affiliated with, endorsed by, sponsored by, or approved by any of the
+entities listed above.
+
+Official game assets, ROMs, and save files are NOT licensed under the GPL and
+should NOT be redistributed as part of this project. Contributors and users
+must supply their own legally obtained copies of upstream reference material
+(such as a local checkout of pret/pokefirered or legally obtained game data)
+when extracting or building runtime assets.
+
+================================================================================
+THIRD-PARTY DEPENDENCIES & REFERENCES
+================================================================================
+
+- dotzuki (https://github.com/liuyanghejerry/dotzuki)
+  Shared Rust game engine, host loop, renderer, and web shell crates.
+  Licensed under the Apache License, Version 2.0 (Apache-2.0).
+  Apache-2.0 is compatible with GPL-3.0-or-later (one-way combination under
+  GPLv3).
+
+- pret/pokefirered (https://github.com/pret/pokefirered)
+  Reference decompilation of Pokémon FireRed (BPRE v1.0) used for research,
+  compatibility verification, and local asset extraction workflows.
+  See the upstream repository for its own licensing and asset disclaimers.
+
+- Rust crates listed in firered/Cargo.lock and firered/crates/firered-gba/Cargo.lock
+  Remain licensed under their respective upstream open-source licenses.
