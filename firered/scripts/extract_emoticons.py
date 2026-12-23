@@ -14,6 +14,7 @@ a bubble lives 60 frames.
 
 Usage:  python3 scripts/extract_emoticons.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -24,7 +25,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "field_effects"
 INDEX = OUT / "emoticons.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 FRAME = 16
 
 

@@ -12,6 +12,7 @@ block per entry — the port is FireRed, so the first branch wins.
 
 Usage:  python3 scripts/extract_ingame_trades.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -19,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "ingame_trades.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 ENTRY = re.compile(r"\[(INGAME_TRADE_\w+)\]\s*=\s*\{(.*?)\n    \}", re.S)
 FIELD = re.compile(r"\.(\w+)\s*=\s*([^,\n]+)")

@@ -5,10 +5,11 @@ into assets/battle_backs.bin + battle_backs.json, matching the
 battle_fronts.* layout. Unown letter forms (graphics/pokemon/unown/<f>/)
 go to unown_backs.bin (28 x 64x64 RGBA).
 """
+import os
 import json, os, sys
 from PIL import Image
 
-DECOMP = sys.argv[1] if len(sys.argv) > 1 else "/Users/liuyanghe02/develop/pokefirered"
+DECOMP = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or os.path.join(os.path.dirname(__file__), "..", "..", "..", "tmp", "pokefirered"))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 POKE = os.path.join(DECOMP, "graphics", "pokemon")
 

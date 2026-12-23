@@ -19,6 +19,7 @@ Output:
 
 Usage:  python3 scripts/extract_seagallop.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -28,7 +29,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "seagallop"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 TILE = 8
 

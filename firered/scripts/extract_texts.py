@@ -15,6 +15,7 @@ its `.else` branch — this port is the rev-1 ROM the audit measures against.
 
 Usage:  python3 scripts/extract_texts.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -23,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "text"
 INDEX = OUT / "lines.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 STRING = re.compile(r'^\s*\.string\s+"(.*)"\s*$')
 BRAILLE = re.compile(r'^\s*\.braille\s+"(.*)"\s*$')

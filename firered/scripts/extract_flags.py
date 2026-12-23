@@ -19,6 +19,7 @@ the port gets a name -> number table plus the ranges the reference cares about:
 
 Usage:  python3 scripts/extract_flags.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -26,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "flags.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 # The flag header pulls `MAX_TRAINERS_COUNT` (768) in from the opponent table;
 # anything else the expressions use is defined inside flags.h itself.

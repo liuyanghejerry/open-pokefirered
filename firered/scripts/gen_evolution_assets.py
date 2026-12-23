@@ -38,7 +38,11 @@ import sys
 
 from PIL import Image
 
-DEFAULT_REF = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_REF = (
+    os.environ.get("POKEFIRERED_DIR")
+    or os.environ.get("POKEFIRERED_DECOMP")
+    or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
+)
 
 # src/evolution_scene.c:107-157 `sBgAnim_PalIndexes[][16]`: each row is one of
 # `sBgAnimPal`'s 50 palettes, spelling out which of `sBgAnim_Pal`'s colours it

@@ -40,3 +40,6 @@ firered/third_party/dotzuki-engine/Cargo.lock
 
 # Local Studio AI task snapshots, never game assets.
 firered/.studio-assistant/
+
+# Local AI editor MCP configs (contain machine-specific paths).
+.kimi-code/

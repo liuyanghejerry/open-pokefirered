@@ -14,4 +14,4 @@ rustflags = [
     "-Ctarget-cpu=arm7tdmi",
 ]
 
-runner = ["/home/jerry/.local/bin/mgba", "-C", "audioSync=0", "-C", "logToStdout=1", "-C", "logLevel.gba.debug=127"]
+runner = ["mgba", "-C", "audioSync=0", "-C", "logToStdout=1", "-C", "logLevel.gba.debug=127"]

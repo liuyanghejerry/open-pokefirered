@@ -10,6 +10,7 @@ C source, so they get their own table.
 
 Usage:  python3 scripts/extract_std_strings.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -17,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "std_strings.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 TABLE_ROW = re.compile(r"\[(STDSTRING_\w+)\]\s*=\s*(\w+)")
 C_ID = re.compile(r"#define\s+(STDSTRING_\w+)\s+(\d+)")

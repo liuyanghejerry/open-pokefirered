@@ -172,6 +172,164 @@ def print_gaps() -> None:
         print(f"  {script} — {desc}")
 
 
+def run_extra_extractors(ref: Path, out: Path, env: dict[str, str], missing_only: bool) -> int:
+    """Run verified pure-pret extractors that write directly into firered/assets."""
+    if out.resolve() != DEFAULT_OUT.resolve():
+        print("Skipping extra extractors (they write to firered/assets directly).")
+        return 0
+
+    def needs(outputs: list[str]) -> bool:
+        if not missing_only:
+            return True
+        return any(not (out / rel).exists() for rel in outputs)
+
+    r = str(ref)
+    scripts = FIRERED_ROOT / "scripts"
+    conv = FIRERED_ROOT / "tools" / "firered-asset-converter"
+
+    # Order matters: object_graphics.json must exist before object_* scripts;
+    # convert.py outputs (battle_fronts.json, maps/TrainerTower_*F) must exist
+    # before extract_backs.py and extract_tower_layouts.py.
+    steps: list[tuple[str, list[str], list[str]]] = [
+        ("extract_backs.py", [sys.executable, str(conv / "extract_backs.py"), r], [
+            "battle_backs.bin", "battle_backs.json", "unown_backs.bin", "unown_backs.json",
+        ]),
+        ("extract_battle_yes_no_cursor.py", [sys.executable, str(conv / "extract_battle_yes_no_cursor.py"), r], [
+            "battle_yes_no_cursor.bin",
+        ]),
+        ("extract_spinda_spots.py", [sys.executable, str(conv / "extract_spinda_spots.py"), r], [
+            "spinda_front_indices.bin", "spinda_palette.bin", "spinda_spots.bin",
+        ]),
+        ("extract_summary_star.py", [sys.executable, str(conv / "extract_summary_star.py"), r], [
+            "summary_shiny_star.bin",
+        ]),
+        ("extract_mon_markings.py", [sys.executable, str(conv / "extract_mon_markings.py"), "--ref", r, "--out", str(out)], [
+            "mon_markings/combo.bin",
+        ]),
+        ("extract_map_layouts.py", [sys.executable, str(conv / "extract_map_layouts.py"), "--ref", r], [
+            "map_layouts/blocks.bin", "map_layouts/table.json",
+        ]),
+        ("extract_object_graphics.py", [sys.executable, str(scripts / "extract_object_graphics.py"), r], [
+            "object_graphics.json",
+        ]),
+        ("extract_object_animations.py", [sys.executable, str(scripts / "extract_object_animations.py"), r], [
+            "object_animations.json",
+        ]),
+        ("extract_object_inanimate.py", [sys.executable, str(scripts / "extract_object_inanimate.py"), r], [
+            "object_inanimate.json",
+        ]),
+        ("extract_object_subsprites.py", [sys.executable, str(scripts / "extract_object_subsprites.py"), r], [
+            "object_subsprites.json", "object_base_oam.json",
+        ]),
+        ("extract_object_visibility.py", [sys.executable, str(scripts / "extract_object_visibility.py"), "--decomp", r], [
+            "object_dimensions.json",
+        ]),
+        ("extract_object_pictures.py", [sys.executable, str(scripts / "extract_object_pictures.py"), r], [
+            "object_pictures.bin", "object_pictures.json",
+        ]),
+        ("extract_field_shadows.py", [sys.executable, str(scripts / "extract_field_shadows.py"), r], [
+            "field_effects/shadow_metadata.json",
+            "field_effects/shadow_small.bin",
+            "field_effects/shadow_medium.bin",
+            "field_effects/shadow_large.bin",
+            "field_effects/shadow_extra_large.bin",
+        ]),
+        ("extract_ground_graphics.py", [sys.executable, str(scripts / "extract_ground_graphics.py"), "--source", r], [
+            "field_effects/sand_footprints.bin",
+            "field_effects/bike_tire_tracks.bin",
+            "field_effects/hot_springs_water.bin",
+            "field_effects/tracks_by_graphics.bin",
+            "weather/fog_horizontal.bin",
+            "weather/default.gbapal",
+        ]),
+        ("extract_emoticons.py", [sys.executable, str(scripts / "extract_emoticons.py"), r], [
+            "field_effects/emoticons.bin", "field_effects/emoticons.json",
+        ]),
+        ("extract_battle_records.py", [sys.executable, str(scripts / "extract_battle_records.py"), r], [
+            "battle_records/palette.gbapal",
+            "battle_records/text_palette.gbapal",
+            "battle_records/tilemap.bin",
+            "battle_records/tiles.4bpp",
+        ]),
+        ("extract_flags.py", [sys.executable, str(scripts / "extract_flags.py"), r], ["flags.json"]),
+        ("extract_vars.py", [sys.executable, str(scripts / "extract_vars.py"), r], ["vars.json"]),
+        ("extract_game_stats.py", [sys.executable, str(scripts / "extract_game_stats.py"), r], ["game_stats.json"]),
+        ("extract_ingame_trades.py", [sys.executable, str(scripts / "extract_ingame_trades.py"), r], ["ingame_trades.json"]),
+        ("extract_local_ids.py", [sys.executable, str(scripts / "extract_local_ids.py"), r], ["local_ids.json"]),
+        ("extract_movements.py", [sys.executable, str(scripts / "extract_movements.py"), r], ["movements.json"]),
+        ("extract_multichoice.py", [sys.executable, str(scripts / "extract_multichoice.py"), r], ["multichoice.json"]),
+        ("extract_std_strings.py", [sys.executable, str(scripts / "extract_std_strings.py"), r], ["std_strings.json"]),
+        ("extract_tutor_learnsets.py", [sys.executable, str(scripts / "extract_tutor_learnsets.py"), r], ["tutor_learnsets.json"]),
+        ("extract_texts.py", [sys.executable, str(scripts / "extract_texts.py"), r], ["text/lines.json"]),
+        ("extract_object_scripts.py", [sys.executable, str(scripts / "extract_object_scripts.py"), r], [
+            "scripts/objects.json",
+            "scripts/triggers.json",
+            "scripts/map_scripts.json",
+            "scripts/map_references.json",
+            "scripts/specials.json",
+        ]),
+        ("extract_seagallop.py", [sys.executable, str(scripts / "extract_seagallop.py"), r], [
+            "seagallop/destinations.json",
+            "seagallop/eb_tilemap.bin",
+            "seagallop/ferry.bin",
+            "seagallop/ferry_pal.bin",
+            "seagallop/wake.bin",
+            "seagallop/water.bin",
+            "seagallop/water_pal.bin",
+            "seagallop/wb_tilemap.bin",
+        ]),
+        ("extract_tower_data.py", [sys.executable, str(scripts / "extract_tower_data.py"), r], [
+            "trainer_tower.json", "trainer_tower_music.json", "trainer_tower_speech.json",
+        ]),
+        ("extract_tower_graphics.py", [sys.executable, str(scripts / "extract_tower_graphics.py"), r], [
+            "trainer_tower_graphics.json",
+        ]),
+        ("extract_tower_layouts.py", [sys.executable, str(scripts / "extract_tower_layouts.py"), r], [
+            "trainer_tower_layouts.json",
+        ]),
+        ("extract_trainer_common.py", [sys.executable, str(scripts / "extract_trainer_common.py"), r], [
+            "trainer_common_native/trainer_battle.inc",
+            "trainer_common_native/encounter-music.json",
+            "trainer_common_native/provenance.json",
+        ]),
+        ("extract_native_rematches.py", [sys.executable, str(scripts / "extract_native_rematches.py"), r], [
+            "native_rematches.json",
+        ]),
+        ("gen_battle_transitions.py", [sys.executable, str(scripts / "gen_battle_transitions.py"), r], [
+            "battle_transitions/sliding_pokeball.bin",
+            "battle_transitions/grid_square.bin",
+            "battle_transitions/big_pokeball.bin",
+            "battle_transitions/big_pokeball_tilemap.bin",
+        ]),
+        ("gen_evolution_assets.py", [sys.executable, str(scripts / "gen_evolution_assets.py"), "--ref", r, "--out", str(out)], [
+            "evolution/bg_map1.bin",
+            "evolution/bg_map2.bin",
+            "evolution/bg_pal.bin",
+            "evolution/bg_tiles.bin",
+            "evolution/black_pal.bin",
+            "evolution/sparkle_pal.bin",
+            "evolution/sparkle_tile.bin",
+        ]),
+        ("gen_item_icons.py", [sys.executable, str(scripts / "gen_item_icons.py"), r], [
+            "item_icons.bin", "item_icons.json",
+        ]),
+        ("gen_tmhm_learnsets.py", [sys.executable, str(scripts / "gen_tmhm_learnsets.py"), r], [
+            "tmhm_learnsets.json",
+        ]),
+        ("gen_move_anims.py", [sys.executable, str(scripts / "gen_move_anims.py")], [
+            "move_anims.json",
+        ]),
+    ]
+
+    ran = 0
+    for label, cmd, outputs in steps:
+        if needs(outputs):
+            run_step(label, cmd, env)
+            ran += 1
+    print(f"Extra pure-pret extractors complete (ran={ran}, skipped_present={len(steps) - ran})")
+    return ran
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument(
@@ -198,6 +356,7 @@ def main() -> int:
     )
     ap.add_argument("--boot-only", action="store_true", help="Only extract boot/ screens")
     ap.add_argument("--skip-convert", action="store_true", help="Skip running convert.py")
+    ap.add_argument("--skip-extra", action="store_true", help="Skip extra pure-pret extractors")
     ap.add_argument(
         "--missing-only",
         action="store_true",
@@ -249,6 +408,9 @@ def main() -> int:
             shutil.copy2(src, dst)
             copied += 1
         print(f"Populated missing assets -> {out} (copied={copied}, kept_existing={skipped})")
+
+    if not args.skip_extra and not args.boot_only:
+        run_extra_extractors(ref, out, env, args.missing_only)
 
     if args.verify_against is not None:
         return verify_directories(stage, args.verify_against.resolve(), args.report)

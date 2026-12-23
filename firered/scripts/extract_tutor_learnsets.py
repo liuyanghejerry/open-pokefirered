@@ -15,6 +15,7 @@ BLASTOISE for them, so they are added here.
 
 Usage:  python3 scripts/extract_tutor_learnsets.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -22,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "tutor_learnsets.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 CONST = re.compile(r"#define\s+(TUTOR_MOVE_\w+)\s+(\d+)")
 MOVES = re.compile(r"\[(TUTOR_MOVE_\w+)\]\s*=\s*(MOVE_\w+)")

@@ -19,8 +19,12 @@ elif [[ "$MODE" == "e2e-verify" ]]; then
 fi
 
 GBA_TOOLCHAIN="${GBA_TOOLCHAIN:-nightly-2025-12-07}"
-GBAFIX_BIN="${GBAFIX_BIN:-$(command -v agb-gbafix || echo /home/jerry/.cargo/bin/agb-gbafix)}"
-MGBA_BIN="${MGBA_BIN:-$(command -v mgba || echo /home/jerry/.local/bin/mgba)}"
+GBAFIX_BIN="${GBAFIX_BIN:-$(command -v agb-gbafix || true)}"
+MGBA_BIN="${MGBA_BIN:-$(command -v mgba || true)}"
+if [[ -z "$GBAFIX_BIN" ]]; then
+  echo "error: agb-gbafix not found in PATH (set GBAFIX_BIN=/path/to/agb-gbafix)" >&2
+  exit 1
+fi
 
 cargo "+$GBA_TOOLCHAIN" build --offline "--$PROFILE" "${EXTRA_ARGS[@]}"
 OUT_DIR="target/thumbv4t-none-eabi/$PROFILE"
@@ -31,6 +35,10 @@ ROM="$ELF.gba"
 echo "ROM: $ROM ($(stat -c%s "$ROM") bytes, $(du -h "$ROM" | cut -f1))"
 
 if [[ "$MODE" == "logs" ]]; then
+  if [[ -z "$MGBA_BIN" ]]; then
+    echo "error: mgba not found in PATH (set MGBA_BIN=/path/to/mgba)" >&2
+    exit 1
+  fi
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout --signal=TERM 12s stdbuf -oL -eL \
     "$MGBA_BIN" -C audioSync=0 -C videoSync=0 -C fpsTarget=0 -C logToStdout=1 -C logLevel.gba.debug=127 "$ROM" || true
 fi

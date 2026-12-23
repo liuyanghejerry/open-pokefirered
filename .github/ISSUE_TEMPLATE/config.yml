@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 在线试玩
+    url: https://liuyanghejerry.github.io/open-pokefirered/
+    about: 打开最新部署的网页版复刻
+  - name: 模块设计与文档
+    url: https://github.com/liuyanghejerry/open-pokefirered/blob/main/firered/docs/ARCHITECTURE.md
+    about: 提问前可先查阅 crate 边界与模块导航

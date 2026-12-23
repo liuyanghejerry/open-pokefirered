@@ -198,7 +198,7 @@ python3 -B firered/scripts/bdd.py
 欢迎修复一个剧情分支、校准一帧动画、补充一条回归，或改善某个平台的体验：
 
 1. 在 [Issues](https://github.com/liuyanghejerry/open-pokefirered/issues) 找到问题，或描述你发现的差异。
-2. 修改前阅读[项目约定](AGENTS.md)与[模块设计](firered/docs/ARCHITECTURE.md)，找到现有功能所有者。
+2. 修改前阅读[贡献指南](CONTRIBUTING.md)、[行为准则](CODE_OF_CONDUCT.md)与[模块设计](firered/docs/ARCHITECTURE.md)，找到现有功能所有者。
 3. 用受影响功能的实玩或自动化回归证明行为，再提交 [Pull Request](https://github.com/liuyanghejerry/open-pokefirered/pulls)。
 
 **最小贡献也很珍贵：一个可复现的存档、一段差异录像、一条准确的测试步骤，都能让这段旅程更接近原作。**

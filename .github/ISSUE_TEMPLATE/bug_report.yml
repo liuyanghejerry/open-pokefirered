@@ -1,0 +1,49 @@
+name: Bug 报告
+description: 报告崩溃、黑屏、存档异常、构建失败或平台兼容问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述
+      description: 简洁描述发生了什么，以及预期行为是什么。
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 运行平台
+      options:
+        - Web（浏览器）
+        - Linux
+        - Windows
+        - macOS
+        - Android
+        - iOS
+        - HarmonyOS
+        - GBA 裸机 / mGBA
+        - 源码构建 / CI
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Commit
+      placeholder: 例如：在线网页版、v0.1.0 或 commit hash
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      description: 请给出尽量具体的按键、地图位置或命令（请勿上传 ROM 文件）。
+      placeholder: |
+        1. 进入 ...
+        2. 按下 ...
+        3. 出现 ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 报错 / 截图（可选）
+      description: 控制台输出、浏览器报错或可公开的画面截图。

@@ -22,6 +22,7 @@ Both tables are read off `src/data/heal_locations.h` into
 
 Usage:  python3 scripts/extract_heal_locations.py [decomp] [--check]
 """
+import os
 import json
 import re
 import sys
@@ -29,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "heal_locations.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 LOCATION = re.compile(
     r"\[HEAL_LOCATION_(\w+) - 1\] = \{\s*"

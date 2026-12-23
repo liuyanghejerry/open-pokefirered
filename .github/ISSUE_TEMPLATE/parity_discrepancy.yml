@@ -1,0 +1,41 @@
+name: 原作差异（BPRE v1.0）
+description: 报告与美版《宝可梦 火红》BPRE v1.0 行为不一致之处（剧情、战斗、UI、RNG、音频等）
+title: "[Parity]: "
+labels: ["parity"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 涉及模块
+      options:
+        - 场地 / 碰撞 / 出入口
+        - 剧情 / 脚本 / 旗标
+        - 单打战斗 / 招式 / 特性
+        - 双打战斗
+        - 菜单 / 图鉴 / 电脑 / 背包
+        - 动画 / 画面 / 调色板
+        - 音频 / BGM / 叫声 / SFX
+        - 存档 (.sav / JSON)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 原作 BPRE v1.0 行为
+      description: 原版游戏（或 pret/pokefirered 源码）中的预期表现。
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 当前复刻行为
+      description: open-pokefirered 中的实际表现与差异。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 复现步骤或对照证据
+      description: 地图/坐标/步骤、参考源码位置、录像或 .sav 存档说明（请勿上传 ROM）。
+    validations:
+      required: true

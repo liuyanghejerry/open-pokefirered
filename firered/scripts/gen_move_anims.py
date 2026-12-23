@@ -26,7 +26,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-DECOMP = Path(os.environ.get("POKEFIRERED_DECOMP", "/Users/liuyanghe02/develop/pokefirered"))
+DECOMP = Path(os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 SCRIPTS = DECOMP / "data/battle_anim_scripts.s"
 OUT = Path(__file__).resolve().parent.parent / "assets/move_anims.json"
 

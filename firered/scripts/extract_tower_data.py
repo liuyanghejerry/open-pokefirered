@@ -26,6 +26,7 @@ Two lookup tables, both read straight off the decomp:
 
 Usage:  python3 scripts/extract_tower_data.py [decomp] [--check]
 """
+import os
 import json
 import re
 import struct
@@ -37,7 +38,7 @@ from field_text_snapshot import decode_field_text
 ROOT = Path(__file__).resolve().parent.parent
 SPEECH_OUT = ROOT / "assets" / "trainer_tower_speech.json"
 MUSIC_OUT = ROOT / "assets" / "trainer_tower_music.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 SPEECH_FLOOR = re.compile(r'^static const struct TrainerTowerFloor (sTrainerTowerFloor_\w+) = \{')
 TRAINER_NAME = re.compile(r'^\s*\.name = _\("(.*)"\),')

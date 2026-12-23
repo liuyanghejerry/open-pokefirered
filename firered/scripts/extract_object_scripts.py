@@ -27,6 +27,7 @@ into VAR_RESULT and branches when that value is 2 during Quest Log playback.
 
 Usage:  python3 scripts/extract_object_scripts.py [decomp] [--check]
 """
+import os
 import argparse
 import json
 import re
@@ -40,7 +41,7 @@ TRIGGERS = OUT / "triggers.json"
 MAP_SCRIPTS = OUT / "map_scripts.json"
 REFERENCES = OUT / "map_references.json"
 SPECIALS_RESULT = OUT / "specials.json"
-DEFAULT_DECOMP = "/Users/liuyanghe02/develop/pokefirered"
+DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
 
 # The commands the runtime implements. Anything else makes a script fall back.
 SUPPORTED = frozenset(
