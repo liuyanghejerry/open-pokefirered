@@ -32,7 +32,9 @@ Usage:
 
 import argparse
 import json
+import os
 import pathlib
+from pathlib import Path
 import struct
 import sys
 

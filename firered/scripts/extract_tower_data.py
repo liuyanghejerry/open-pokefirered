@@ -36,6 +36,7 @@ from pathlib import Path
 from field_text_snapshot import decode_field_text
 
 ROOT = Path(__file__).resolve().parent.parent
+TOWER_OUT = ROOT / "assets" / "trainer_tower.json"
 SPEECH_OUT = ROOT / "assets" / "trainer_tower_speech.json"
 MUSIC_OUT = ROOT / "assets" / "trainer_tower_music.json"
 DEFAULT_DECOMP = os.environ.get("POKEFIRERED_DIR") or os.environ.get("POKEFIRERED_DECOMP") or str(Path(__file__).resolve().parents[2] / "tmp" / "pokefirered")
@@ -201,6 +202,86 @@ def music_table(decomp: Path):
     return out
 
 
+def tower_sets_table(decomp: Path) -> dict:
+    """Floor sets and challenge mode schedules (`assets/trainer_tower.json`)."""
+    hdr = (decomp / "include" / "constants" / "trainer_tower.h").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    consts = {
+        m.group(1): int(m.group(2), 0)
+        for m in re.finditer(r"#define (\w+)\s+(0x[0-9A-Fa-f]+|\d+)", hdr)
+    }
+    src = (decomp / "src" / "trainer_tower_sets.c").read_text(
+        encoding="utf-8", errors="replace"
+    )
+    floors = {}
+    for fm in re.finditer(
+        r"static const struct TrainerTowerFloor sTrainerTowerFloor_(\w+)\s*=\s*\{(.*?)\n\};",
+        src,
+        re.S,
+    ):
+        fname, fbody = fm.group(1), fm.group(2)
+        fidx_raw = re.search(r"\.floorIdx\s*=\s*(\w+)", fbody).group(1)
+        floor_idx = int(fidx_raw) if fidx_raw.isdigit() else consts[fidx_raw]
+        challenge = re.search(r"\.challengeType\s*=\s*CHALLENGE_TYPE_(\w+)", fbody).group(1)
+        prize = re.search(r"\.prize\s*=\s*TTPRIZE_(\w+)", fbody).group(1)
+        trainers = []
+        for tm in re.finditer(
+            r'\.name\s*=\s*_\("([^"]+)"\),\s*\.facilityClass\s*=\s*FACILITY_CLASS_(\w+,?).*?\.mons\s*=\s*\{(.*?)\n\s{2,4}\}\s*\n\s{1,3}\}',
+            fbody,
+            re.S,
+        ):
+            tname, fclass, mbody = tm.group(1), tm.group(2), tm.group(3)
+            mons = []
+            for mm in re.finditer(r"\{([^{}]+(?:\{[^{}]*\}[^{}]*)*)\}", mbody):
+                mb = mm.group(1)
+                if "DUMMY_TOWER_MON" in mb or ".species" not in mb:
+                    continue
+                sp = re.search(r"\.species\s*=\s*SPECIES_(\w+)", mb).group(1)
+                item = re.search(r"\.heldItem\s*=\s*ITEM_(\w+)", mb).group(1)
+                mvs = [
+                    mv
+                    for x in re.search(r"\.moves\s*=\s*\{([^}]*)\}", mb).group(1).split(",")
+                    if x.strip()
+                    for mv in (x.strip().removeprefix("MOVE_"),)
+                    if mv != "NONE"
+                ]
+                evs = [
+                    int(re.search(rf"\.{stat}EV\s*=\s*(\d+)", mb).group(1))
+                    for stat in ("hp", "attack", "defense", "speed", "spAttack", "spDefense")
+                ]
+                ivs = [
+                    int(re.search(rf"\.{stat}IV\s*=\s*(\d+)", mb).group(1))
+                    for stat in ("hp", "attack", "defense", "speed", "spAttack", "spDefense")
+                ]
+                ab = int(re.search(r"\.abilityNum\s*=\s*(\d+)", mb).group(1))
+                nick = re.search(r'\.nickname\s*=\s*_\("([^"]*)"\)', mb).group(1)
+                fr = int(re.search(r"\.friendship\s*=\s*(\d+)", mb).group(1))
+                mons.append({
+                    "species": sp,
+                    "held_item": item,
+                    "moves": mvs,
+                    "evs": evs,
+                    "ivs": ivs,
+                    "ability_num": ab,
+                    "nickname": nick,
+                    "friendship": fr,
+                })
+            trainers.append({"name": tname, "class": fclass, "mons": mons})
+        floors[fname] = {
+            "floor_idx": floor_idx,
+            "challenge": challenge,
+            "prize": prize,
+            "trainers": trainers,
+        }
+
+    modes = {}
+    gbody = src.split("gTrainerTowerFloors", 1)[1]
+    for mm in re.finditer(r"\[CHALLENGE_TYPE_(\w+)\]\s*=\s*\{([^}]*)\}", gbody):
+        modes[mm.group(1)] = re.findall(r"&sTrainerTowerFloor_(\w+)", mm.group(2))
+    return {"floors": floors, "modes": modes}
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     decomp = Path(args[0] if args else DEFAULT_DECOMP)
@@ -215,9 +296,11 @@ def main():
             ),
         )
     }
+    tower_sets = tower_sets_table(decomp)
     floors = speech_table(decomp, consts, move_ids)
     music = music_table(decomp)
 
+    tower_text = json.dumps(tower_sets, separators=(",", ":"), ensure_ascii=True)
     speech = {
         "source": "pret/pokefirered src/trainer_tower_sets.c easy-chat speeches",
         "floors": floors,
@@ -230,7 +313,7 @@ def main():
     music_text = json.dumps(music_data, indent=1, ensure_ascii=False, sort_keys=True)
 
     if "--check" in sys.argv:
-        for path, text in ((SPEECH_OUT, speech_text), (MUSIC_OUT, music_text)):
+        for path, text in ((TOWER_OUT, tower_text), (SPEECH_OUT, speech_text), (MUSIC_OUT, music_text)):
             have = path.read_text(encoding="utf-8") if path.exists() else ""
             if have.strip() != text.strip():
                 print(f"{path.name} is stale — re-run without --check")
@@ -238,12 +321,13 @@ def main():
         print("trainer tower data is up to date")
         return 0
 
+    TOWER_OUT.write_text(tower_text + "\n", encoding="utf-8")
     SPEECH_OUT.write_text(speech_text + "\n", encoding="utf-8")
     MUSIC_OUT.write_text(music_text + "\n", encoding="utf-8")
     trainers = sum(len(v) for v in floors.values())
     print(
-        "wrote %s: %d floor sets, %d trainers; wrote %s: %d classes"
-        % (SPEECH_OUT.name, len(floors), trainers, MUSIC_OUT.name, len(music))
+        "wrote %s, %s: %d floor sets, %d trainers; wrote %s: %d classes"
+        % (TOWER_OUT.name, SPEECH_OUT.name, len(floors), trainers, MUSIC_OUT.name, len(music))
     )
     return 0
 

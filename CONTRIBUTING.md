@@ -14,7 +14,7 @@
 
 ## 环境准备
 
-- **Rust**：workspace 使用 `1.99.0`（见 [firered/rust-toolchain.toml](firered/rust-toolchain.toml)）
+- **Rust**：workspace 使用 `1.99.0`（见 [rust-toolchain.toml](rust-toolchain.toml)）
 - **Python**：3.11+（需要 `Pillow`）
 - **Linux 原生音频构建依赖**（可选）：`libasound2-dev`、`libudev-dev`、`pkg-config`
 
