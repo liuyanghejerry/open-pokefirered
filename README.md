@@ -1,100 +1,160 @@
 <div align="center">
 
+**English** · [**简体中文**](README.zh-CN.md)
+
 # open-pokefirered
 
-### 用 Rust，重燃关都之旅。
+### One `#![no_std]` Rust Core — From 7 Modern Platforms Down to Bare-Metal `16.78 MHz` GBA Hardware.
 
-**一款可玩、可改、可验证的《宝可梦 火红》开源复刻。**<br>
-从真新镇到七之岛，从浏览器到 GBA 裸机——共用同一套游戏核心。
+**A playable, moddable, frame-verifiable open-source recreation of *Pokémon FireRed* (BPRE v1.0).**<br>
+Zero-install Browser WASM · Desktop & 3 Native Touch Mobile Hosts · `31.98 MiB` Bare-Metal GBA Cartridge · Bidirectional `128 KiB .sav` Interop
 
-[**立即在线试玩**](https://liuyanghejerry.github.io/open-pokefirered/) ·
-[**下载发布版本**](https://github.com/liuyanghejerry/open-pokefirered/releases) ·
-[**浏览项目文档**](#文档导航) ·
-[**参与贡献**](#一起把它变得更好)
+[**Play Live in Browser**](https://liuyanghejerry.github.io/open-pokefirered/) ·
+[**8-Target Matrix**](#one-core-across-7-modern-hosts-and-bare-metal-gba) ·
+[**Run in 60 Seconds**](#run-in-60-seconds) ·
+[**FireRed Studio**](#firered-studio-same-engine-authoring-workbench) ·
+[**Releases**](https://github.com/liuyanghejerry/open-pokefirered/releases) ·
+[**Documentation**](#documentation-map)
 
 [![CI](https://github.com/liuyanghejerry/open-pokefirered/actions/workflows/ci.yml/badge.svg)](https://github.com/liuyanghejerry/open-pokefirered/actions/workflows/ci.yml)
 [![License: GPL v3+](https://img.shields.io/badge/License-GPLv3%2B-blue.svg)](LICENSE)
-[![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](firered/Cargo.toml)
-[![WebAssembly](https://img.shields.io/badge/WebAssembly-browser-654ff0?logo=webassembly&logoColor=white)](firered/crates/firered-web/README.md)
-[![Platforms](https://img.shields.io/badge/release-7%20platforms-2ea44f)](firered/docs/RELEASE.md)
-[![GBA](https://img.shields.io/badge/GBA-bare--metal-5b3df5)](firered/docs/GBA_HARDWARE_FEASIBILITY.md)
+[![Rust Core](https://img.shields.io/badge/Rust_2021-%23!%5Bno__std%5D_%2B_alloc-orange?logo=rust&logoColor=white)](firered/Cargo.toml)
+[![8 Targets](https://img.shields.io/badge/Targets-Web_%C2%B7_Desktop_%C2%B7_Mobile_%C2%B7_GBA-2ea44f)](#8-target-platform-matrix)
+[![GBA Bare-Metal](https://img.shields.io/badge/GBA_ROM-31.98_MiB_%C2%B7_30--60_FPS-5b3df5)](firered/docs/GBA_HARDWARE_FEASIBILITY.md)
+[![Save Interop](https://img.shields.io/badge/Save-128_KiB_.sav_Interop-007ec6)](#bidirectional-128-kib-sav-continuity)
 
-<img src="firered/assets/map-previews/MAPSEC_VIRIDIAN_FOREST.png" width="720" alt="常青森林的 240×160 像素画面">
+<br>
 
-**299 条情境用例 · 3,992 个场地与事件点位 · 51 个主线及二周目里程碑**
+<img src="firered/docs/images/hero-showcase.png" width="900" alt="open-pokefirered real-engine captures: Charizard title screen, Cerulean City overworld, Pewter Gym battle, and 6-Pokémon party menu">
+
+**8 Runtime Targets · 299 End-to-End Scenarios · 5,376+ Unit Tests · 3,992 Field & Event Checkpoints · 51 Mainline & Post-Game Milestones**
 
 </div>
 
 ---
 
-## 不只是“看起来像”
+## Why `open-pokefirered`?
 
-open-pokefirered 以美版 **BPRE v1.0** 为参照，用 Rust 重建《宝可梦 火红》的场地、剧情、战斗、菜单、音频与存档系统。
+Most classic handheld projects have to pick a side: **either wrap an emulator around a retail ROM** (limiting native extensibility and authoring tooling), **or build a high-RAM desktop lookalike** (abandoning hardware frame phases, RNG determinism, and any hope of ever running on a real Game Boy Advance).
 
-我们追求的不只是熟悉的画面，还包括熟悉的节奏：原作帧阶段、输入锁、任务调度、随机数调用顺序，以及 **128 KiB GBA `.sav`** 的双向互通。每一次“完全一致”，都应能拿出实玩、状态或逐帧对照作为证据。
+`open-pokefirered` refuses that trade-off. Using US **Pokémon FireRed (BPRE v1.0)** as its behavioral oracle, it implements the overworld, scripting, single & double battles, menus, Sappy/`m4a` synthesizer, and save architecture inside **one deterministic `#![no_std] + alloc` Rust core**:
 
-> **当前状态**：主线、七之岛与通关后内容均可游玩，299 条情境用例已全部通过。项目仍在持续校准原作细节；“能够通关”不等于所有招式动画和设备差异都已完成逐像素认证。具体边界见[保真度审计](firered/docs/FIDELITY_AUDIT.md)。
+- **Scales up to 7 modern platforms**: The exact same commit builds for **Browser WebAssembly**, **Linux, Windows, and macOS desktops**, plus **native Android, iOS, and HarmonyOS touch hosts**.
+- **Fits right back onto bare-metal GBA silicon**: Without cutting gameplay rules, the same core compiles into a **`31.98 MiB` bare-metal GBA ROM** (`thumbv4t-none-eabi`) running on a **`16.78 MHz` ARM7TDMI** within **`256 KiB` EWRAM** and **`32 KiB` IWRAM**, driving hardware PPU layers, DirectSound DMA + PSG audio, and `128 KiB` Flash saves.
+- **Backed by differential evidence**: Preserves retail `CB1/CB2` frame phases, early-return semantics, input-lock snapshots, and deterministic LCG RNG call ordering—verified continuously by headless playthroughs, frame traces, and bidirectional retail `.sav` round-trips.
 
-## 一段旅程，横跨现代平台与 GBA
+> **Current Fidelity Status**: The full Kanto storyline, 8 Gyms, Elite Four & Champion, Sevii Islands arc, and post-game rematches are playable end-to-end with all 299 scenario suites passing in CI. Fine-grained move animation parity and edge-case audits are ongoing—see the [Fidelity Audit](firered/docs/FIDELITY_AUDIT.md) for exact boundaries.
 
-- **七个发布平台**：Linux、Windows、macOS、Web、Android、iOS、HarmonyOS，由同一份提交构建。
-- **真正的 GBA 裸机版本**：`no_std` Rust、硬件 PPU、DirectSound/PSG 与 Flash 存档，可在 mGBA 或兼容烧录卡上运行。
-- **一套共享规则**：平台壳只负责窗口、输入、音频和存储，不在不同平台复制另一套玩法。
-- **原作存档互通**：支持 JSON 与 128 KiB `.sav` 导入导出，并与原版火红及 GBA Flash 存档保持互操作。
-- **无需手动放置 ROM**：常规游戏资源已编译进产物；只有部分原作对照与审计工具需要另行提供合法取得的 ROM。
+---
 
-下载与签名注意事项见[发布说明](firered/docs/RELEASE.md)；GBA 构建与硬件预算见[真机运行文档](firered/docs/GBA_HARDWARE_FEASIBILITY.md)。
+## One Core Across 7 Modern Hosts and Bare-Metal GBA
 
-## 从第一只伙伴，到通关后的世界
+Platform shells own **windowing, input sampling, audio output, and persistence media only**—never a forked copy of gameplay rules.
 
-这里不是一张只能走动的地图，而是一整段冒险：
+### 8-Target Platform Matrix
 
-- 关都主线、八座道馆、四天王、冠军与名人堂；
-- 七之岛剧情、红蓝宝石、强化联盟与通关后遭遇；
-- 野生遭遇、单打与双打、捕捉、进化、培育、图鉴和电脑存储；
-- 背包、商店、游戏角、狩猎区、训练家之塔与支线设施；
-- 本地多实例通信、活动剧情，以及原作 `.sav` 的实机双向互读。
+| Target Platform | Host Shell & Graphics / Audio Backend | Default Controls | Save Medium (`128 KiB .sav` Interop) | Quick Access & Docs |
+| --- | --- | --- | --- | --- |
+| **Web (Browser)** | `firered-web` · `wasm32-unknown-unknown` · Canvas/WebGL + WebAudio | Keyboard (optional `click-navigation` feature) | `localStorage` + one-click `.sav` Import/Export UI | [Play Live](https://liuyanghejerry.github.io/open-pokefirered/) · `firered-web.zip` |
+| **Linux (`x86_64`)** | `firered-app` · `dotzuki-app` (`winit` + `wgpu`, optional `cpal` audio) | Keyboard | `save.json` + CLI `--import-sav` / `--export-sav` | `firered-linux-x64.tar.gz` · `cargo run` |
+| **Windows (`x64` MSVC)** | `firered-app.exe` · `dotzuki-app` (`winit` + `wgpu` + native audio) | Keyboard | `save.json` + CLI `--import-sav` / `--export-sav` | `firered-windows-x64.zip` · [Release Docs](firered/docs/RELEASE.md) |
+| **macOS (`Apple Silicon`)** | `FireRed.app` (`arm64`) · `dotzuki-app` (`winit` + Metal + native audio) | Keyboard | `save.json` + CLI `--import-sav` / `--export-sav` | `firered-macos-arm64.zip` · [Release Docs](firered/docs/RELEASE.md) |
+| **Android (`arm64-v8a`, `x86_64`)** | Kotlin + C++17 JNI → `firered-mobile` C ABI | Adaptive touch gamepad overlay + optional haptics | App storage (128 KiB `.sav` model compatible) | `firered-android-debug.apk` · [Mobile Hosts](firered/mobile/README.md) |
+| **iOS (`arm64` Device & Sim)** | Swift / UIKit (`iOS 15+`) → `firered-mobile` static archive | `DTZTouchOverlay` multi-touch controller | `Application Support` | `FireRed.xcodeproj` · [Mobile Hosts](firered/mobile/README.md) |
+| **HarmonyOS (`arm64`)** | ArkTS / ArkUI Canvas (`5.1 / API 18+`) + C++17 N-API → `firered-mobile` | Adaptive touch gamepad overlay + optional haptics | App sandbox storage | `firered-harmonyos-arm64-unsigned.hap` · [Mobile Build](firered/docs/mobile-build.md) |
+| **GBA Bare-Metal (`thumbv4t`)** | `firered-gba` · Hardware `Mode 0` PPU + `Mode 3` `DMA3` · DirectSound FIFO + PSG | Native GBA hardware buttons | Cartridge `128 KiB FLASH1M_V103` (`0x0E00_0000`) | `firered-gba.gba` · [GBA Hardware Docs](firered/docs/GBA_HARDWARE_FEASIBILITY.md) |
 
-想要一条可复现的冒险路线？从[关都与七之岛游玩用例](firered/docs/playthrough-cases/README.md)开始。
+All 7 modern release bundles are built from the same commit by the GitHub Actions [Release Workflow](.github/workflows/release.yml) with `SHA256SUMS` verification; see [Release Notes & Packaging](firered/docs/RELEASE.md).
 
-## 60 秒跑起来
+### Bare-Metal GBA Hardware Benchmarks (No Emulator Wrapper)
 
-### 网页版：零安装
+`firered-gba` compiles directly to a `thumbv4t-none-eabi` cartridge image playable in cycle-accurate **`mGBA`** and compatible **32 MiB GBA flashcarts**. Every hardware budget is verified via `readelf -S` and hardware cascaded `Timer 2 + Timer 3` profiling:
 
-直接打开 **<https://liuyanghejerry.github.io/open-pokefirered/>**。
+| Hardware Budget | Physical GBA Limit | `firered-gba` Release Measurement | Key Engineering Approach |
+| --- | ---: | --- | --- |
+| **Cartridge ROM** | `32.00 MiB` | **`31.98 MiB`** (`16,960 B` headroom) | Compile-time static tables + native 4bpp/8bpp packed tiles + Sappy MIDI sequence tracks (zero pre-baked WAV bloat) |
+| **External EWRAM** | `256.00 KiB` | **`4.86 KiB`** static; **`10,336 B`** min contiguous free heap (**`0` OOM**) | Single permanent `150 KiB` `SHARED_MODE3_FB` arena time-multiplexed across Mode 3 framebuffer, OAM staging, and 32 KiB Flash sector streaming |
+| **0-Wait IWRAM** | `32.00 KiB` | **`10.48 KiB`** `.iwram` 32-bit ARM hot routines; **`21.06 KiB`** peak stack | 32-bit ARM `.iwram` executes `2×i16` SWAR audio mixing, pixel blitting, and interrupt-masked JEDEC Flash sector writes |
+| **Video Pipeline (VRAM)** | `96.00 KiB` | **`30.2 – 59.8 FPS`** (`>= 30.2 FPS` across 163/163 runtime windows) | Hardware **`Mode 0` PPU** (`BG0..BG3 + 1D OAM`) for intro `Scene2/3`, title, overworld, recap & single battles; dirty-band `DMA3` + `REG_BLDY` fades for `Mode 3` scenes |
+| **Audio Hardware** | DirectSound + PSG | **`13,379 Hz`** `Timer 0 + DMA1` FIFO ring buffer, **`0 B/frame`** heap alloc | `.iwram` SWAR parallel mixer + direct hardware `SOUND1..4` CGB PSG register synthesis |
 
-首次点击或按键后启用音频；进度保存在浏览器 `localStorage` 中。无需后端，也无需注册。
+Full 13-scene hardware timer benchmarks and memory maps are documented in [GBA Hardware Architecture, Budgets & Frame-Rate Benchmarks](firered/docs/GBA_HARDWARE_FEASIBILITY.md).
 
-### 桌面版：从源码运行
+### Native Mobile Touch Hosts (Android · iOS · HarmonyOS)
 
-需要 Rust 工具链与 Python 3（含 Pillow）；CI 当前使用 Rust `1.99.0`。首次构建前，请先从社区 `pret/pokefirered` checkout 生成官方衍生资源：
+Rather than wrapping a WebView, Android, iOS, and HarmonyOS link directly against the `firered-mobile` C ABI:
+
+- **Handheld-grade touch responsiveness**: Sub-frame tap latching ensures brief taps shorter than a single display tick are never dropped, with per-pointer multi-touch ownership and automatic input release on focus loss or backgrounding.
+- **Persistent ergonomics**: An in-app gear overlay configures control scale, opacity, layout position, mirrored/floating D-Pad, cutout safe-area insets, bidirectional landscape rotation, and optional haptics.
+
+### Bidirectional `128 KiB .sav` Continuity
+
+```text
+Browser WASM (Import / Export .sav)  ◀──▶  Desktop (save.json / --import-sav / --export-sav)
+                ▲                                              ▲
+                ▼                                              ▼
+   Retail FireRed BPRE v1.0 ROM      ◀──▶      Bare-Metal GBA / mGBA (FLASH1M_V103 128 KiB)
+```
+
+Start a Gym challenge on your laptop or phone, export a standard **`128 KiB` GBA `.sav`**, load it on a physical GBA flashcart or `mGBA`, and import it right back into the browser for the Sevii Islands—preserving native `80 B` `BoxPokemon` structures, PC boxes, Pokédex flags, inventory, and story progress. Every CI run validates round-trip compatibility via `gba_sav_interop_regression.py`.
+
+---
+
+## From Pallet Town to the Post-Game: The Complete Kanto & Sevii Journey
+
+- **Full Mainline Campaign**: Pallet Town starter choice, all 8 Kanto Gyms, Team Rocket Hideout, Silph Co., Indigo Plateau Elite Four, Champion battle, and Hall of Fame;
+- **Sevii Islands & Post-Game**: One Island through Seven Island storylines, Ruby & Sapphire Network Machine quest, upgraded Round-2 Pokémon League, and post-game encounters;
+- **Deep Battle & Progression Systems**: Wild encounters, single & double battles, Abilities, held items, catching, level-up move learning, evolution, Day Care, National Pokédex, and PC Storage;
+- **Classic Facilities & Link Features**: Poké Marts, Celadon Game Corner, Fuchsia Safari Zone, Trainer Tower, Move Tutors, plus local multi-instance Link Cable trade/battle and Mystery Gift event scripts.
+
+Looking for reproducible milestone checkpoints? Browse the [Kanto & Sevii Playthrough Cases](firered/docs/playthrough-cases/README.md).
+
+---
+
+## Run in 60 Seconds
+
+### 1. Browser: Zero Install
+
+Open **<https://liuyanghejerry.github.io/open-pokefirered/>**.
+
+Audio unlocks on your first click or key press. Progress auto-saves to browser `localStorage`, and the top toolbar lets you import or export standard `128 KiB .sav` files anytime—no backend, no account, zero telemetry.
+
+### 2. Desktop: Build from Source (Linux / macOS / Windows)
+
+Official copyrighted game assets are **not** hosted in this Git repository. Before your first source build, generate the derived assets locally from a pinned [`pret/pokefirered`](https://github.com/pret/pokefirered) checkout in one command (requires Rust—pinned to `1.99.0` via [`rust-toolchain.toml`](rust-toolchain.toml)—and Python 3 with `Pillow`):
 
 ```bash
 git clone https://github.com/liuyanghejerry/open-pokefirered.git
 cd open-pokefirered
 python3 -m pip install Pillow
 python3 -B firered/scripts/sync_assets.py --clone --missing-only
-cd firered
-cargo run --locked -p firered-app
+
+# Launch desktop app (muted / no audio device claimed by default)
+cargo run --locked --manifest-path firered/Cargo.toml -p firered-app
+
+# Launch with native audio enabled (Linux requires pkg-config, libasound2-dev, libudev-dev)
+cargo run --locked --manifest-path firered/Cargo.toml -p firered-app --features audio
 ```
 
-已有本地 `pret/pokefirered` checkout 时，可改用 `--ref /path/to/pokefirered` 或设置环境变量 `POKEFIRERED_DIR`。查看仍需 ROM 或待迁入自动提取管的剩余资源，可运行：
+> Already have a local `pret/pokefirered` checkout? Pass `--ref /path/to/pokefirered` or set `POKEFIRERED_DIR`. Desktop saves default to `save.json` in the working directory and convert losslessly via `--import-sav` / `--export-sav`.
+
+### 3. Native Mobile: Android / iOS / HarmonyOS
+
+After syncing assets with `sync_assets.py`, build your target host (see [Mobile Hosts](firered/mobile/README.md) and [Mobile SDK Setup](firered/docs/mobile-build.md)):
 
 ```bash
-python3 -B firered/scripts/sync_assets.py --print-gaps
+# Android APK (arm64-v8a + x86_64)
+cd firered && scripts/build-android-app.sh arm64-v8a x86_64
+
+# HarmonyOS HAP (HarmonyOS 5.1 / API 18+)
+cd firered && scripts/build-harmony-app.sh
+
+# iOS (on macOS with Xcode)
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+open firered/mobile/ios/FireRed.xcodeproj
 ```
 
-默认构建不启用音频设备。需要原生音频时：
-
-```bash
-cargo run --locked -p firered-app --features audio
-```
-
-Linux 音频构建还需要 `pkg-config`、ALSA 与 udev 开发文件；Ubuntu 可安装 `libasound2-dev`、`libudev-dev` 和 `pkg-config`。原生存档默认写入当前工作目录的 `save.json`。
-
-### 本地 Web 开发
-
-先安装 WebAssembly 目标及与锁文件匹配的 `wasm-bindgen-cli`，再从仓库根目录启动：
+### 4. Local Web Dev Server & FireRed Studio
 
 ```bash
 rustup target add wasm32-unknown-unknown
@@ -102,127 +162,139 @@ cargo install wasm-bindgen-cli --version "=0.2.114" --locked
 make -C firered/crates/firered-web serve
 ```
 
-打开 **<http://127.0.0.1:8080>**。该命令只启动本地预览，不会发布正式网页。
+Visit **<http://127.0.0.1:8080>** to play the local WASM build, or **<http://127.0.0.1:8080/studio/>** to launch FireRed Studio locally.
 
-### GBA 裸机版本
+### 5. Bare-Metal GBA Cartridge ROM
 
 ```bash
 ./firered/crates/firered-gba/build.sh release
 ```
 
-产物位于 `firered/crates/firered-gba/target/thumbv4t-none-eabi/release/firered-gba.gba`。构建需要脚本指定的 nightly 工具链、`agb-gbafix` 和已缓存的 Rust 依赖；运行自检还需要 mGBA。完整命令见[GBA 文档](firered/docs/GBA_HARDWARE_FEASIBILITY.md#5-构建裸机验证与性能基准命令)。
+Produces `firered/crates/firered-gba/target/thumbv4t-none-eabi/release/firered-gba.gba` (`<= 32.00 MiB`), ready for `mGBA` or a 32 MiB `FLASH1M_V103`-compatible GBA flashcart. See [GBA Build & Verification Commands](firered/docs/GBA_HARDWARE_FEASIBILITY.md#5-构建裸机验证与性能基准命令).
 
-## 键位
+### Default Keyboard Controls
 
-| 操作 | 键盘 |
+| GBA Button | Keyboard Mapping |
 | --- | --- |
-| 移动 / 方向 | 方向键或 `WASD` |
-| A：确认 / 交互 | `Z` |
-| B：取消 / 返回 | `X` |
-| START | `Space` / `Enter` |
-| SELECT | 右 `Shift` / `Backspace` |
-| L / R | `Q` / `E` |
+| D-Pad (Move / Navigate) | Arrow Keys or `WASD` |
+| `A` (Confirm / Interact) | `Z` |
+| `B` (Cancel / Back / Run) | `X` |
+| `START` (Main Menu) | `Space` / `Enter` |
+| `SELECT` (Registered Item / Reorder) | Right `Shift` / `Backspace` |
+| `L` / `R` (Page Flip in Pokédex & Boxes) | `Q` / `E` |
 
-传统方向键与 A/B 是默认操作方式；点击导航是显式启用的可选编译功能。
+Classic D-Pad + `A/B` controls are the default everywhere; point-and-click pathfinding (`click-navigation`) remains an opt-in compile-time feature.
 
-## 不只能玩，也能创作
+---
 
-仓库还包含 **FireRed Studio**：可以浏览和编辑地图、NPC、出口、宝可梦、招式、训练家、道具、遭遇与剧情参数，并通过同一套游戏规则构建本地火红试玩。
+## FireRed Studio: Same-Engine Authoring Workbench
+
+Bundled directly in the repository, **FireRed Studio** lets you inspect and edit **maps, collision layers, semantic cave rock terraces, NPCs & warps, Pokémon species & growth tables, moves, trainer parties, items, wild encounters, and event scripts**, then hot-build an embedded playable preview powered by the exact same Rust core:
 
 <p align="center">
-  <img src="firered/docs/images/studio-play.png" width="900" alt="FireRed Studio 中的本地游戏试玩">
+  <img src="firered/docs/images/studio-play.png" width="900" alt="FireRed Studio editing Pallet Town with an embedded live FireRed WASM preview">
 </p>
 
-启动本地 Web 服务后，访问 **<http://127.0.0.1:8080/studio/>**。编辑与试玩都在本机进行，不会自动修改远端站点。详见 [Web 与 Studio 使用说明](firered/crates/firered-web/README.md)。
+- **Zero rule drift**: Map previews, undo/redo drafts, schema validation, and the embedded playable build all share the canonical runtime data formats.
+- **Local-only safety**: Edits and preview builds happen strictly inside your local workspace. Learn more in the [Web & Studio Guide](firered/crates/firered-web/README.md) and [FireRed Studio Documentation](firered/docs/firered-studio.md).
 
-## 代码如何组织
+---
+
+## Architecture Overview
 
 ```text
-平台壳：Desktop / Web / Mobile / GBA
-                  │
-                  ▼
-        firered-app：共享游戏流程
-        场地 · 剧情 · 战斗 · 菜单 · 存档
-                  │
-                  ▼
-       firered-data：模型、规则与原作资源
+  Desktop (dotzuki-app)   Web (WASM/Canvas)   Mobile (Android/iOS/HarmonyOS)   GBA Bare-Metal (agb)
+            │                     │                         │                           │
+            └─────────────────────┴────────────┬────────────┴───────────────────────────┘
+                                               ▼
+                              firered-app  (#![no_std] + alloc)
+                   CB1/CB2 Frame Phases · Field & Scripts · Single/Double Battle · UI
+                                               │
+                                               ▼
+                              firered-data (#![no_std] + alloc)
+                   Static Species/Move/Map Tables · Sappy Synth · 128 KiB .sav Codec
 ```
 
-| 位置 | 职责 |
+| Path | Responsibility |
 | --- | --- |
-| `firered/crates/firered-data` | 宝可梦与存档模型、地图及剧情资源、确定性规则、原作数据解释 |
-| `firered/crates/firered-app` | 所有平台共享的游戏状态、场景调度、战斗、UI 与音频混音 |
-| `firered/crates/firered-web` | WebAssembly、Canvas、浏览器输入音频与 `localStorage` |
-| `firered/crates/firered-mobile` | Android、iOS、HarmonyOS 共用的移动端 C ABI |
-| `firered/crates/firered-gba` | GBA 裸机入口、硬件显示、声音与 Flash 存档驱动 |
-| `firered/scripts`、`firered/tools` | 构建、提取、回归、对照与开发工具 |
+| [`firered/crates/firered-data`](firered/crates/firered-data) | `#![no_std]` domain models, deterministic rules, map/script decoding, Sappy/`m4a` synthesizer, and `128 KiB` `.sav` codec (never depends on `app`) |
+| [`firered/crates/firered-app`](firered/crates/firered-app) | `#![no_std]` shared runtime: boot chain, overworld navigation, scripting VM, battles, menus, and GBA `Mode 0`/`Mode 3` hardware views |
+| [`firered/crates/firered-web`](firered/crates/firered-web) | WebAssembly bindings, Canvas presenter, WebAudio bridge, `localStorage`, and `.sav` import/export shell |
+| [`firered/crates/firered-mobile`](firered/crates/firered-mobile) | Shared C ABI consumed by Android JNI, iOS UIKit, and HarmonyOS N-API native hosts |
+| [`firered/crates/firered-gba`](firered/crates/firered-gba) | `thumbv4t-none-eabi` bare-metal entry point, PPU/DMA video driver, `.iwram` SWAR audio FIFO driver, and `FLASH1M_V103` save driver |
+| [`firered/scripts`](firered/scripts) · [`firered/tools`](firered/tools) | `sync_assets.py` extraction pipeline, FireRed Studio server, architecture guards, BDD suites, and `mGBA` differential harnesses |
 
-详细边界与状态所有权见[模块设计](firered/docs/ARCHITECTURE.md)。
+See [Architecture & Module Design](firered/docs/ARCHITECTURE.md) for crate boundaries, state ownership, and frame-order invariants.
 
-## 用回归守住每一帧
+---
 
-“能运行”只是起点。项目持续用多层验证防止复刻语义退化：
+## Guarding Every Frame with Layered Regression
 
-- **299 条情境用例**：覆盖关都、七岛、活动、单机分支与本地多实例通信；
-- **3,992 个点位核查**：逐项检查地图连接、出入口、对象、坐标触发与背景交互；
-- **51 个里程碑**：串起从新游戏到名人堂，再到二周目强化联盟的完整路线；
-- **自动化测试**：Rust 单元测试、BDD 验收、真实 WebAssembly 浏览器回归与 GBA `.sav` 互读均进入 CI；
-- **原作对照**：使用实玩状态、逐帧画面、任务与声音轨迹检查差异，而不是只看最终截图。
+"It compiles and boots" is only line zero. Every push runs through four automated CI gates:
+
+- **Architecture, Coverage & Bundle Guards**: Enforces dependency direction, bundle size budgets, and asset invariants (`check_architecture.py`);
+- **5,376+ Rust Crate & Mobile Tests**: Exercises `firered-data`, `firered-app`, `firered-mobile`, and the shared native touch controller suite;
+- **299 Scenario Suites · 3,992 Field Checkpoints · 51 Playthrough Milestones**: Validates Kanto, Sevii Islands, special events, side facilities, and local multi-instance link sessions;
+- **Browser WASM Playwright E2E & `128 KiB .sav` Interop**: Runs headless Chromium against the WASM bundle and verifies lossless GBA `.sav` round-trips.
 
 ```bash
-# 无需 ROM 或 Rust 构建的架构检查
+# 1. Instant zero-build module & architecture boundary check
 python3 firered/tools/check_architecture.py
 
-# 核心 Rust 测试
+# 2. Core Rust unit tests
 cargo test --locked --manifest-path firered/Cargo.toml -p firered-data --lib
 cargo test --locked --manifest-path firered/Cargo.toml -p firered-app --lib
 
-# BDD 验收
+# 3. End-to-end BDD scenario suite
 python3 -B firered/scripts/bdd.py
 ```
 
-完整回归范围、ROM 对照要求与输出目录约定见[测试导航](firered/docs/TEST_REGRESSION.md)。
+See [Testing & Regression Guide](firered/docs/TEST_REGRESSION.md) for full suite selection and optional retail ROM / `mGBA` differential tracing.
 
-## 文档导航
+---
 
-- [模块设计](firered/docs/ARCHITECTURE.md)：crate 边界、状态归属与帧顺序
-- [场地与流程](firered/docs/GAME_MODULES.md) · [战斗模块](firered/docs/battle-modules.md)
-- [保真度审计](firered/docs/FIDELITY_AUDIT.md)：已完成范围与仍存差异
-- [实玩与回归](firered/docs/TEST_REGRESSION.md)：测试入口和验证方法
-- [发布说明](firered/docs/RELEASE.md)：七个平台的产物、签名与手动构建
-- [Web 使用说明](firered/crates/firered-web/README.md)：本地预览、Studio 与部署
-- [GBA 真机文档](firered/docs/GBA_HARDWARE_FEASIBILITY.md)：硬件预算、构建与性能验证
+## Documentation Map
 
-## 一起把它变得更好
+- **Architecture & Code Navigation**: [Module Architecture](firered/docs/ARCHITECTURE.md) · [Field & Story Modules](firered/docs/GAME_MODULES.md) · [Battle Engine Modules](firered/docs/battle-modules.md)
+- **Multi-Platform Builds & Releases**: [7-Platform Release Guide](firered/docs/RELEASE.md) · [GBA Bare-Metal Feasibility & Benchmarks](firered/docs/GBA_HARDWARE_FEASIBILITY.md) · [Native Mobile Hosts](firered/mobile/README.md) · [Mobile Toolchain Setup](firered/docs/mobile-build.md)
+- **Web & Content Authoring**: [Web Preview & Deployment](firered/crates/firered-web/README.md) · [FireRed Studio Guide](firered/docs/firered-studio.md)
+- **Fidelity & Verification**: [Fidelity Audit](firered/docs/FIDELITY_AUDIT.md) · [Test & Regression Overview](firered/docs/TEST_REGRESSION.md) · [Playthrough Cases](firered/docs/playthrough-cases/README.md)
+- **Community & Governance**: [Contributing Guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security Policy](SECURITY.md)
 
-欢迎修复一个剧情分支、校准一帧动画、补充一条回归，或改善某个平台的体验：
+---
 
-1. 在 [Issues](https://github.com/liuyanghejerry/open-pokefirered/issues) 找到问题，或描述你发现的差异。
-2. 修改前阅读[贡献指南](CONTRIBUTING.md)、[行为准则](CODE_OF_CONDUCT.md)与[模块设计](firered/docs/ARCHITECTURE.md)，找到现有功能所有者。
-3. 用受影响功能的实玩或自动化回归证明行为，再提交 [Pull Request](https://github.com/liuyanghejerry/open-pokefirered/pulls)。
+## Contributing
 
-**最小贡献也很珍贵：一个可复现的存档、一段差异录像、一条准确的测试步骤，都能让这段旅程更接近原作。**
+Whether you want to fix a subtle script branch, calibrate a move animation frame, shave cycles off a GBA `.iwram` routine, or polish mobile touch ergonomics, contributions are welcome:
 
-## 许可证与版权声明
+1. Pick an open item in [Issues](https://github.com/liuyanghejerry/open-pokefirered/issues) or file a Bug Report / Parity Discrepancy with reproducible steps.
+2. Review [CONTRIBUTING.md](CONTRIBUTING.md) and [ARCHITECTURE.md](firered/docs/ARCHITECTURE.md) to locate the canonical module owner rather than adding platform-specific workarounds.
+3. Back behavioral changes with unit tests, BDD coverage, or playthrough traces, then open a [Pull Request](https://github.com/liuyanghejerry/open-pokefirered/pulls).
 
-本项目原创源代码、构建脚本、工具及原创文档采用 **GNU General Public License v3.0 or later ([GPL-3.0-or-later](LICENSE))** 授权：允许学习、修改与再分发，但任何修改后的衍生作品也必须以兼容协议开源，不能闭源商用。
+**Even a minimal contribution—a `.sav` file reproducing an edge case, a frame comparison log, or a clear test recipe—helps push parity closer to retail hardware.**
 
-- **依赖协议**：共享引擎 [dotzuki](https://github.com/liuyanghejerry/dotzuki) 采用 Apache-2.0（与 GPL-3.0-or-later 兼容）。详细第三方署名见 [NOTICE](NOTICE)。
-- **商业 IP 排除**：GPL-3.0-or-later 许可证**仅适用于本项目原创代码与文档**，不涵盖且不授予任何 Nintendo、GAME FREAK、Creatures Inc. 或 The Pokémon Company 拥有的商标、角色名称、音乐、音效、文本、剧本、精灵图、图块或衍生游戏数据权利。
-- **官方资源迁移**：我们正在将官方衍生资源切换为通过本地 [pret/pokefirered](https://github.com/pret/pokefirered) checkout 按需生成（固定 commit `037335f4c725d7c9aecdac87066f2002b4bd7e14`），并逐步移除仓库中托管的官方提取资产。
+---
+
+## License & Legal Notice
+
+All original Rust source code, build/extraction scripts, Studio tooling, and original documentation in this repository are licensed under the **GNU General Public License v3.0 or later ([GPL-3.0-or-later](LICENSE))**: you are free to study, modify, and redistribute the software, provided any modified or derivative works remain open-source under compatible copyleft terms.
+
+- **Third-Party Open-Source Attribution**: The shared host engine [dotzuki](https://github.com/liuyanghejerry/dotzuki) is licensed under Apache-2.0 (compatible with `GPL-3.0-or-later`); the local asset extraction pipeline builds upon the community decompilation project [pret/pokefirered](https://github.com/pret/pokefirered). See [NOTICE](NOTICE) for full attribution.
+- **Commercial IP Exclusion**: The `GPL-3.0-or-later` license **applies strictly to original code and original documentation in this repository**. It does **not** cover—and grants no rights to—any trademarks, character or Pokémon names, musical compositions, sound effects, story text, dialogue, sprites, tilesets, or derived game data owned by Nintendo, GAME FREAK, Creatures Inc., or The Pokémon Company.
+- **Reproducible Local Asset Generation**: Copyrighted retail game assets are not hosted in Git history; source builds generate required assets locally on demand from a pinned `pret/pokefirered` checkout (`037335f4c725d7c9aecdac87066f2002b4bd7e14`) via [`firered/scripts/sync_assets.py`](firered/scripts/sync_assets.py), and optional differential ROM harnesses require your own legally obtained retail BPRE v1.0 ROM.
 
 ---
 
 <div align="center">
 
-**如果这个项目让你想起了第一次走出真新镇的心情，欢迎点亮 Star，也欢迎亲手写下下一行代码。**
+**If this project brings back the feeling of stepping out of Pallet Town for the first time, consider leaving a Star—or writing the next frame with us.**
 
-[在线试玩](https://liuyanghejerry.github.io/open-pokefirered/) · [报告问题](https://github.com/liuyanghejerry/open-pokefirered/issues) · [查看 CI](https://github.com/liuyanghejerry/open-pokefirered/actions)
+[Play Live](https://liuyanghejerry.github.io/open-pokefirered/) · [Report an Issue](https://github.com/liuyanghejerry/open-pokefirered/issues) · [GitHub Actions CI](https://github.com/liuyanghejerry/open-pokefirered/actions)
 
 </div>
 
 <sub>
 
-本项目为非官方粉丝复刻与技术研究项目，与 Nintendo、GAME FREAK、Creatures Inc. 或 The Pokémon Company 无关联，亦未获得其认可。Pokémon、宝可梦及原作相关素材与名称的权利归各自权利人所有。请遵守所在地区的法律法规，并仅使用你合法取得的原作 ROM 与参考资料。
+This is an unofficial, non-commercial fan recreation and technical research project. It is not affiliated with, endorsed, sponsored, or approved by Nintendo, GAME FREAK, Creatures Inc., or The Pokémon Company. Pokémon and all associated names, characters, and assets are trademarks and copyrights of their respective owners. Please comply with applicable local laws and only use legally obtained retail cartridges/ROMs and reference materials.
 
 </sub>
