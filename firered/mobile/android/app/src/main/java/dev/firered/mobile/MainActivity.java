@@ -59,7 +59,6 @@ public final class MainActivity extends Activity {
             editing = visible; updatePlayback(); return kotlin.Unit.INSTANCE;
         });
         root.addView(controls, new FrameLayout.LayoutParams(-1, -1));
-        controls.setOnGameSelected(mode -> { startGame(mode); return kotlin.Unit.INSTANCE; });
         status = new TextView(this); status.setTextColor(Color.WHITE); status.setText("FireRed Native");
         FrameLayout.LayoutParams statusLayout = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         statusLayout.bottomMargin = (int)(24 * getResources().getDisplayMetrics().density);
