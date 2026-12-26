@@ -18,11 +18,11 @@ def main():
     parser.add_argument('decomp',type=Path);parser.add_argument('--check',action='store_true')
     parser.add_argument('--verify-gbagfx',type=Path)
     args=parser.parse_args();source=args.decomp
-    definitions=(source/'src/data/object_events/object_event_graphics.h').read_text()
+    definitions=(source/'src/data/object_events/object_event_graphics.h').read_text(encoding='utf-8')
     paths=dict(re.findall(r'const u(?:16|32) (gObjectEventPic_\w+)\[\] = INCBIN_U(?:16|32)\("([^"]+)"\)',definitions))
-    text=(source/'src/data/object_events/object_event_pic_tables.h').read_text()
+    text=(source/'src/data/object_events/object_event_pic_tables.h').read_text(encoding='utf-8')
     text=re.sub(r'/\*.*?\*/|//[^\n]*','',text,flags=re.S)
-    rules=(source/'spritesheet_rules.mk').read_text()
+    rules=(source/'spritesheet_rules.mk').read_text(encoding='utf-8')
     packing={}
     for suffix,mw,mh in re.findall(r'\$\(OBJEVENTGFXDIR\)/(\S+\.4bpp):[^\n]*\n\s*\$\(GFX\) \$< \$@ -mwidth (\d+) -mheight (\d+)',rules):
         packing['graphics/object_events/pics/'+suffix]=(int(mw),int(mh))
@@ -81,14 +81,14 @@ def main():
                 bank.extend(raw);indices.append(picture_indices)
             entries.append(keys[key])
         assert entries;tables[table]=entries
-    ids=json.loads((ROOT/'assets/object_graphics.json').read_text())
-    info=(source/'src/data/object_events/object_event_graphics_info.h').read_text()
+    ids=json.loads((ROOT/'assets/object_graphics.json').read_text(encoding='utf-8'))
+    info=(source/'src/data/object_events/object_event_graphics_info.h').read_text(encoding='utf-8')
     blocks=dict(re.findall(r'const struct ObjectEventGraphicsInfo (\w+) = \{(.*?)\};',info,re.S))
-    pointers=(source/'src/data/object_events/object_event_graphics_info_pointers.h').read_text()
+    pointers=(source/'src/data/object_events/object_event_graphics_info_pointers.h').read_text(encoding='utf-8')
     # PNG palettes are authoring previews. Native graphicsInfo chooses a
     # tagged palette, including a few shared picture tables with other colours.
     palette_paths=dict(re.findall(r'const u16 (gObjectEventPal_\w+)\[\] = INCBIN_U16\("([^"]+)"\)',definitions))
-    movement=(source/'src/event_object_movement.c').read_text()
+    movement=(source/'src/event_object_movement.c').read_text(encoding='utf-8')
     palette_symbols={tag:symbol for symbol,tag in re.findall(
         r'\{(gObjectEventPal_\w+),\s+(OBJ_EVENT_PAL_TAG_\w+)\}',movement)}
     variants={}
@@ -98,7 +98,7 @@ def main():
         assert table in tables and bindings[ids[token]] is None
         tag=re.search(r'\.paletteTag\s*=\s*(\w+)',blocks[pointer])[1]
         palette_path=Path(palette_paths[palette_symbols[tag]]).with_suffix('.pal')
-        palette=[int(value) for line in (source/palette_path).read_text().splitlines()[3:] for value in line.split()]
+        palette=[int(value) for line in (source/palette_path).read_text(encoding='utf-8').splitlines()[3:] for value in line.split()]
         assert len(palette)==48,(tag,palette_path)
         variant=(table,tag)
         if variant not in variants:
@@ -110,7 +110,7 @@ def main():
                 if raw == bank[pic['offset']:pic['offset']+pic['size']]:mapped.append(index)
                 else:
                     mapped.append(len(pictures))
-                    pictures.append(dict(pic,palette_source=str(palette_path),offset=len(bank)))
+                    pictures.append(dict(pic,palette_source=palette_path.as_posix(),offset=len(bank)))
                     indices.append(indices[index]);bank.extend(raw)
             if mapped==tables[table]:variants[variant]=table
             else:

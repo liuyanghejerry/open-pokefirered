@@ -12,6 +12,12 @@ concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  RUSTUP_TOOLCHAIN: 1.99.0
+  RUST_MIN_STACK: '33554432'
+  PYTHONUTF8: '1'
+  SDL_AUDIODRIVER: dummy
+
 jobs:
   build:
     name: Package ${{ matrix.platform }}
@@ -28,9 +34,6 @@ jobs:
           - {platform: harmonyos, runner: ubuntu-24.04}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    env:
-      RUSTUP_TOOLCHAIN: 1.99.0
-      RUST_MIN_STACK: '33554432'
     defaults:
       run:
         shell: bash
@@ -46,6 +49,16 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Check manifest version and tag alignment
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            python -B firered/scripts/release.py check-version --tag "$REF_NAME"
+          else
+            python -B firered/scripts/release.py check-version
+          fi
       - name: Sync official assets from pinned pret/pokefirered
         run: |
           python -m pip install Pillow
@@ -114,7 +127,7 @@ jobs:
       - name: Build and verify packages
         env:
           PLATFORM: ${{ matrix.platform }}
-        run: python firered/scripts/release.py "$PLATFORM"
+        run: python -B firered/scripts/release.py "$PLATFORM"
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.platform }}
@@ -136,9 +149,17 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: tmp/release
-      - name: Check all seven platforms and calculate SHA-256
+      - name: Check all seven platforms, version alignment, and SHA-256
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          python3 firered/scripts/release.py checksums
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            python3 -B firered/scripts/release.py check-version --tag "$REF_NAME"
+          else
+            python3 -B firered/scripts/release.py check-version
+          fi
+          python3 -B firered/scripts/release.py checksums
           cd tmp/release
           sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@v7
@@ -156,6 +177,12 @@ jobs:
       contents: write
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: actions/download-artifact@v8
         with:
           pattern: release-*
@@ -165,15 +192,21 @@ jobs:
         with:
           name: checksums
           path: tmp/release
+      - name: Render release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 -B firered/scripts/release.py notes --tag "$TAG" --output "$RUNNER_TEMP/release-notes.md"
       - name: Publish verified files together
         working-directory: tmp/release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          NOTES_FILE: ${{ runner.temp }}/release-notes.md
         run: |
           sha256sum --check SHA256SUMS
-          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft); then
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
             if [[ "$draft" != true ]]; then
               assets=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.size > 0) | .name')
               for file in ./*; do
@@ -186,7 +219,7 @@ jobs:
               exit 0
             fi
           else
-            gh release create "$TAG" --verify-tag --draft --generate-notes
+            gh release create "$TAG" --verify-tag --draft --title "open-pokefirered $TAG" --notes-file "$NOTES_FILE"
           fi
           gh release upload "$TAG" ./* --clobber
-          gh release edit "$TAG" --draft=false
+          gh release edit "$TAG" --title "open-pokefirered $TAG" --notes-file "$NOTES_FILE" --draft=false

@@ -46,6 +46,7 @@ jobs:
           python3 -B firered/crates/firered-web/test_deploy_pages.py
           python3 -B firered/tools/test_web_build_atomic.py
           python3 -B firered/tools/test_perf_benchmark.py
+          python3 -B firered/tools/test_release_mechanism.py
 
   rust-tests:
     name: Rust Crate & Mobile Tests

@@ -67,6 +67,7 @@ def ensure_pokefirered(ref: Path, allow_clone: bool) -> Path:
     if not (ref / ".git").exists():
         subprocess.run(["git", "init", "-q"], cwd=ref, check=True)
         subprocess.run(["git", "remote", "add", "origin", POKEFIRERED_REPO], cwd=ref, check=True)
+    subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=ref, check=True)
     print(f"Cloning {POKEFIRERED_REPO}@{POKEFIRERED_COMMIT} into {ref} ...")
     subprocess.run(
         ["git", "fetch", "--depth", "1", "origin", POKEFIRERED_COMMIT],
@@ -92,12 +93,12 @@ def sha256_file(path: Path) -> str:
 
 def verify_directories(rebuilt: Path, target: Path, report_path: Path | None) -> int:
     rb_files = {
-        str(p.relative_to(rebuilt)): p
+        p.relative_to(rebuilt).as_posix(): p
         for p in rebuilt.rglob("*")
         if p.is_file()
     }
     tg_files = {
-        str(p.relative_to(target)): p
+        p.relative_to(target).as_posix(): p
         for p in target.rglob("*")
         if p.is_file() and p.name != ".gitattributes"
     }
@@ -390,6 +391,7 @@ def main() -> int:
         stage.mkdir(parents=True, exist_ok=True)
 
     env = os.environ.copy()
+    env["PYTHONUTF8"] = "1"
     env["POKEFIRERED_DIR"] = str(ref)
     env["POKEFIRERED_DECOMP"] = str(ref)
 
