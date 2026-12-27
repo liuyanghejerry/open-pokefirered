@@ -35,7 +35,7 @@ export function installGameAudio(fill, rate, frames) {
 
   const hidden = () => document.hidden || pageHidden || hostHidden;
   function label() {
-    button.textContent = muted ? '声音：关闭' : context?.state === 'running' ? '声音：开启' : '启用声音';
+    button.textContent = muted ? 'Sound Off' : context?.state === 'running' ? 'Sound On' : 'Enable Sound';
     button.setAttribute('aria-pressed', String(!muted));
   }
 
@@ -69,7 +69,7 @@ export function installGameAudio(fill, rate, frames) {
 
   function failed(error) {
     stopTimer();
-    button.title = '声音未启动，点击重试：' + error.message;
+    button.title = 'Could not start audio. Click to retry. ' + error.message;
   }
 
   async function resume() {
@@ -77,7 +77,7 @@ export function installGameAudio(fill, rate, frames) {
     try {
       if (!context) {
         const Audio = window.AudioContext || window.webkitAudioContext;
-        if (!Audio) throw Error('浏览器不支持 Web Audio');
+        if (!Audio) throw Error('This browser does not support Web Audio.');
         try { context = new Audio({ sampleRate: rate, latencyHint: 'interactive' }); }
         catch { context = new Audio(); }
         gain = context.createGain();
@@ -89,7 +89,7 @@ export function installGameAudio(fill, rate, frames) {
       if (signal.aborted) return;
       ready = true;
       if (hidden()) return suspend();
-      button.title = '开启或关闭游戏声音';
+      button.title = 'Turn game sound on or off';
       label();
       if (timer === undefined) {
         pump();

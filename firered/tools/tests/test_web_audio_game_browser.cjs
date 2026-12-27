@@ -91,16 +91,18 @@ const assert = require('node:assert/strict');
     });
     await page.goto(process.env.FIRERED_WEB_URL || 'http://127.0.0.1:8080/');
     const ready = () => page.locator('#loading.hidden').waitFor({state: 'attached', timeout: 60000});
-    const toggle = page.getByRole('button', {name: '游戏声音', exact: true});
+    const toggle = page.getByRole('button', {name: 'Game sound', exact: true});
     const checkContinuity = gaps => assert.equal(gaps.length, 0,
       `consecutive scheduled blocks must meet at a sample boundary, first gap ${JSON.stringify(gaps[0])}`);
     await ready();
+    assert.equal(await toggle.textContent(), 'Enable Sound');
     assert.equal(musicRequests.size, 0, 'title must start without fetching the music library');
     assert.equal(await page.evaluate(() => audioProbe.contexts.length), 0);
     await toggle.click();
     await page.locator('canvas').click();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => audioProbe.blocks >= 20 || audioProbe.invalid);
+    assert.equal(await toggle.textContent(), 'Sound On');
     const validPCM = 'expected finite stereo PCM within [-1, 1] at 48 kHz';
     assert.equal(await page.evaluate(() => audioProbe.invalid), 0, validPCM);
     assert(await page.evaluate(() => !!audioProbe.analyser), 'audio must be connected to the destination');
@@ -145,6 +147,7 @@ const assert = require('node:assert/strict');
     await page.reload();
     await ready();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    assert.equal(await toggle.textContent(), 'Sound Off');
     await page.locator('canvas').focus();
     await page.keyboard.press('ArrowDown');
     await page.waitForFunction(() => audioProbe.contexts[0]?.state === 'running' &&

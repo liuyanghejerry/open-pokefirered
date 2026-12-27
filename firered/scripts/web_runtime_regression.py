@@ -357,7 +357,8 @@ async function saveViaStartMenuDynamic(page, expectedY) {
   });
 
   try {
-    const context = await browser.newContext({ viewport: { width: 960, height: 720 }, acceptDownloads: true });
+    // The game defaults to English even on browsers with a different locale.
+    const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 960, height: 720 }, acceptDownloads: true });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", err => errors.push("pageerror: " + String(err)));
@@ -387,6 +388,17 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     });
     if (!w01Check.errHidden || w01Check.width < 240 || w01Check.height < 160 || !w01Check.visibleLit) {
       throw new Error("w01 failed: " + JSON.stringify(w01Check));
+    }
+    const english = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      mode: document.getElementById("firered-mode").textContent,
+      importButton: document.getElementById("sav-import-btn").textContent,
+      exportButton: document.getElementById("sav-export-btn").textContent,
+      sound: document.getElementById("game-audio-toggle").getAttribute("aria-label"),
+    }));
+    if (english.lang !== "en" || english.mode !== "FireRed" || english.importButton !== "Import .sav"
+        || english.exportButton !== "Export .sav" || english.sound !== "Game sound") {
+      throw new Error("w01 expected English controls: " + JSON.stringify(english));
     }
     results.push({ id: "w01-kanto-wasm-boot-and-title-state", ms: Date.now() - t0 });
 
@@ -528,7 +540,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     await page.waitForFunction(
       () => window.__noReloadSentinel === "kanto-live-session"
         && document.getElementById("sav-status")?.dataset.error !== "true"
-        && (document.getElementById("sav-status")?.textContent || "").includes("已导入存档")
+        && document.getElementById("sav-status")?.textContent.startsWith("Imported save for ")
         && window.__fireredState
         && window.__fireredState.scene === "title"
         && window.__fireredState.main_menu === false
@@ -576,6 +588,10 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     if (w07Download.suggestedFilename() !== "firered.sav") {
       throw new Error("w07 unexpected download filename: " + w07Download.suggestedFilename());
     }
+    const exportStatus = await page.locator("#sav-status").textContent();
+    if (exportStatus !== "Exported firered.sav (131072 bytes)") {
+      throw new Error("w07 unexpected export message: " + exportStatus);
+    }
     const w07ExportPath = path.join(tmpWorkDir, "w07_exported.sav");
     await w07Download.saveAs(w07ExportPath);
     const activeAfterExport = await page.evaluate(() => document.activeElement?.id || "");
@@ -617,7 +633,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
       lsAfter: localStorage.getItem("firered.save"),
       activeId: document.activeElement?.id || ""
     }));
-    if (!corruptCheck.statusText.includes("导入失败") || corruptCheck.lsAfter !== seededBeforeCorrupt || corruptCheck.activeId !== "game-canvas") {
+    if (!corruptCheck.statusText.startsWith("Import failed.") || corruptCheck.lsAfter !== seededBeforeCorrupt || corruptCheck.activeId !== "game-canvas") {
       throw new Error("w08 corrupt .sav check failed: " + JSON.stringify({ statusText: corruptCheck.statusText, intact: corruptCheck.lsAfter === seededBeforeCorrupt, activeId: corruptCheck.activeId }));
     }
     if (errors.length > 0) {
@@ -650,7 +666,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     await page.waitForFunction(
       () => window.__w08Sentinel === "rich-roundtrip"
         && document.getElementById("sav-status")?.dataset.error !== "true"
-        && (document.getElementById("sav-status")?.textContent || "").includes("已导入存档")
+        && document.getElementById("sav-status")?.textContent.startsWith("Imported save for ")
         && window.__fireredState
         && window.__fireredState.scene === "title"
         && window.__fireredState.started === false,
