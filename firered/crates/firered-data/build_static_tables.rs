@@ -1246,13 +1246,137 @@ fn generate_static_map_headers(manifest_dir: &Path, assets_dir: &Path, out_dir: 
     code.push_str("];\n");
 
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none") {
+        #[derive(Deserialize)]
+        struct RawWarp {
+            x: i32,
+            y: i32,
+            #[serde(default)]
+            elevation: u8,
+            #[serde(default)]
+            dest_map_name: Option<String>,
+            dest_warp_id: usize,
+        }
+        #[derive(Deserialize)]
+        struct RawObj {
+            #[serde(default)]
+            local_id: Option<String>,
+            #[serde(default)]
+            object_id: Option<u16>,
+            graphics_id: String,
+            x: i32,
+            y: i32,
+            #[serde(default)]
+            elevation: u8,
+            #[serde(default)]
+            movement_type: String,
+            #[serde(default)]
+            movement_range_x: u8,
+            #[serde(default)]
+            movement_range_y: u8,
+            #[serde(default)]
+            script: String,
+            #[serde(default)]
+            text: Option<String>,
+            #[serde(default)]
+            trainer_id: Option<String>,
+            #[serde(default)]
+            trainer_type: String,
+            #[serde(default, rename = "trainer_sight_or_berry_tree_id")]
+            trainer_sight: String,
+            #[serde(default)]
+            item: Option<String>,
+            #[serde(default)]
+            mart_label: Option<String>,
+            #[serde(default)]
+            prize_counter: Option<String>,
+            #[serde(default)]
+            flag: Option<serde_json::Value>,
+        }
+        #[derive(Deserialize)]
+        struct RawCoord {
+            #[serde(default, rename = "type")]
+            kind: String,
+            x: i32,
+            y: i32,
+            #[serde(default)]
+            elevation: i32,
+            #[serde(default)]
+            var: String,
+            #[serde(default)]
+            var_value: String,
+            #[serde(default)]
+            script: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct RawBg {
+            #[serde(default, rename = "type")]
+            kind: String,
+            x: i32,
+            y: i32,
+            #[serde(default)]
+            elevation: i32,
+            #[serde(default)]
+            player_facing_dir: String,
+            #[serde(default)]
+            script: String,
+            #[serde(default)]
+            text: Option<String>,
+            #[serde(default)]
+            item: Option<String>,
+            #[serde(default)]
+            flag: Option<String>,
+            #[serde(default)]
+            quantity: u32,
+            #[serde(default)]
+            underfoot: bool,
+        }
+        #[derive(Deserialize)]
+        struct RawConn {
+            direction: String,
+            offset: i32,
+            #[serde(default)]
+            map_name: Option<String>,
+        }
+        #[derive(Deserialize)]
+        struct RawMapEvents {
+            #[serde(default)]
+            warps: Vec<RawWarp>,
+            #[serde(default)]
+            objects: Vec<RawObj>,
+            #[serde(default)]
+            coord_events: Vec<RawCoord>,
+            #[serde(default)]
+            bg_events: Vec<RawBg>,
+            #[serde(default)]
+            connections: Vec<RawConn>,
+            #[serde(default)]
+            mart: Vec<String>,
+            #[serde(default)]
+            marts: BTreeMap<String, Vec<String>>,
+        }
+
         let mut tile_pool = BytePool::new();
         let mut blob_pool = BytePool::new();
-        let mut events_pool = StrPool::new();
-        let mut gba_gen = String::with_capacity(262_144);
+        let mut ev_str_pool = StrPool::new();
+        let mut gba_gen = String::with_capacity(524_288);
         let tile_bin_path = out_dir.join("static_gba_map_tiles.bin");
         let blob_bin_path = out_dir.join("static_gba_map_blobs.bin");
-        let ev_txt_path = out_dir.join("static_gba_map_events.txt");
+        let ev_str_path = out_dir.join("static_gba_map_events_strs.txt");
+
+        let pack_str = |pool: &mut StrPool, s: &str| -> u32 {
+            if s.is_empty() {
+                return 0;
+            }
+            let (off, len) = pool.intern(s);
+            assert!(off < (1 << 20) && len < (1 << 12), "event string span overflow: off={off} len={len}");
+            (off << 12) | len
+        };
+        let pack_opt = |pool: &mut StrPool, opt: Option<&str>| -> u32 {
+            match opt {
+                None => u32::MAX,
+                Some(s) => pack_str(pool, s),
+            }
+        };
 
         let _ = writeln!(
             gba_gen,
@@ -1266,15 +1390,12 @@ fn generate_static_map_headers(manifest_dir: &Path, assets_dir: &Path, out_dir: 
         );
         let _ = writeln!(
             gba_gen,
-            "static GBA_MAP_EVENTS_STR: &str = include_str!({:?});",
-            ev_txt_path.to_str().unwrap()
+            "static GBA_MAP_EVENTS_STR_POOL: &str = include_str!({:?});",
+            ev_str_path.to_str().unwrap()
         );
         gba_gen.push_str(
             "const fn bslice(o: usize, l: usize) -> &'static [u8] {\n\
              \x20   unsafe { core::slice::from_raw_parts(GBA_MAP_BLOBS.as_ptr().add(o), l) }\n\
-             }\n\
-             const fn sslice(o: usize, l: usize) -> &'static str {\n\
-             \x20   unsafe { core::str::from_utf8_unchecked(core::slice::from_raw_parts(GBA_MAP_EVENTS_STR.as_ptr().add(o), l)) }\n\
              }\n",
         );
         gba_gen.push_str(
@@ -1301,6 +1422,14 @@ fn generate_static_map_headers(manifest_dir: &Path, assets_dir: &Path, out_dir: 
         );
 
         let mut split_bindings: BTreeMap<String, ((u32, u32), (u32, u32))> = BTreeMap::new();
+        let mut all_warps: Vec<(i16, i16, u8, u16, u32)> = Vec::new();
+        let mut all_objs: Vec<(u32, i32, u32, i16, i16, u8, u32, u8, u8, u32, u32, u32, u32, u32, u32, u32, u32, u32)> = Vec::new();
+        let mut all_coords: Vec<(u32, i16, i16, i16, u32, u32, u32)> = Vec::new();
+        let mut all_bgs: Vec<(u32, i16, i16, i16, u32, u32, u32, u32, u32, u32, bool)> = Vec::new();
+        let mut all_conns: Vec<(u8, i16, u32)> = Vec::new();
+        let mut all_mart_items: Vec<u32> = Vec::new();
+        let mut all_marts_entries: Vec<(u32, u16, u16)> = Vec::new();
+        let mut map_ev_headers: BTreeMap<String, (u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16)> = BTreeMap::new();
 
         for block in entries_section.split("MapFiles {").skip(1) {
             let Some((body, _)) = block.split_once('}') else { continue };
@@ -1365,13 +1494,123 @@ fn generate_static_map_headers(manifest_dir: &Path, assets_dir: &Path, out_dir: 
             let (brd_o, brd_l) = blob_pool.intern(&brd_raw);
 
             let ev_src = fs::read_to_string(assets_dir.join(s_events_rel)).expect("read events.json");
-            let ev_val: serde_json::Value = serde_json::from_str(&ev_src).expect("parse events.json");
-            let ev_min = serde_json::to_string(&ev_val).expect("minify events.json");
-            let (ev_o, ev_l) = events_pool.intern(&ev_min);
+            let ev: RawMapEvents = serde_json::from_str(&ev_src).expect("parse events.json");
+
+            let w0 = u16::try_from(all_warps.len()).unwrap();
+            for w in &ev.warps {
+                all_warps.push((
+                    i16::try_from(w.x).unwrap(),
+                    i16::try_from(w.y).unwrap(),
+                    w.elevation,
+                    u16::try_from(w.dest_warp_id).unwrap(),
+                    pack_opt(&mut ev_str_pool, w.dest_map_name.as_deref()),
+                ));
+            }
+            let wl = u16::try_from(ev.warps.len()).unwrap();
+
+            let o0 = u16::try_from(all_objs.len()).unwrap();
+            for o in &ev.objects {
+                let flag_str = o.flag.as_ref().and_then(|v| match v {
+                    serde_json::Value::String(s) if s != "0" => Some(s.as_str()),
+                    _ => None,
+                });
+                all_objs.push((
+                    pack_opt(&mut ev_str_pool, o.local_id.as_deref()),
+                    o.object_id.map_or(-1i32, i32::from),
+                    pack_str(&mut ev_str_pool, &o.graphics_id),
+                    i16::try_from(o.x).unwrap(),
+                    i16::try_from(o.y).unwrap(),
+                    o.elevation,
+                    pack_str(&mut ev_str_pool, &o.movement_type),
+                    o.movement_range_x,
+                    o.movement_range_y,
+                    pack_str(&mut ev_str_pool, &o.script),
+                    pack_opt(&mut ev_str_pool, o.text.as_deref()),
+                    pack_opt(&mut ev_str_pool, o.trainer_id.as_deref()),
+                    pack_str(&mut ev_str_pool, &o.trainer_type),
+                    pack_str(&mut ev_str_pool, &o.trainer_sight),
+                    pack_opt(&mut ev_str_pool, o.item.as_deref()),
+                    pack_opt(&mut ev_str_pool, o.mart_label.as_deref()),
+                    pack_opt(&mut ev_str_pool, o.prize_counter.as_deref()),
+                    pack_opt(&mut ev_str_pool, flag_str),
+                ));
+            }
+            let ol = u16::try_from(ev.objects.len()).unwrap();
+
+            let c0 = u16::try_from(all_coords.len()).unwrap();
+            for c in &ev.coord_events {
+                all_coords.push((
+                    pack_str(&mut ev_str_pool, &c.kind),
+                    i16::try_from(c.x).unwrap(),
+                    i16::try_from(c.y).unwrap(),
+                    i16::try_from(c.elevation).unwrap(),
+                    pack_str(&mut ev_str_pool, &c.var),
+                    pack_str(&mut ev_str_pool, &c.var_value),
+                    pack_opt(&mut ev_str_pool, c.script.as_deref()),
+                ));
+            }
+            let cl = u16::try_from(ev.coord_events.len()).unwrap();
+
+            let b0 = u16::try_from(all_bgs.len()).unwrap();
+            for b in &ev.bg_events {
+                all_bgs.push((
+                    pack_str(&mut ev_str_pool, &b.kind),
+                    i16::try_from(b.x).unwrap(),
+                    i16::try_from(b.y).unwrap(),
+                    i16::try_from(b.elevation).unwrap(),
+                    pack_str(&mut ev_str_pool, &b.player_facing_dir),
+                    pack_str(&mut ev_str_pool, &b.script),
+                    pack_opt(&mut ev_str_pool, b.text.as_deref()),
+                    pack_opt(&mut ev_str_pool, b.item.as_deref()),
+                    pack_opt(&mut ev_str_pool, b.flag.as_deref()),
+                    b.quantity,
+                    b.underfoot,
+                ));
+            }
+            let bl = u16::try_from(ev.bg_events.len()).unwrap();
+
+            let cn0 = u16::try_from(all_conns.len()).unwrap();
+            for cn in &ev.connections {
+                let dir_code = match cn.direction.as_str() {
+                    "up" => 0u8,
+                    "down" => 1u8,
+                    "left" => 2u8,
+                    "right" => 3u8,
+                    other => panic!("unknown connection dir {other}"),
+                };
+                all_conns.push((
+                    dir_code,
+                    i16::try_from(cn.offset).unwrap(),
+                    pack_opt(&mut ev_str_pool, cn.map_name.as_deref()),
+                ));
+            }
+            let cnl = u16::try_from(ev.connections.len()).unwrap();
+
+            let m0 = u16::try_from(all_mart_items.len()).unwrap();
+            for item in &ev.mart {
+                all_mart_items.push(pack_str(&mut ev_str_pool, item));
+            }
+            let ml = u16::try_from(ev.mart.len()).unwrap();
+
+            let me0 = u16::try_from(all_marts_entries.len()).unwrap();
+            for (label, items) in &ev.marts {
+                let mi0 = u16::try_from(all_mart_items.len()).unwrap();
+                for item in items {
+                    all_mart_items.push(pack_str(&mut ev_str_pool, item));
+                }
+                let mil = u16::try_from(items.len()).unwrap();
+                all_marts_entries.push((pack_str(&mut ev_str_pool, label), mi0, mil));
+            }
+            let mel = u16::try_from(ev.marts.len()).unwrap();
+
+            map_ev_headers.insert(
+                m_name.to_string(),
+                (w0, wl, o0, ol, c0, cl, b0, bl, cn0, cnl, m0, ml, me0, mel),
+            );
 
             let _ = writeln!(
                 gba_gen,
-                "    MapFiles {{ name: {m_name:?}, width: {m_w}, height: {m_h}, border_width: {m_bw}, border_height: {m_bh}, tiles: &[], palettes: bslice({pal_o}, {pal_l}), metatiles_primary: &[], metatiles_secondary: &[], attributes_primary: &[], attributes_secondary: &[], map: bslice({map_o}, {map_l}), border: bslice({brd_o}, {brd_l}), events: sslice({ev_o}, {ev_l}), show_map_name: {s_show}, primary_tileset: {s_pri_ts:?}, secondary_tileset: {s_sec_ts:?} }},",
+                "    MapFiles {{ name: {m_name:?}, width: {m_w}, height: {m_h}, border_width: {m_bw}, border_height: {m_bh}, tiles: &[], palettes: bslice({pal_o}, {pal_l}), metatiles_primary: &[], metatiles_secondary: &[], attributes_primary: &[], attributes_secondary: &[], map: bslice({map_o}, {map_l}), border: bslice({brd_o}, {brd_l}), events: {m_name:?}, show_map_name: {s_show}, primary_tileset: {s_pri_ts:?}, secondary_tileset: {s_sec_ts:?} }},",
             );
         }
         gba_gen.push_str("];\n");
@@ -1388,9 +1627,114 @@ fn generate_static_map_headers(manifest_dir: &Path, assets_dir: &Path, out_dir: 
              }\n",
         );
 
+        gba_gen.push_str("static GBA_EV_WARPS: &[(i16, i16, u8, u16, u32)] = &[\n");
+        for r in &all_warps {
+            let _ = writeln!(gba_gen, "({},{},{},{},{}),", r.0, r.1, r.2, r.3, r.4);
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_OBJS: &[(u32, i32, u32, i16, i16, u8, u32, u8, u8, u32, u32, u32, u32, u32, u32, u32, u32, u32)] = &[\n");
+        for r in &all_objs {
+            let _ = writeln!(
+                gba_gen,
+                "({},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}),",
+                r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8, r.9, r.10, r.11, r.12, r.13, r.14, r.15, r.16, r.17
+            );
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_COORDS: &[(u32, i16, i16, i16, u32, u32, u32)] = &[\n");
+        for r in &all_coords {
+            let _ = writeln!(gba_gen, "({},{},{},{},{},{},{}),", r.0, r.1, r.2, r.3, r.4, r.5, r.6);
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_BGS: &[(u32, i16, i16, i16, u32, u32, u32, u32, u32, u32, bool)] = &[\n");
+        for r in &all_bgs {
+            let _ = writeln!(
+                gba_gen,
+                "({},{},{},{},{},{},{},{},{},{},{}),",
+                r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8, r.9, r.10
+            );
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_CONNS: &[(u8, i16, u32)] = &[\n");
+        for r in &all_conns {
+            let _ = writeln!(gba_gen, "({},{},{}),", r.0, r.1, r.2);
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_MART_ITEMS: &[u32] = &[\n");
+        for &s in &all_mart_items {
+            let _ = writeln!(gba_gen, "{s},");
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_MARTS: &[(u32, u16, u16)] = &[\n");
+        for &(lbl, i0, il) in &all_marts_entries {
+            let _ = writeln!(gba_gen, "({lbl},{i0},{il}),");
+        }
+        gba_gen.push_str("];\nstatic GBA_EV_HEADERS: &[(&str, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16, u16)] = &[\n");
+        for (nm, h) in &map_ev_headers {
+            let _ = writeln!(
+                gba_gen,
+                "({nm:?},{},{},{},{},{},{},{},{},{},{},{},{},{},{}),",
+                h.0, h.1, h.2, h.3, h.4, h.5, h.6, h.7, h.8, h.9, h.10, h.11, h.12, h.13
+            );
+        }
+        gba_gen.push_str(
+            "];\n\
+             #[inline]\n\
+             fn ev_str(span: u32) -> String {\n\
+             \x20   if span == 0 { return String::new(); }\n\
+             \x20   let off = (span >> 12) as usize;\n\
+             \x20   let len = (span & 0x0FFF) as usize;\n\
+             \x20   String::from(&GBA_MAP_EVENTS_STR_POOL[off..off + len])\n\
+             }\n\
+             #[inline]\n\
+             fn ev_opt(span: u32) -> Option<String> {\n\
+             \x20   if span == u32::MAX { None } else { Some(ev_str(span)) }\n\
+             }\n\
+             pub(crate) fn gba_load_static_map_events(name: &str) -> Option<crate::events::MapEvents> {\n\
+             \x20   use crate::events::{BgEvent, ConnectDir, Connection, CoordEvent, MapEvents, ObjectEvent, WarpEvent};\n\
+             \x20   let idx = GBA_EV_HEADERS.binary_search_by_key(&name, |&(k, ..)| k).ok()?;\n\
+             \x20   let &(_, w0, wl, o0, ol, c0, cl, b0, bl, cn0, cnl, m0, ml, me0, mel) = &GBA_EV_HEADERS[idx];\n\
+             \x20   let warps = GBA_EV_WARPS[w0 as usize..(w0 + wl) as usize].iter().map(|&(x, y, elev, dw, dm)| WarpEvent {\n\
+             \x20       x: i32::from(x), y: i32::from(y), elevation: elev, dest_map_name: ev_opt(dm), dest_warp_id: usize::from(dw),\n\
+             \x20   }).collect();\n\
+             \x20   let objects = GBA_EV_OBJS[o0 as usize..(o0 + ol) as usize].iter().map(|r| ObjectEvent {\n\
+             \x20       local_id: ev_opt(r.0),\n\
+             \x20       object_id: u16::try_from(r.1).ok(),\n\
+             \x20       graphics_id: ev_str(r.2),\n\
+             \x20       x: i32::from(r.3),\n\
+             \x20       y: i32::from(r.4),\n\
+             \x20       elevation: r.5,\n\
+             \x20       movement_type: ev_str(r.6),\n\
+             \x20       movement_range_x: r.7,\n\
+             \x20       movement_range_y: r.8,\n\
+             \x20       script: ev_str(r.9),\n\
+             \x20       text: ev_opt(r.10),\n\
+             \x20       trainer_id: ev_opt(r.11),\n\
+             \x20       trainer_type: ev_str(r.12),\n\
+             \x20       trainer_sight: ev_str(r.13),\n\
+             \x20       item: ev_opt(r.14),\n\
+             \x20       mart_label: ev_opt(r.15),\n\
+             \x20       prize_counter: ev_opt(r.16),\n\
+             \x20       flag: ev_opt(r.17),\n\
+             \x20   }).collect();\n\
+             \x20   let coord_events = GBA_EV_COORDS[c0 as usize..(c0 + cl) as usize].iter().map(|&(k, x, y, el, v, vv, sc)| CoordEvent {\n\
+             \x20       kind: ev_str(k), x: i32::from(x), y: i32::from(y), elevation: i32::from(el), var: ev_str(v), var_value: ev_str(vv), script: ev_opt(sc),\n\
+             \x20   }).collect();\n\
+             \x20   let bg_events = GBA_EV_BGS[b0 as usize..(b0 + bl) as usize].iter().map(|r| BgEvent {\n\
+             \x20       kind: ev_str(r.0), x: i32::from(r.1), y: i32::from(r.2), elevation: i32::from(r.3),\n\
+             \x20       player_facing_dir: ev_str(r.4), script: ev_str(r.5), text: ev_opt(r.6),\n\
+             \x20       item: ev_opt(r.7), flag: ev_opt(r.8), quantity: r.9, underfoot: r.10,\n\
+             \x20   }).collect();\n\
+             \x20   let connections = GBA_EV_CONNS[cn0 as usize..(cn0 + cnl) as usize].iter().map(|&(d, off, mn)| Connection {\n\
+             \x20       direction: match d { 0 => ConnectDir::Up, 1 => ConnectDir::Down, 2 => ConnectDir::Left, _ => ConnectDir::Right },\n\
+             \x20       offset: i32::from(off), map_name: ev_opt(mn),\n\
+             \x20   }).collect();\n\
+             \x20   let mart = GBA_EV_MART_ITEMS[m0 as usize..(m0 + ml) as usize].iter().map(|&s| ev_str(s)).collect();\n\
+             \x20   let mut marts = std::collections::HashMap::with_capacity(mel as usize);\n\
+             \x20   for &(lbl, mi0, mil) in &GBA_EV_MARTS[me0 as usize..(me0 + mel) as usize] {\n\
+             \x20       marts.insert(ev_str(lbl), GBA_EV_MART_ITEMS[mi0 as usize..(mi0 + mil) as usize].iter().map(|&s| ev_str(s)).collect());\n\
+             \x20   }\n\
+             \x20   Some(MapEvents { warps, objects, coord_events, bg_events, connections, mart, marts })\n\
+             }\n",
+        );
+
         fs::write(&tile_bin_path, &tile_pool.buf).unwrap();
         fs::write(&blob_bin_path, &blob_pool.buf).unwrap();
-        fs::write(&ev_txt_path, &events_pool.buf).unwrap();
+        fs::write(&ev_str_path, &ev_str_pool.buf).unwrap();
         fs::write(out_dir.join("static_gba_maps_gen.rs"), gba_gen).unwrap();
     }
 

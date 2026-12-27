@@ -195,6 +195,12 @@ pub struct ConnectionEdge {
 
 impl MapEvents {
     pub fn parse(json: &str) -> Result<Self, serde_json::Error> {
+        #[cfg(target_os = "none")]
+        if !json.trim_start().starts_with('{') {
+            if let Some(ev) = crate::maps_gen::gba_load_static_map_events(json.trim()) {
+                return Ok(ev);
+            }
+        }
         serde_json::from_str(json)
     }
 

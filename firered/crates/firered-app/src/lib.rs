@@ -139,6 +139,7 @@ pub mod audio;
 
 mod studio_ui;
 
+#[cfg(not(target_os = "none"))]
 pub mod studio_animation_preview;
 mod summary_transition;
 pub mod summary_move_details;

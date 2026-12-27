@@ -648,7 +648,7 @@ impl<'a> MoveAnim<'a> {
                 schedule.push((10,copy.task_serial,true,index));
             }
         }
-        schedule.sort_by_key(|(priority,serial,_,_)|(*priority,*serial));
+        schedule.sort_unstable();
         {
             let mut ctx = AnimCtx {
                 trainer_ball: &self.trainer_ball,

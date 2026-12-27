@@ -249,9 +249,10 @@ impl Battle {
         self.single_substitute_cost=Some(p);true
     }
 
-    pub(super) fn substitute_swap_animation(&self,player:bool,load_mon:bool)->crate::move_anim::MoveAnim<'static> {
+    #[inline(never)]
+    pub(super) fn substitute_swap_animation(&self,player:bool,load_mon:bool)->Box<crate::move_anim::MoveAnim<'static>> {
         let label=if load_mon {"Special_SubstituteToMon"}else{"Special_MonToSubstitute"};
-        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,player,player,0).expect("original substitute swap");
+        let mut anim=crate::move_anim::MoveAnim::from_label_boxed(firered_data::move_anims::MoveAnimsDb::shared(),label,player,player,0).expect("original substitute swap");
         anim.species=std::array::from_fn(|id|self.single_animation_species(id));anim.bind_picture_forms(self.animation_forms());
         anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);anim
     }
@@ -265,7 +266,7 @@ impl Battle {
             }
             1=>{
                 if controller.remaining<2 {
-                    self.move_anim=Some(Box::new(self.substitute_swap_animation(controller.player,false)));
+                    self.move_anim=Some(self.substitute_swap_animation(controller.player,false));
                     self.substitute_move_body[usize::from(!controller.player)]=false;controller.phase=2;
                 } else {self.move_anim=None;controller.phase=3;}
             }
@@ -292,10 +293,10 @@ impl Battle {
         match f.phase {
             0=>{f.pause+=1;if f.pause>=64 {
                 if !f.visual.converted {
-                    let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),"Special_SubstituteToMon",!f.enemy,!f.enemy,0).expect("original substitute swap");
+                    let mut anim=crate::move_anim::MoveAnim::from_label_boxed(firered_data::move_anims::MoveAnimsDb::shared(),"Special_SubstituteToMon",!f.enemy,!f.enemy,0).expect("original substitute swap");
                     anim.species=[self.player.species.clone(),self.enemy.species.clone()];
                     anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
-                    f.swap=Some(Box::new(anim));f.phase=4;
+                    f.swap=Some(anim);f.phase=4;
                 } else {f.phase=1;self.queue_faint_se(!f.enemy);}
             }}
             1=>{if f.visual.tick() {f.phase=2;}}

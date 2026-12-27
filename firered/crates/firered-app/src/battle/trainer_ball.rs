@@ -222,12 +222,12 @@ impl Battle {
             Controller::Throw => {
                 let db = firered_data::move_anims::MoveAnimsDb::shared();
                 let mut anim =
-                    crate::move_anim::MoveAnim::from_label(db, "Special_BallThrow", true, false, 0)
+                    crate::move_anim::MoveAnim::from_label_boxed(db, "Special_BallThrow", true, false, 0)
                         .expect("original Special_BallThrow");
                 anim.species = [self.player.species.clone(), self.enemy.species.clone()];
                 anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.bind_trainer_ball(p.kind);
-                self.move_anim = Some(Box::new(anim));
+                self.move_anim = Some(anim);
                 p.movie = true;
                 p.controller = Controller::Special;
             }

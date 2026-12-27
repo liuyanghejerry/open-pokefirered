@@ -283,11 +283,25 @@ pub struct MoveAnim<'a> {
     pub(in crate::move_anim) last_task_default: bool,
 }
 
+#[inline(never)]
+fn alloc_none_array_16<T: Copy>() -> Box<[Option<T>; 16]> {
+    let v: Vec<Option<T>> = vec![None; 16];
+    v.into_boxed_slice()
+        .try_into()
+        .ok()
+        .expect("boxed slice length 16")
+}
+
 impl<'a> MoveAnim<'a> {
     /// Own a preview script database without leaking it into a static table.
+    #[inline(never)]
     pub fn from_owned(db:std::sync::Arc<MoveAnimsDb>,move_name:&str,attacker:bool,target:bool,turn:u32)->Option<Self>{
+        Self::from_owned_boxed(db, move_name, attacker, target, turn).map(|b| *b)
+    }
+    #[inline(never)]
+    pub fn from_owned_boxed(db:std::sync::Arc<MoveAnimsDb>,move_name:&str,attacker:bool,target:bool,turn:u32)->Option<Box<Self>>{
         let entry=db.script_for(move_name)?.to_vec();let label=db.move_entry_label(move_name)?.to_owned();
-        let mut anim=Self::from_entry(MoveAnimsDb::shared(),&[],label,move_name,attacker,target,turn);
+        let mut anim=Self::from_entry_boxed(MoveAnimsDb::shared(),&[],label,move_name,attacker,target,turn);
         anim.entry=std::borrow::Cow::Owned(entry);anim.owned_db=Some(db);Some(anim)
     }
     pub(in crate::move_anim) fn label_stream(&self,label:&str)->Option<std::borrow::Cow<'a,[AnimCmd]>>{
@@ -296,6 +310,7 @@ impl<'a> MoveAnim<'a> {
             None=>self.db.label(label).map(std::borrow::Cow::Borrowed),
         }
     }
+    #[inline(never)]
     pub fn new(
         db: &'a MoveAnimsDb,
         move_name: &str,
@@ -303,9 +318,20 @@ impl<'a> MoveAnim<'a> {
         target_is_player: bool,
         turn: u32,
     ) -> Option<MoveAnim<'a>> {
+        Self::new_boxed(db, move_name, attacker_is_player, target_is_player, turn).map(|b| *b)
+    }
+
+    #[inline(never)]
+    pub fn new_boxed(
+        db: &'a MoveAnimsDb,
+        move_name: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> Option<Box<MoveAnim<'a>>> {
         let entry = db.script_for(move_name)?;
         let entry_name = db.move_entry_label(move_name).unwrap_or_default().to_owned();
-        Some(Self::from_entry(
+        Some(Self::from_entry_boxed(
             db,
             entry,
             entry_name,
@@ -330,6 +356,7 @@ impl<'a> MoveAnim<'a> {
     /// rewrites `gBattleAnimTarget = gBattlerTarget`
     /// (`battle_anim_utility_funcs.c:935-939`) — the caller passes the
     /// landing's own target here because the port has no such global.
+    #[inline(never)]
     pub fn from_label(
         db: &'a MoveAnimsDb,
         label: &str,
@@ -337,8 +364,19 @@ impl<'a> MoveAnim<'a> {
         target_is_player: bool,
         turn: u32,
     ) -> Option<MoveAnim<'a>> {
+        Self::from_label_boxed(db, label, attacker_is_player, target_is_player, turn).map(|b| *b)
+    }
+
+    #[inline(never)]
+    pub fn from_label_boxed(
+        db: &'a MoveAnimsDb,
+        label: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> Option<Box<MoveAnim<'a>>> {
         let entry = db.label(label)?;
-        let mut anim = Self::from_entry(
+        let mut anim = Self::from_entry_boxed(
             db,
             entry,
             label.to_string(),
@@ -588,11 +626,11 @@ impl<'a> MoveAnim<'a> {
     pub(crate) fn drawn_bg_scroll_state(&self)->([i16;2],bool) {(self.drawn_bg_scroll,self.drawn_bg_small_screen)}
     pub(crate) fn effect_background_pixel(&self,image:&firered_data::battle_bg::MoveAnimBg,x:usize,y:usize)->Option<dotzuki_engine::render::Rgba> {
         let offset=y*image.width+x;
-        let (index,bank)=if self.drawn_bg_small_screen && !image.screen.is_empty() {
+        let (index,bank)=if self.drawn_bg_small_screen && image.has_screen() {
             let sx=(x as i32+self.drawn_bg_scroll[0] as i32).rem_euclid(256) as usize;
             let sy=(y as i32+self.drawn_bg_scroll[1] as i32).rem_euclid(256) as usize;
-            let pixel=image.screen[sy*256+sx];((pixel&15) as usize,pixel>>4)
-        } else {(image.indices[offset] as usize,image.palette_bank)};
+            let pixel=image.screen_pixel(sx, sy);((pixel&15) as usize,pixel>>4)
+        } else {(image.index_at(x, y) as usize,image.palette_bank)};
         if index==0 {return None;}
         // Native sliding scripts only expose bank 2: the other bank cells
         // are padding below the horizontal-only backgrounds' playfield.
@@ -613,7 +651,7 @@ impl<'a> MoveAnim<'a> {
         // the normal field banks instead of inheriting an earlier blend.
         if let Some(id)=id {
             self.bg_palette_blend[2]=None;
-            let palette=firered_data::battle_bg::move_anim_bg(id).map(|image|image.palette);
+            let palette=firered_data::battle_bg::move_anim_bg_palette(id);
             self.raw_bg_base[2]=palette;self.raw_bg_faded[2]=palette;
         } else {for bank in 1..=3 {self.bg_palette_blend[bank]=None;self.raw_bg_base[bank]=None;self.raw_bg_faded[bank]=None;}}
     }
@@ -655,7 +693,8 @@ impl<'a> MoveAnim<'a> {
 
     /// Shared body of `new`/`from_label`; `seed_src` is what the RNG seed
     /// hashes (the move's name, or the label for a table animation).
-    pub(in crate::move_anim) fn from_entry(
+    #[inline(never)]
+    pub(in crate::move_anim) fn from_entry_boxed(
         db: &'a MoveAnimsDb,
         entry: &'a [AnimCmd],
         entry_name: String,
@@ -663,8 +702,8 @@ impl<'a> MoveAnim<'a> {
         attacker_is_player: bool,
         target_is_player: bool,
         turn: u32,
-    ) -> MoveAnim<'a> {
-        MoveAnim {
+    ) -> Box<MoveAnim<'a>> {
+        Box::new(MoveAnim {
             trainer_ball: None,
             safari: None,
             db,
@@ -725,7 +764,7 @@ impl<'a> MoveAnim<'a> {
             mon_palette_blend: [None; 4], drawn_mon_palette_blend: [None; 4],
             role_play: None, drawn_role_play: None,
             buffered_silhouette: None,
-            bg_palette_blend: Box::new([None;16]), drawn_bg_palette_blend: Box::new([None;16]),
+            bg_palette_blend: alloc_none_array_16(), drawn_bg_palette_blend: alloc_none_array_16(),
             mon_bg_copies: [None,None], drawn_mon_bg_copies: [None,None],
             mon_bg_hidden: [false;4], drawn_mon_bg_hidden: [false;4],
             next_task_serial: 0, current_task_priority: 0,
@@ -738,7 +777,7 @@ impl<'a> MoveAnim<'a> {
             form_change:None,drawn_form_change:None,
             picture_forms: [firered_data::castform::Form::Normal; 4],
             bg_scroll:[0;2],drawn_bg_scroll:[0;2],bg_small_screen:false,drawn_bg_small_screen:false,
-            raw_bg_base:Box::new([None;16]),raw_bg_faded:Box::new([None;16]),drawn_raw_bg:Box::new([None;16]),
+            raw_bg_base:alloc_none_array_16(),raw_bg_faded:alloc_none_array_16(),drawn_raw_bg:alloc_none_array_16(),
             sprite_rot: [None; 4],
             drawn_rotation: [None; 4],
             species: [String::new(), String::new()],
@@ -805,7 +844,29 @@ impl<'a> MoveAnim<'a> {
             last_sprite_variant: 0,
             last_sprite_flip: (false, false),
             last_task_default: false,
-        }
+        })
+    }
+
+    #[cfg(test)]
+    #[inline(never)]
+    pub(in crate::move_anim) fn from_entry(
+        db: &'a MoveAnimsDb,
+        entry: &'a [AnimCmd],
+        entry_name: String,
+        seed_src: &str,
+        attacker_is_player: bool,
+        target_is_player: bool,
+        turn: u32,
+    ) -> MoveAnim<'a> {
+        *Self::from_entry_boxed(
+            db,
+            entry,
+            entry_name,
+            seed_src,
+            attacker_is_player,
+            target_is_player,
+            turn,
+        )
     }
 
     pub fn is_done(&self) -> bool {

@@ -1,25 +1,32 @@
 //! An isolated game instance for replaying built scripts. Never loads or exports saves.
 use super::*;
+#[cfg(not(target_os = "none"))]
 use serde::Deserialize;
 
+#[cfg(not(target_os = "none"))]
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Config {#[serde(default)] trainer_progress:std::collections::BTreeMap<String,u32>,#[serde(default)] rematch_ready:Vec<String>,#[serde(default)] party:Option<Vec<PartySeed>>,#[serde(default)] bag:Option<std::collections::BTreeMap<String,u16>>,map:String,script:String,x:i32,y:i32,#[serde(default)] owner:Option<String>,#[serde(default)] inputs:Vec<Press>,#[serde(default)] draft:Option<DraftInput>,#[serde(default)] flags:std::collections::BTreeMap<String,bool>,#[serde(default)] variables:std::collections::BTreeMap<String,u16>}
+#[cfg(not(target_os = "none"))]
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PartySeed {#[serde(default)] friendship:Option<u8>,#[serde(default)] held_item:Option<String>,species:String,level:u8,moves:Vec<String>}
+#[cfg(not(target_os = "none"))]
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Press {frame:u32,button:String}
 
 pub(super) const ITEM_STD_PREFIX:&str="__STUDIO_ITEM_STD__::";
 pub(super) const DRAFT_LABEL:&str="__STUDIO_SCENE_DRAFT__";
-#[derive(Clone,Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct DraftMove {pub record:firered_data::MoveData,pub animation_source:String,#[serde(default)] pub animation:Option<DraftAnimation>}
+#[derive(Clone)]
+#[cfg_attr(not(target_os = "none"), derive(Deserialize))]
+#[cfg_attr(not(target_os = "none"), serde(deny_unknown_fields))]
+pub(super) struct DraftMove {pub record:firered_data::MoveData,pub animation_source:String,#[cfg(not(target_os = "none"))] #[serde(default)] pub animation:Option<DraftAnimation>}
+#[cfg(not(target_os = "none"))]
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct DraftAnimation {commands:serde_json::Value,assets:serde_json::Value}
+#[cfg(not(target_os = "none"))]
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DraftPokemon {
@@ -27,14 +34,18 @@ struct DraftPokemon {
  growth_rate:String,learnset:Vec<(u8,String)>,evolutions:Vec<firered_data::growth::EvolutionEntry>,machines:Vec<u8>,
  graphics_source:String,cry_source:String,#[serde(default)] display_name:Option<String>,#[serde(default)] habitat:Option<usize>,
 }
+#[cfg(not(target_os = "none"))]
 impl DraftPokemon {
  fn growth(&self)->firered_data::growth::SpeciesGrowth{firered_data::growth::SpeciesGrowth{growth_rate:self.growth_rate.clone(),learnset:self.learnset.clone(),evolutions:self.evolutions.clone(),machines:self.machines.clone()}}
 }
 pub(crate) type PreparedAnimation=(std::sync::Arc<firered_data::move_anims::MoveAnimsDb>,std::sync::Arc<firered_data::studio_graphics::PreviewSprites>);
+#[cfg(not(target_os = "none"))]
 #[derive(Clone,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DraftInput {#[serde(default)] card_layout:Option<serde_json::Value>,#[serde(default)] map_movements:std::collections::HashMap<String,std::collections::HashMap<String,Vec<String>>>,#[serde(default)] card_assets:Option<serde_json::Value>,#[serde(default)] rematches:std::collections::BTreeMap<String,Option<firered_data::rematches::RematchEntry>>,#[serde(default)] interface_assets:Option<serde_json::Value>,#[serde(default)] interfaces:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] encounters:std::collections::BTreeMap<String,Option<firered_data::encounters::MapTable>>,#[serde(default)] templates:std::collections::BTreeMap<String,String>,#[serde(default)] layouts:std::collections::BTreeMap<String,firered_data::maps::PreviewLayout>,#[serde(default)] events:std::collections::BTreeMap<String,MapEvents>,#[serde(default)] npc_assets:Option<serde_json::Value>,#[serde(default)] map_music:std::collections::BTreeMap<String,Option<String>>,#[serde(default)] music:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] sounds:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] item_assets:Option<serde_json::Value>,#[serde(default)] held_items:serde_json::Value,#[serde(default)] item_effects:serde_json::Value,#[serde(default)] items:Vec<firered_data::items::ItemData>,#[serde(default)] cries:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] abilities:std::collections::BTreeMap<String,serde_json::Value>,#[serde(default)] pokemon:Vec<DraftPokemon>,#[serde(default)] pokemon_assets:Option<serde_json::Value>,#[serde(default)] moves:Vec<DraftMove>,#[serde(default)] trainers:Vec<firered_data::trainers::TrainerData>,#[serde(default)] statements:Vec<(String,Vec<String>)>,#[serde(default)] movements:std::collections::HashMap<String,Vec<String>>,#[serde(default)] entry:Option<String>,#[serde(default)] branches:std::collections::HashMap<String,Vec<(String,Vec<String>)>>,#[serde(default)] texts:std::collections::HashMap<String,String>}
+#[allow(dead_code)]
 pub(super) struct DraftScene {pub map_movements:std::collections::HashMap<String,std::collections::HashMap<String,Vec<firered_data::movement::Instruction>>>,pub rematch_overrides:std::collections::BTreeSet<String>,pub rematches:firered_data::rematches::RematchTable,pub interfaces:std::collections::BTreeMap<String,crate::studio_ui::InterfaceState>,pub animations:std::collections::HashMap<String,PreparedAnimation>,pub moves:Vec<DraftMove>,pub trainers:Vec<firered_data::trainers::TrainerData>,pub entry:String,pub branches:std::collections::HashMap<String,Vec<(String,Vec<String>)>>,pub texts:std::collections::HashMap<String,String>,pub movements:std::collections::HashMap<String,Vec<firered_data::movement::Instruction>>}
+#[cfg(not(target_os = "none"))]
 impl DraftInput {
  fn apply_items(&self,game:&mut FireRedGame)->Result<(),String>{
   if self.items.len()>128{return Err("道具草稿最多128项".into());}
@@ -215,9 +226,12 @@ impl DraftInput {
  }
 }
 
+#[cfg(not(target_os = "none"))]
 fn state_name(name:&str,prefix:&str)->bool{name.starts_with(prefix)&&name.len()>prefix.len()&&name.len()<=128&&name.bytes().all(|c|c.is_ascii_alphanumeric()||c==b'_')}
 
+#[cfg(not(target_os = "none"))]
 pub struct ScenePreview {game:FireRedGame,config:Config,frame:u32,pending_entry:Option<String>}
+#[cfg(not(target_os = "none"))]
 impl ScenePreview {
     pub fn new(encoded:&str)->Result<Self,String>{
         if encoded.len()>128*1024*1024{return Err("场景预览请求过大".into());}

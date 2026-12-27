@@ -2,24 +2,21 @@
 include!(concat!(env!("OUT_DIR"), "/static_field_text_native.rs"));
 
 #[inline]
-fn lookup_bytes(table: &'static [(u32, u32, u32, u32)], key: &str) -> Option<&'static [u8]> {
+fn lookup_bytes(table: &'static [(u64, u32, u32)], key: &str) -> Option<&'static [u8]> {
     let idx = table
-        .binary_search_by_key(&key, |&(ko, kl, _, _)| {
-            &FIELD_TEXT_STR_BLOB[ko as usize..(ko + kl) as usize]
-        })
+        .binary_search_by_key(&crate::text_lines::fnv1a_64(key.as_bytes()), |&(kh, _, _)| kh)
         .ok()?;
-    let &(_, _, bo, bl) = &table[idx];
+    let &(_, bo, bl) = &table[idx];
     Some(&FIELD_TEXT_BYTE_BLOB[bo as usize..(bo + bl) as usize])
 }
 
+#[cfg(not(target_os = "none"))]
 #[inline]
 fn lookup_original_source(label: &str) -> Option<&'static str> {
     let idx = STATIC_ORIGINAL_SOURCES
-        .binary_search_by_key(&label, |&(ko, kl, _, _)| {
-            &FIELD_TEXT_STR_BLOB[ko as usize..(ko + kl) as usize]
-        })
+        .binary_search_by_key(&crate::text_lines::fnv1a_64(label.as_bytes()), |&(kh, _, _)| kh)
         .ok()?;
-    let &(_, _, vo, vl) = &STATIC_ORIGINAL_SOURCES[idx];
+    let &(_, vo, vl) = &STATIC_ORIGINAL_SOURCES[idx];
     Some(&FIELD_TEXT_STR_BLOB[vo as usize..(vo + vl) as usize])
 }
 
@@ -41,6 +38,7 @@ pub fn source(label:&str)->Result<&'static [u8],String> {
 /// Current built Studio source has precedence over original raw bytes when it
 /// was actually edited. Comparing an encoding to raw would be wrong: old
 /// extraction concatenated conditional branches for 1122 untouched labels.
+#[cfg(not(target_os = "none"))]
 fn select_current_source(label:&str,current:Option<&str>)->Result<Vec<u8>,String> {
     match (current,lookup_original_source(label)) {
         (Some(current),Some(original)) if current==original=>source(label).map(<[u8]>::to_vec),
@@ -51,7 +49,24 @@ fn select_current_source(label:&str,current:Option<&str>)->Result<Vec<u8>,String
     }
 }
 pub fn current_source(label:&str)->Result<Vec<u8>,String> {
-    select_current_source(label,crate::text_lines::get(label))
+    #[cfg(target_os = "none")]
+    {
+        if STATIC_GBA_CHANGED_LABELS
+            .binary_search(&crate::text_lines::fnv1a_64(label.as_bytes()))
+            .is_ok()
+        {
+            return match crate::text_lines::get(label) {
+                Some(authored) => authored_source(authored)
+                    .map_err(|error| format!("{label}: saved authored source: {error}")),
+                None => Err(format!("removed built field text {label}")),
+            };
+        }
+        return source(label).map(<[u8]>::to_vec);
+    }
+    #[cfg(not(target_os = "none"))]
+    {
+        select_current_source(label,crate::text_lines::get(label))
+    }
 }
 fn placeholder(id:u8,ctx:&Context)->Result<&[u8],String> {
     Ok(match id {

@@ -196,12 +196,13 @@ impl Battle {
         }
     }
 
-    fn heal_main_movie(&self,p:&MoveHeal)->crate::move_anim::MoveAnim<'static> {
+    #[inline(never)]
+    fn heal_main_movie(&self,p:&MoveHeal)->Box<crate::move_anim::MoveAnim<'static>> {
         let db=firered_data::move_anims::MoveAnimsDb::shared();
         let mut anim=if let Some((owned,sprites))=self.studio_animations.get(&p.move_name) {
-            let mut a=crate::move_anim::MoveAnim::from_owned(owned.clone(),"PREVIEW",p.actor,p.target,p.anim_turn).expect("owned healing move animation");
+            let mut a=crate::move_anim::MoveAnim::from_owned_boxed(owned.clone(),"PREVIEW",p.actor,p.target,p.anim_turn).expect("owned healing move animation");
             a.preview_sprites=Some(sprites.clone());a
-        }else {crate::move_anim::MoveAnim::new(db,self.move_animation_source(&p.move_name),p.actor,p.target,p.anim_turn).expect("original healing move animation")};
+        }else {crate::move_anim::MoveAnim::new_boxed(db,self.move_animation_source(&p.move_name),p.actor,p.target,p.anim_turn).expect("original healing move animation")};
         anim.preview_icons=self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());anim.species=[self.player.species.clone(),self.enemy.species.clone()];
         anim.friendship = [self.player.friendship, self.enemy.friendship, 0, 0];
         if self.is_trainer { anim.bind_single_trainer_slots(); }
@@ -245,12 +246,12 @@ impl Battle {
                 let behind=self.shown_substitute(p.actor);
                 if behind&&!self.substitute_move_body[id] {
                     self.substitute_move_body[id]=true;
-                    self.move_anim=Some(Box::new(self.substitute_swap_animation(p.actor,true)));p.movie=Some(Movie::Special);
+                    self.move_anim=Some(self.substitute_swap_animation(p.actor,true));p.movie=Some(Movie::Special);
                 }
                 p.controllers[id]=Controller::DoMove(1);
             }
             Controller::DoMove(1)=>{
-                if p.movie.is_none() {self.move_anim=Some(Box::new(self.heal_main_movie(p)));p.movie=Some(Movie::Main);p.controllers[id]=Controller::DoMove(2);}
+                if p.movie.is_none() {self.move_anim=Some(self.heal_main_movie(p));p.movie=Some(Movie::Main);p.controllers[id]=Controller::DoMove(2);}
             }
             Controller::DoMove(2)=>{
                 let mut anim=self.move_anim.take().expect("owned main move callback");
@@ -260,7 +261,7 @@ impl Battle {
                     self.move_heal_main_tail=Some(anim);
                     p.movie=None;
                     if if p.actor {self.player_sub>0}else {self.enemy_sub>0} {
-                        self.move_anim=Some(Box::new(self.substitute_swap_animation(p.actor,false)));p.movie=Some(Movie::Special);
+                        self.move_anim=Some(self.substitute_swap_animation(p.actor,false));p.movie=Some(Movie::Special);
                         self.substitute_move_body[id]=false;
                     }
                     p.controllers[id]=Controller::DoMove(3);

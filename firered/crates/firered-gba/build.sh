@@ -21,18 +21,28 @@ fi
 GBA_TOOLCHAIN="${GBA_TOOLCHAIN:-nightly-2025-12-07}"
 GBAFIX_BIN="${GBAFIX_BIN:-$(command -v agb-gbafix || true)}"
 MGBA_BIN="${MGBA_BIN:-$(command -v mgba || true)}"
-if [[ -z "$GBAFIX_BIN" ]]; then
-  echo "error: agb-gbafix not found in PATH (set GBAFIX_BIN=/path/to/agb-gbafix)" >&2
-  exit 1
+BUDGET_CHECK="../../tools/checks/check_gba_rom_budget.py"
+
+CARGO_NET_ARGS=(--offline)
+if [[ "${CI:-}" == "true" || "${GBA_ONLINE:-0}" == "1" ]]; then
+  CARGO_NET_ARGS=(--locked)
 fi
 
-cargo "+$GBA_TOOLCHAIN" build --offline "--$PROFILE" "${EXTRA_ARGS[@]}"
+cargo "+$GBA_TOOLCHAIN" build "${CARGO_NET_ARGS[@]}" "--$PROFILE" "${EXTRA_ARGS[@]}"
 OUT_DIR="target/thumbv4t-none-eabi/$PROFILE"
 [[ "$PROFILE" == "dev" ]] && OUT_DIR="target/thumbv4t-none-eabi/debug"
 ELF="$OUT_DIR/firered-gba"
 ROM="$ELF.gba"
-"$GBAFIX_BIN" -t "POKEMON FIRE" -c BPRE -m 01 -r 0 "$ELF" -o "$ROM"
+if [[ -n "$GBAFIX_BIN" ]]; then
+  "$GBAFIX_BIN" -t "POKEMON FIRE" -c BPRE -m 01 -r 0 "$ELF" -o "$ROM"
+else
+  python3 -B "$BUDGET_CHECK" --elf "$ELF" --emit-rom "$ROM" >/dev/null
+fi
 echo "ROM: $ROM ($(stat -c%s "$ROM") bytes, $(du -h "$ROM" | cut -f1))"
+
+if [[ "$PROFILE" == "release" && "${SKIP_GBA_BUDGET_CHECK:-0}" != "1" ]]; then
+  python3 -B "$BUDGET_CHECK" --elf "$ELF" --rom "$ROM"
+fi
 
 if [[ "$MODE" == "logs" ]]; then
   if [[ -z "$MGBA_BIN" ]]; then

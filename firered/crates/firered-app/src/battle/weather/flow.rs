@@ -45,7 +45,7 @@ impl Battle {
 
     pub(in super::super) fn single_weather_animation(&mut self, label: &'static str, id: usize, argument: u16) {
         let player = id == 0;
-        let mut anim = MoveAnim::from_label(
+        let mut anim = MoveAnim::from_label_boxed(
             firered_data::move_anims::MoveAnimsDb::shared(),
             label,
             player,
@@ -68,7 +68,7 @@ impl Battle {
             false,
         ]);
         anim.bind_battle_animation_arg(argument);
-        self.move_anim = Some(Box::new(anim));
+        self.move_anim = Some(anim);
     }
 
     /// A single script owner holds the return until its controller, printer
