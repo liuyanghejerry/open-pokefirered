@@ -137,7 +137,7 @@ PYTHONPATH=firered/tools python3 -m unittest test_firered_studio test_studio_aut
 
 ```sh
 python3 -m unittest discover -s firered/tools -p test_firered_studio.py
-node firered/tools/test_firered_studio_ui.cjs
+node firered/tools/tests/test_firered_studio_ui.cjs
 python3 -m unittest discover -s firered/tools -p test_firered_studio.py
 ```
 
@@ -152,8 +152,8 @@ python3 -m unittest discover -s firered/tools -p test_firered_studio.py
 ```sh
 # Playwright 可装在项目外；此路径是示例，可换成自己的安装位置。
 PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright \
-  node firered/tools/test_firered_studio_browser.cjs
-node firered/tools/test_firered_map_tools.cjs
+  node firered/tools/tests/test_firered_studio_browser.cjs
+node firered/tools/tests/test_firered_map_tools.cjs
 ```
 
 截图：[地图与选区](images/studio-map.png)、[宝可梦表单](images/studio-species.png)、
@@ -1110,13 +1110,13 @@ Codex 面板打开时，当前编辑焦点随模块、记录、宝可梦页签�
 
 未保存的普通地图与独立洞穴也提供“编辑本地图的 NPC 与出口”入口，左侧 NPC 与出口列表会收录新地图草稿，即使尚无单独事件草稿。只查看空事件不会新增草稿。角色位置、外观、朝向及出口参数沿用属性表编辑、撤销和重做；刷新后恢复修改，使用“保存全部草稿”将地图、事件与关联脚本、文本一起保存。界面显示新地图标识，不将模板地图的事件文件误标为当前保存目标。
 
-此入口不等于自动配置出口图块；仍需安排合适的门、梯子或传送图块。新地图的属性及入场脚本可由地图工具栏或事件区入口打开。验证脚本：tools/test_studio_pending_map_events_browser.cjs。
+此入口不等于自动配置出口图块；仍需安排合适的门、梯子或传送图块。新地图的属性及入场脚本可由地图工具栏或事件区入口打开。验证脚本：tools/tests/test_studio_pending_map_events_browser.cjs。
 
 ## 新地图草稿的野生遭遇
 
 未保存的普通地图与独立洞穴可从“配置本地图野生遭遇”打开遭遇表，也会列入左侧野生遭遇列表。新地图从空表开始，不继承模板地图的遭遇。可启用草地、水面、钓鱼、碎岩分组，编辑概率槽的种族与等级、遭遇率，撤销和重做后仍使用原槽位数量。刷新会恢复草稿。地图尚未保存时使用“保存全部草稿”，避免将遭遇表单独写给尚不存在的地图。
 
-助手接收当前遭遇表和新地图草稿；encounters.replace 的预览会带入所依赖的新地图。配置遭遇表后仍须绘制对应的草丛、水面或碎岩地形。验证脚本：tools/test_studio_pending_map_encounters_browser.cjs；受控请求检查不调用模型。
+助手接收当前遭遇表和新地图草稿；encounters.replace 的预览会带入所依赖的新地图。配置遭遇表后仍须绘制对应的草丛、水面或碎岩地形。验证脚本：tools/tests/test_studio_pending_map_encounters_browser.cjs；受控请求检查不调用模型。
 
 ## 新地图草稿的属性与入场脚本
 

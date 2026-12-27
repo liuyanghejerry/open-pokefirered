@@ -48,9 +48,7 @@ impl Palette {
         }
         let offset=if self.obj{256}else{0};let mask=if self.obj{self.selected>>16}else{self.selected&65535};
         for pal in 0..16 {if mask&(1<<pal)!=0 {for i in offset+pal*16..offset+pal*16+16 {
-            let original=self.unfaded[i];let mut result=0u16;
-            for shift in [0,5,10] {let c=i32::from((original>>shift)&31);let dest=i32::from((self.blend>>shift)&31);let c=c+(((dest-c)*i32::from(self.y))>>4);result|=(c as u16)<<shift;}
-            self.faded[i]=result;
+            self.faded[i]=crate::gba_ppu::blend_bgr555_asr4(self.unfaded[i],self.blend,self.y);
         }}}
         self.obj=!self.obj;
         if !self.obj {

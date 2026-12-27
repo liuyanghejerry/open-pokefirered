@@ -484,11 +484,9 @@ mod interception_setup_native_tests;
 mod encore_execution_native_tests;
 
 #[cfg(test)]
-#[path = "double_battle/native_action_followups_tests.rs"]
 mod native_action_followups_tests;
 
 #[cfg(test)]
-#[path = "double_battle/animation_damage_tests.rs"]
 mod animation_damage_tests;
 
 #[cfg(test)]

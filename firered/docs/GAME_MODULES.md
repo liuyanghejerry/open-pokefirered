@@ -4,9 +4,8 @@
 本文维护当前导航及必须保留的行为边界，不再按日期追加拆分或回归记录。
 
 `crates/firered-app/src/game.rs` 是兼容入口，保留模块接线、公共类型导出、
-`Default` 和桌面 `GameLoop` 适配。主体位于 `src/game/`；部分 `*_game.rs`
-物理上位于 `src/`，通过 `#[path]` 作为 `game` 的子模块接入。
-物理位置不同不代表它们具有另一个游戏状态所有者。
+`Default` 和桌面 `GameLoop` 适配。所有生产子模块均物理位于 `src/game/` 下
+（`check_architecture.py` 禁止在 `game.rs` 中新增非测试跨级 `#[path]` 挂载）。
 
 ## 职责导航
 
@@ -14,8 +13,8 @@
 
 | 职责 | 当前模块 |
 | --- | --- |
-| 游戏状态、初始化、存取档 | `game/{state,initialization,save_state,save_dialog}` |
-| 输入采样、回调/发布、帧调度、画面合成 | `game/{input_dispatch,frame_callback,frame_update,frame_render}` |
+| 游戏状态、子系统分组、初始化、存取档 | `game/{state,subsystems,initialization,save_state,save_dialog}` |
+| 输入采样、模态 CB2/VBlank 分发、帧调度、画面合成 | `game/{input_dispatch,frame_callback,scene_dispatch,frame_update,frame_render}` |
 | 战斗帧与 START 菜单交接 | `game/{battle_frame,double_battle_frame,start_menu_frame}` |
 | 角色移动、场地移动帧、碰撞/几何 | `game/{player_movement,field_movement_frame,collision,world_geometry}` |
 | 地名牌 | `game/map_banner` 在共享场地任务池以优先级 90 处理滑动、停留、折返重显和清窗。跨区步行在越过边界的第一步请求显示，结合 BGM 混音、BG DMA 与回调扫描线预算决定立即发布或排队至下一 VBlank |
@@ -24,20 +23,20 @@
 | NPC、对象与地面效果 | `game/{field_objects,npc_movement,npc_state,ground_effects}` |
 | 图块、精灵优先级、精灵与文字绘制 | `game/{field_render,field_sprite_priority,field_sprite_render,field_text_render}` |
 | 剧情准入、状态、消息确认及输入交还、命令、特殊服务 | `game/{script_admission,script_state,script_input,script_commands,script_special_dispatch,script_specials}` |
-| 剧情多项选择的停机与返回任务 | `game/script_multichoice` 管普通／默认行／网格及七岛轮船目的地菜单的优先级80输入任务，复用 `ScriptMultichoice`；轮船 special 内联创建，后续 waitstate 才停机。YESNO 的独立任务仍由 `field_message_game` 管理 |
+| 剧情多项选择的停机与返回任务 | `game/script_multichoice` 管普通／默认行／网格及七岛轮船目的地菜单的优先级80输入任务，复用 `ScriptMultichoice`；轮船 special 内联创建，后续 waitstate 才停机。YESNO 的独立任务仍由 `game/field_message_game` 管理 |
 | 剧情滚动列表 | `game/script_list_menu` 管西尔佛楼层、徽章讲解和树果粉列表的优先级8任务，以及优先级0的列表／滚动指示任务；自有光标、窗口和调用者。徽章讲解暂停时保留窗口与列表任务，返回经暂停→重画→输入交接；`script_list_arrows` 管指示精灵的运动 |
-| 原作脚本、移动与文字桥 | `native_script_game`、`native_script_entry_game`、`script_movement_game`、`field_message_game` |
+| 原作脚本、移动与文字桥 | `game/{native_script_game,native_script_entry_game,script_movement_game,field_message_game,legacy_field_message_game}` |
 | 交互、告示牌准入与提前退出、NPC 服务 | `game/{field_interaction,signpost,npc_services}` |
-| 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,battle_controller}` |
-| 战斗转场、淡入淡出、升级学招 | `game/{battle_transitions,palette_fade,battle_learning}`；`live_battle_learn` 拥有单打／双打的原生学招询问、确认及四招已满时的结果脚本；`battle_reshow_game` 接摘要与战斗 CB2 的交接 |
-| 电脑脚本交接/输入/绘制与存储画面 | `game/pc_field` 管原作终端的服务调用者与退出恢复；选择器复用 `game/script_multichoice`，各服务复用 `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render}`、`mailbox_game`、`hall_of_fame_pc` 及 `storage_*` |
+| 野战/训练家战启动与脚本控制 | `game/{wild_battles,trainer_battles,trainer_common_game,trainer_approach_game,battle_controller}` |
+| 战斗转场、淡入淡出、升级学招 | `game/{battle_transitions,palette_fade,battle_learning}`；`live_battle_learn` 拥有单打／双打的原生学招询问、确认及四招已满时的结果脚本；`game/battle_reshow_game` 接摘要与战斗 CB2 的交接 |
+| 电脑脚本交接/输入/绘制与存储画面 | `game/pc_field` 管原作终端的服务调用者与退出恢复；选择器复用 `game/script_multichoice`，各服务复用 `game/{pc_menu,pc_menu_input,pc_menu_render,pc_storage_render,mailbox_game}`、`hall_of_fame_pc` 及 `storage_*` |
 | 商店任务、库存、买卖与视频发布 | `game/{shop_field,shop_menu,shop_video,shop_inventory,shop_buy,shop_buy_list,shop_buy_viewport,shop_sell,shop_sell_windows}` |
-| 问卷与训练家资料编辑 | `game/easy_chat_field` 管场地调用者、优先级0初始化／编辑任务、跨 VBlank 的入口续执行、返回回调和资料文字读回；`questionnaire_game` 只负责问卷入口与结果写入，编辑器复用 `easy_chat` |
+| 问卷与训练家资料编辑 | `game/easy_chat_field` 管场地调用者、优先级0初始化／编辑任务、跨 VBlank 的入口续执行、返回回调和资料文字读回；`game/questionnaire_game` 只负责问卷入口与结果写入，编辑器复用 `easy_chat` |
 | 背包导航记忆 | `game/bag_navigation` |
-| 普通背包、TM CASE、树果袋交接 | `party_bag_game` 下的 `field_bag`、`field_tm`、`pouch_use`；物理文件为 `party_bag_field`、`party_bag_field_tm`、`party_pouch_use` |
+| 普通背包、TM CASE、树果袋交接 | `game/{party_bag_game,party_bag_resources,party_bag_tm_game}` 及其挂载的 `party_bag_field`、`party_bag_field_tm`、`party_pouch_use` |
 | 药品/PP/糖果/进化石/圣灰事务 | `party_medicine` 及 `party_pp_item`、`party_candy*`、`party_evolution_stone`、`party_sacred_ash` |
-| 道具使用表现、机器教学 | `medicine_animation*`、`field_tutor_game`、`tm_learning_animation`、`tm_learning_tasks` |
-| 队伍选物、邮件、返回场地 | `party_choose_game`、`party_item_give`、`party_mail_game`、`field_party_return` |
+| 道具使用表现、机器教学 | `medicine_animation*`、`game/field_tutor_game`、`tm_learning_animation`、`tm_learning_tasks` |
+| 队伍选物、邮件、返回场地 | `game/{party_choose_game,party_item_give,party_mail_game,mail_game,field_party_return}` |
 | 育成屋寄存、成长与繁殖 | `game/script_specials` 分发，`game/daycare_service` 管队伍／寄存槽／邮件交接，`party_choose_game` 管寄存选人、摘要与场地返回，`game/daycare_breeding` 接计步与领蛋；规则在 data 的 `daycare/{boarding,mail,breeding,hatching}` |
 | 对话、开场、命名、进化 | `game/{dialogue,intro_scene,name_entry,evolution,evolution_scene}`；进化学招的 Poof／忘记按确认推进，And／学会在打印及音效结束后自动进入 64 帧收尾等待 |
 | 电脑盒子、孵化、场地与捕获昵称输入 | `naming_screen` 管载入、淡入、输入锁、同步窗口绘制、画面发布和退出；`game/name_entry` 管共用键盘、光标、换页和文字，调用方拥有名称提交及返回目的地；`game/naming_frame` 接 Game／Title 的跨 VBlank 回调续跑 |
@@ -49,10 +48,10 @@
 | 剧情摇屏与电梯 | `game/field_shake` 持有相机偏移及任务调用者；共享任务池持有原作有符号计数。优先级9摇屏／电梯任务结束后明确恢复脚本，优先级8任务更新电梯窗景，绘制只读取偏移与地图 |
 | 诞生之岛三角岩石 | `game/deoxys_triangle` 管优先级8交互／等待与优先级80移动任务；共享任务槽持有原作有符号位移，组件持有调用者和独立的场地效果活动位。路线与步数表复用 data 的 `deoxys` |
 | 寻宝器、宝可梦之笛、寻呼器 | `game/itemfinder` 及 `search`/`task`、`game/poke_flute`、`game/{vs_seeker,rematches}` |
-| 教学电视 | `teachy_game` 持有入口、节目与返回；`teachy_tv` 推进节目脚本，`teachy_battle`／`teachy_bag`／`teachy_party` 管演示；对应 Game／背包测试在 `teachy_game_tests`／`teachy_bag_tests` |
-| 名人记录器、图鉴、训练家卡等场地接线 | `fame_checker_game`、`pokedex_game`、`trainer_card_game`；独立场景/视频组件位于同名功能模块 |
+| 教学电视 | `game/teachy_game` 持有入口、节目与返回；`teachy_tv` 推进节目脚本，`teachy_battle`／`teachy_bag`／`game/teachy_party` 管演示；对应 Game／背包测试在 `teachy_game_tests`／`teachy_bag_tests` |
+| 名人记录器、图鉴、训练家卡等场地接线 | `game/{fame_checker_game,pokedex_game,trainer_card_game,photo_printer_game,slot_machine_game}`；独立场景/视频组件位于同名功能模块 |
 | 图鉴完成奖状 | `game/diploma` 管原作任务、同步打印续跑、奖励音乐和退出；`game/diploma/video` 管两种原作版式、窗口与发布，复用 `native_palette` |
-| HELP、Quest Log、结局演出 | `help_game`、`quest_log_game`、`quest_log_playback*`、`game/{ending_screens,screen_effects}`、`credits_roll*` |
+| HELP、Quest Log、结局演出 | `game/{help_game,quest_log_game,quest_log_field_input,credits_timeline}`、`quest_log_playback*`、`game/{ending_screens,screen_effects}`、`credits_roll*` |
 
 `state.rs` 当前仍承载大量共享字段；它不是后续所有新功能的默认收纳处。
 独立功能优先持有自己的状态，`game` 只管理其生命周期与交接。

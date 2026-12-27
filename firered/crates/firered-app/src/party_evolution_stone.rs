@@ -62,7 +62,7 @@ impl PartyBagHost {
             slot, game.party[slot].species.clone(), to, true, None, None);
         evolution.phase = super::super::super::EVO_FADE_IN;
         evolution.begin_fade(0, 16, 16, crate::fade::FadeColor::Black, u32::MAX, false);
-        game.evolution_scene = Some(evolution);
+        game.evolution_scene = Some(Box::new(evolution));
         let species = game.pokedex.native_species_id(game.party[slot].species_data()).unwrap_or(0);
         let payload = firered_data::quest_log::UsedItem { item: m.item, species, param: 0xffff }.payload();
         game.record_quest_log_event(firered_data::quest_log::USED_ITEM_EVENT, &payload);

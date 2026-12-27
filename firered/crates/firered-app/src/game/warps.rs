@@ -308,7 +308,7 @@ impl FireRedGame {
                     .map(|n| n.script.clone())
                     .unwrap_or_default();
                 let authored = firered_data::object_scripts::is_authored(&root)
-                    || self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&root));
+                    || self.studio.scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&root));
                 if authored {
                     // Set before execution: the script may remove its owner.
                     if let Some(npc)=self.npcs.get_mut(sa.npc){npc.sight_contact=true;}

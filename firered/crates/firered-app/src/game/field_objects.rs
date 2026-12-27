@@ -6,7 +6,7 @@ impl FireRedGame {
     /// alone (the port never plays a half sequence).
     pub(super) fn movement_sequence(&self,label:&str)->Option<Vec<firered_data::movement::Instruction>>{
         let native=firered_data::movement::MovementSet::shared();
-        let draft=self.studio_scene_draft.as_ref();
+        let draft=self.studio.scene_draft.as_ref();
         // A map draft is a complete replacement, including deleted labels.
         let local=match draft.and_then(|d|d.map_movements.get(self.map.name())){
             Some(sequences)=>sequences.get(label).map(Vec::as_slice),
@@ -1375,7 +1375,7 @@ impl FireRedGame {
             // template, not the old inactive instance's coordinates/action.
             state.picked = &[];
             state.boulders = &[];
-            let (sprites, candidates, _) = Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref());
+            let (sprites, candidates, _) = Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio.npc_assets.as_deref());
             let Some(mut npc) = candidates.into_iter().find(|n| n.local_id_num == local_id) else { return; };
             npc.active = true;
             npc.hidden = false;
@@ -1497,7 +1497,7 @@ impl FireRedGame {
             self.map.name(),
             &self.events,
             &state,
-            self.studio_npc_assets.as_deref(),
+            self.studio.npc_assets.as_deref(),
             Some(&self.npcs),
         );
         for flag in parked {

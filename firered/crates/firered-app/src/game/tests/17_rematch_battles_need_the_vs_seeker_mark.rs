@@ -331,12 +331,12 @@
         g.control_script_debugger("step_over").unwrap();
         g.tick_script_run_budget(1);
         assert_eq!(g.script_run.as_ref().unwrap().frames.len(), 2);
-        assert!(!g.script_debug_paused);
+        assert!(!g.script_debugger.paused);
         assert_eq!(g.script_trace_snapshot()["advance_pending"], "over");
         g.script_run.as_mut().unwrap().delay = 2;
         g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "41"] });
         for _ in 0..2 { g.tick_script_run_budget(100); }
-        assert_eq!(g.script_trace_sequence, 1, "step-over respects field delays");
+        assert_eq!(g.script_debugger.trace_sequence, 1, "step-over respects field delays");
         g.tick_script_run_budget(1);
         assert_eq!(g.vars.get("VAR_RESULT"), 41);
         g.stub_stmt = Some(Stmt { cmd: "call", args: vec![LABEL] });
@@ -344,47 +344,47 @@
         assert_eq!(g.script_run.as_ref().unwrap().frames.len(), 3);
         g.stub_stmt = Some(Stmt { cmd: "return", args: vec![] });
         g.tick_script_run_budget(1);
-        assert!(!g.script_debug_paused, "inner return does not finish outer step-over");
+        assert!(!g.script_debugger.paused, "inner return does not finish outer step-over");
         g.stub_stmt = Some(Stmt { cmd: "return", args: vec![] });
         g.tick_script_run_budget(100);
-        assert!(g.script_debug_paused);
+        assert!(g.script_debugger.paused);
         assert_eq!(g.script_run.as_ref().unwrap().frames, vec![(LABEL.into(), 1)]);
-        assert_eq!(g.script_trace_sequence, 5, "caller next statement has not run");
+        assert_eq!(g.script_debugger.trace_sequence, 5, "caller next statement has not run");
         g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), 0)]).unwrap();
         g.stub_stmt = Some(Stmt { cmd: "call", args: vec![LABEL] });
         g.control_script_debugger("step_over").unwrap();
         g.tick_script_run_budget(100);
-        assert!(g.script_debug_paused, "nested explicit breakpoint interrupts step-over");
-        assert!(g.script_debug_advance.is_none());
+        assert!(g.script_debugger.paused, "nested explicit breakpoint interrupts step-over");
+        assert!(g.script_debugger.advance.is_none());
         assert_eq!(g.script_run.as_ref().unwrap().frames.len(), 2);
         g.stub_stmt = Some(Stmt { cmd: "return", args: vec![] });
         g.control_script_debugger("step_out").unwrap();
         g.tick_script_run_budget(100);
-        assert!(g.script_debug_paused);
+        assert!(g.script_debugger.paused);
         assert_eq!(g.script_run.as_ref().unwrap().frames, vec![(LABEL.into(), 2)]);
         g.control_script_debugger("step_out").unwrap();
         g.control_script_debugger("pause").unwrap();
-        assert!(g.script_debug_advance.is_none(), "pause cancels a pending advance");
+        assert!(g.script_debugger.advance.is_none(), "pause cancels a pending advance");
         g.control_script_debugger("step_out").unwrap();
         g.stub_stmt = Some(Stmt { cmd: "end", args: vec![] });
         g.tick_script_run_budget(100);
         assert!(g.script_run.is_none());
-        assert!(!g.script_debug_paused);
-        assert!(g.script_debug_advance.is_none(), "top-level step-out completes normally");
+        assert!(!g.script_debugger.paused);
+        assert!(g.script_debugger.advance.is_none(), "top-level step-out completes normally");
         g.control_script_debugger("detach").unwrap();
-        g.script_debug_advance = Some(("out", 0));
-        g.script_debug_paused = true;
+        g.script_debugger.advance = Some(("out", 0));
+        g.script_debugger.paused = true;
         assert!(g.start_script(LABEL, None));
-        assert!(g.script_debug_advance.is_none());
-        assert!(!g.script_debug_paused, "new script clears stale execution controls");
+        assert!(g.script_debugger.advance.is_none());
+        assert!(!g.script_debugger.paused, "new script clears stale execution controls");
         g.script_run.as_mut().unwrap().wait = ScriptWait::Battle(String::new());
         g.battle_outcome = 2;
         g.battle_loss_keeps_script = false;
         g.control_script_debugger("step_out").unwrap();
         g.tick_script_run_budget(100);
         assert!(g.script_run.is_none(), "whiteout abandons the suspended call");
-        assert!(g.script_debug_advance.is_none());
-        assert!(!g.script_debug_paused);
+        assert!(g.script_debugger.advance.is_none());
+        assert!(!g.script_debugger.paused);
     }
 
     #[test]
@@ -409,43 +409,43 @@
         g.configure_script_trace(true, vec!["VAR_RESULT".into()]);
         g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), 0)]).unwrap();
         assert!(g.configure_script_breakpoints(vec![(LABEL.into(), LABEL.into(), usize::MAX)]).is_err());
-        assert_eq!(g.script_breakpoints.len(), 1, "invalid replacement is atomic");
+        assert_eq!(g.script_debugger.breakpoints.len(), 1, "invalid replacement is atomic");
         g.script_run = Some(ScriptRun {ram: Default::default(), engine: ScriptEngine::Legacy, text_pointer: None,
             label: LABEL.into(), owner: None, frames: vec![(LABEL.into(), 0)],
             last_trainer: None, wait: ScriptWait::None, delay: 0,
         });
         g.tick_script_run_budget(100);
-        assert!(g.script_debug_paused);
-        assert_eq!(g.script_trace_sequence, 0, "breaks before executing");
+        assert!(g.script_debugger.paused);
+        assert_eq!(g.script_debugger.trace_sequence, 0, "breaks before executing");
         g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "17"] });
         g.control_script_debugger("step").unwrap();
         g.tick_script_run_budget(100);
         assert_eq!(g.vars.get("VAR_RESULT"), 17);
-        assert_eq!(g.script_trace_sequence, 1, "large budget still executes once");
+        assert_eq!(g.script_debugger.trace_sequence, 1, "large budget still executes once");
         g.tick_script_run_budget(100);
-        assert_eq!(g.script_trace_sequence, 1, "pause survives another tick");
+        assert_eq!(g.script_debugger.trace_sequence, 1, "pause survives another tick");
         g.stub_stmt = Some(Stmt { cmd: "goto", args: vec![LABEL] });
         g.control_script_debugger("continue").unwrap();
         g.tick_script_run_budget(100);
-        assert!(g.script_debug_paused, "loop re-hits the same breakpoint");
-        assert_eq!(g.script_trace_sequence, 2);
+        assert!(g.script_debugger.paused, "loop re-hits the same breakpoint");
+        assert_eq!(g.script_debugger.trace_sequence, 2);
         g.script_run.as_mut().unwrap().delay = 2;
         g.stub_stmt = Some(Stmt { cmd: "setvar", args: vec!["VAR_RESULT", "23"] });
         g.control_script_debugger("step").unwrap();
         for _ in 0..2 { g.tick_script_run_budget(100); }
-        assert!(g.script_debug_step, "step stays pending through delay");
+        assert!(g.script_debugger.step, "step stays pending through delay");
         assert_eq!(g.vars.get("VAR_RESULT"), 17);
         g.tick_script_run_budget(100);
         assert_eq!(g.vars.get("VAR_RESULT"), 23);
-        assert!(!g.script_debug_step);
+        assert!(!g.script_debugger.step);
         g.stub_stmt = Some(Stmt { cmd: "end", args: vec![] });
         g.control_script_debugger("step").unwrap();
         g.tick_script_run_budget(100);
         assert!(g.script_run.is_none());
-        assert!(!g.script_debug_paused, "completed run cannot strand later scripts");
+        assert!(!g.script_debugger.paused, "completed run cannot strand later scripts");
         g.control_script_debugger("detach").unwrap();
-        assert!(g.script_breakpoints.is_empty());
-        assert!(g.script_trace.is_none());
+        assert!(g.script_debugger.breakpoints.is_empty());
+        assert!(g.script_debugger.trace.is_none());
         assert_eq!(g.vars.get("VAR_RESULT"), 23);
     }
 
@@ -457,11 +457,11 @@
         g.configure_script_breakpoints(vec![(ENTRY.into(), ENTRY.into(), 0)]).unwrap();
         press(&mut g, GbButton::Up);
         press(&mut g, GbButton::A);
-        assert!(g.script_debug_paused);
-        assert_eq!(g.script_trace_sequence, 0);
+        assert!(g.script_debugger.paused);
+        assert_eq!(g.script_debugger.trace_sequence, 0);
         assert!(field082_registered_text(&g).is_none(), "opening dialogue has not executed");
         idle_frames(&mut g, 3);
-        assert_eq!(g.script_trace_sequence, 0);
+        assert_eq!(g.script_debugger.trace_sequence, 0);
         let native=g.script_run.as_ref().unwrap().engine==ScriptEngine::Native;
         g.control_script_debugger("continue").unwrap();
         for _ in 0..240 {
@@ -478,7 +478,7 @@
             assert_eq!(field082_registered_text(&g),Some(expected.text()),
                 "the admitted decoded script publishes its message through the native printer");
         }
-        assert!(g.script_trace_sequence > 0);
+        assert!(g.script_debugger.trace_sequence > 0);
         g.control_script_debugger("detach").unwrap();
         for _ in 0..600 {
             if g.script_run.is_none() { break; }

@@ -50,6 +50,7 @@ pub mod boot;
 pub mod clear_save_screen;
 pub mod link_session;
 pub mod union_room_chat;
+#[cfg(any(feature = "debug-state", feature = "studio", feature = "std", test))]
 pub mod debug_proto;
 #[cfg(feature = "debug-server")]
 pub mod debug_srv;
@@ -136,9 +137,6 @@ pub mod trainer_tower_records;
 #[cfg(any(feature = "audio-mixer", test))]
 pub mod audio;
 
-#[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-pub mod web_audio;
-
 mod studio_ui;
 
 pub mod studio_animation_preview;
@@ -173,4 +171,3 @@ mod storage_item_icons;
 mod storage_item_bag;
 mod storage_item_bag_render;
 mod storage_item_palette;
-// desktop_shell.rs is retained as optional source; the dotzuki host remains active.

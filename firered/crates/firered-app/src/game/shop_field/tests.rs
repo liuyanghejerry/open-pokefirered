@@ -18,7 +18,7 @@ fn shop_entry_and_return_eos_match_all_original_c_input_and_task_rows() {
         // Declared task/menu/printer service boundaries, not ordinary play.
         g.native_field_tasks.reset();
         g.native_init_field_message_box();
-        g.sfx = crate::sfx::SfxBus::new();
+        *g.sfx = crate::sfx::SfxBus::new();
         g.script_run = Some(ScriptRun {
             ram: Default::default(),
             engine: ScriptEngine::Legacy,

@@ -112,7 +112,7 @@ mod ereader_save_tests {
         ev.t = 2;
         ev.learn_forgot = "STRING_SHOT".into();
         continued.begin_evolution_learn_page(&mut ev, EvolutionLearnStage::And);
-        continued.evolution_scene = Some(ev);
+        continued.evolution_scene = Some(Box::new(ev));
 
         let idle = InputState::new();
         let mut saw_learned = false;
@@ -562,7 +562,7 @@ impl FireRedGame {
         let mut state = self.spawn_state(self.actor.tile(), false);
         state.picked = &[];
         state.boulders = &[];
-        let (sprites, mut npcs, _) = Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref());
+        let (sprites, mut npcs, _) = Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio.npc_assets.as_deref());
         for n in &mut npcs { n.active = false; n.hidden = true; }
         self.sprites = sprites;
         self.npcs = npcs;
@@ -582,7 +582,7 @@ impl FireRedGame {
                 let mut state = self.spawn_state(self.actor.tile(), false);
                 state.picked = &[];
                 state.boulders = &[];
-                let (_, candidates, _) = Self::spawn_npcs(&object.map, &events, &state, self.studio_npc_assets.as_deref());
+                let (_, candidates, _) = Self::spawn_npcs(&object.map, &events, &state, self.studio.npc_assets.as_deref());
                 let Some(n) = candidates.into_iter().find(|n| n.local_id_num == object.local_id) else {
                     self.note_script_gap(&format!("saved_object_{}_{}", object.map, object.local_id));
                     continue;
@@ -626,11 +626,11 @@ impl FireRedGame {
             n.is_captain = n.sprite_name == "captain";
             n.is_clerk = n.sprite_name == "clerk" || n.mart_label.is_some();
             #[cfg(target_os = "none")]
-            let push_legacy_sheet = n.graphics_id.is_none() || self.studio_npc_assets.is_some();
+            let push_legacy_sheet = n.graphics_id.is_none() || self.studio.npc_assets.is_some();
             #[cfg(not(target_os = "none"))]
             let push_legacy_sheet = true;
             if push_legacy_sheet && !self.sprites.iter().any(|s| s.0 == n.sprite_name) {
-                self.sprites.push((n.sprite_name.clone(), self.studio_npc_assets.as_ref().map_or_else(
+                self.sprites.push((n.sprite_name.clone(), self.studio.npc_assets.as_ref().map_or_else(
                     || SpriteSheet::npc(&n.sprite_name), |assets| assets.npc(&n.sprite_name))
                     .unwrap_or_else(SpriteSheet::blank)));
             }
@@ -841,7 +841,7 @@ impl FireRedGame {
         s.fame_checker = Some((*self.fame_checker_bank).clone());
         s.mystery_gift = self.mystery_gift.clone();
         s.ereader_trainer = self.ereader_trainer.clone();
-        s.ereader_trainer_tower = self.ereader_trainer_tower.clone();
+        s.ereader_trainer_tower = self.ereader_trainer_tower.as_deref().cloned();
         s.tower_unk9 = self.tower_unk9;
         s.enigma_berry = self.enigma_berry.clone();
         s.ram_script = self.ram_script.clone();
@@ -1051,7 +1051,7 @@ impl FireRedGame {
         self.daycare_breeding = s.daycare_breeding;
         self.tower_records = s.tower_records.clone();
         self.tower_prize_modes = s.tower_prize_modes.clone();
-        self.ereader_trainer_tower = s.ereader_trainer_tower.clone();
+        self.ereader_trainer_tower = s.ereader_trainer_tower.clone().map(Box::new);
         self.tower_unk9 = s.tower_unk9;
         self.tower = s.tower_challenge.clone();
         self.link_battle_records = std::array::from_fn(|i| {
@@ -1513,7 +1513,7 @@ impl FireRedGame {
         fresh.enable_touch_ui(self.touch_ui.enabled);
         #[cfg(feature = "debug-server")]
         {
-            fresh.debug_save_path = self.debug_save_path.take();
+            fresh.debug_harness.save_path = self.debug_harness.save_path.take();
         }
         fresh
     }
@@ -1530,7 +1530,7 @@ impl FireRedGame {
             return None;
         }
         let mut fresh = self.fresh_pallet_town_boxed(true);
-        fresh.sfx = self.sfx.take_after_soft_reset();
+        *fresh.sfx = self.sfx.take_after_soft_reset();
         Some(fresh)
     }
 
@@ -1547,7 +1547,7 @@ impl FireRedGame {
     pub(crate) fn clear_all_save_data(&mut self) {
         let _ = self.save_slot.clear();
         #[cfg(feature = "debug-server")]
-        if let Some(ref p) = self.debug_save_path {
+        if let Some(ref p) = self.debug_harness.save_path {
             let _ = crate::storage::clear_save_at(p);
         }
         self.hall_of_fame.clear();

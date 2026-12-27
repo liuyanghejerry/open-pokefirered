@@ -332,7 +332,7 @@ impl Battle {
                     self.old_man_saved_bag = Some(self.bag.clone());
                     self.bag = firered_data::Bag::default();
                     self.bag.add("POTION", 1); self.bag.add("POKE_BALL", 1);
-                    self.bag_state = BattleBag::new();
+                    *self.bag_state = BattleBag::new();
                     self.phase = BattlePhase::BagMenu;
                     self.old_man_clock = 0;
                 }

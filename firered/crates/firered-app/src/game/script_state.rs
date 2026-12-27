@@ -17,11 +17,11 @@ impl FireRedGame {
         if let Some(slot)=name.strip_prefix("VAR_OBJ_GFX_ID_") {
             if let Some(graphics)=firered_data::events::graphics_name(value) {
                 #[cfg(target_os = "none")]
-                let push_legacy_sheet = self.studio_npc_assets.is_some();
+                let push_legacy_sheet = self.studio.npc_assets.is_some();
                 #[cfg(not(target_os = "none"))]
                 let push_legacy_sheet = true;
                 if push_legacy_sheet && !self.sprites.iter().any(|(n,_)|n==&graphics) {
-                    let sheet=self.studio_npc_assets.as_ref().map_or_else(||SpriteSheet::npc(&graphics),|a|a.npc(&graphics)).unwrap_or_else(SpriteSheet::blank);
+                    let sheet=self.studio.npc_assets.as_ref().map_or_else(||SpriteSheet::npc(&graphics),|a|a.npc(&graphics)).unwrap_or_else(SpriteSheet::blank);
                     self.sprites.push((graphics.clone(),sheet));
                 }
                 let source=format!("OBJ_EVENT_GFX_VAR_{slot}");

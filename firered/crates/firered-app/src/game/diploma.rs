@@ -74,14 +74,14 @@ impl FireRedGame {
         self.cut_quest_log_recording();
         self.script_lock = true;
         self.diploma_shown = true; // existing host bookkeeping, not a dex flag
-        self.diploma = Some(DiplomaScreen {
+        self.diploma = Some(Box::new(DiplomaScreen {
             national: self.has_all_mons(),
             flow: Flow::Show,
             data: None,
             task: None,
             video: None,
             printing: None,
-        });
+        }));
     }
     pub(super) fn tick_diploma_owner(&mut self) {
         if self

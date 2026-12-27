@@ -1595,7 +1595,7 @@ impl FireRedGame {
                     self.vars.set("VAR_FACING", u16::from(Self::saved_direction(facing)) + 1);
                     self.record_quest_log_field_trigger(0x01,Self::held_direction(input),false);
                 }
-                if (self.studio_scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&script))
+                if (self.studio.scene_draft.as_ref().is_some_and(|d|d.branches.contains_key(&script))
                     || firered_data::object_scripts::is_authored(&script))
                     && self.start_authored_event_script(&script) { return true; }
                 // FAME CHECKER grants on signs too (PewterCity gym sign →

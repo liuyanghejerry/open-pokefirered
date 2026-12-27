@@ -4,7 +4,6 @@
 
 use crate::storage_item_bag::{BagMessage, BagScreen, BagView};
 use dotzuki_engine::render::{FrameBuffer, Rgba};
-#[path = "storage_item_bag_render/data.rs"]
 mod data;
 #[path = "teachy_bag_render.rs"]
 pub(crate) mod teachy;

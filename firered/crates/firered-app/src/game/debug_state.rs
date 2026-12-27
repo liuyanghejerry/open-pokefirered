@@ -80,7 +80,7 @@ impl FireRedGame {
             "shop"
         } else if self.menu.is_some() {
             "menu"
-        } else if self.studio_interface.is_some() {
+        } else if self.studio.interface.is_some() {
             "studio_interface"
         } else if self.dialogue.is_some() || self.multichoice.is_some()
             || (include_field_displays && self.script_field_display_present()) || self.legacy_field_yes_no_pending() {
@@ -101,10 +101,16 @@ impl FireRedGame {
         }
     }
 
+    #[cfg(not(any(feature = "debug-state", feature = "studio", feature = "std", test)))]
+    pub(crate) fn debug_state(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
+
     /// Deterministic whole-game snapshot for the debug protocol (M264):
     /// every field that matters for a 1:1 replay comparison. The same
     /// script run twice must produce byte-identical `debug_state` values;
     /// field names are kept short and stable so traces diff cleanly.
+    #[cfg(any(feature = "debug-state", feature = "studio", feature = "std", test))]
     pub(crate) fn debug_state(&self) -> serde_json::Value {
         use serde_json::json;
         let summary_debug = |m: &crate::battle::StartMenu| json!({
@@ -904,7 +910,7 @@ impl FireRedGame {
         obj.insert("poke_flute".into(),json!(self.poke_flute.map(|t|format!("{:?}",t.phase))));
         obj.insert("field_interaction".into(),self.debug_field_interaction());
         obj.insert("native_script_ram".into(),self.script_run.as_ref().and_then(|run|run.ram_snapshot()).unwrap_or(serde_json::Value::Null));
-        obj.insert("debug_last_input".into(), json!(self.debug_last_input));
+        obj.insert("debug_last_input".into(), json!(self.debug_harness.last_input));
         obj.insert("location_warp_id".into(),json!(self.location_warp_id));
         obj.insert("surfing".into(),json!(self.surfing));
         obj.insert("water_action".into(),json!(self.surf_effect.is_some() || self.stop_surf.is_some() || self.waterfall.is_some()));
@@ -1754,7 +1760,10 @@ impl FireRedGame {
         obj.insert("rname".into(), json!(self.rival_name));
         v
     }
+}
 
+#[cfg(any(feature = "debug-state", feature = "studio", feature = "std", test))]
+impl FireRedGame {
     /// Rich per-NPC observation for the debug server (script identity is
     /// the object-event script label — the pickup/defeat key).
     #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]

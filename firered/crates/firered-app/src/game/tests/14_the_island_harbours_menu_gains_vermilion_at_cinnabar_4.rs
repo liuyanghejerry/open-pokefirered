@@ -1703,7 +1703,7 @@
         assert_eq!(run.text_pointer.as_deref(),Some("Text_NotInTheCorpus"));
         assert_eq!(run.wait,ScriptWait::FieldTextFault);
         assert!(run.frames.iter().any(|(label,_)|label=="Std_MsgboxDefault"));
-        assert!(g.script_debug_paused);
+        assert!(g.script_debugger.paused);
         assert!(g.legacy_field_text.fault.as_ref().unwrap().contains("Text_NotInTheCorpus"));
         assert!(g.script_gaps.iter().any(|gap|gap.contains("Text_NotInTheCorpus")));
         assert!(!g.script_gaps.iter().any(|gap|gap=="0"));

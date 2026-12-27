@@ -71,7 +71,7 @@ fn install_preloaded_info_callback(game: &mut FireRedGame) {
             view.provide_bank(Ok(vec![Some(team)]));
         }
         if view.debug_state()["task"] == "PrintMonInfo" {
-            game.hall_of_fame_pc = Some(view);
+            game.hall_of_fame_pc = Some(Box::new(view));
             return;
         }
     }

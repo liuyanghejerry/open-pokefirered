@@ -6,7 +6,6 @@
 
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 
-#[path = "storage_item_icons/data.rs"]
 mod data;
 const TILES: &[u8] = include_bytes!(
     "../../../../assets/recreation-storage-items/effects/graphics/assets/item_tiles.bin"

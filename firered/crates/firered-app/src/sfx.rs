@@ -308,19 +308,63 @@ struct PlayerSlot {
     source: Option<SfxSource>,
 }
 
+/// Platform-injected preview/WebAudio bridge (e.g. `firered-web::web_audio`),
+/// decoupling `firered-app` from `wasm-bindgen` / JS module imports.
+#[derive(Clone, Copy)]
+pub struct ExternalPreviewAudioBackend {
+    pub set_preview_frame: fn(u32),
+    pub set_stereo: fn(bool),
+    pub set_se_pan: fn(i8),
+    pub stop: fn(u16),
+    pub pause: fn(bool),
+    pub fade: fn(u8, bool),
+    pub release_buffer: fn(&str),
+    pub play: fn(u16, SfxSource, u8, i8),
+    pub preview_music: fn(&firered_data::studio_audio::PreviewMusic, bool),
+    pub preview_sound: fn(&firered_data::studio_audio::PreviewSound, u8, i8, bool),
+    pub cry_view_with_params:
+        fn(firered_data::cries::CryView<'_>, firered_data::cries::CryParams, i8, bool, bool),
+}
+
+static EXTERNAL_PREVIEW_AUDIO: std::sync::Mutex<Option<ExternalPreviewAudioBackend>> =
+    std::sync::Mutex::new(None);
+
+pub fn register_external_preview_audio_backend(backend: ExternalPreviewAudioBackend) {
+    *EXTERNAL_PREVIEW_AUDIO.lock().expect("preview audio backend lock") = Some(backend);
+}
+
+#[inline]
+pub(crate) fn external_preview_audio() -> Option<ExternalPreviewAudioBackend> {
+    #[cfg(feature = "web-audio")]
+    {
+        *EXTERNAL_PREVIEW_AUDIO.lock().expect("preview audio backend lock")
+    }
+    #[cfg(not(feature = "web-audio"))]
+    {
+        None
+    }
+}
+
+#[inline]
+pub(crate) fn notify_external_preview_frame(frame: u32) {
+    if let Some(b) = external_preview_audio() {
+        (b.set_preview_frame)(frame);
+    }
+}
+
 /// The game's sound-event log: a frame counter, the four players' busy
 /// state, and the events fired so far.
 #[derive(Debug, Default)]
 pub struct SfxBus {
-    #[cfg(all(target_arch="wasm32",feature="web-audio"))]
-    preview_buffers:std::collections::HashSet<String>,
+    #[cfg(feature = "web-audio")]
+    preview_buffers: std::collections::HashSet<String>,
     preview_cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>,
     preview_sounds:std::sync::Arc<firered_data::studio_audio::PreviewSounds>,
     preview_music:std::sync::Arc<firered_data::studio_audio::PreviewMusicCatalog>,
-    #[cfg(all(target_arch="wasm32",feature="web-audio"))]
-    preview_sound_buffers:std::collections::HashSet<String>,
-    #[cfg(all(target_arch="wasm32",feature="web-audio"))]
-    preview_music_buffers:std::collections::HashSet<String>,
+    #[cfg(feature = "web-audio")]
+    preview_sound_buffers: std::collections::HashSet<String>,
+    #[cfg(feature = "web-audio")]
+    preview_music_buffers: std::collections::HashSet<String>,
     cry_sources:std::sync::Arc<std::collections::BTreeMap<String,String>>,
     frame: u32,
     total: u32,
@@ -398,9 +442,10 @@ impl SfxBus {
     /// Register an external output device before the first game frame.
     pub fn enable_external_audio(&mut self) {
         if self.external_audio { return; }
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        for id in self.players.iter().filter_map(|player| player.current.map(|(id, _)| id)) {
-            crate::web_audio::stop(id);
+        if let Some(b) = external_preview_audio() {
+            for id in self.players.iter().filter_map(|player| player.current.map(|(id, _)| id)) {
+                (b.stop)(id);
+            }
         }
         self.external_audio = true;
         if let Some((id, _)) = self.players[0].current {
@@ -419,8 +464,11 @@ impl SfxBus {
         self.sound_stereo = stereo;
         #[cfg(feature = "audio")]
         if let Some(audio) = &self.audio { audio.set_stereo(stereo); }
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        if !self.external_audio { crate::web_audio::set_stereo(stereo); }
+        if !self.external_audio {
+            if let Some(b) = external_preview_audio() {
+                (b.set_stereo)(stereo);
+            }
+        }
     }
 
     pub fn take_audio_commands(&mut self) -> Vec<AudioCommand> { std::mem::take(&mut self.audio_commands) }
@@ -589,14 +637,22 @@ impl SfxBus {
 
     pub fn set_preview_sounds(&mut self,sounds:std::sync::Arc<firered_data::studio_audio::PreviewSounds>){
         if std::sync::Arc::ptr_eq(&self.preview_sounds,&sounds){return;}
-        #[cfg(all(target_arch="wasm32",feature="web-audio"))]
-        for key in self.preview_sound_buffers.drain(){crate::web_audio::release_buffer(&key);}
+        #[cfg(feature = "web-audio")]
+        if let Some(b) = external_preview_audio() {
+            for key in self.preview_sound_buffers.drain() { (b.release_buffer)(&key); }
+        } else {
+            self.preview_sound_buffers.clear();
+        }
         self.preview_sounds=sounds;
     }
     pub fn set_preview_music(&mut self,music:std::sync::Arc<firered_data::studio_audio::PreviewMusicCatalog>){
         if std::sync::Arc::ptr_eq(&self.preview_music,&music){return;}
-        #[cfg(all(target_arch="wasm32",feature="web-audio"))]
-        for key in self.preview_music_buffers.drain(){crate::web_audio::release_buffer(&key);}
+        #[cfg(feature = "web-audio")]
+        if let Some(b) = external_preview_audio() {
+            for key in self.preview_music_buffers.drain() { (b.release_buffer)(&key); }
+        } else {
+            self.preview_music_buffers.clear();
+        }
         self.preview_music=music;
     }
     pub fn is_music(&self,name:&str)->bool{self.preview_music.get(name).is_some()||sfx::id_of(name).is_some_and(|id|id==sfx::MUS_NONE||id==sfx::MUS_DUMMY||sfx::music_for(id).is_some())}
@@ -642,8 +698,11 @@ impl SfxBus {
     }
 
     pub fn stop_se(&mut self, id: u16) -> SfxEvent {
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        if !self.external_audio { crate::web_audio::stop(id); }
+        if !self.external_audio {
+            if let Some(b) = external_preview_audio() {
+                (b.stop)(id);
+            }
+        }
         let song = sfx::lookup(id);
         let player = song.map(|s| s.player as usize).unwrap_or(1).min(NUM_PLAYERS - 1);
         let was_playing = self.players[player].current.map(|(cur, _)| cur) == Some(id);
@@ -849,8 +908,11 @@ impl SfxBus {
     /// song keeps its slot either way (`m4aMPlayStop` stops the player, it
     /// does not clear what it was playing).
     fn log_bgm_control(&mut self, source: SfxSource, id: u16) -> SfxEvent {
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        if !self.external_audio { crate::web_audio::pause(source == SfxSource::BgmPause); }
+        if !self.external_audio {
+            if let Some(b) = external_preview_audio() {
+                (b.pause)(source == SfxSource::BgmPause);
+            }
+        }
         let event = SfxEvent {
             frame: self.frame,
             id,
@@ -908,8 +970,11 @@ impl SfxBus {
     /// calls (M511's schema). The call site is the same in both builds (the
     /// default one just has no backend to forward to).
     pub fn fade_music(&mut self, speed: u8, up: bool) {
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-        if !self.external_audio { crate::web_audio::fade(speed, up); }
+        if !self.external_audio {
+            if let Some(b) = external_preview_audio() {
+                (b.fade)(speed, up);
+            }
+        }
         // Only an owned map-stop task consumes tracks here. Existing raw
         // fades include temporary fades which retain the loaded song.
         if !self.map_music.ready() {
@@ -963,8 +1028,11 @@ impl SfxBus {
         if req.source == SfxSource::SePanpot {
             let pan = req.pan.unwrap_or(0);
             self.output(AudioCommand::Request(req));
-            #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
-            if !self.external_audio { crate::web_audio::set_se_pan(pan); }
+            if !self.external_audio {
+                if let Some(b) = external_preview_audio() {
+                    (b.set_se_pan)(pan);
+                }
+            }
             let event = SfxEvent { frame: self.frame, id: 0, name: "SE12_PAN".into(), pan,
                 volume: 0, source: req.source, started: false, cry_mode: None };
             self.total = self.total.wrapping_add(1);
@@ -1029,9 +1097,19 @@ impl SfxBus {
         let pan = req.pan.unwrap_or(0);
         let started = self.gate(player, priority);
         if started {
-            #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+            #[cfg(feature = "web-audio")]
             if !self.external_audio {
-                if let Some(track)=music {let retain=self.preview_music_buffers.insert(track.cache_key.clone());crate::web_audio::preview_music(track,retain);}else if let Some(sound)=preview {let retain=self.preview_sound_buffers.insert(sound.cache_key.clone());crate::web_audio::preview_sound(sound,volume,pan,retain);}else{crate::web_audio::play(req.id, req.source, volume, pan);}
+                if let Some(b) = external_preview_audio() {
+                    if let Some(track) = music {
+                        let retain = self.preview_music_buffers.insert(track.cache_key.clone());
+                        (b.preview_music)(track, retain);
+                    } else if let Some(sound) = preview {
+                        let retain = self.preview_sound_buffers.insert(sound.cache_key.clone());
+                        (b.preview_sound)(sound, volume, pan, retain);
+                    } else {
+                        (b.play)(req.id, req.source, volume, pan);
+                    }
+                }
             }
             let slot = &mut self.players[player];
             slot.current = Some((req.id, priority));
@@ -1077,11 +1155,11 @@ impl SfxBus {
         let pan = req.pan.unwrap_or(0);
         let catalog = self.preview_cries.clone();
         let clip = catalog.clip_by_id(req.id);
-        #[cfg(all(target_arch = "wasm32", feature = "web-audio"))]
+        #[cfg(feature = "web-audio")]
         if !self.external_audio {
-            if let Some(clip) = clip {
+            if let (Some(b), Some(clip)) = (external_preview_audio(), clip) {
                 let retain = clip.cache_key.is_some_and(|key| self.preview_buffers.insert(key.to_string()));
-                crate::web_audio::cry_view_with_params(clip, params, pan, req.cry_ducks_bgm(), retain);
+                (b.cry_view_with_params)(clip, params, pan, req.cry_ducks_bgm(), retain);
             }
         }
         if let Some(clip) = clip.filter(|clip| clip.cache_key.is_some()) {
@@ -1151,8 +1229,12 @@ impl SfxBus {
     /// sites pass a species *name*, the bus wants `SpeciesToCryId`.
     pub fn set_preview_cries(&mut self,cries:std::sync::Arc<firered_data::studio_audio::PreviewCries>){
         if std::sync::Arc::ptr_eq(&self.preview_cries,&cries){return;}
-        #[cfg(all(target_arch="wasm32",feature="web-audio"))]
-        for key in self.preview_buffers.drain(){crate::web_audio::release_buffer(&key);}
+        #[cfg(feature = "web-audio")]
+        if let Some(b) = external_preview_audio() {
+            for key in self.preview_buffers.drain() { (b.release_buffer)(&key); }
+        } else {
+            self.preview_buffers.clear();
+        }
         self.preview_cries=cries;
     }
     #[inline]
@@ -1878,9 +1960,20 @@ mod tests {
     }
 }
 
-#[cfg(all(target_arch="wasm32",feature="web-audio"))]
+#[cfg(feature = "web-audio")]
 impl Drop for SfxBus {
-    fn drop(&mut self){for key in self.preview_buffers.drain().chain(self.preview_sound_buffers.drain()).chain(self.preview_music_buffers.drain()){crate::web_audio::release_buffer(&key);}}
+    fn drop(&mut self) {
+        if let Some(b) = external_preview_audio() {
+            for key in self
+                .preview_buffers
+                .drain()
+                .chain(self.preview_sound_buffers.drain())
+                .chain(self.preview_music_buffers.drain())
+            {
+                (b.release_buffer)(&key);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

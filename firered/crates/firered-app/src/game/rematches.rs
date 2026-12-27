@@ -75,7 +75,7 @@ impl FireRedGame {
     }
 
     pub(super) fn has_studio_rematch_override(&self, trainer: &str) -> bool {
-        self.studio_scene_draft.as_ref().is_some_and(|draft|draft.rematch_overrides.contains(trainer))
+        self.studio.scene_draft.as_ref().is_some_and(|draft|draft.rematch_overrides.contains(trainer))
     }
 
     pub(super) fn rematch_response_index(&self, trainer: &str) -> u8 {

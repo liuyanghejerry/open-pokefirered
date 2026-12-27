@@ -44,7 +44,7 @@ impl FireRedGame {
                 },
             };
             let custom_card = matches!(menu.state,crate::battle::MenuState::Player)
-                && (self.studio_card_assets.is_some() || self.studio_card_layout.is_some());
+                && (self.studio.card_assets.is_some() || self.studio.card_layout.is_some());
             let card_underlay = custom_card.then(||card_overlay.as_ref().map_or_else(||fb.data.clone(),|f|f.data.clone()));
             menu.draw_with_catalog(
                 &self.pokedex,
@@ -77,11 +77,11 @@ impl FireRedGame {
                 let card_name=if self.player_name.is_empty() {"RED"} else {&self.player_name};
                 crate::battle::draw_trainer_card_with_layout(target,card_name,self.trainer_id,self.money,
                     self.play_hours(),self.play_minutes(),self.dex_caught.len(),self.has_flag("FLAG_SYS_POKEDEX_GET"),
-                    self.player_female,0,&self.defeated_trainers,menu.frame,self.studio_card_assets.as_deref(),self.studio_card_layout.as_deref());
+                    self.player_female,0,&self.defeated_trainers,menu.frame,self.studio.card_assets.as_deref(),self.studio.card_layout.as_deref());
                 if menu.trainer_card_back {
                     crate::battle::draw_trainer_card_back_with_layout(target,&self.player_name,self.player_female,
                         ["VAR_HOF_BRAG_STATE","VAR_EGG_BRAG_STATE","VAR_LINK_WIN_BRAG_STATE"].map(|id|self.vars.get(id)),
-                        &self.game_stats,self.studio_card_assets.as_deref(),self.studio_card_layout.as_deref());
+                        &self.game_stats,self.studio.card_assets.as_deref(),self.studio.card_layout.as_deref());
                     if let Some(photo)=&self.trainer_card_photo {
                         crate::battle::draw_trainer_card_photo(target,photo,self.vars.get("VAR_TRAINER_CARD_MON_ICON_TINT_IDX"),
                             self.pokedex.preview_icons_ref().unwrap_or(&self.icons));
@@ -145,7 +145,7 @@ impl FireRedGame {
     }
 
     pub(super) fn draw_game_frame(&mut self, fb: &mut FrameBuffer) {
-        if let Some(menu)=&self.studio_interface{menu.draw(fb);return;}
+        if let Some(menu)=&self.studio.interface{menu.draw(fb);return;}
         if self.fly_loading() {fb.clear(Rgba::BLACK);return;}
         if self.flash_move_loading() {fb.clear(Rgba::BLACK);return;}
         if self.escalator_loading() {fb.clear(Rgba::BLACK);return;}
@@ -168,7 +168,7 @@ impl FireRedGame {
         if self.pokedex_return.as_ref().is_some_and(|r| r.state < 4) {
             fb.clear(Rgba::BLACK); return;
         }
-        if let Some(card) = &self.trainer_card { card.draw_with_custom(fb,self.studio_card_assets.as_deref(),self.studio_card_layout.as_deref()); return; }
+        if let Some(card) = &self.trainer_card { card.draw_with_custom(fb,self.studio.card_assets.as_deref(),self.studio.card_layout.as_deref()); return; }
         if self.trainer_card_return.as_ref().is_some_and(|returning| returning.state < 4) {
             fb.clear(Rgba::BLACK);
             return;

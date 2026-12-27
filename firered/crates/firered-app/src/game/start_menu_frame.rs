@@ -178,7 +178,7 @@ impl FireRedGame {
                     }
                 }
                 crate::battle::MenuAction::MoveChoiceCancelled => {
-                    if self.maniac_pick.is_some() {
+                    if self.maniac.pick.is_some() {
                         self.menu = None;
                         self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
                         self.dialogue = Some(Dialogue::new("Which POKéMON needs tutoring?"));
@@ -397,7 +397,7 @@ impl FireRedGame {
                             None
                         }
                         Some(crate::battle::MenuAction::LearnMove(mon, slot)) => {
-                            if self.pending_maniac.is_some() {
+                            if self.maniac.pending.is_some() {
                                 // The MOVE MANIAC's own select-move answer.
                                 self.maniac_learn(mon, Some(slot));
                                 None
@@ -419,7 +419,7 @@ impl FireRedGame {
                             }
                         }
                         Some(crate::battle::MenuAction::SkipLearn(mon)) => {
-                            if self.pending_maniac.is_some() {
+                            if self.maniac.pending.is_some() {
                                 self.maniac_learn(mon, None);
                                 None
                             } else {
@@ -441,7 +441,7 @@ impl FireRedGame {
                         }
                         Some(crate::battle::MenuAction::MoveChoiceCancelled) => {
                             // An Ether/PP-Up backing out returns to the bag.
-                            if self.maniac_pick.is_none() {
+                            if self.maniac.pick.is_none() {
                                 if let Some(menu) = self.menu.as_mut() {
                                     menu.move_ctx = None;
                                     menu.state = crate::battle::MenuState::Bag;
@@ -454,7 +454,7 @@ impl FireRedGame {
                             // The MOVE MANIAC's own list routes its row to
                             // the summary's select-move page instead of the
                             // Ether/PP-Up slot pick.
-                            if self.maniac_pick.is_some() {
+                            if self.maniac.pick.is_some() {
                                 self.maniac_choose(mon, slot);
                                 None
                             } else {

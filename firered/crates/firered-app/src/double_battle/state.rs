@@ -361,7 +361,7 @@ pub struct DoubleBattle {
     pub(super) focus_events: Vec<(usize, Side, usize)>,
     pub(super) focus_page: Option<Box<FocusSetupPage>>,
     pub(super) live_strike: Option<Box<LiveDoubleStrike>>,
-    pub(super) held_items: super::held_items::Runtime,
+    pub(super) held_items: Box<super::held_items::Runtime>,
     pub(super) end_turn: Option<super::end_turn::Runtime>,
     pub(super) native_se_playing:bool,
     pub(super) native_present_text_audio:Vec<crate::mail_message::Sound>,
@@ -376,8 +376,8 @@ pub struct DoubleBattle {
     pub(super) learned_recipient: Option<usize>,
     pub text_speed: u8,
     pub anim_on:bool,
-    pub(super) replacement: super::replacement::Runtime,
-    pub(super) opening: super::opening::Runtime,
+    pub(super) replacement: Box<super::replacement::Runtime>,
+    pub(super) opening: Box<super::opening::Runtime>,
     pub exp_evolutions: Vec<(usize, String, String)>,
     pub trainer_name: String,
     pub trainer_id: Option<String>,
@@ -599,7 +599,7 @@ pub struct DoubleBattle {
     pub(super) current_chosen_move: Option<String>,
     pub(super) current_move: Option<String>,
     pub(super) native_move_end: Option<use_move::MoveEnd>,
-    pub(super) script_registers: super::script_state::Registers,
+    pub(super) script_registers: Box<super::script_state::Registers>,
     /// The live gCurrMovePos, with its actual PP owner. Called moves retain
     /// the original slot; an obedience replacement installs its own slot.
     pub(super) current_move_slot: Option<(Side, usize, usize)>,

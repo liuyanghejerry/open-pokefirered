@@ -655,9 +655,9 @@ impl FireRedGame {
                 consume,
             } => {
                 self.help.disable();
-                self.evolution_scene = Some(EvolutionScene::new(
+                self.evolution_scene = Some(Box::new(EvolutionScene::new(
                     mon, from, to, force, consume.then(|| name.to_string()), pre_text,
-                ));
+                )));
                 String::new()
             }
         }

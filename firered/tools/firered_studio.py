@@ -3,6 +3,7 @@
 Reads the same embedded assets as the runtime. No dependency on adjacent repos.
 All writes use content revisions; file paths come from the adapter, not clients.
 """
+import pathlib as _p, sys as _s; _t = _p.Path(__file__).resolve().parent; [_s.path.insert(0, str(_d)) for _d in (_t, _t / 'studio', _t / 'checks', _t / 'tests') if str(_d) not in _s.path]
 import studio_move_animations
 import studio_new_game
 import studio_field_animation

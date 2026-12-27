@@ -108,7 +108,7 @@ python3 firered/tools/studio_content_tools.py read --table project --id content
 
 保存检查项目版本，冲突时不写入，写入失败时恢复整组文件。地图事件保存在编辑器覆盖层；脚本绑定变化会同步 NPC 的预览文本和训练师绑定。文本与脚本仅可在无引用时删除；训练师列表删除、重命名及编号迁移尚未开放。现有隐式编号 NPC、入口删除和跨地图迁移仍需专门处理。`project` 事务目前须与普通地图/素材草稿分批保存，不能混在一次保存中。
 
-`test_studio_authoring_transactions.py` 验证预览、引用、版本冲突和故障回滚；`test_studio_creation_browser.cjs` 验证表单及刷新草稿。运行 `python3 firered/tools/check_studio_authoring_runtime.py` 会在隔离副本内创建 NPC、文本、脚本和训练师，再编译运行游戏测试，不改用户地图和存档。
+`test_studio_authoring_transactions.py` 验证预览、引用、版本冲突和故障回滚；`test_studio_creation_browser.cjs` 验证表单及刷新草稿。运行 `python3 firered/tools/checks/check_studio_authoring_runtime.py` 会在隔离副本内创建 NPC、文本、脚本和训练师，再编译运行游戏测试，不改用户地图和存档。
 
 ## 宝可梦与图鉴的一体创作
 
@@ -1709,7 +1709,7 @@ protect_affected属性拦截；免疫、神秘守护、替身、已处状态和�
 ```bash
 trial_dir=$(mktemp -d /tmp/studio-double-XXXXXX)
 STUDIO_DOUBLE_TEST_SAVE="$trial_dir/save.json" cargo test --manifest-path firered/Cargo.toml -p firered-app studio_double_browser_save_fixture
-STUDIO_DOUBLE_TEST_SAVE="$trial_dir/save.json" PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/test_studio_double_battle_browser.cjs
+STUDIO_DOUBLE_TEST_SAVE="$trial_dir/save.json" PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/tests/test_studio_double_battle_browser.cjs
 ```
 
 测试存档由原生游戏生成，导出拒绝覆盖已有文件；浏览器使用全新隔离上下文。
@@ -1754,7 +1754,7 @@ MUD_SPORT/WATER_SPORT和FOLLOW_ME的成功分支现在进入共享动画队列�
 已有双打fixture导出后，可运行真实浏览器变身案例：
 
 ```bash
-STUDIO_DOUBLE_CASE=transform PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/test_studio_double_battle_browser.cjs
+STUDIO_DOUBLE_CASE=transform PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/tests/test_studio_double_battle_browser.cjs
 ```
 
 可继续用 `STUDIO_DOUBLE_TEST_SAVE` 指向fixture。测试只在独立浏览器上下文中
@@ -1827,7 +1827,7 @@ AI与网页共用以下结构，选项来自 `move_options.animation_sequence.pa
 新增显式启用案例：
 
 ```bash
-STUDIO_LIVE_CODEX=1 STUDIO_LIVE_CODEX_CASE=palette PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/test_studio_live_codex_browser.cjs
+STUDIO_LIVE_CODEX=1 STUDIO_LIVE_CODEX_CASE=palette PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/tests/test_studio_live_codex_browser.cjs
 ```
 
 会实际调用本地 Codex，要求同时提议两帧像素精灵和引用它的变色招式；网页刷新
@@ -1849,7 +1849,7 @@ STUDIO_LIVE_CODEX=1 STUDIO_LIVE_CODEX_CASE=palette PLAYWRIGHT_MODULE=/tmp/firere
 尚未完成的任务及未解决的 `image.generate` 操作会拒绝；此命令不会调用模型。
 
 ```bash
-python3 firered/tools/check_studio_proposal_runtime.py \
+python3 firered/tools/checks/check_studio_proposal_runtime.py \
   --proposal firered/tools/fixtures/studio-codex-animation-plan.json \
   --output /tmp/studio-proposal-check
 ```
@@ -1902,7 +1902,7 @@ AI 参数解析失败时，报错包含操作编号、工具/目标及 JSON 行�
 原始 AI 提案保留不改，派生提案明确记录人工修正。可复现运行：
 
 ```bash
-python3 firered/tools/check_studio_proposal_runtime.py \
+python3 firered/tools/checks/check_studio_proposal_runtime.py \
   --proposal firered/tools/fixtures/studio-spring-chapter-playable-plan.json \
   --scenario firered/tools/fixtures/studio-spring-chapter-scenario.json \
   --output /tmp/studio-spring-chapter-check
@@ -2366,7 +2366,7 @@ GameMap实例读取这些属性，正式未覆盖地图仍使用原有目录。�
 
 `pokemon` 完整记录支持 `habitat: null | 0..8`，依次为草原、森林、水边、海洋、洞穴、山地、崎岖地形、城市、稀有。它控制图鉴分类，不改变野外遭遇位置。null或省略恢复原生物种的原分类；新物种使用graphics_source的原生分类。字段存于editor/species.json，模板复制和最终草稿投影保持；编辑器提供对应选择。
 
-正式DexHabitats.shared和场景草稿遵循同一规则；已删除物种不加入分类，原生页面编号保留。临时工程保存重读、目录单测、36项场景及网页分类/默认/刷新/撤销重做通过。网页保存测试拦截请求。另运行 `PYTHONPATH=firered/tools python3 firered/tools/check_studio_authoring_runtime.py`，在临时工程实际保存并编译，66项运行测试通过：按键进入海洋分类与新物种详情、登记入口读取相同生境、原生内容存档读取及JSON往返保持图鉴记录，三张游戏截图已检查。登记测试直接调用 `dex_catch/open_dex_entry`，尚不代表实际野外捕获至自动登记链路；存档样本沿用当前SaveState格式，不代表全部历史版本迁移。
+正式DexHabitats.shared和场景草稿遵循同一规则；已删除物种不加入分类，原生页面编号保留。临时工程保存重读、目录单测、36项场景及网页分类/默认/刷新/撤销重做通过。网页保存测试拦截请求。另运行 `PYTHONPATH=firered/tools python3 firered/tools/checks/check_studio_authoring_runtime.py`，在临时工程实际保存并编译，66项运行测试通过：按键进入海洋分类与新物种详情、登记入口读取相同生境、原生内容存档读取及JSON往返保持图鉴记录，三张游戏截图已检查。登记测试直接调用 `dex_catch/open_dex_entry`，尚不代表实际野外捕获至自动登记链路；存档样本沿用当前SaveState格式，不代表全部历史版本迁移。
 
 
 捕获整链路补充验收：同一隔离运行命令新增 `studio_authored_habitat_capture_registers_party_pc_and_reload`，67项通过。通过战斗背包投出按大师球效果配置的自制球，实际捕获新物种后战斗自动打开指定海洋分类登记页；队伍有空位及满员送PC两种情况均在存读档后再次捕获，验证不重复登记、数量和统计、图片页面、归属与球类型持久化。此测试指定遭遇输入，没有直接设置捕获结果或调用登记入口；尚不覆盖草地步行随机遭遇与所有历史存档格式。两张捕获登记游戏截图已检查，全部写入位于临时工程。
@@ -2632,7 +2632,7 @@ AI 操作读取已有编辑基线的目标时，会检查其他页面是否已�
 
 `examples/ai-opponent-status/proposal.json` 保留真实 Codex 原始提案，`content.firered.json` 是共享工具校验后导出的内容包。包含健康时对中毒目标增伤的 VENOM FOCUS，以及灼伤持有者受中毒攻击者攻击时减伤的 TOXIC GUARD。编辑器任务历史恢复、条件表单、校验和刷新撤销已验收；原始提案已通过共享工具隔离保存、正式引擎构建及三项运行专项：单打/双打分别检查自身与对手条件的全部组合，旁边成员中毒不触发；普通药剂使用仍回复20 HP、不解除灼伤。报告和测试结果保留在样例目录，源游戏资产保持不变。这不是完整章节、图像质量、背包菜单操作或历史存档兼容验收。
 
-复现：`python3 firered/tools/check_studio_proposal_runtime.py --proposal firered/examples/ai-opponent-status/proposal.json --opponent-status-probe --output /tmp/studio-opponent-formal`。此选项仅安装仓库维护的该样例断言，不执行模型生成的测试代码。
+复现：`python3 firered/tools/checks/check_studio_proposal_runtime.py --proposal firered/examples/ai-opponent-status/proposal.json --opponent-status-probe --output /tmp/studio-opponent-formal`。此选项仅安装仓库维护的该样例断言，不执行模型生成的测试代码。
 
 
 ### 伤害规则的对手 HP 范围
@@ -2643,7 +2643,7 @@ AI 操作读取已有编辑基线的目标时，会检查其他页面是否已�
 
 编辑器两类表单提供范围输入，切换造成/受到伤害保留范围，切换非伤害规则移除。AI 可用 `authoring-schema --section damage_opponent_hp` 读取契约，通过同一 `content.batch` 校验。此批已验证范围校验、隔离保存重读、共享计算方向与精确边界、携带物移除、浏览器字段与刷新历史；另有单打/双打实际回合专项通过：特性和携带道具分别验证24.9%、25%、50%、50.1%及满血，双打两侧旁边成员处于25%时不误触发；比较相同初始血量与随机种子的无规则对照。真实AI任务已生成区间追击特性与满血攻击者减伤道具，原始提案和可导入内容包保留 `examples/ai-opponent-hp`；网页任务历史恢复、成组应用、字段、校验、刷新及撤销重做均通过。该原始提案已通过共享工具隔离保存、正式构建及三项运行检查：区间追击与满血减伤的实际单打/双打回合、旁边成员排除、携带不消耗，普通药剂应用回复20HP且不解除灼伤。原提案SHA256保持一致，源游戏资产不变，报告保留在样例目录；药剂检查调用正常应用函数，不代表背包菜单导航或整章验收。
 
-复现：`python3 firered/tools/check_studio_proposal_runtime.py --proposal firered/examples/ai-opponent-hp/proposal.json --opponent-hp-probe --output /tmp/studio-hp-formal-new`。验收只安装仓库维护的固定测试代码，不执行提案内提供的代码。
+复现：`python3 firered/tools/checks/check_studio_proposal_runtime.py --proposal firered/examples/ai-opponent-hp/proposal.json --opponent-hp-probe --output /tmp/studio-hp-formal-new`。验收只安装仓库维护的固定测试代码，不执行提案内提供的代码。
 
 
 ### 场景验收的 NPC 观察项
@@ -2673,7 +2673,7 @@ AI 使用同一 `content.batch` 操作：`{"action":"rename","table":"trainers",
 
 AI 使用 `{"action":"delete","table":"trainers","id":"TRAINER_STUDIO_OLD","save_policy":"forget"}`，名单与操作示例来自 `trainer_lifecycle`。必须取得对遗忘记录策略的明确授权，不能从改名或替换任务推断。删除保留原数组编号占位并保留旧别名，旧标识不可复用；后续新增继续追加。占位不会出现在训练师候选、模板或运行时 `TrainerDb.get` 中。
 
-旧存档先迁移别名再清除此训练师的胜利/再战条目，其他训练师、队伍、背包与进度保持。原生或未登记的旧自制训练师不可直接删除。脚本数字编号、派生 `FLAG_DEFEATED_…`（含后缀和 hidden 包装）、外部资源和引擎引用均纳入阻止条件；派生胜利条件也会阻止训练师改名，需先明确修改其语义。专项复现：`PYTHONPATH=firered/tools python3 firered/tools/check_studio_trainer_runtime.py`，在临时工程正式保存、构建并检查改名战斗及删除后的存读档。
+旧存档先迁移别名再清除此训练师的胜利/再战条目，其他训练师、队伍、背包与进度保持。原生或未登记的旧自制训练师不可直接删除。脚本数字编号、派生 `FLAG_DEFEATED_…`（含后缀和 hidden 包装）、外部资源和引擎引用均纳入阻止条件；派生胜利条件也会阻止训练师改名，需先明确修改其语义。专项复现：`PYTHONPATH=firered/tools python3 firered/tools/checks/check_studio_trainer_runtime.py`，在临时工程正式保存、构建并检查改名战斗及删除后的存读档。
 
 
 ### 训练师引用检查
@@ -2706,7 +2706,7 @@ AI 使用 `{"action":"delete","table":"trainers","id":"TRAINER_STUDIO_OLD","save
 
 ### 自定义再战阶段运行验收
 
-`python3 firered/tools/check_studio_trainer_runtime.py` 在临时工程中通过共享事务保存配置后正式编译游戏，验证原训练师改名/删除迁移及新增再战链。再战专项让 Calvin 和 Ben 共用两支不带数字后缀的自定义队伍，加载已击败 Calvin、再战次数为零的样本，调用实际 VS SEEKER 道具逻辑、按键交互并完成三场战斗，验证阶段切换/末项重复、Calvin 次数递增、Ben 次数保持及每场后的 JSON 存读档。玩家为测试用 80 级喷火龙；没有直接设定胜利或削减敌方 HP。充能和初始胜利记录为夹具，未覆盖从初战开始的完整过程或背包菜单选择道具。
+`python3 firered/tools/checks/check_studio_trainer_runtime.py` 在临时工程中通过共享事务保存配置后正式编译游戏，验证原训练师改名/删除迁移及新增再战链。再战专项让 Calvin 和 Ben 共用两支不带数字后缀的自定义队伍，加载已击败 Calvin、再战次数为零的样本，调用实际 VS SEEKER 道具逻辑、按键交互并完成三场战斗，验证阶段切换/末项重复、Calvin 次数递增、Ben 次数保持及每场后的 JSON 存读档。玩家为测试用 80 级喷火龙；没有直接设定胜利或削减敌方 HP。充能和初始胜利记录为夹具，未覆盖从初战开始的完整过程或背包菜单选择道具。
 
 运行时记录当前再战的基础训练师，胜利按该身份记账，避免根据自定义阶段队伍名字猜测归属。开始下一场训练师战斗、战斗正常结算和读档会清除临时归属。未保存草稿的再战覆盖已接入，保持正式数据不变。
 
@@ -2895,7 +2895,7 @@ AI地区提案新增world_review，修改前使用实际生成快照或原项目
 
 ## 地区增量工具的实机运行验收
 
-运行 `python3 firered/tools/check_studio_world_runtime.py` 会在临时工程保存并构建测试内容，使用共享Cargo缓存，不写正式资产或玩家存档。
+运行 `python3 firered/tools/checks/check_studio_world_runtime.py` 会在临时工程保存并构建测试内容，使用共享Cargo缓存，不写正式资产或玩家存档。
 
 新增check_studio_world_runtime.py隔离运行验收：复制assets/crates/tools至临时工程，经正式content.preview/save_batch执行新建8×8地图→world.location.create绑定城都地点→patch改名→world.paint绘制雪地/沙地，再构建真实firered-app。运行专项1项通过（1822其他测试未运行）：实际游戏加载新地图、section名称/无飞行落点、region johto、底图300格与两个角格正确；通过正式TOWN_MAP道具处理打开菜单，实际draw帧缓冲(6,18)为雪地RGB(227,238,224)，确认A不传送且道具不消耗；JSON存读档后新地图/坐标/地点名称保持。构建33.76秒，测试0.33秒；现有203编译警告，未作为本轮修复目标。Python语法/diff通过；只写临时工程，未修改正式游戏资源/玩家存档，无模型调用。此样本验证编辑工具到实际Town Map及存读档，未覆盖全部地区绘制/飞行流程或整个编辑器目标。
 
@@ -2994,8 +2994,8 @@ AI上下文接入scene_preview只读运行观测：从当前仍连接的同源�
 复现（本地服务已构建启动、Playwright 已安装）：
 
 ```bash
-PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/test_studio_future_attack_browser.cjs
-STUDIO_FUTURE_SOURCE=DOOM_DESIRE PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/test_studio_future_attack_browser.cjs
+PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/tests/test_studio_future_attack_browser.cjs
+STUDIO_FUTURE_SOURCE=DOOM_DESIRE PLAYWRIGHT_MODULE=/tmp/firered-studio-browser/node_modules/playwright node firered/tools/tests/test_studio_future_attack_browser.cjs
 ```
 
 ## 双打长消息折行与分页
@@ -4617,13 +4617,13 @@ Codex 面板打开时，当前编辑焦点随模块、记录、宝可梦页签�
 
 未保存的普通地图与独立洞穴也提供“编辑本地图的 NPC 与出口”入口，左侧 NPC 与出口列表会收录新地图草稿，即使尚无单独事件草稿。只查看空事件不会新增草稿。角色位置、外观、朝向及出口参数沿用属性表编辑、撤销和重做；刷新后恢复修改，使用“保存全部草稿”将地图、事件与关联脚本、文本一起保存。界面显示新地图标识，不将模板地图的事件文件误标为当前保存目标。
 
-此入口不等于自动配置出口图块；仍需安排合适的门、梯子或传送图块。新地图的属性及入场脚本可由地图工具栏或事件区入口打开。验证脚本：tools/test_studio_pending_map_events_browser.cjs。
+此入口不等于自动配置出口图块；仍需安排合适的门、梯子或传送图块。新地图的属性及入场脚本可由地图工具栏或事件区入口打开。验证脚本：tools/tests/test_studio_pending_map_events_browser.cjs。
 
 ## 新地图草稿的野生遭遇
 
 未保存的普通地图与独立洞穴可从“配置本地图野生遭遇”打开遭遇表，也会列入左侧野生遭遇列表。新地图从空表开始，不继承模板地图的遭遇。可启用草地、水面、钓鱼、碎岩分组，编辑概率槽的种族与等级、遭遇率，撤销和重做后仍使用原槽位数量。刷新会恢复草稿。地图尚未保存时使用“保存全部草稿”，避免将遭遇表单独写给尚不存在的地图。
 
-助手接收当前遭遇表和新地图草稿；encounters.replace 的预览会带入所依赖的新地图。配置遭遇表后仍须绘制对应的草丛、水面或碎岩地形。验证脚本：tools/test_studio_pending_map_encounters_browser.cjs；受控请求检查不调用模型。
+助手接收当前遭遇表和新地图草稿；encounters.replace 的预览会带入所依赖的新地图。配置遭遇表后仍须绘制对应的草丛、水面或碎岩地形。验证脚本：tools/tests/test_studio_pending_map_encounters_browser.cjs；受控请求检查不调用模型。
 
 ## 新地图草稿的属性与入场脚本
 

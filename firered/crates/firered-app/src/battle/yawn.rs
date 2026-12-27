@@ -57,5 +57,4 @@ impl Battle {
 }
 
 #[cfg(test)]
-#[path = "yawn/tests.rs"]
 mod tests;

@@ -241,7 +241,7 @@ Studio 通过本地 `codex exec` 生成可审阅提案，再由内容工具校�
 
 ```sh
 STUDIO_LIVE_CODEX=1 PLAYWRIGHT_MODULE=/path/to/playwright \
-  node firered/tools/test_studio_live_codex_browser.cjs
+  node firered/tools/tests/test_studio_live_codex_browser.cjs
 ```
 
 普通自动化测试不应默认运行此实时服务验收。ImageGen 的网页直连仍使用独立的
@@ -252,7 +252,7 @@ API 配置；Codex CLI 连通不代表 ImageGen 已配置。
 
 网页使用 `firered-app/audio-mixer` 的共享 Rust 混音器，通过 `firered-web/src/audio.rs` 驱动 Web Audio。`game-audio.js` 保留为工具模块，不会重复安装音频输出。原生设备后端仍使用独立的 `audio` feature。首次用户交互后启动 Web Audio；静音偏好使用 `firered.audio.muted.v1`，不写游戏存档。页面隐藏及编辑器关闭试玩窗口时暂停，返回后恢复。构建包必须包含 `game-audio.js`。
 
-验证入口：`tools/test_web_audio_browser.cjs` 检查实际 WASM 音乐到音频分析节点的非零输出、静音、首次手势和页面生命周期；`tools/check_studio_audio_web_runtime.py --output target/新的目录` 在隔离项目中导入带已知左右声道采样的音乐，保存地图绑定、构建 WASM 并检查实际浏览器输出。后者使用 `PLAYWRIGHT_MODULE` 指定已安装 Playwright 模块，原始项目资源保持不变。
+验证入口：`tools/tests/test_web_audio_browser.cjs` 检查实际 WASM 音乐到音频分析节点的非零输出、静音、首次手势和页面生命周期；`tools/checks/check_studio_audio_web_runtime.py --output target/新的目录` 在隔离项目中导入带已知左右声道采样的音乐，保存地图绑定、构建 WASM 并检查实际浏览器输出。后者使用 `PLAYWRIGHT_MODULE` 指定已安装 Playwright 模块，原始项目资源保持不变。
 
 混音采样按 `i16 / 32768` 归一化后施加音量与声像；立体声插值只在同一声道的相邻帧之间进行。`MUS_NONE` 被解析为静音标识，停止前一首背景音乐。短音乐（如治疗提示）通过一次播放路径读取音乐库资源。调度采用 [Web Audio 定时启动](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/start)，而不是依赖每个游戏帧直接播放声音。
 

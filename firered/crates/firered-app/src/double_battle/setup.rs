@@ -146,7 +146,7 @@ impl DoubleBattle {
             focus_events: Vec::new(),
             focus_page: None,
             live_strike: None,
-            held_items: super::held_items::Runtime::default(),
+            held_items: Box::new(super::held_items::Runtime::default()),
             end_turn: None,
             native_se_playing:false,native_present_text_audio:Vec::new(),
             synchronize_capture:None,

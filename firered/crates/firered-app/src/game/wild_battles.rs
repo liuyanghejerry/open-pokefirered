@@ -120,7 +120,7 @@ impl FireRedGame {
         // party is full — the line `givecaughtmon` prints for the PC box the
         // mon will land in (`SendMonToPC`'s own search, done here so the
         // sentence and the placement name the same box).
-        if let Some(draft)=&self.studio_scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
+        if let Some(draft)=&self.studio.scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
         self.pending_catch_box = None;
         if self.party.len() >= 6 {
             if let Some(entry) = self.pc_catch_destination() {

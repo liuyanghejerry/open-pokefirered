@@ -9,13 +9,13 @@ impl FireRedGame {
         // `selectedIndex == 0xFE`): the player gives up
         // (`gText_GiveUpTryingToTeachNewMove`) and the maniac asks which
         // POKéMON again.
-        if row >= self.maniac_list.len() {
+        if row >= self.maniac.list.len() {
             let name = self
                 .party
                 .get(mon)
                 .map(|m| m.display_name().to_string())
                 .unwrap_or_default();
-            self.maniac_pick = None;
+            self.maniac.pick = None;
             self.menu = None;
             self.pending_party_pick = Some(crate::battle::PartyPick::MoveManiac);
             self.dialogue = Some(Dialogue::new(&format!(
@@ -23,12 +23,12 @@ impl FireRedGame {
             )));
             return None;
         }
-        let Some(mv) = self.maniac_list.get(row).cloned() else {
+        let Some(mv) = self.maniac.list.get(row).cloned() else {
             return None;
         };
         // `MoveRelearnerMenuHandleInput` asks "Teach {MOVE}?" first
         // (`MENU_STATE_PRINT_TEACH_MOVE_PROMPT`).
-        self.pending_maniac = Some((mon, mv));
+        self.maniac.pending = Some((mon, mv));
         self.maniac_teach_ask();
         None
     }
@@ -36,7 +36,7 @@ impl FireRedGame {
     /// "Teach {MOVE}?" (`gText_TeachMoveQues`): the box rides over the list
     /// (the dialogue owns input while it is up, so the list just waits).
     pub(super) fn maniac_teach_ask(&mut self) {
-        let Some((_, mv)) = self.pending_maniac.clone() else {
+        let Some((_, mv)) = self.maniac.pending.clone() else {
             return;
         };
         self.pending_choice = Some(ChoiceAction::ManiacTeach);
@@ -54,7 +54,7 @@ impl FireRedGame {
             self.maniac_back_to_list();
             return;
         }
-        let Some((mon, mv)) = self.pending_maniac.clone() else {
+        let Some((mon, mv)) = self.maniac.pending.clone() else {
             return;
         };
         let has_room = self.party.get(mon).map(|m| m.moves.len() < 4).unwrap_or(false);
@@ -70,7 +70,7 @@ impl FireRedGame {
             }
             None => return,
         };
-        self.pending_maniac = None;
+        self.maniac.pending = None;
         let text = format!(
             "{name} learned\\n{move}.",
             move = crate::battle::move_label(&mv)
@@ -82,7 +82,7 @@ impl FireRedGame {
     /// moves. Delete an older move to make room for {MOVE}?"
     /// (`gText_MonIsTryingToLearnMove`).
     pub(super) fn maniac_delete_ask(&mut self) {
-        let Some((mon, mv)) = self.pending_maniac.clone() else {
+        let Some((mon, mv)) = self.maniac.pending.clone() else {
             return;
         };
         let name = self
@@ -105,10 +105,10 @@ impl FireRedGame {
     /// `SHOW_MOVE_SUMMARY_SCREEN`), NO asks "Stop learning {MOVE}?".
     pub(super) fn maniac_delete(&mut self, yes: bool) {
         if yes {
-            self.pending_maniac_summary = true;
+            self.maniac.pending_summary = true;
             self.dialogue = Some(Dialogue::new("Which move should be forgotten?"));
         } else {
-            let Some((_, mv)) = self.pending_maniac.clone() else {
+            let Some((_, mv)) = self.maniac.pending.clone() else {
                 return;
             };
             self.pending_choice = Some(ChoiceAction::ManiacStop);
@@ -133,7 +133,7 @@ impl FireRedGame {
     /// The summary's forget page for the move being taught
     /// (`MENU_STATE_SHOW_MOVE_SUMMARY_SCREEN`).
     pub(super) fn open_maniac_summary(&mut self) {
-        let Some((mon, mv)) = self.pending_maniac.clone() else {
+        let Some((mon, mv)) = self.maniac.pending.clone() else {
             return;
         };
         if !self.retire_field_message_for_menu("move relearner summary initialization") {return;}
@@ -159,8 +159,8 @@ impl FireRedGame {
     /// SETUP_BATTLE_MODE retains ListMenu's scroll and visible row. Summary
     /// returns also retain the same position, as ListMenuGetScrollAndRow does.
     pub(super) fn maniac_back_to_list(&mut self) {
-        let list = self.maniac_list.clone();
-        let mon = self.maniac_pick;
+        let list = self.maniac.list.clone();
+        let mon = self.maniac.pick;
         if self.menu.is_none() {
             self.menu = Some(self.new_start_menu());
         }
@@ -170,13 +170,13 @@ impl FireRedGame {
             menu.move_choice_mon = mon;
             menu.sub_cursor = usize::from(menu.move_choice_position.scroll + menu.move_choice_position.row);
         }
-        self.pending_maniac = None;
+        self.maniac.pending = None;
     }
 
     /// The learn's own tail: the message, then the script's mushroom payment.
     pub(super) fn maniac_finish(&mut self, mon: usize, mv: String, text: String) {
-        self.maniac_learned = Some((mon, mv));
-        self.pending_maniac = None;
+        self.maniac.learned = Some((mon, mv));
+        self.maniac.pending = None;
         self.menu = None;
         let both = self.bag.count("BIG_MUSHROOM") >= 1
             && self.bag.count("TINY_MUSHROOM") >= 2;
@@ -206,15 +206,15 @@ impl FireRedGame {
     /// Summary's answer: a slot overwrites that move; backing out returns to
     /// the retained list behind "Stop learning {MOVE}?".
     pub(super) fn maniac_learn(&mut self, mon: usize, slot: Option<usize>) {
-        let Some((_, mv)) = self.pending_maniac.take() else {
+        let Some((_, mv)) = self.maniac.pending.take() else {
             return;
         };
         let Some(slot) = slot else {
             // Native MENU_STATE_TRY_OVERWRITE_MOVE sends slot 4 to
             // MENU_STATE_PRINT_STOP_TEACHING, allowing the player to leave.
             self.maniac_back_to_list();
-            self.pending_maniac = Some((mon, mv));
-            self.pending_maniac_summary = false;
+            self.maniac.pending = Some((mon, mv));
+            self.maniac.pending_summary = false;
             self.maniac_delete(false);
             return;
         };
@@ -248,7 +248,7 @@ impl FireRedGame {
     /// The mushroom payment (`HAS_BOTH_MUSHROOMS` → the multichoice, else
     /// whatever the player holds), then the script's handed-over text.
     pub(super) fn move_maniac_pay(&mut self, pick: Option<usize>) {
-        let Some((_, mv)) = self.maniac_learned.clone() else {
+        let Some((_, mv)) = self.maniac.learned.clone() else {
             return;
         };
         let big = self.bag.count("BIG_MUSHROOM") >= 1;

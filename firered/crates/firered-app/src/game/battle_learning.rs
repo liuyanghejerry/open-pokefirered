@@ -103,7 +103,7 @@ impl FireRedGame {
             let (idx,from,to)=self.pending_evolutions.remove(0);
             if self.party.get(idx).is_some_and(|m|m.species==from) {
                 self.help.disable();
-                self.evolution_scene=Some(EvolutionScene::new(idx,from,to,false,None,None));
+                self.evolution_scene=Some(Box::new(EvolutionScene::new(idx,from,to,false,None,None)));
                 return true;
             }
         }
@@ -295,8 +295,8 @@ impl FireRedGame {
             ..Default::default()
         };
         let previous = self.battle.as_mut().and_then(|b| b.take_learning_text_window());
-        self.native_battle_learn = Some(crate::live_battle_learn::Prompt::new(
-            mon, crate::battle::move_label(name).to_owned(), policy, previous));
+        self.native_battle_learn = Some(Box::new(crate::live_battle_learn::Prompt::new(
+            mon, crate::battle::move_label(name).to_owned(), policy, previous)));
         self.menu = None;
         self.notice = None;
         self.dialogue = None;

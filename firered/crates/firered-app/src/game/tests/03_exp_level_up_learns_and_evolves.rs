@@ -907,7 +907,7 @@
         g.party=vec![firered_data::Mon::new(&g.pokedex,"NINJASK",20,
             &["DOUBLE_TEAM","FURY_CUTTER","SCRATCH"])];
         let mut ev=EvolutionScene::new(0,"NINCADA".into(),"NINJASK".into(),false,None,None);
-        ev.phase=EVO_LEARN_MOVES;g.evolution_scene=Some(ev);
+        ev.phase=EVO_LEARN_MOVES;g.evolution_scene=Some(Box::new(ev));
         g.sfx.bgm(firered_data::sfx::MUS_EVOLUTION);g.sfx.clear();
         for row in 1..=3 {
             idle_frames(&mut g,1);
@@ -935,7 +935,7 @@
         let mut g=game_on("Route1",10,6);
         g.set_flag("FLAG_SYS_NATIONAL_DEX");g.vars.set("VAR_NATIONAL_DEX",0x6258);g.national_dex_magic=0xB9;
         g.party=vec![firered_data::Mon::new(&g.pokedex,"NINCADA",20,&["SCRATCH","FURY_SWIPES"])];
-        g.evolution_scene=Some(EvolutionScene::new(0,"NINCADA".into(),"NINJASK".into(),false,None,None));
+        g.evolution_scene=Some(Box::new(EvolutionScene::new(0,"NINCADA".into(),"NINJASK".into(),false,None,None)));
         for _ in 0..8000 {
             if g.evolution_scene.as_ref().is_some_and(|e|e.phase==EVO_LEARN_MOVES && e.learn_stage==EvolutionLearnStage::Learned) {break;}
             if g.evolution_scene.as_ref().is_some_and(|e|e.congrats_waiting()) {press(&mut g,GbButton::A);}
@@ -1085,7 +1085,7 @@
             g.party=vec![firered_data::Mon::new(&g.pokedex,from,21,&["TACKLE"])];
             let mut e=EvolutionScene::new(0,from.into(),to.into(),force,None,None);
             e.phase=EVO_WAIT_CYCLE_MON;e.anim.start_cycle();e.anim.run_tasks();
-            g.evolution_scene=Some(e);idle_frames(&mut g,1);
+            g.evolution_scene=Some(Box::new(e));idle_frames(&mut g,1);
             assert_eq!(g.evolution_scene.as_ref().unwrap().dex_locked,blocked);
             assert_eq!(g.evolution_scene.as_ref().unwrap().cancelled,blocked);
             drain_evolutions(&mut g);
@@ -1756,7 +1756,7 @@
         let mut ev=EvolutionScene::new(0,"CATERPIE".into(),"METAPOD".into(),false,None,None);
         ev.phase=EVO_LEARN_MOVES;ev.t=2;
         g.begin_evolution_learn_page(&mut ev,EvolutionLearnStage::Intro1);
-        g.evolution_scene=Some(ev);
+        g.evolution_scene=Some(Box::new(ev));
         let original=g.party[0].moves.clone();let tile=g.actor.tile();
         press(&mut g,GbButton::A);
         assert_eq!(g.evolution_scene.as_ref().unwrap().learn_stage,EvolutionLearnStage::Intro1,
@@ -1794,7 +1794,7 @@
         g.pending_learns=vec![(0,"HARDEN".into())];
         let mut e=EvolutionScene::new(0,"CATERPIE".into(),"METAPOD".into(),false,None,None);
         e.phase=EVO_LEARN_MOVES;e.t=2;e.learn_stage=EvolutionLearnStage::Summary;
-        g.evolution_scene=Some(e);g.announce_learn_ask(0,"HARDEN".into());g.menu.as_mut().unwrap().swallow_input=0;
+        g.evolution_scene=Some(Box::new(e));g.announce_learn_ask(0,"HARDEN".into());g.menu.as_mut().unwrap().swallow_input=0;
         g.menu.as_mut().unwrap().begin_move_selection(true);
         let original=g.party[0].moves.clone();
         let mut a=InputState::new();a.press(GbButton::A);g.update(&a);idle_frames(&mut g,1);
@@ -1918,7 +1918,7 @@
             let mut ev=EvolutionScene::new(1,"CATERPIE".into(),"METAPOD".into(),false,None,None);
             ev.phase=EVO_LEARN_MOVES;ev.t=2;
             g.begin_evolution_learn_page(&mut ev,EvolutionLearnStage::Intro1);
-            g.evolution_scene=Some(ev);
+            g.evolution_scene=Some(Box::new(ev));
             let original=g.party[1].moves.clone();let known=g.party[1].known_moves.clone();
             drive_evolution_to_move_summary(&mut g);
             assert_eq!(g.menu.as_ref().unwrap().party_cursor,1);
@@ -1961,7 +1961,7 @@
         g.pending_learns=vec![(0,"HARDEN".into())];
         let mut ev=EvolutionScene::new(0,"CATERPIE".into(),"METAPOD".into(),false,None,None);
         ev.phase=EVO_LEARN_MOVES;ev.t=2;g.begin_evolution_learn_page(&mut ev,EvolutionLearnStage::Intro1);
-        g.evolution_scene=Some(ev);drive_evolution_to_move_summary(&mut g);
+        g.evolution_scene=Some(Box::new(ev));drive_evolution_to_move_summary(&mut g);
         press(&mut g,GbButton::A);
         assert!(g.menu.is_none());assert_eq!(g.evolution_scene.as_ref().unwrap().learn_stage,EvolutionLearnStage::HmWarning);
         assert_eq!(g.party[0].moves,original);assert_eq!(g.party[0].pp_ups,[3,2,1,0]);

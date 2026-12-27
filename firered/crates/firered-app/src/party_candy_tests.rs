@@ -57,7 +57,7 @@ fn rare_candy_parent_callbacks_match_original_c_readiness_and_learning_results()
         let mut mon = Mon::new(&game.pokedex, "SQUIRTLE", level, moves);
         if target == 0 { mon.held_item = Some("EVERSTONE".into()); }
         game.party = vec![mon]; game.menu = Some(game.new_start_menu());
-        game.sfx = crate::sfx::SfxBus::new();
+        *game.sfx = crate::sfx::SfxBus::new();
         if busy != 0 {
             if matches!(tasks[task as usize], Stats1 | TryFirst) { game.sfx.play_polled_fanfare(0); }
             else { game.sfx.fanfare(firered_data::sfx::MUS_LEVEL_UP); }

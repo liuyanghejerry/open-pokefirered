@@ -108,7 +108,7 @@ impl FireRedGame {
             // An authored event list owns its row coordinates, graphics and
             // movement. Native rows are indexed by the original header order
             // and cannot be overlaid onto a replacement list by array index.
-            native_templates: (!self.studio_map_events.contains_key(self.map.name()))
+            native_templates: (!self.studio.map_events.contains_key(self.map.name()))
                 .then_some((self.map.name(), &self.object_templates)),
             registry: Some(&self.registry),
         }
@@ -547,7 +547,7 @@ impl FireRedGame {
         // Respawn NPCs for the new map.
         let (sprites, npcs, parked) = {
             let state = self.spawn_state((tx, ty), from_connection);
-            Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio_npc_assets.as_deref())
+            Self::spawn_npcs(self.map.name(), &self.events, &state, self.studio.npc_assets.as_deref())
         };
         for flag in parked {
             self.set_flag(&flag);
@@ -857,7 +857,7 @@ impl FireRedGame {
         if saved_objects.is_none() {
             let (sprites, npcs, parked) = {
                 let state = self.spawn_state(self.actor.tile(), false);
-                Self::spawn_npcs(map_name, &self.events, &state, self.studio_npc_assets.as_deref())
+                Self::spawn_npcs(map_name, &self.events, &state, self.studio.npc_assets.as_deref())
             };
             self.sprites = sprites;
             self.npcs = npcs;
@@ -979,7 +979,7 @@ impl FireRedGame {
         let (tx,ty)=if warp_id>=0 {
             self.registry.events_json_of(map_name)
                 .and_then(|(resolved_name, raw_json)| {
-                    self.studio_map_events.get(resolved_name).cloned()
+                    self.studio.map_events.get(resolved_name).cloned()
                         .or_else(|| MapEvents::parse(raw_json).ok())
                 })
                 .and_then(|events|events.warp_tile(warp_id as usize)).unwrap_or((tx,ty))
@@ -1137,7 +1137,7 @@ impl FireRedGame {
         // (M587).
         self.object_templates.load_header(map_name);
         self.map = map;
-        self.events = self.studio_map_events.get(self.map.name()).cloned().unwrap_or_else(||MapEvents::parse(self.map.events_json()).expect("embedded events parse"));
+        self.events = self.studio.map_events.get(self.map.name()).cloned().unwrap_or_else(||MapEvents::parse(self.map.events_json()).expect("embedded events parse"));
         #[cfg(target_os = "none")]
         for obj in &mut self.events.objects {
             if firered_data::object_scripts::get(&obj.script).is_some_and(|s| s.runnable) {
@@ -1320,7 +1320,7 @@ impl FireRedGame {
 
     pub(super) fn studio_script_warp(&mut self, run: &mut ScriptRun, args: &[&str], hole: bool) -> ScriptFlow {
         if !self.movements.is_empty() || self.camera_locked {
-            self.studio_scene_error = Some("传送前请等待移动结束并恢复跟随镜头".into());
+            self.studio.scene_error = Some("传送前请等待移动结束并恢复跟随镜头".into());
             return ScriptFlow::Done;
         }
         let destination = if hole {
@@ -1330,7 +1330,7 @@ impl FireRedGame {
         } else { self.resolve_script_warp(args) };
         let Some((map,x,y,id))=destination else { return ScriptFlow::Done; };
         if self.registry.find(&map).is_none_or(|m|x<0||y<0||x as usize>=m.map_width()||y as usize>=m.map_height()) {
-            self.studio_scene_error = Some("落洞目标地图不能容纳当前坐标".into());
+            self.studio.scene_error = Some("落洞目标地图不能容纳当前坐标".into());
             return ScriptFlow::Done;
         }
         let (locked,lock_all,callback)=(self.script_lock,self.script_lock_all,self.map_callback_active);
@@ -1342,7 +1342,7 @@ impl FireRedGame {
         }
         run.owner=None; self.script_lock_owner=None; self.last_talked_object=None;
         if self.map.is_blocked(x,y) {
-            self.studio_scene_error=Some("传送落点在当前剧情状态下不可通行".into());
+            self.studio.scene_error=Some("传送落点在当前剧情状态下不可通行".into());
             return ScriptFlow::Done;
         }
         ScriptFlow::MapWarp{locked,lock_all,callback}
@@ -1360,7 +1360,7 @@ impl FireRedGame {
             _=>(self.token_value(args[1]) as u8 as i8,self.token_value(args[2]) as u8 as i8 as i32,self.token_value(args[3]) as u8 as i8 as i32),
         };
         let map=self.registry.find(name)?;
-        let indexed=if id>=0 {self.studio_map_events.get(map.name()).cloned()
+        let indexed=if id>=0 {self.studio.map_events.get(map.name()).cloned()
             .or_else(||MapEvents::parse(map.events_json()).ok())?.warp_tile(id as usize)}else{None};
         let (x,y)=indexed.unwrap_or_else(||if x>=0 && y>=0 {(x,y)}else{
             (map.map_width() as i32/2,map.map_height() as i32/2)});
@@ -1407,7 +1407,7 @@ impl FireRedGame {
             }
         }
         let dest_map = self.registry.get(&dest);
-        let dest_events = self.studio_map_events.get(dest_map.name()).cloned().or_else(||MapEvents::parse(dest_map.events_json()).ok());
+        let dest_events = self.studio.map_events.get(dest_map.name()).cloned().or_else(||MapEvents::parse(dest_map.events_json()).ok());
         let dest_events=dest_events?;
         let target=dest_events.warps.get(warp.dest_warp_id)?;
         let (tx,ty)=(target.x,target.y);

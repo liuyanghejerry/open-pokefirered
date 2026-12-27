@@ -53,6 +53,28 @@ fn bare_metal_backend() -> Option<BareMetalSaveBackend> {
     *BARE_METAL_BACKEND.lock().expect("bare-metal backend lock")
 }
 
+/// Platform-injected string key-value save backend (e.g. `firered-web` `localStorage`),
+/// keeping browser DOM / `web-sys` bindings strictly inside the platform shell crate.
+#[derive(Clone, Copy)]
+pub struct HostStringSaveBackend {
+    pub check_available: fn() -> Result<(), String>,
+    pub read_raw_checked: fn() -> Result<Option<String>, String>,
+    pub write_raw: fn(payload: &str) -> Result<(), String>,
+    pub clear_raw: fn() -> Result<(), String>,
+}
+
+static HOST_STRING_BACKEND: std::sync::Mutex<Option<HostStringSaveBackend>> =
+    std::sync::Mutex::new(None);
+
+pub fn register_host_string_save_backend(backend: HostStringSaveBackend) {
+    *HOST_STRING_BACKEND.lock().expect("host save backend lock") = Some(backend);
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn host_string_backend() -> Option<HostStringSaveBackend> {
+    *HOST_STRING_BACKEND.lock().expect("host save backend lock")
+}
+
 /// A game normally uses the platform's fixed slot. Each Studio scene owns
 /// a fresh in-memory slot for the lifetime of that preview.
 #[derive(Default)]
@@ -187,10 +209,6 @@ pub fn set_save_directory(directory: &std::path::Path) -> Result<(), String> {
     Ok(())
 }
 
-/// localStorage key for the web build.
-#[cfg(target_arch = "wasm32")]
-const WEB_SAVE_KEY: &str = "firered.save";
-
 /// Direct `SaveState` read without intermediate JSON string when supported by backend.
 pub fn read_save_state() -> Option<Result<firered_data::SaveState, String>> {
     #[cfg(target_os = "none")]
@@ -268,7 +286,8 @@ pub fn read_save() -> Option<Result<String, String>> {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        web_storage()?.get_item(WEB_SAVE_KEY).ok().flatten().map(Ok)
+        let b = host_string_backend()?;
+        (b.read_raw_checked)().ok().flatten().map(Ok)
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
@@ -292,10 +311,8 @@ pub(crate) fn read_hall_of_fame_save() -> Result<String, String> {
     { read_save().ok_or_else(|| "Hall of Fame save is absent".to_string())? }
     #[cfg(target_arch = "wasm32")]
     {
-        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
-        storage.get_item(WEB_SAVE_KEY)
-            .map_err(|e| format!("localStorage get_item failed: {e:?}"))?
-            .ok_or_else(|| "Hall of Fame save is absent".to_string())
+        let b = host_string_backend().ok_or_else(|| "localStorage unavailable".to_string())?;
+        (b.read_raw_checked)()?.ok_or_else(|| "Hall of Fame save is absent".to_string())
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
@@ -318,8 +335,8 @@ pub fn has_save() -> bool {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        web_storage()
-            .and_then(|s| s.get_item(WEB_SAVE_KEY).ok().flatten())
+        host_string_backend()
+            .and_then(|b| (b.read_raw_checked)().ok().flatten())
             .is_some()
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
@@ -342,10 +359,8 @@ pub fn write_save(json: &str) -> Result<(), String> {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
-        storage
-            .set_item(WEB_SAVE_KEY, json)
-            .map_err(|e| format!("localStorage set_item failed: {e:?}"))
+        let b = host_string_backend().ok_or_else(|| "localStorage unavailable".to_string())?;
+        (b.write_raw)(json)
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
@@ -373,14 +388,15 @@ pub fn write_regular_save(json: &str, overwrite_different_file: bool) -> Result<
     }
     #[cfg(target_arch = "wasm32")]
     {
-        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
-        let previous = if overwrite_different_file { None } else {
-            storage.get_item(WEB_SAVE_KEY)
-                .map_err(|e| format!("localStorage get_item failed: {e:?}"))?.map(Ok)
+        let b = host_string_backend().ok_or_else(|| "localStorage unavailable".to_string())?;
+        (b.check_available)()?;
+        let previous = if overwrite_different_file {
+            None
+        } else {
+            (b.read_raw_checked)()?.map(Ok)
         };
         let payload = regular_save_payload(json, previous, overwrite_different_file)?;
-        storage.set_item(WEB_SAVE_KEY, &payload)
-            .map_err(|e| format!("localStorage set_item failed: {e:?}"))
+        (b.write_raw)(&payload)
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
@@ -464,10 +480,8 @@ pub fn clear_save() -> Result<(), String> {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        let storage = web_storage().ok_or_else(|| "localStorage unavailable".to_string())?;
-        storage
-            .remove_item(WEB_SAVE_KEY)
-            .map_err(|e| format!("localStorage remove_item failed: {e:?}"))
+        let b = host_string_backend().ok_or_else(|| "localStorage unavailable".to_string())?;
+        (b.clear_raw)()
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
@@ -513,14 +527,44 @@ pub fn write_save_at(path: &std::path::Path, json: &str) -> Result<(), String> {
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())
 }
 
-#[cfg(target_arch = "wasm32")]
-fn web_storage() -> Option<web_sys::Storage> {
-    web_sys::window().and_then(|w| w.local_storage().ok().flatten())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn host_string_save_backend_registration_supports_read_write_and_clear() {
+        static MOCK_SLOT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+        fn check_ok() -> Result<(), String> {
+            Ok(())
+        }
+        fn read_mock() -> Result<Option<String>, String> {
+            Ok(MOCK_SLOT.lock().unwrap().clone())
+        }
+        fn write_mock(payload: &str) -> Result<(), String> {
+            *MOCK_SLOT.lock().unwrap() = Some(payload.to_owned());
+            Ok(())
+        }
+        fn clear_mock() -> Result<(), String> {
+            *MOCK_SLOT.lock().unwrap() = None;
+            Ok(())
+        }
+        register_host_string_save_backend(HostStringSaveBackend {
+            check_available: check_ok,
+            read_raw_checked: read_mock,
+            write_raw: write_mock,
+            clear_raw: clear_mock,
+        });
+        let b = host_string_backend().expect("registered host backend");
+        (b.clear_raw)().unwrap();
+        assert_eq!((b.read_raw_checked)().unwrap(), None);
+        (b.write_raw)(r#"{"money":500}"#).unwrap();
+        assert_eq!(
+            (b.read_raw_checked)().unwrap().as_deref(),
+            Some(r#"{"money":500}"#)
+        );
+        (b.clear_raw)().unwrap();
+        assert_eq!((b.read_raw_checked)().unwrap(), None);
+    }
 
     #[test]
     fn regular_preview_saves_preserve_the_local_hall_of_fame_until_overwrite() {

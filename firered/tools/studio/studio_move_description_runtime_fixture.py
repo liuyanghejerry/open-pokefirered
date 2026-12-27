@@ -1,0 +1,15 @@
+"""Actual saved move descriptions through normal summary input and relearner drawing."""
+import pathlib as _p, sys as _s; _t = _p.Path(__file__).resolve().parents[1]; [_s.path.insert(0, str(_d)) for _d in (_t, _t / 'studio', _t / 'checks', _t / 'tests') if str(_d) not in _s.path]
+GAME=r'''
+#[cfg(test)]mod studio_move_description_runtime {
+ use super::*;
+ const TEXT:&str="A careful strike.\nNo added effects.";
+ fn output()->std::path::PathBuf{std::env::var("STUDIO_RUNTIME_OUT").unwrap().into()}
+ fn frame()->FrameBuffer{FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::TRANSPARENT)}
+ fn draw(g:&mut FireRedGame,name:&str)->FrameBuffer{let mut f=frame();g.draw(&mut f);f.save_png(&output().join(name)).unwrap();f}
+ fn check(actual:&FrameBuffer,text:&str,x:i32,y:i32,relearn:bool){let mut expected=frame();for(i,line)in text.split('\n').enumerate(){if relearn{crate::battle::draw_text_shadow_ls(&mut expected,x,y+i as i32*14,line,Rgba::new(88,88,88,255),Rgba::new(214,214,206,255),0);}else{crate::battle::draw_text_filled(&mut expected,x,y+i as i32*14,line,Rgba::new(66,66,66,255),Rgba::new(222,222,198,255),0,None);}}let mut matched=0;for(a,b)in actual.data.chunks_exact(4).zip(expected.data.chunks_exact(4)){if b[3]!=0{assert_eq!(a,b);matched+=1;}}assert!(matched>100);}
+ #[test]fn loader_preserves_original_fallback_and_saved_new_native_overrides(){assert_eq!(firered_data::summary::move_text("AI_DESC_STRIKE"),Some(TEXT));assert_eq!(firered_data::summary::move_text("TACKLE"),Some("A plain tackle."));assert!(firered_data::summary::move_text("SCRATCH").unwrap().contains("claws"));assert_eq!(firered_data::Pokedex::shared().move_("AI_DESC_STRIKE").unwrap().power,45);}
+ #[test]fn actual_summary_input_renders_both_custom_and_native_descriptions(){let mut g=FireRedGame::new("PalletTown").unwrap();g.party=vec![firered_data::Mon::new(&g.pokedex,"RATTATA",20,&["AI_DESC_STRIKE","TACKLE"])];let drive=|g:&mut FireRedGame,s:&str|crate::debug_proto::run_script(g,s).unwrap();drive(&mut g,"tap START\nstep 30\n");for _ in 0..crate::battle::StartMenu::ROOT_ITEMS.len(){drive(&mut g,"tap UP\n");}let i=crate::battle::StartMenu::ROOT_ITEMS.iter().position(|s|*s=="POKéMON").unwrap();for _ in 0..i{drive(&mut g,"tap DOWN\n");}drive(&mut g,"tap A\nstep 100\ntap A\ntap A\nstep 100\ntap RIGHT\nstep 60\ntap RIGHT\nstep 60\ntap A\nstep 40\n");assert_eq!(g.menu.as_ref().unwrap().summary_page,crate::summary::Page::MovesInfo);let f=draw(&mut g,"custom-move-summary.png");check(&f,TEXT,7,98,false);drive(&mut g,"tap DOWN\nstep 30\n");let f=draw(&mut g,"native-move-summary.png");check(&f,"A plain tackle.",7,98,false);}
+ #[test]fn real_relearner_menu_reads_saved_description(){let mut g=FireRedGame::new("PalletTown").unwrap();g.party=vec![firered_data::Mon::new(&g.pokedex,"RATTATA",20,&["TACKLE"])];let mut menu=crate::battle::StartMenu::new(g.text_speed,g.battle_anim);menu.state=crate::battle::MenuState::MoveChoice;menu.move_choice_list=vec!["AI_DESC_STRIKE".into(),"TACKLE".into()];menu.move_choice_mon=Some(0);menu.sub_cursor=0;g.menu=Some(menu);let f=draw(&mut g,"relearner-description.png");check(&f,TEXT,17,48,true);}
+}
+'''

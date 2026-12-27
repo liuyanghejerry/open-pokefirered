@@ -121,7 +121,7 @@ impl FireRedGame {
             return self.hof_test_save_outcomes.pop_front().unwrap_or(Ok(()));
         }
         #[cfg(all(feature = "debug-server", not(target_arch = "wasm32")))]
-        if let (crate::storage::SaveSlot::Platform, Some(path)) = (&self.save_slot, self.debug_save_path.as_deref()) {
+        if let (crate::storage::SaveSlot::Platform, Some(path)) = (&self.save_slot, self.debug_harness.save_path.as_deref()) {
             return crate::storage::write_save_at(path, &state.to_json());
         }
         self.save_slot.write_state(&state)

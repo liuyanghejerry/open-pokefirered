@@ -61,7 +61,7 @@ pub struct FireRedGame {
     pub(super) battle_learn_hm_retry: bool,
     pub(super) battle_move_learning: bool,
     pub(super) native_battle_reshow: Option<Box<battle_reshow_game::Return>>,
-    pub(super) native_battle_learn: Option<crate::live_battle_learn::Prompt>,
+    pub(super) native_battle_learn: Option<Box<crate::live_battle_learn::Prompt>>,
     /// The player's bag (persisted by save/load).
     pub bag: firered_data::Bag,
     /// Trainers already defeated (map trainers never rematch).
@@ -85,7 +85,7 @@ pub struct FireRedGame {
     pub(super) berry_picking_best: u16,
     pub(super) pokemon_jump_best: u16,
     pub(super) game_corner_scores: firered_data::save::GameCornerScores,
-    pub(super) game_corner_window: game_corner_records::Window,
+    pub(super) game_corner_window: Box<game_corner_records::Window>,
     /// `special ShowBerryCrushRankings`'s screen: up until A or B closes it.
     pub(super) berry_rankings: bool,
     /// `sBerryPowderVendorWindowId` (src/berry_powder.c:113-126): the
@@ -162,7 +162,7 @@ pub struct FireRedGame {
     pub(super) flash_menu: Option<field_flash_game::FlashMenu>,
     pub(super) flash_banner: Option<Box<crate::field_move_show_mon::ShowMon>>,
     pub(super) flash_player_pose: bool,
-    pub(super) fly_flow: Option<field_fly_game::FlyFlow>,
+    pub(super) fly_flow: Option<Box<field_fly_game::FlyFlow>>,
     /// `PLAYER_AVATAR_FLAG_SURFING` (src/field_player_avatar.c): the player
     /// is on the water. The ROM raises it in `FldEff_UseSurf`/`StartSurfing`
     /// and drops it in `CreateStopSurfingTask` when the surfer steps back onto
@@ -303,10 +303,10 @@ pub struct FireRedGame {
     pub(super) sweet_scent: Option<crate::sweet_scent::Effect>,
     pub(super) quest_log: Box<firered_data::quest_log::SceneBank>,
     pub(super) quest_log_recording: Option<crate::quest_log::RecordingScene>,
-    pub(super) quest_log_event_policy: crate::quest_log::EventPolicy,
+    pub(super) quest_log_event_policy: Box<crate::quest_log::EventPolicy>,
     pub(super) quest_log_arrival_pending: bool,
     pub(super) quest_log_playback: Option<Box<crate::quest_log_playback::QuestLogPlayback>>,
-    pub(super) quest_log_field: quest_log_game::PlaybackField,
+    pub(super) quest_log_field: Box<quest_log_game::PlaybackField>,
     pub(super) teachy_tv: Option<Box<teachy_game::TeachyOwner>>,
     /// Rock-Smashed rocks ("map:x:y" keys, persisted).
     /// Vermilion Gym trash-can puzzle: the (SWITCH1_ID, SWITCH2_ID) can
@@ -328,7 +328,7 @@ pub struct FireRedGame {
     /// The row and scroll a `ListMenu` answer left behind: the ROM keeps the
     /// suspended task's cursor and `ReturnToListMenu` resumes it
     /// (`src/field_specials.c:1469-1478`, M724).
-    pub(super) script_list_menu: script_list_menu::Menu,
+    pub(super) script_list_menu: Box<script_list_menu::Menu>,
     pub(super) multichoice_special_wait: script_multichoice::SpecialWait,
     pub(super) elevator_list_position: (usize, usize), // original sElevatorScroll / sElevatorCursorPos
     /// A `msgbox` whose script runs `special ChoosePartyMon` next: the party
@@ -339,16 +339,8 @@ pub struct FireRedGame {
     pub(super) pending_deleter_move: Option<usize>,
     /// Compatibility state for handwritten MOVE MANIAC content. Original
     /// script specials own their state in native_move_relearner instead.
-    pub(super) maniac_pick: Option<usize>,
-    pub(super) maniac_list: Vec<String>,
-    /// The move the handwritten MOVE MANIAC is about to teach,
-    /// and the one it just taught (the payment follows the learn).
-    pub(super) pending_maniac: Option<(usize, String)>,
-    /// The maniac's "Which move should be forgotten?" line is up: its dismissal
-    /// opens the summary's forget page (`MENU_STATE_PRINT_WHICH_MOVE_PROMPT`).
-    pub(super) pending_maniac_summary: bool,
+    pub(super) maniac: HandwrittenManiacState,
     pub(super) pending_wall_town_map: bool,
-    pub(super) maniac_learned: Option<(usize, String)>,
     /// A woken SNORLAX battle just ran: on a win or a flee it "returns to the
     /// mountains" (EventScript_FoughtSnorlax).
     pub(super) pending_snorlax_aftermath: bool,
@@ -376,7 +368,7 @@ pub struct FireRedGame {
     pub pc_items: firered_data::Bag,
     /// Open PC terminal, if any.
     pub pc_menu: Option<PcMenu>,
-    pub(super) field_pc: pc_field::FieldPc,
+    pub(super) field_pc: Box<pc_field::FieldPc>,
     pub(super) native_mailbox: Option<Box<mailbox_game::MailboxHost>>,
     pub(super) native_mail_manager: crate::mailbox::controller::Manager,
     pub(super) native_party_mail_take: Option<Box<party_mail_game::PartyMailHost>>,
@@ -486,6 +478,7 @@ pub struct FireRedGame {
     /// SaveBlock1 destination coordinates are available before object spawn.
     pub(super) transition_player_coords: Option<(i32, i32)>,
     pub(super) tileset_anim_gen: u32,
+    pub(crate) tileset_dirty: Box<crate::gba_ppu::TilesetDirtyTracker>,
     pub script_lock_all: bool,
     /// A cutscene's remaining steps (M560): the hand-written scenes are the
     /// ROM's `msgbox` / `applymovement` / `waitmovement` / `removeobject`
@@ -531,21 +524,12 @@ pub struct FireRedGame {
     pub keep_music_on_map_load: bool,
     /// The object script running right now (M565).
     pub script_run: Option<ScriptRun>,
-    pub(super) studio_scene_draft: Option<std::sync::Arc<studio_scene_preview::DraftScene>>,
-    pub(super) studio_scene_error: Option<String>,
-    pub(super) script_trace: Option<std::collections::VecDeque<serde_json::Value>>,
-    pub(super) script_trace_watch: Vec<String>,
-    pub(super) script_trace_sequence: u64,
-    pub(super) script_trace_branch: Option<bool>,
-    pub(super) script_debug_paused: bool,
-    pub(super) script_debug_step: bool,
-    pub(super) script_debug_advance: Option<(&'static str, usize)>,
-    pub(super) script_debug_skip_breakpoint: bool,
-    pub(super) script_breakpoints: Vec<(String, String, usize)>,
+    pub(super) studio: Box<StudioOverrides>,
+    pub(super) script_debugger: Box<ScriptDebuggerState>,
     /// The script string buffers `gStringVar1..3` (`src/scrcmd.c:1588-1596`):
     /// the `buffer*` commands fill them and a message's `{STR_VAR_n}` prints
     /// them (M574). Scratch, like the reference's own: not saved.
-    pub(super) script_strings: crate::script_strings::ScriptStrings,
+    pub(super) script_strings: Box<crate::script_strings::ScriptStrings>,
     /// `gSaveBlock2Ptr->gameStats` (M574): the counters `incrementgamestat` /
     /// `getgamestat` touch, on top of the port's own one-off tallies.
     pub game_stats: firered_data::game_stats::GameStats,
@@ -559,10 +543,9 @@ pub struct FireRedGame {
     pub(super) frame_buttons: Vec<GbButton>,
     /// The script's `multichoice` menu while it is up (M575).
     pub multichoice: Option<ScriptMultichoice>,
-    pub(super) studio_interface: Option<crate::studio_ui::InterfaceState>,
     /// Script picture resources; their priority80 tasks live in FieldTasks.
     pub(super) field_pictures: Box<field_picture_game::FieldPictures>,
-    pub(super) daycare_level_menu: daycare_level_menu::Menu,
+    pub(super) daycare_level_menu: Box<daycare_level_menu::Menu>,
     /// The `lose_text` the running `trainerbattle` carried — handed to the
     /// battle when it starts (M693).
     pub(super) pending_defeat_text: Option<String>,
@@ -656,7 +639,7 @@ pub struct FireRedGame {
     pub(super) authored_credits: Option<Box<AuthoredCreditsScreen>>,
     /// The Hall of Fame takes over the callback before the exterior finale.
     pub(crate) hall_of_fame_screen: Option<Box<crate::hall_of_fame::HallOfFameScreen>>,
-    pub(crate) hall_of_fame_pc: Option<crate::hall_of_fame_pc::HallOfFamePc>,
+    pub(crate) hall_of_fame_pc: Option<Box<crate::hall_of_fame_pc::HallOfFamePc>>,
     pub(super) hall_of_fame_pc_pending: bool,
     pub(super) hall_of_fame_pc_resume_choice: Option<u16>,
     /// CB2_ReturnToField dispatch(-1), Local0..4, then the field fade(5).
@@ -720,12 +703,7 @@ pub struct FireRedGame {
     /// save it for). Persisted by Continue; ordinary map entry clears it
     /// through `Overworld_ClearSavedMusic`.
     pub saved_bgm: Option<u16>,
-    pub(super) studio_map_music: std::collections::BTreeMap<String,Option<String>>,
     pub(super) deoxys_shatter: Option<crate::deoxys_puzzle::Shatter>,
-    pub(super) studio_card_layout: Option<std::sync::Arc<crate::studio_ui::CardLayout>>,
-    pub(super) studio_card_assets: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
-    pub(super) studio_npc_assets: Option<std::sync::Arc<firered_data::studio_graphics::PreviewSprites>>,
-    pub(super) studio_map_events: std::collections::BTreeMap<String,MapEvents>,
     /// `setweather`'s saved value (`gSaveBlock1Ptr->weather`, M587) and the
     /// weather the field is running now (`doweather`'s `DoCurrentWeather`
     /// writes both through `SetSavedWeather`/the map header's default).
@@ -750,7 +728,7 @@ pub struct FireRedGame {
     /// trainer party ID (a rematch can reuse its original party).
     pub(super) rematch_battle_callback: bool,
     /// Diploma certificate on screen (decomp ShowDiploma; transient).
-    pub diploma: Option<DiplomaScreen>,
+    pub diploma: Option<Box<DiplomaScreen>>,
     /// Open elevator floor-select menu (Dept Store / Silph / Hideout /
     /// Tower — the map's lift pad); None = closed.
     pub elevator_menu: Option<ElevatorMenu>,
@@ -779,7 +757,7 @@ pub struct FireRedGame {
     /// Item-triggered evolution cutscene in progress (decomp
     /// evolution_scene.c): pending stone/Rare-Candy evolution with its
     /// cancel window. Transient.
-    pub evolution_scene: Option<EvolutionScene>,
+    pub evolution_scene: Option<Box<EvolutionScene>>,
     /// Level-up evolutions banked by the battle (`gLeveledUpInBattle` →
     /// `TryEvolvePokemon`, src/battle_main.c:3882-3903): (party index,
     /// pre-evolution species, target species). The scenes play one at a time
@@ -790,7 +768,7 @@ pub struct FireRedGame {
     pub(super) battle_evolution_return:Option<BattleEvolutionReturn>,
     /// Egg-hatch cutscene in progress (decomp daycare.c's CB2_EggHatch_1):
     /// a party egg's last step starts it from the Day-Care tick. Transient.
-    pub egg_hatch: Option<EggHatchScene>,
+    pub egg_hatch: Option<Box<EggHatchScene>>,
     /// Bicycle received (decomp FLAG_GOT_BICYCLE).
     pub got_bike: bool,
     /// Currently riding the bike (`PLAYER_AVATAR_FLAG_MACH_BIKE`; not
@@ -981,7 +959,7 @@ pub struct FireRedGame {
     /// The wake-up message `Task_RushInjuredPokemonToCenter` prints: its own
     /// encoded printer (src/field_screen_effect.c:387-449). Speed-up is off,
     /// but the original terminal paragraph still waits for a new A/B press.
-    pub whiteout_text: Option<whiteout::RecoveryText>,
+    pub whiteout_text: Option<Box<whiteout::RecoveryText>>,
     /// RushInjuredPokemonToCenter waits for the clear indoor map fade.
     pub(super) whiteout_recovery_fade: Option<whiteout::RecoveryRoute>,
     /// `CB2_WhiteOut`'s own black hold before `DoWhiteOut` runs: 120 frames of
@@ -1030,7 +1008,7 @@ pub struct FireRedGame {
     pub menu: Option<crate::battle::StartMenu>,
     /// Sound-effect bus: every `PlaySE(SE_*)` the screens make (M510). No
     /// audio backend yet — the events are logged (debug server `sfx` key).
-    pub sfx: crate::sfx::SfxBus,
+    pub sfx: Box<crate::sfx::SfxBus>,
     /// Open mart shop (A on a clerk), if any.
     pub shop: Option<Box<ShopMenu>>,
     /// Type chart for battles (loaded once).
@@ -1055,32 +1033,15 @@ pub struct FireRedGame {
     pub(super) mystery_gift: Option<firered_data::mystery_gift_native::MysteryGiftSave876>,
     pub(super) ereader_trainer: Option<firered_data::ereader_trainer::EReaderTrainer>,
     pub(crate) ereader_trainer_tower:
-        Option<firered_data::trainer_tower::EReaderTrainerTowerSet>,
+        Option<Box<firered_data::trainer_tower::EReaderTrainerTowerSet>>,
     pub(crate) tower_unk9: [u8; 4],
     pub(crate) enigma_berry: Option<firered_data::enigma_berry::EnigmaBerry>,
     pub(super) ram_script: Option<firered_data::ram_script_native::RamScript1004>,
     /// When false, skip pass 3 (top layers over the player) — debug aid for
     /// verifying the walk-behind compositing.
     pub overlay_top: bool,
-    /// Debug-server input queue (press / press_sequence): one queued
-    /// button group is consumed per stepped frame, alternating with an
-    /// all-released frame so every queued button reads as its own tap
-    /// (rising edge) — consecutive press frames would read as a hold.
-    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub(crate) debug_inputs: Vec<Vec<GbButton>>,
-    /// Raw renderer pad bits delivered by the last debug-stepped callback.
-    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub(crate) debug_last_input: u16,
-    /// True while the previous debug-stepped frame pressed a queued
-    /// button: the next frame must release before the next button.
-    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub(crate) debug_pressing: bool,
-    /// Where the debug server's `save` command writes (None = save errors).
-    /// `pub` because the bin (a separate crate since the lib/bin split) sets
-    /// it from `--save`.
-    #[cfg(feature = "std")]
-    #[cfg_attr(not(feature = "debug-server"), allow(dead_code))]
-    pub debug_save_path: Option<std::path::PathBuf>,
+    /// Out-of-process debug-server input queue and `--save` path state.
+    pub debug_harness: Box<DebugHarnessState>,
     /// Reusable overworld layer/priority scratch buffers (`draw` only; zero gameplay state).
     pub(super) field_render_scratch: std::sync::Mutex<Option<Box<field_render::FieldRenderScratch>>>,
 }
@@ -1102,8 +1063,8 @@ mod size_budget_tests {
             "FireRedGame={game_sz} B, TitleScreen={title_sz} B, Root={root_sz} B, Battle={battle_sz} B, DoubleBattle={double_sz} B, SaveState={save_sz} B, GameMap={map_sz} B, Mon={mon_sz} B"
         );
         assert!(
-            game_sz <= 32 * 1024,
-            "FireRedGame ({game_sz} B) must stay <= 32 KiB (box large sub-owners)"
+            game_sz <= 20 * 1024,
+            "FireRedGame ({game_sz} B) must stay <= 20 KiB (box large sub-owners)"
         );
         assert!(
             title_sz <= 8 * 1024,
@@ -1111,12 +1072,12 @@ mod size_budget_tests {
         );
         assert!(root_sz <= 256, "Root ({root_sz} B) must stay tiny");
         assert!(
-            battle_sz <= 24 * 1024,
-            "Battle ({battle_sz} B) must stay <= 24 KiB"
+            battle_sz <= 10 * 1024,
+            "Battle ({battle_sz} B) must stay <= 10 KiB"
         );
         assert!(
-            double_sz <= 24 * 1024,
-            "DoubleBattle ({double_sz} B) must stay <= 24 KiB"
+            double_sz <= 16 * 1024,
+            "DoubleBattle ({double_sz} B) must stay <= 16 KiB"
         );
         assert!(
             save_sz <= 8 * 1024,

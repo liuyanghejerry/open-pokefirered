@@ -87,7 +87,7 @@ impl FireRedGame {
 
 impl FireRedGame {
     pub(super) fn tick_legacy_script_run_budget(&mut self, budget: usize) {
-        if self.quest_log_field.aborted_display || (self.script_debug_paused && !self.script_debug_step) { return; }
+        if self.quest_log_field.aborted_display || (self.script_debugger.paused && !self.script_debugger.step) { return; }
         let Some(mut run) = self.script_run.take() else {
             return;
         };
@@ -108,7 +108,7 @@ impl FireRedGame {
             ScriptWait::CableLinkup | ScriptWait::PcService | ScriptWait::TrainerApproach | ScriptWait::FieldPoison | ScriptWait::GameCornerRecords | ScriptWait::DaycareLevelMenu => { self.script_run=Some(run); return; }
             ScriptWait::None => {}
             ScriptWait::StudioInterface => {
-                if self.studio_interface.is_some() { self.script_run = Some(run); return; }
+                if self.studio.interface.is_some() { self.script_run = Some(run); return; }
                 run.wait = ScriptWait::None;
             }
             ScriptWait::DeoxysTriangle => {
@@ -288,7 +288,7 @@ impl FireRedGame {
                     if let Some(label) = end {
                         // the run's own root, the way `step_script` resolves it
                         let has_label = if run.label == studio_scene_preview::DRAFT_LABEL {
-                            self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&label))
+                            self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&label))
                         } else {
                             self.native_script_source(&run.label).is_some_and(|script|script.stmts.contains_key(label.as_str()))
                         };
@@ -365,23 +365,23 @@ impl FireRedGame {
         }
         for _ in 0..budget {
             let at_breakpoint = run.frames.last().is_some_and(|(label, pc)| {
-                self.script_breakpoints.iter().any(|(entry, target, index)|
+                self.script_debugger.breakpoints.iter().any(|(entry, target, index)|
                     entry == &run.label && target == label && index == pc)
             });
-            if !self.script_debug_skip_breakpoint && at_breakpoint {
-                self.script_debug_paused = true;
-                self.script_debug_advance = None;
+            if !self.script_debugger.skip_breakpoint && at_breakpoint {
+                self.script_debugger.paused = true;
+                self.script_debugger.advance = None;
                 break;
             }
-            self.script_debug_skip_breakpoint = false;
-            let single_step = self.script_debug_step;
-            self.script_debug_step = false;
+            self.script_debugger.skip_breakpoint = false;
+            let single_step = self.script_debugger.step;
+            self.script_debugger.step = false;
             self.script_execution_depth+=1;
             let result = self.step_script(&mut run);
             self.script_execution_depth-=1;
-            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.return_depth() <= depth) {
-                self.script_debug_paused = true;
-                self.script_debug_advance = None;
+            if single_step || self.script_debugger.advance.is_some_and(|(_, depth)| run.return_depth() <= depth) {
+                self.script_debugger.paused = true;
+                self.script_debugger.advance = None;
             }
             match result {
                 ScriptFlow::Wait => break,
@@ -406,14 +406,14 @@ impl FireRedGame {
                     return;
                 }
             }
-            if self.script_debug_paused || run.delay > 0 || run.wait != ScriptWait::None {
+            if self.script_debugger.paused || run.delay > 0 || run.wait != ScriptWait::None {
                 break;
             }
         }
         self.script_run = Some(run);
     }
     pub(super) fn tick_native_script_run_budget(&mut self, _budget: usize) {
-        if self.quest_log_field.aborted_display || (self.script_debug_paused && !self.script_debug_step) { return; }
+        if self.quest_log_field.aborted_display || (self.script_debugger.paused && !self.script_debugger.step) { return; }
         if !self.native_script_begin_call() {return;}
         let Some(mut run) = self.script_run.take() else {
             self.native_script_end();
@@ -429,7 +429,7 @@ impl FireRedGame {
             ScriptWait::CableLinkup | ScriptWait::PcService | ScriptWait::TrainerApproach | ScriptWait::FieldPoison | ScriptWait::GameCornerRecords | ScriptWait::DaycareLevelMenu => { self.script_run=Some(run); return; }
             ScriptWait::None => {}
             ScriptWait::StudioInterface => {
-                if self.studio_interface.is_some() { self.script_run = Some(run); return; }
+                if self.studio.interface.is_some() { self.script_run = Some(run); return; }
                 run.wait = ScriptWait::None;
             }
             ScriptWait::DeoxysTriangle => {
@@ -619,7 +619,7 @@ impl FireRedGame {
                     if let Some(label) = end {
                         // the run's own root, the way `step_script` resolves it
                         let has_label = if run.label == studio_scene_preview::DRAFT_LABEL {
-                            self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&label))
+                            self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&label))
                         } else {
                             self.native_script_source(&run.label).is_some_and(|script|script.stmts.contains_key(label.as_str()))
                         };
@@ -702,23 +702,23 @@ impl FireRedGame {
                 return;
             }
             let at_breakpoint = run.frames.last().is_some_and(|(label, pc)| {
-                self.script_breakpoints.iter().any(|(entry, target, index)|
+                self.script_debugger.breakpoints.iter().any(|(entry, target, index)|
                     entry == &run.label && target == label && index == pc)
             });
-            if !self.script_debug_skip_breakpoint && at_breakpoint {
-                self.script_debug_paused = true;
-                self.script_debug_advance = None;
+            if !self.script_debugger.skip_breakpoint && at_breakpoint {
+                self.script_debugger.paused = true;
+                self.script_debugger.advance = None;
                 break;
             }
-            self.script_debug_skip_breakpoint = false;
-            let single_step = self.script_debug_step;
-            self.script_debug_step = false;
+            self.script_debugger.skip_breakpoint = false;
+            let single_step = self.script_debugger.step;
+            self.script_debugger.step = false;
             self.script_execution_depth+=1;
             let result = self.step_script(&mut run);
             self.script_execution_depth-=1;
-            if single_step || self.script_debug_advance.is_some_and(|(_, depth)| run.return_depth() <= depth) {
-                self.script_debug_paused = true;
-                self.script_debug_advance = None;
+            if single_step || self.script_debugger.advance.is_some_and(|(_, depth)| run.return_depth() <= depth) {
+                self.script_debugger.paused = true;
+                self.script_debugger.advance = None;
             }
             match result {
                 ScriptFlow::Wait => break,
@@ -734,7 +734,7 @@ impl FireRedGame {
                     return;
                 }
             }
-            if self.script_debug_paused || run.delay > 0 || run.wait != ScriptWait::None {
+            if self.script_debugger.paused || run.delay > 0 || run.wait != ScriptWait::None {
                 break;
             }
         }

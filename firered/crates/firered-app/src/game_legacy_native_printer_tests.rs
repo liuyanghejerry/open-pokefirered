@@ -425,7 +425,7 @@ fn declare(g: &mut FireRedGame, engine: ScriptEngine, entry: &str, source: &str,
             )
         })
         .collect();
-    g.studio_scene_draft = Some(Arc::new(studio_scene_preview::DraftScene {
+    g.studio.scene_draft = Some(Arc::new(studio_scene_preview::DraftScene {
         map_movements: Default::default(),
         rematch_overrides: Default::default(),
         rematches: g.rematch_table(),
@@ -708,7 +708,7 @@ fn invalid_owned_override_and_late_control_fail_before_replacing_existing_window
     let original = p(&g);
     let hashes = g.native_field_window_hashes();
     let tasks = g.native_field_tasks.pool.slots.clone();
-    let draft = Arc::get_mut(g.studio_scene_draft.as_mut().unwrap()).unwrap();
+    let draft = Arc::get_mut(g.studio.scene_draft.as_mut().unwrap()).unwrap();
     draft
         .texts
         .insert(ORIGINAL.into(), "OWNED {UNKNOWN_MACRO}".into());
@@ -783,7 +783,7 @@ fn raw_original_override_and_dynamic_buffers_are_strict_and_never_reencoded_as_e
         text::line(ORIGINAL, &g.script_field_text_context().unwrap()).unwrap()
     );
     assert_eq!(&raw[..3], &[252, 6, 2]);
-    Arc::get_mut(g.studio_scene_draft.as_mut().unwrap())
+    Arc::get_mut(g.studio.scene_draft.as_mut().unwrap())
         .unwrap()
         .texts
         .insert(ORIGINAL.into(), "OVERRIDE {PLAYER}!$".into());
@@ -830,7 +830,7 @@ fn missing_message_zero_names_resolved_label_and_preserves_legacy_caller_as_faul
         Some(ScriptFlow::Wait)
     ));
     assert_eq!(run.wait, ScriptWait::FieldTextFault);
-    assert!(g.script_debug_paused);
+    assert!(g.script_debugger.paused);
     assert!(g
         .legacy_field_text
         .fault
@@ -1634,7 +1634,7 @@ fn busy_show_string_var4_ignores_invalid_unused_source_before_any_expansion() {
     );
     idle(&mut g);
     assert_eq!(p(&g)["source"], "gDaycareText_GetAlong");
-    assert!(g.legacy_field_text.fault.is_none() && !g.script_debug_paused);
+    assert!(g.legacy_field_text.fault.is_none() && !g.script_debugger.paused);
     assert_eq!(
         p(&g)["registrations"],
         1,

@@ -25,7 +25,7 @@ click-navigation = []
 # Isolated authoring preview APIs; kept out of ordinary game builds.
 studio-preview = ["std", "studio", "firered-data/studio-preview", "dotzuki-engine/image"]
 # Mobile shells own presentation and must not link Winit/NativeActivity.
-desktop = ["std", "dep:dotzuki-app", "dotzuki-renderer/gpu", "dotzuki-engine/image", "dep:winit", "dep:env_logger", "dep:clap"]
+desktop = ["std", "dep:dotzuki-app", "dotzuki-renderer/gpu", "dotzuki-engine/image", "dep:env_logger", "dep:clap"]
 # TCP debug server (M356): closed-loop out-of-process driving for the
 # Python regression harness (scripts/). Native only.
 debug-server = ["desktop", "debug-state"]
@@ -35,7 +35,8 @@ debug-server = ["desktop", "debug-state"]
 audio = ["std", "dep:cpal", "audio-mixer"]
 # Portable PCM mixer; web output supplies the device.
 audio-mixer = ["firered-data/pcm-assets"]
-web-audio = ["dep:wasm-bindgen"]
+# Retained as a zero-dependency capability flag; browser WebAudio bindings live in `firered-web`.
+web-audio = []
 
 [dependencies]
 firered-data = { path = "../firered-data", default-features = false, features = ["serde"] }
@@ -48,22 +49,6 @@ clap = { version = "4", features = ["derive"], optional = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
 cpal = { version = "0.15", optional = true }
-
-# Winit requires an explicit Activity backend on Android. Keep it target-local
-# so desktop and web builds do not pull in Android platform glue.
-[target.'cfg(target_os = "android")'.dependencies]
-winit = { version = "0.30", optional = true, default-features = false, features = ["android-native-activity"] }
-
-# Web build (`firered-web`): the fixed save slot lives in localStorage
-# (crate::storage). Native builds never compile this in.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-# Pinned to the web-sys release that pairs with the wasm-bindgen this repo
-# builds against (0.2.114); newer web-sys hard-pins newer wasm-bindgen and
-# forces a matching wasm-bindgen-cli on every machine that runs
-# build-web.sh.
-web-sys = { version = "=0.3.91", features = ["Window", "Storage"] }
-
-wasm-bindgen = { version = "=0.2.114", optional = true }
 
 [dev-dependencies]
 flate2 = "1"

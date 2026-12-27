@@ -24,7 +24,6 @@ enum Phase {
 }
 
 #[cfg(test)]
-#[path = "naming_screen/tests.rs"]
 mod tests;
 
 pub(super) struct NamingTick {

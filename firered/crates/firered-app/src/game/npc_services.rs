@@ -685,8 +685,8 @@ impl FireRedGame {
         // "Teach which move to {mon}?": the chooser lists the relearnable
         // moves and comes back as MoveChosen(mon, row).
         if !self.retire_field_message_for_menu("move relearner list initialization") {return None;}
-        self.maniac_pick = Some(mon);
-        self.maniac_list = list.clone();
+        self.maniac.pick = Some(mon);
+        self.maniac.list = list.clone();
         if self.menu.is_none() {
             self.menu = Some(self.new_start_menu());
         }
