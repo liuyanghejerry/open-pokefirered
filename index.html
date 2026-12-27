@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -75,6 +75,10 @@
             padding: 6px 10px; background: #1b2731; color: #e7eff3;
             border: 1px solid #647582; border-radius: 6px; font: 13px sans-serif; cursor: pointer;
         }
+        @media (max-width: 520px) {
+            .controls-grid { grid-template-columns: 1fr; }
+            #game-audio-toggle { position: static; margin-top: 12px; }
+        }
         .sav-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
         .sav-toolbar.hidden { display: none; }
         .sav-btn {
@@ -89,15 +93,14 @@
 </head>
 <body>
     <div class="container">
-        <nav class="mode-switch" aria-label="游戏模式">
-            <a href="./" id="firered-mode">火红</a>
-            <a href="/studio/" id="map-editor-link" hidden>游戏编辑器 · 本地</a>
+        <nav class="mode-switch" aria-label="Game mode">
+            <a href="./" id="firered-mode">FireRed</a>
+            <a href="/studio/" id="map-editor-link" hidden>Game Editor (local)</a>
         </nav>
-        <button id="game-audio-toggle" type="button" aria-label="游戏声音" aria-pressed="true" hidden>启用声音</button>
         <div class="sav-toolbar hidden" id="sav-toolbar">
-            <button class="sav-btn" id="sav-import-btn" type="button">导入 .sav</button>
+            <button class="sav-btn" id="sav-import-btn" type="button">Import .sav</button>
             <input id="sav-import-input" type="file" accept=".sav,.srm,application/octet-stream" hidden>
-            <button class="sav-btn" id="sav-export-btn" type="button">导出 .sav</button>
+            <button class="sav-btn" id="sav-export-btn" type="button">Export .sav</button>
             <span id="sav-status" role="status" aria-live="polite"></span>
         </div>
         <div class="game-wrapper">
@@ -123,8 +126,8 @@
             <h3 id="controls-title">Controls</h3>
             <div class="controls-grid">
                 <div class="control-item hidden" id="click-controls">
-                    <span>Walk / 点击行走</span>
-                    <span class="key">Click / Tap · 点击 / 轻点</span>
+                    <span>Walk</span>
+                    <span class="key">Click / Tap</span>
                 </div>
                 <div class="control-item">
                     <span>D-Pad</span>
@@ -134,7 +137,7 @@
                     <span>A Button</span>
                     <span class="key">Z</span>
                 </div>
-                <button class="control-item control-button" id="control-b" type="button" aria-label="B Button，键盘 X">
+                <button class="control-item control-button" id="control-b" type="button" aria-label="B Button (X key)">
                     <span>B Button</span>
                     <span class="key">X</span>
                 </button>
@@ -151,6 +154,7 @@
                     <span class="key">Right Shift / Backspace</span>
                 </div>
             </div>
+            <button id="game-audio-toggle" type="button" aria-label="Game sound" aria-pressed="true" hidden>Enable Sound</button>
         </div>
     </div>
 
@@ -216,10 +220,10 @@
                     const bytes = new Uint8Array(await file.arrayBuffer());
                     const raw = import_gba_sav(bytes);
                     const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
-                    setSavStatus(`已导入存档：${info.player_name} (${info.map})`, false);
+                    setSavStatus(`Imported save for ${info.player_name} (${info.map})`, false);
                 } catch (err) {
                     const msg = typeof err === 'string' ? err : (err && err.message ? err.message : String(err));
-                    setSavStatus(`导入失败：${msg}`, true);
+                    setSavStatus(`Import failed. ${msg}`, true);
                 } finally {
                     refocusCanvas(savImportInput);
                 }
@@ -240,10 +244,10 @@
                     link.click();
                     link.remove();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    setSavStatus(`已导出 firered.sav (${copy.byteLength} 字节)`, false);
+                    setSavStatus(`Exported firered.sav (${copy.byteLength} bytes)`, false);
                 } catch (err) {
                     const msg = typeof err === 'string' ? err : (err && err.message ? err.message : String(err));
-                    setSavStatus(`导出失败：${msg}`, true);
+                    setSavStatus(`Export failed. ${msg}`, true);
                 } finally {
                     refocusCanvas(savExportBtn);
                 }
