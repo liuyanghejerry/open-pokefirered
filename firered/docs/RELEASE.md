@@ -62,7 +62,8 @@ gh workflow run release.yml --ref main
 sha256sum --ignore-missing --check SHA256SUMS
 ```
 
-网页包随版本提供离线下载，正式 GitHub Pages 在线试玩站点仍由 `make -C firered/crates/firered-web deploy` 独立管理。
+Web 下载包和 Pages 发布都要先通过[静音 Chromium 音频检查](../crates/firered-web/README.md#游戏声音)。
+正式 GitHub Pages 在线试玩站点仍由 `make -C firered/crates/firered-web deploy` 独立管理。
 
 ## 在本机构建单个平台
 

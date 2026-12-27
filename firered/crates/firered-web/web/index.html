@@ -70,7 +70,11 @@
             padding: 20px; border-radius: 8px; z-index: 20; max-width: 80%;
         }
         .hidden { display: none; }
-        #game-audio{font:inherit;color:#ddd;background:#26343c;border:1px solid #51636e;border-radius:6px;padding:6px 12px;margin-bottom:8px;cursor:pointer}
+        #game-audio-toggle {
+            position: fixed; right: 12px; bottom: 12px; z-index: 30;
+            padding: 6px 10px; background: #1b2731; color: #e7eff3;
+            border: 1px solid #647582; border-radius: 6px; font: 13px sans-serif; cursor: pointer;
+        }
         .sav-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
         .sav-toolbar.hidden { display: none; }
         .sav-btn {
@@ -89,7 +93,7 @@
             <a href="./" id="firered-mode">火红</a>
             <a href="/studio/" id="map-editor-link" hidden>游戏编辑器 · 本地</a>
         </nav>
-        <button id="game-audio" type="button" aria-label="游戏声音" aria-pressed="true">声音：开</button>
+        <button id="game-audio-toggle" type="button" aria-label="游戏声音" aria-pressed="true" hidden>启用声音</button>
         <div class="sav-toolbar hidden" id="sav-toolbar">
             <button class="sav-btn" id="sav-import-btn" type="button">导入 .sav</button>
             <input id="sav-import-input" type="file" accept=".sav,.srm,application/octet-stream" hidden>

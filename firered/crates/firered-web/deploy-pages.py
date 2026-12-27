@@ -121,7 +121,7 @@ def main():
     options = parser.parse_args()
     if options.timeout <= 0:
         parser.error("--timeout must be positive")
-    for command in ("git", "python3", "cargo", "rustup", "wasm-bindgen"):
+    for command in ("git", "python3", "cargo", "rustup", "wasm-bindgen", "node"):
         if not shutil.which(command):
             raise RuntimeError(f"Missing prerequisite: {command}")
     if not options.dry_run:
@@ -140,6 +140,8 @@ def main():
     run(str(CRATE / "build-web.sh"), "release")
     package = CRATE / "web" / "pkg"
     blobs = collect_package(package)
+    # Both Pages and the release ZIP must pass the same check on the built game.
+    run("python3", "-B", "../../scripts/web_runtime_regression.py", "--skip-build", "--audio-only")
     hashes = {name: sha256(data) for name, data in blobs.items()}
     print(json.dumps({"site": SITE, "source_commit": source_commit,
                       "source_dirty": source_dirty, "sha256": hashes}, indent=2), flush=True)

@@ -332,7 +332,7 @@ impl GameLoop for WebGame {
         #[cfg(target_arch = "wasm32")]
         {
             let bus = self.scene.sound_bus_mut();
-            if let Some(audio) = &mut self.audio { audio.update(bus); }
+            if let Some(audio) = &self.audio { audio.update(bus); }
             else { bus.take_audio_commands(); }
             #[cfg(feature="click-navigation")]
             {
@@ -351,14 +351,6 @@ impl GameLoop for WebGame {
     fn draw(&mut self, fb: &mut FrameBuffer) {
         self.scene.draw_frame(fb);
     }
-
-    fn on_user_gesture(&self) {
-        #[cfg(target_arch = "wasm32")]
-        {
-            web_audio::unlock();
-            if let Some(audio) = &self.audio { audio.resume(); }
-        }
-    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -368,7 +360,6 @@ pub async fn start() {
     // The Studio iframe loads the renderer only, with no game or save storage.
     if web_sys::window().and_then(|w|w.location().search().ok())
         .is_some_and(|q|q.trim_start_matches('?').split('&').any(|v|v=="studio_animation_preview=1"||v=="studio_scene_preview=1")) {return;}
-    web_audio::install();
     std::panic::set_hook(Box::new(console_error_panic_hook::hook));
 
     if let Err(e) = console_log::init_with_level(log::Level::Info) {

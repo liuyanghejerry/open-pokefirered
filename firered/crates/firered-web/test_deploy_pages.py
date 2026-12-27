@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("deploy_pages", Path(__file__).with_name("deploy-pages.py"))
@@ -79,6 +80,28 @@ export function play() {}
         self.write("firered_web_bg.wasm.gz", b"not a gzip stream")
         with self.assertRaisesRegex(RuntimeError, "Invalid compressed WebAssembly"):
             deploy.collect_package(self.package)
+
+    def test_audio_failure_blocks_dry_run_and_publish_before_staging(self):
+        pages = {"build_type": "legacy", "source": {"branch": deploy.BRANCH, "path": "/"},
+                 "html_url": deploy.SITE}
+
+        def run(*cmd, **kwargs):
+            if "--audio-only" in cmd:
+                self.assertIn("--skip-build", cmd)
+                self.assertIn("../../scripts/web_runtime_regression.py", cmd)
+                raise subprocess.CalledProcessError(1, cmd)
+            self.assertNotIn(cmd[:2], [("git", "clone"), ("git", "push")])
+            return ""
+
+        for args in (["--dry-run"], []):
+            with (self.subTest(args=args),
+                  mock.patch.object(sys, "argv", ["deploy-pages.py", *args]),
+                  mock.patch.object(deploy.shutil, "which", return_value="installed"),
+                  mock.patch.object(deploy, "api", return_value=pages),
+                  mock.patch.object(deploy, "run", side_effect=run),
+                  mock.patch.object(deploy, "collect_package", return_value=deploy.collect_package(self.package)),
+                  self.assertRaises(subprocess.CalledProcessError)):
+                deploy.main()
 
     def test_stages_new_nested_files_old_deletions_and_all_hashes(self):
         stage = self.stage()

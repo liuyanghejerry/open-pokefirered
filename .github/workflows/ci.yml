@@ -113,6 +113,11 @@ jobs:
       - name: Run firered-app unit tests
         working-directory: firered
         run: cargo test --locked -p firered-app --lib
+      - name: Check mixer pitch, playback and sound effects with a silent device
+        working-directory: firered
+        run: |
+          echo 'pcm.!default { type null }' > "$RUNNER_TEMP/alsa-null.conf"
+          ALSA_CONFIG_PATH="$RUNNER_TEMP/alsa-null.conf" cargo test --locked -p firered-app --lib --features audio -- audio:: sfx::
       - name: Run firered-mobile release tests (default & click-navigation)
         working-directory: firered
         run: |
@@ -167,9 +172,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - uses: ./.github/actions/setup-playwright
       - name: Sync official assets from pinned pret/pokefirered
         run: |
           python3 -m pip install Pillow
@@ -191,16 +194,7 @@ jobs:
           workspaces: firered
       - name: Run navigation-pointer JS unit tests
         run: node --test firered/crates/firered-web/web/navigation-pointer.test.mjs
-      - name: Install Playwright Chromium
-        run: |
-          pw_dir="$RUNNER_TEMP/pw"
-          mkdir -p "$pw_dir"
-          cd "$pw_dir"
-          npm init -y
-          npm install --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
-          echo "PLAYWRIGHT_MODULE=$pw_dir/node_modules/playwright" >> "$GITHUB_ENV"
-      - name: Build and validate Pages bundle (deploy-check)
+      - name: Build Pages bundle and enforce WASM audio quality (deploy-check)
         run: make -C firered/crates/firered-web deploy-check
       - name: Check firered-web with click-navigation feature
         run: cargo check --locked -p firered-web --target wasm32-unknown-unknown --features click-navigation --manifest-path firered/Cargo.toml

@@ -996,8 +996,9 @@ $('build').onclick=async()=>{try{const r=await fetch('/api/editor/build',{method
 async function pollBuild(){try{const job=await(await fetch('/api/editor/job')).json();message(job.error||job.phase);$('build').disabled=job.running;if(job.running)setTimeout(pollBuild,1200);else if(refreshAfterBuild){refreshAfterBuild=false;if(!job.error&&$('game').getAttribute('src'))refreshPlay();}}catch(e){message(e.message);}}
 const scriptDebugger=createScriptDebugger({frame:$('game'),host:$('script-debugger')});
 function refreshPlay(){$('game').src='/?embedded=1&studioDebug='+scriptDebugger.reset();}
-$('play').onclick=()=>{if(!$('game').src||$('game').src==='about:blank')refreshPlay();scriptDebugger.reopen();$('play-dialog').showModal();};$('close-play').onclick=async()=>{await scriptDebugger.close();$('play-dialog').close();};$('play-dialog').addEventListener('cancel',e=>{e.preventDefault();$('close-play').click();});$('refresh-play').onclick=refreshPlay;
-$('play-dialog').addEventListener('close',()=>$('game').contentWindow?.postMessage({type:'firered-audio-visibility',hidden:true},location.origin));
+function setPlayAudioHidden(hidden){$('game').contentWindow?.postMessage({type:'firered-audio-visibility',hidden},location.origin);}
+$('play').onclick=()=>{if(!$('game').src||$('game').src==='about:blank')refreshPlay();scriptDebugger.reopen();$('play-dialog').showModal();setPlayAudioHidden(false);};$('close-play').onclick=async()=>{await scriptDebugger.close();$('play-dialog').close();};$('play-dialog').addEventListener('cancel',e=>{e.preventDefault();$('close-play').click();});$('refresh-play').onclick=refreshPlay;
+$('play-dialog').addEventListener('close',()=>setPlayAudioHidden(true));
 window.addEventListener('keydown',e=>{
  if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.isContentEditable)return;
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click();return;}

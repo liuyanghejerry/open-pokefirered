@@ -1,74 +1,80 @@
 //! Browser output for the same portable mixer used by native cpal.
-use std::{cell::RefCell, rc::Rc};
 use firered_app::{audio::Mixer, sfx::SfxBus};
-use wasm_bindgen::{prelude::*, JsCast};
-use web_sys::{AudioContext, AudioContextState, AudioProcessingEvent, ScriptProcessorNode};
+use std::{cell::RefCell, rc::Rc};
+use wasm_bindgen::prelude::*;
+use web_sys::AudioBuffer;
 
-// Read the existing Studio/game sound button so the two output backends share
-// one mute preference and background policy, including blocked localStorage.
-#[wasm_bindgen(inline_js = "export function fireRedMixerOutputMode() { if (document.hidden) return 0; const button = document.getElementById('game-audio-toggle'); if (button) return button.getAttribute('aria-pressed') === 'false' ? 1 : 2; try { return localStorage.getItem('firered.audio.muted') === 'true' ? 1 : 2; } catch { return 2; } }")]
+// Keep one PCM clock across the first user gesture. The browser converts
+// from this rate to the physical device rate if necessary.
+const MIX_RATE: u32 = 48_000;
+const BLOCK_FRAMES: usize = (MIX_RATE / 50) as usize;
+type FillBuffer = Closure<dyn FnMut(AudioBuffer) -> Result<(), JsValue>>;
+
+// build-web.sh ships this module next to firered_web.js, including on Pages.
+#[wasm_bindgen(raw_module = "./game-audio.js")]
 extern "C" {
-    #[wasm_bindgen(js_name = fireRedMixerOutputMode)]
-    fn output_mode() -> u8;
+    type GameOutput;
+
+    #[wasm_bindgen(catch, js_name = installGameAudio)]
+    fn install_game_audio(
+        fill: &FillBuffer,
+        rate: u32,
+        frames: usize,
+    ) -> Result<GameOutput, JsValue>;
+
+    #[wasm_bindgen(method, js_name = advanceSilently)]
+    fn advance_silently(this: &GameOutput) -> bool;
+
+    #[wasm_bindgen(method)]
+    fn dispose(this: &GameOutput);
 }
 
 pub(crate) struct WebAudio {
-    context: AudioContext,
+    output: GameOutput,
     mixer: Rc<RefCell<Mixer>>,
-    _processor: ScriptProcessorNode,
-    _callback: Closure<dyn FnMut(AudioProcessingEvent)>,
-    silent_fraction: f64,
-    _activity: Closure<dyn FnMut(web_sys::Event)>,
+    _fill: FillBuffer,
 }
+
 impl WebAudio {
     pub(crate) fn new() -> Result<Self, JsValue> {
-        let context = AudioContext::new()?;
-        let processor = context.create_script_processor_with_buffer_size_and_number_of_input_channels_and_number_of_output_channels(1024, 0, 2)?;
         let mixer = Rc::new(RefCell::new(Mixer::default()));
         let callback_mixer = mixer.clone();
-        let mut left = vec![0.0f32;1024]; let mut right = vec![0.0f32;1024];
-        let callback = Closure::wrap(Box::new(move |event: AudioProcessingEvent| {
-            let Ok(buffer) = event.output_buffer() else {return;};
-            let mode = output_mode();
+        let mut left = vec![0.0; BLOCK_FRAMES];
+        let mut right = vec![0.0; BLOCK_FRAMES];
+        let fill = FillBuffer::new(move |buffer: AudioBuffer| {
             let mut mixer = callback_mixer.borrow_mut();
-            for (l,r) in left.iter_mut().zip(right.iter_mut()) {
-                let frame = if mode == 0 { (0.0, 0.0) } else { mixer.next_frame() };
-                (*l, *r) = if mode == 2 { frame } else { (0.0, 0.0) };
+            for (l, r) in left.iter_mut().zip(&mut right) {
+                (*l, *r) = mixer.next_frame();
             }
-            let _ = buffer.copy_to_channel(&left,0); let _ = buffer.copy_to_channel(&right,1);
-        }) as Box<dyn FnMut(AudioProcessingEvent)>);
-        processor.set_onaudioprocess(Some(callback.as_ref().unchecked_ref()));
-        processor.connect_with_audio_node(&context.destination())?;
-        let activity_context = context.clone();
-        let activity = Closure::wrap(Box::new(move |_: web_sys::Event| {
-            if output_mode() == 0 { let _ = activity_context.suspend(); }
-            else { let _ = activity_context.resume(); }
-        }) as Box<dyn FnMut(web_sys::Event)>);
-        if let Some(document) = web_sys::window().and_then(|window| window.document()) {
-            for event in ["pointerdown", "keydown", "visibilitychange"] {
-                document.add_event_listener_with_callback(event, activity.as_ref().unchecked_ref())?;
-            }
-        }
-        Ok(Self {context,mixer,_processor:processor,_callback:callback,silent_fraction:0.0,_activity:activity})
+            buffer.copy_to_channel(&left, 0)?;
+            buffer.copy_to_channel(&right, 1)
+        });
+        let output = install_game_audio(&fill, MIX_RATE, BLOCK_FRAMES)?;
+        Ok(Self {
+            output,
+            mixer,
+            _fill: fill,
+        })
     }
-    pub(crate) fn resume(&self) {
-        // Called directly from dotzuki's key-down user gesture, so browser
-        // autoplay policy permits it. Keep the context across title/boot resets.
-        if output_mode() != 0 && self.context.state() == AudioContextState::Suspended {
-            let _ = self.context.resume();
-        }
-    }
-    pub(crate) fn update(&mut self, bus: &mut SfxBus) {
-        let rate = self.context.sample_rate() as u32;
+
+    pub(crate) fn update(&self, bus: &mut SfxBus) {
         let mut mixer = self.mixer.borrow_mut();
         mixer.stereo = bus.sound_stereo();
-        for command in bus.take_audio_commands() { mixer.command(command,rate); }
-        // Before the first permitted gesture, advance muted playback too:
-        // unlocking audio resumes the current tune's position, not its start.
-        if output_mode() != 0 && self.context.state() != AudioContextState::Running {
-            self.silent_fraction += f64::from(rate) / 60.0;
-            let samples = self.silent_fraction.floor() as u32; self.silent_fraction -= f64::from(samples);
-            for _ in 0..samples {mixer.next_frame();}
+        bus.drain_audio_commands(|command| {
+            mixer.command(command, MIX_RATE);
+        });
+        // Until playback starts, expire one-shots and keep the tune in sync.
+        // Once started, only the Web Audio queue advances the mixer, even on mute.
+        if self.output.advance_silently() {
+            for _ in 0..MIX_RATE / 60 {
+                mixer.next_frame();
+            }
         }
+    }
+}
+
+impl Drop for WebAudio {
+    fn drop(&mut self) {
+        self.output.dispose();
     }
 }

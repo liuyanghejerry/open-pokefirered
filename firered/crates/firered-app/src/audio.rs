@@ -164,11 +164,11 @@ impl VoiceSamples {
 struct Voice {
     /// The WAV's 16-bit mono samples.
     samples: VoiceSamples,
-    /// Playback position in source samples (fractional: the device rate is
-    /// rarely 13379 Hz).
-    pos: f32,
+    /// Keep sub-sample precision even minutes into an upsampled music loop.
+    /// Rounding each advance to f32 changes pitch as the cursor grows.
+    pos: f64,
     /// Source samples per output frame.
-    step: f32,
+    step: f64,
     gain_l: f32,
     gain_r: f32,
     /// The `gMPlayTable` player this voice runs on: `MPlayStart` restarts a
@@ -267,7 +267,7 @@ impl Voice {
         let ch = self.channels.max(1) as usize;
         let len = self.samples.sample_len();
         let base = self.pos as usize * ch;
-        let t = self.pos - self.pos.floor();
+        let t = self.pos.fract() as f32;
         let read_sample = |samples: &mut VoiceSamples, i: usize| -> f32 {
             if i + ch < len {
                 let s0 = samples.sample_at(i).unwrap_or(0) as f32;
@@ -298,7 +298,7 @@ impl Voice {
         let ch = self.channels.max(1) as usize;
         let len = self.samples.sample_len();
         let base = self.pos as usize * ch;
-        let t = self.pos - self.pos.floor();
+        let t = self.pos.fract() as f32;
         let read_sample = |samples: &mut VoiceSamples, i: usize| -> f32 {
             if i + ch < len {
                 let s0 = samples.sample_at(i).unwrap_or(0) as f32;
@@ -459,8 +459,8 @@ impl Mixer {
         let frames = samples.sample_len() / channels as usize;
         self.voices.push(Voice {
             samples,
-            pos: if reverse { frames.saturating_sub(1) as f32 } else { 0.0 },
-            step: source_rate as f32 / device_rate.max(1) as f32 * pitch_rate,
+            pos: if reverse { frames.saturating_sub(1) as f64 } else { 0.0 },
+            step: f64::from(source_rate) / f64::from(device_rate.max(1)) * f64::from(pitch_rate),
             gain_l,
             gain_r,
             player,
@@ -695,7 +695,7 @@ impl Mixer {
                 for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
                     let hz = if voice.cry_track == 0 { params.native_frequency(rate) }
                         else { params.native_chorus_frequency(rate) };
-                    voice.step = hz as f32 / device_rate.max(1) as f32;
+                    voice.step = f64::from(hz) / f64::from(device_rate.max(1));
                 }
                 let dev_rate = u64::from(device_rate.max(1));
                 let tick = self.frames * 60 / dev_rate;
@@ -770,7 +770,7 @@ impl Mixer {
             for voice in self.voices.iter_mut().filter(|v| v.player == player && v.start_at == self.frames) {
                 let hz = if voice.cry_track == 0 { params.native_frequency(cry.rate) }
                     else { params.native_chorus_frequency(cry.rate) };
-                voice.step = hz as f32 / device_rate.max(1) as f32;
+                voice.step = f64::from(hz) / f64::from(device_rate.max(1));
             }
             let rate = u64::from(device_rate.max(1));
             let tick = self.frames * 60 / rate;
@@ -867,7 +867,7 @@ impl Mixer {
             let (a, b) = v.frame_for_output(stereo);
             l += a * g;
             r += b * g;
-            let end = v.samples.sample_len() as f32 / v.channels.max(1) as f32;
+            let end = v.samples.sample_len() as f64 / f64::from(v.channels.max(1));
             if v.reverse {
                 v.pos -= v.step;
                 if v.pos < 0.0 {
@@ -883,7 +883,7 @@ impl Mixer {
                         // file's own start, which is what the render's wrapped
                         // tail was written for; an intro-carrying file rewinds
                         // past it instead.
-                        let at = v.loop_start as f32;
+                        let at = f64::from(v.loop_start);
                         let back = if at > 0.0 && at < end { at } else { 0.0 };
                         v.pos = v.pos - end + back;
                     } else {
@@ -1251,11 +1251,14 @@ impl AudioOut {
         true
     }
 
+    pub fn pause_music(&self, paused: bool) {
+        use crate::sfx::AudioCommand;
+        self.command(if paused { AudioCommand::Pause } else { AudioCommand::Resume });
+    }
+
     /// `FadeOutBGM(speed)` / `FadeInBGM(speed)` (src/sound.c:301-309): the
     /// music's own volume ramps in quarter steps, one every `speed` game
     /// frames. Only the BGM player fades — SEs keep playing.
-    pub fn pause_music(&self, paused:bool){self.mixer.lock().unwrap_or_else(|e|e.into_inner()).music_paused=paused;}
-
     pub fn fade_music(&self, speed: u8, up: bool) {
         let mut m = self.mixer.lock().unwrap_or_else(|e| e.into_inner());
         m.fade_music(speed, up, self.device_rate);
@@ -1318,9 +1321,28 @@ mod tests {
         let samples: Arc<[i16]>=Arc::from([1200i16,-800,1200,-800,1200,-800,1200,-800]);
         let mut voice=Voice{samples:VoiceSamples::Owned(samples),pos:0.5,step:0.5,gain_l:1.0,gain_r:1.0,player:BGM_PLAYER,cry_track:0,channels:2,looping:true,loop_start:0,song:0,reverse:false,cry_envelope:None,start_at:0,cry_link_until:None,fade:None};
         assert_eq!(voice.frame(),(1200.0/32768.0,-800.0/32768.0));
-        let mut m=Mixer::default();m.voices.push(voice);m.music_paused=true;
-        for _ in 0..32 {assert_eq!(m.next_frame(),(0.0,0.0));}
-        assert_eq!(m.voices[0].pos,0.5);m.music_paused=false;let (left,right)=m.next_frame();assert!(left>0.0&&left<0.1&&right<0.0&&right> -0.1);assert!((left/right+1.5).abs()<0.0001);assert_eq!(m.voices[0].pos,1.0);
+        let out = AudioOut {
+            mixer: Arc::new(Mutex::new(Mixer::default())),
+            device_rate: 48_000,
+            status: "silent: test".into(),
+            _stream: None,
+        };
+        out.mixer.lock().unwrap().voices.push(voice);
+        out.pause_music(true);
+        {
+            let mut mixer = out.mixer.lock().unwrap();
+            for _ in 0..32 {
+                assert_eq!(mixer.next_frame(), (0.0, 0.0));
+            }
+            assert_eq!(mixer.parked_music[0].pos, 0.5);
+        }
+        out.pause_music(false);
+        let mut mixer = out.mixer.lock().unwrap();
+        assert_eq!(mixer.voices[0].pos, 0.5);
+        let (left, right) = mixer.next_frame();
+        assert!(left > 0.0 && left < 0.1 && right < 0.0 && right > -0.1);
+        assert!((left / right + 1.5).abs() < 0.0001);
+        assert_eq!(mixer.voices[0].pos, 1.0);
     }
 
     #[test]
@@ -1880,6 +1902,26 @@ mod tests_portable_output {
     fn bgm(id: u16) -> AudioCommand { AudioCommand::Request(SfxRequest::bgm(id)) }
 
     #[test]
+    fn long_music_keeps_its_source_rate_late_in_the_track() {
+        let track = sfx::music_for(sfx::MUS_TITLE).unwrap();
+        for rate in [44_100, 48_000] {
+            let mut mixer = Mixer::default();
+            assert!(mixer.command(bgm(track.id), rate));
+            // Around 39 seconds into this track an f32 cursor rounds each
+            // step to a multiple of 1/16 of a source frame.
+            mixer.voices[0].pos = 524_288.0;
+            for _ in 0..rate {
+                mixer.next_frame();
+            }
+            let advanced = mixer.voices[0].pos - 524_288.0;
+            assert!(
+                (advanced - f64::from(track.rate)).abs() < 0.01,
+                "{rate} Hz advanced {advanced} source frames in one second"
+            );
+        }
+    }
+
+    #[test]
     fn panpot_repositions_both_se_players_without_restarting_voices() {
         let rate = sfx::WAV_RATE;
         let pcm = sfx::wav("se_select").unwrap();
@@ -1953,7 +1995,7 @@ mod tests_portable_output {
                     assert_eq!(m.voices.len(),if chorus==0 {1} else {2});
                     for voice in &m.voices {
                         let native=if voice.cry_track==0 {primary} else {chorus};
-                        assert!((f64::from(voice.step)*f64::from(rate)-f64::from(native)).abs()<0.001,
+                        assert!((voice.step*f64::from(rate)-f64::from(native)).abs()<0.001,
                             "{mode:?} track {} rate {rate}",voice.cry_track);
                     }
                 }

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """End-to-end Browser/WASM Runtime Regression Suite for `firered-web` (`w01`–`w09`).
 
+Use --audio-only to test PCM continuity and resampling on the default Web bundle.
+
 Builds the real `wasm32-unknown-unknown` bundle and drives headless muted Chromium
 (`--mute-audio`) via Playwright against a local ephemeral HTTP server to verify:
   w01  Kanto WASM boot, `#loading` completion, non-blank WebGL/2D `#game-canvas`, & `?debug=1` `window.__fireredState`
@@ -828,17 +830,31 @@ async function saveViaStartMenuDynamic(page, expectedY) {
 """
 
 
+def check_web_audio(port: int, work: Path) -> int:
+    env = dict(os.environ, FIRERED_WEB_URL=f"http://127.0.0.1:{port}/",
+               PLAYWRIGHT_MODULE=resolve_playwright_module(), TMPDIR=str(work))
+    chromium = resolve_chromium_executable()
+    if chromium:
+        env["CHROMIUM_EXECUTABLE"] = chromium
+    print("[web_audio] Checking WASM output, scheduling, mute and resampling...", flush=True)
+    test = FIRERED_ROOT / "tools/tests/test_web_audio_game_browser.cjs"
+    result = subprocess.run(["node", str(test)], env=env, timeout=150)
+    return result.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true", help="Reuse existing web/pkg without rebuilding default WASM")
     parser.add_argument("--skip-click-nav", action="store_true", help="Skip isolated --features click-navigation build")
+    parser.add_argument("--audio-only", action="store_true", help="Run the Web Audio gate on the default game only")
     args = parser.parse_args(argv)
 
     t_start = time.time()
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
-    pw_mod = resolve_playwright_module()
-
-    if not args.skip_build or not (DEFAULT_PKG_DIR / "firered_web_bg.wasm.gz").is_file():
+    built = (DEFAULT_PKG_DIR / "firered_web_bg.wasm.gz").is_file()
+    if args.audio_only and args.skip_build and not built:
+        parser.error("Missing web/pkg/firered_web_bg.wasm.gz for the audio check")
+    if not args.skip_build or not built:
         print("[web_runtime] Building default firered-web release bundle (click-navigation OFF)...", flush=True)
         build_default_web_pkg()
 
@@ -848,8 +864,11 @@ def main(argv: list[str] | None = None) -> int:
     click_srv = None
     js_file: Path | None = None
     try:
-        sav_work_dir = Path(tempfile.mkdtemp(prefix="web-sav-e2e-", dir=TMP_ROOT))
         default_srv, default_port = serve_directory(DEFAULT_PKG_DIR)
+        if args.audio_only:
+            with tempfile.TemporaryDirectory(prefix="web-audio-", dir=TMP_ROOT) as work:
+                return check_web_audio(default_port, Path(work))
+        sav_work_dir = Path(tempfile.mkdtemp(prefix="web-sav-e2e-", dir=TMP_ROOT))
         click_url = ""
         if not args.skip_click_nav:
             click_pkg_dir = Path(tempfile.mkdtemp(prefix="web-click-nav-", dir=TMP_ROOT))
@@ -863,7 +882,7 @@ def main(argv: list[str] | None = None) -> int:
             js_file = Path(tf.name)
 
         env = os.environ.copy()
-        env["PW_MOD"] = pw_mod
+        env["PW_MOD"] = resolve_playwright_module()
         env["CHROMIUM_EXEC_PATH"] = resolve_chromium_executable()
         env["DEFAULT_BASE_URL"] = f"http://127.0.0.1:{default_port}"
         env["CLICK_BASE_URL"] = click_url

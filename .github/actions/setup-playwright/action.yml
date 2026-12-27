@@ -1,0 +1,17 @@
+name: Set up Playwright Chromium
+description: Install the same browser tooling for Web CI and release packaging
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - shell: bash
+      run: |
+        pw_dir="$RUNNER_TEMP/pw"
+        mkdir -p "$pw_dir"
+        cd "$pw_dir"
+        npm init -y
+        npm install --no-audit --no-fund playwright@1.64.1
+        npx playwright install --with-deps chromium
+        echo "PLAYWRIGHT_MODULE=$pw_dir/node_modules/playwright" >> "$GITHUB_ENV"

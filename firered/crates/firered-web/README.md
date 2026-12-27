@@ -18,7 +18,7 @@ Web 服务器。与 open-pokered 的 `pokered-web` 同构:thin shell + 共享游
   保留音效优先级、原版叫声播放器、演奏和音乐淡入淡出；Studio 独立预览保留其 Web Audio 素材缓存。
   点击或按键后启用；右下角可静音，设置保存在 localStorage，后台标签页暂停输出。
   自制声音与背景音乐保留独立 PCM 所有权，背景音乐保留素材循环点。
-  浏览器混音器目前使用 ScriptProcessorNode；Linux 原生窗口声音使用 `cargo run -p firered-app --features audio`，
+  浏览器按 Web Audio 时钟提前安排短音频块。Linux 原生窗口声音使用 `cargo run -p firered-app --features audio`，
   构建依赖 `pkg-config` 和 ALSA 开发文件（Ubuntu 的 `libasound2-dev`）。
 
 ## 前置要求
@@ -46,6 +46,7 @@ web/pkg/
 ├── firered_web_bg.wasm    # WASM 二进制
 ├── firered_web_bg.wasm.gz # 无损 gzip 传输包，固定 mtime=0，不含原文件名
 ├── snippets/              # wasm-bindgen 生成的音频与内联 JS 模块（含子目录）
+├── game-audio.js          # 游戏 PCM 调度、静音与页面生命周期
 ├── navigation-pointer.js # 点击与触屏输入过滤
 └── index.html             # 宿主页(canvas#game-canvas / #fps-counter)
 ```
@@ -144,12 +145,14 @@ make -C firered/crates/firered-web deploy-check  # 生产构建 + 本地产物�
 make -C firered/crates/firered-web deploy        # 生产构建 + 发布 + 等待线上验证
 ```
 
-除了构建工具，还需要 `python3`、`git`、`gh`，且 `gh auth login` 与 GitHub SSH
-推送权限已配置。`wasm-bindgen-cli` 版本必须与 `firered/Cargo.lock` 的
+本地检查和发布都需要 `python3`、`git`、Node.js 及[游戏声音检查](#游戏声音)所需的 Playwright 和 Chromium。
+发布还需要安装 `gh`、运行 `gh auth login` 并配置 GitHub SSH 推送权限。
+`wasm-bindgen-cli` 版本必须与 `firered/Cargo.lock` 的
 `wasm-bindgen` 一致（当前 0.2.114）。
 
 `deploy-pages.py` 每次从**当前工作树**重新构建 release，检查 HTML/JS 引用、
-解压后的 WASM 头、发布文件大小及生成 JS 的相对模块引用；把 HTML、JS、`.wasm.gz`、完整 `snippets/`、
+解压后的 WASM 头、发布文件大小及生成 JS 的相对模块引用，再对同一份产物运行静音浏览器音频检查。
+检查失败会中止发布。检查通过后把 HTML、JS、`.wasm.gz`、完整 `snippets/`、
 `.nojekyll` 和 `deployment.json` 提交到临时克隆的
 `gh-pages` 分支，普通 push 保留发布历史，不修改源代码分支、现有工作树或存档。
 发布时替换生成的 `snippets/`，同时提交旧模块的删除，避免遗留旧构建模块。
@@ -250,10 +253,37 @@ API 配置；Codex CLI 连通不代表 ImageGen 已配置。
 训练师卡布局现支持「文字与人物位置」模式：12组控件可输入坐标或拖动，并通过同一项目草稿保存。支持旧配置默认位置，实际预览与保存后的游戏共用card_positions；验收与限制见 `../../examples/card-control-layout/README.md`。
 ### 游戏声音
 
-网页使用 `firered-app/audio-mixer` 的共享 Rust 混音器，通过 `firered-web/src/audio.rs` 驱动 Web Audio。`game-audio.js` 保留为工具模块，不会重复安装音频输出。原生设备后端仍使用独立的 `audio` feature。首次用户交互后启动 Web Audio；静音偏好使用 `firered.audio.muted.v1`，不写游戏存档。页面隐藏及编辑器关闭试玩窗口时暂停，返回后恢复。构建包必须包含 `game-audio.js`。
+网页使用 `firered-app/audio-mixer` 的共享 Rust 混音器。`src/audio.rs` 按 48 kHz 输出双声道 PCM，
+`game-audio.js` 用 [Web Audio 定时启动](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/start)
+连续播放 20 ms 的音频块，提前安排约 80 ms，缓冲主线程短暂停顿。启动前按游戏帧静默推进，
+首次点击或按键后由音频时钟接管。静音只调整输出增益，偏好保存在 `firered.audio.muted`。
+页面隐藏或编辑器关闭试玩窗口时暂停，返回后恢复。Studio 独立场景预览仍使用 `src/web_audio.js`。
 
-验证入口：`tools/tests/test_web_audio_browser.cjs` 检查实际 WASM 音乐到音频分析节点的非零输出、静音、首次手势和页面生命周期；`tools/checks/check_studio_audio_web_runtime.py --output target/新的目录` 在隔离项目中导入带已知左右声道采样的音乐，保存地图绑定、构建 WASM 并检查实际浏览器输出。后者使用 `PLAYWRIGHT_MODULE` 指定已安装 Playwright 模块，原始项目资源保持不变。
+从仓库根目录执行以下命令。检查会在临时端口启动本地服务，使用独立的静音 Chromium 会话。
 
-混音采样按 `i16 / 32768` 归一化后施加音量与声像；立体声插值只在同一声道的相邻帧之间进行。`MUS_NONE` 被解析为静音标识，停止前一首背景音乐。短音乐（如治疗提示）通过一次播放路径读取音乐库资源。调度采用 [Web Audio 定时启动](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode/start)，而不是依赖每个游戏帧直接播放声音。
+```bash
+make -C firered/crates/firered-web audio-check    # 构建 release 并检查
+python3 -B firered/scripts/web_runtime_regression.py --audio-only --skip-build  # 仅检查已有 web/pkg
+```
+
+使用已安装的 Playwright 和 Chromium，或从仓库根目录安装到本地测试目录。
+
+```bash
+npm install --prefix "$PWD/tmp/web-check" --no-audit --no-fund playwright@1.64.1
+"$PWD/tmp/web-check/node_modules/.bin/playwright" install chromium
+export PLAYWRIGHT_MODULE="$PWD/tmp/web-check/node_modules/playwright"
+```
+
+可通过 `CHROMIUM_EXECUTABLE` 指定浏览器。PR、主分支 CI、`deploy-check`、Pages 发布及 Web 下载包
+均检查 48 kHz 双声道 PCM 的采样范围、实际输出、相邻块重复与间隙、静音偏好和页面暂停恢复。
+测试让主线程停顿 45 ms，要求播放连续且预排时长低于 110 ms。强制以 44.1 kHz 输出时，
+用恒定信号检查重采样边界，任一采样偏差达到 `1e-5` 即失败。
+CI 另用 Rust 混音器测试检查长音轨在两种采样率下的播放速度。
+
+启动本地服务后，在 `firered/` 运行
+`STUDIO_GAME_URL=http://127.0.0.1:8080/ node tools/tests/test_web_audio_browser_records.cjs`
+覆盖页面和 Studio 试玩窗口的暂停恢复。`node tools/tests/test_web_audio_browser.cjs` 检查独立预览。
+
+混音采样按 `i16 / 32768` 归一化后施加音量与声像。立体声插值只在同一声道的相邻帧之间进行。`MUS_NONE` 被解析为静音标识，停止前一首背景音乐。短音乐（如治疗提示）通过一次播放路径读取音乐库资源。
 
 点击导航仅保留为显式 `click-navigation` 编译功能，默认网页与移动构建均关闭；使用方向键与 A/B 操作。

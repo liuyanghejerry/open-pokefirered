@@ -128,7 +128,7 @@ desc_for() {
         data_tests) echo "firered-data 单测（含本地原版 ROM 图块调色板逐字校验门禁）" ;;
         mobile_tests) echo "firered-mobile C ABI 端到端集成测试（默认关闭与开启 click-navigation 双配置）" ;;
         web_check)  echo "firered-web 编译检查" ;;
-        web_runtime) echo "firered-web 浏览器 WASM 端到端回归（scripts/web_runtime_regression.py：w01–w06）" ;;
+        web_runtime) echo "firered-web 浏览器音频检查与 WASM 端到端回归（w01–w09）" ;;
         bdd)        echo "BDD Gherkin 行为规范验收（scripts/bdd.py：含中英文 .feature、中心回复、商店购买与二周目门禁）" ;;
         pokecenter) echo "宝可梦中心多情形回复专项回归（scripts/pokecenter_regression.py：pc01–pc10）" ;;
         pokemart)   echo "友好商店多情形购买专项回归（scripts/pokemart_regression.py：pm01–pm10）" ;;
@@ -308,7 +308,9 @@ run_stage() {
             SDL_AUDIODRIVER=dummy cargo test --release -p firered-mobile -- --test-threads=1 &&
             SDL_AUDIODRIVER=dummy cargo test --release -p firered-mobile --features click-navigation -- --test-threads=1 ;;
         web_check)   cargo check -p firered-web --target wasm32-unknown-unknown && cargo check -p firered-web --target wasm32-unknown-unknown --features click-navigation ;;
-        web_runtime) SDL_AUDIODRIVER=dummy python3 -B scripts/web_runtime_regression.py ;;
+        web_runtime)
+            make -C crates/firered-web audio-check &&
+            python3 -B scripts/web_runtime_regression.py --skip-build ;;
         bdd)         SDL_AUDIODRIVER=dummy python3 -B scripts/bdd.py ;;
         pokecenter)  SDL_AUDIODRIVER=dummy python3 -B scripts/pokecenter_regression.py --artifacts "$OUT/pokecenter" ;;
         pokemart)    SDL_AUDIODRIVER=dummy python3 -B scripts/pokemart_regression.py --artifacts "$OUT/pokemart" ;;

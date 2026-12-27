@@ -1,4 +1,4 @@
-.PHONY: build release debug serve deploy deploy-check clean help
+.PHONY: build release debug serve audio-check deploy deploy-check clean help
 
 help:
 	@echo "Pokémon FireRed Web Build Commands"
@@ -7,6 +7,7 @@ help:
 	@echo "  make release    - Same as build"
 	@echo "  make debug      - Build WASM SPA with debug info"
 	@echo "  make serve      - Debug build + local server on :8080"
+	@echo "  make audio-check - Build release and check WASM audio in muted Chromium"
 	@echo "  make deploy     - Build, publish to GitHub Pages, verify online artifacts"
 	@echo "  make deploy-check - Build and validate without publishing"
 	@echo "  make clean      - Remove build artifacts"
@@ -22,6 +23,9 @@ debug:
 
 serve:
 	@./dev-server.sh
+
+audio-check: release
+	@python3 -B ../../scripts/web_runtime_regression.py --skip-build --audio-only
 
 deploy:
 	@python3 deploy-pages.py
