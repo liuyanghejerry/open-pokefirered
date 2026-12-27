@@ -4,25 +4,16 @@
 use super::*;
 use crate::battle_sendout::Controller as SharedController;
 
-#[path = "present/conversion2.rs"]
 mod conversion2;
-#[path = "present/mirror.rs"]
 mod mirror;
-#[path = "present/move_animation.rs"]
 mod move_animation;
-#[path = "present/direct_status.rs"]
 mod direct_status;
-#[path = "present/accuracy.rs"]
 mod accuracy;
-#[path = "present/roar.rs"]
 mod roar;
-#[path = "present/magnitude.rs"]
 mod magnitude;
-#[path = "present/attack_prefix.rs"]
 mod attack_prefix;
 pub(super) use direct_status::effect as direct_status_effect;
 #[cfg(test)]
-#[path = "present/direct_status_tests.rs"]
 mod direct_status_tests;
 
 const NO_EFFECT: u8 = 0x29;

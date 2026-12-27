@@ -904,7 +904,7 @@ impl FireRedGame {
         let species = mon.species.clone();
         self.help.disable();
         let flow = self.begin_egg_hatch_field_task();
-        self.egg_hatch = Some(EggHatchScene {
+        self.egg_hatch = Some(Box::new(EggHatchScene {
             flow,
             idx,
             species,
@@ -931,7 +931,7 @@ impl FireRedGame {
             mon_y2: 0,
             choice_cursor: 0,
             naming: None,
-        });
+        }));
     }
 
     /// CB2_EggHatch_1, then RunTasks / RunTextPrinters / AnimateSprites /

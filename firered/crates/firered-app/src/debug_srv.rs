@@ -398,18 +398,18 @@ impl FireRedGame {
     fn debug_frame_input(&mut self) -> InputState {
         let mut input = InputState::new();
         input.begin_frame();
-        self.debug_last_input = 0;
-        if self.debug_pressing {
+        self.debug_harness.last_input = 0;
+        if self.debug_harness.pressing {
             // release frame first; the queued button waits one frame
-            self.debug_pressing = false;
+            self.debug_harness.pressing = false;
             return input;
         }
-        if !self.debug_inputs.is_empty() {
-            for b in self.debug_inputs.remove(0) {
+        if !self.debug_harness.inputs.is_empty() {
+            for b in self.debug_harness.inputs.remove(0) {
                 input.press(b);
-                self.debug_last_input |= b.bit_mask();
+                self.debug_harness.last_input |= b.bit_mask();
             }
-            self.debug_pressing = true;
+            self.debug_harness.pressing = true;
         }
         input
     }
@@ -421,7 +421,7 @@ impl FireRedGame {
             let input = self.debug_frame_input();
             self.update(&input);
         }
-        while self.debug_pressing {
+        while self.debug_harness.pressing {
             let input = self.debug_frame_input();
             self.update(&input);
         }
@@ -550,7 +550,7 @@ impl FireRedGame {
             DebugCommand::Core(CoreDebugCommand::Press { button }) => {
                 match parse_button(&button) {
                     Some(b) => {
-                        self.debug_inputs.push(vec![b]);
+                        self.debug_harness.inputs.push(vec![b]);
                         DebugResponse::ok()
                     }
                     None => DebugResponse::err(format!("unknown button '{button}'")),
@@ -564,7 +564,7 @@ impl FireRedGame {
                         None => return DebugResponse::err(format!("unknown button '{b}'")),
                     }
                 }
-                self.debug_inputs.extend(parsed);
+                self.debug_harness.inputs.extend(parsed);
                 DebugResponse::ok()
             }
             DebugCommand::Game(GameDebugCommand::PressFrame { buttons }) => {
@@ -578,7 +578,7 @@ impl FireRedGame {
                         None => return DebugResponse::err(format!("unknown button '{button}'")),
                     }
                 }
-                self.debug_inputs.push(parsed);
+                self.debug_harness.inputs.push(parsed);
                 DebugResponse::ok()
             }
             DebugCommand::Game(GameDebugCommand::InputFrame { buttons }) => {
@@ -589,7 +589,7 @@ impl FireRedGame {
                         None => return DebugResponse::err(format!("unknown button '{button}'")),
                     }
                 }
-                if !self.debug_inputs.is_empty() || self.debug_pressing {
+                if !self.debug_harness.inputs.is_empty() || self.debug_harness.pressing {
                     return DebugResponse::err(
                         "input_frame requires completed queued taps and their release callbacks"
                             .to_string(),
@@ -600,7 +600,7 @@ impl FireRedGame {
                 input.set_from_bitmask(previous);
                 input.begin_frame();
                 input.set_from_bitmask(current);
-                self.debug_last_input = current;
+                self.debug_harness.last_input = current;
                 self.update(&input);
                 DebugResponse::ok_with_data(json!({
                     "stepped": 1,
@@ -626,7 +626,7 @@ impl FireRedGame {
                 self.debug_step(count);
                 DebugResponse::ok()
             }
-            DebugCommand::Core(CoreDebugCommand::Save) => match self.debug_save_path.clone() {
+            DebugCommand::Core(CoreDebugCommand::Save) => match self.debug_harness.save_path.clone() {
                 Some(path) => match self.save_to_file(&path) {
                     Ok(()) => DebugResponse::ok_with_data(json!({ "saved": path })),
                     Err(e) => DebugResponse::err(format!("save failed: {e}")),
@@ -671,8 +671,8 @@ impl FireRedGame {
                 // Alternating release/press frames: the dialogue advance is
                 // edge-triggered (a_just_pressed), so consecutive press
                 // frames would read as a hold and never turn the page.
-                self.debug_inputs.clear();
-                self.debug_pressing = false;
+                self.debug_harness.inputs.clear();
+                self.debug_harness.pressing = false;
                 let mut stepped: u32 = 0;
                 const MAX_SKIP_FRAMES: u32 = 1800;
                 let mut release = true;
@@ -913,7 +913,7 @@ impl FireRedGame {
                     Ok(raw) if raw_unvalidated => match EReaderTrainerTowerSet::from_slice(&raw) {
                         Ok(set) => {
                             let valid = set.validate();
-                            self.ereader_trainer_tower = Some(set);
+                            self.ereader_trainer_tower = Some(Box::new(set));
                             let mut out = self.debug_input_platform_state();
                             out["ereader_scan"] =
                                 json!({ "accepted": valid, "raw_loaded": true });
@@ -931,7 +931,7 @@ impl FireRedGame {
                             self.tower_unk9[0],
                         ) {
                             Ok(set) => {
-                                self.ereader_trainer_tower = Some(set);
+                                self.ereader_trainer_tower = Some(Box::new(set));
                                 for m in 0..firered_data::trainer_tower::CHALLENGE_MODES {
                                     self.sync_tower_record_tag(m);
                                 }
@@ -1122,20 +1122,20 @@ mod tests {
         assert!(simultaneous.is_just_pressed(GbButton::B));
         assert!(simultaneous.is_just_pressed(GbButton::Up));
         assert!(!simultaneous.is_held(GbButton::A));
-        assert_eq!(game.debug_last_input, GbButton::B.bit_mask() | GbButton::Up.bit_mask());
+        assert_eq!(game.debug_harness.last_input, GbButton::B.bit_mask() | GbButton::Up.bit_mask());
         for button in [GbButton::A, GbButton::Down] {
             let release = game.debug_frame_input();
-            assert_eq!(game.debug_last_input, 0);
+            assert_eq!(game.debug_harness.last_input, 0);
             for b in [GbButton::B, GbButton::Up, GbButton::A, GbButton::Down] {
                 assert!(!release.is_held(b));
             }
             let press = game.debug_frame_input();
             assert!(press.is_just_pressed(button));
-            assert_eq!(game.debug_last_input, button.bit_mask());
+            assert_eq!(game.debug_harness.last_input, button.bit_mask());
         }
         let _ = game.debug_frame_input();
-        assert_eq!(game.debug_last_input, 0);
-        assert!(game.debug_inputs.is_empty());
+        assert_eq!(game.debug_harness.last_input, 0);
+        assert!(game.debug_harness.inputs.is_empty());
     }
 
     #[test]
@@ -1145,8 +1145,8 @@ mod tests {
                      r#"{"cmd":"press_frame","buttons":[]}"#] {
             let command = serde_json::from_str::<DebugCommand>(wire).unwrap();
             let _ = game.handle_debug_command(command);
-            assert!(game.debug_inputs.is_empty());
-            assert_eq!(game.debug_last_input, 0);
+            assert!(game.debug_harness.inputs.is_empty());
+            assert_eq!(game.debug_harness.last_input, 0);
         }
     }
 
@@ -1194,7 +1194,7 @@ mod tests {
         direct.press(GbButton::Start);
         game.update(&direct);
         assert!(game.menu.is_some(), "START opened the production menu");
-        assert_eq!(game.debug_last_input, 0);
+        assert_eq!(game.debug_harness.last_input, 0);
         let held = input_frame(&mut game, &["start"]);
         assert_eq!(held["input"], json!({
             "previous": 8, "current": 8, "new": 0, "released": 0,
@@ -1244,15 +1244,15 @@ mod tests {
             r#"{"cmd":"press_frame","buttons":["b","up"]}"#,
         ).unwrap());
         assert!(response.ok);
-        let queued = game.debug_inputs.clone();
+        let queued = game.debug_harness.inputs.clone();
         let before = game.debug_server_state();
         let response = game.handle_debug_command(serde_json::from_str::<DebugCommand>(
             r#"{"cmd":"input_frame","buttons":[]}"#,
         ).unwrap());
         assert!(!response.ok, "raw input cannot discard a queued tap");
-        assert_eq!(game.debug_inputs, queued);
+        assert_eq!(game.debug_harness.inputs, queued);
         assert_eq!(game.debug_server_state(), before);
-        assert!(!game.debug_pressing);
+        assert!(!game.debug_harness.pressing);
 
         let wait = || serde_json::from_str::<DebugCommand>(
             r#"{"cmd":"wait_until","condition":"screen=qa-never","max_frames":1}"#,
@@ -1260,8 +1260,8 @@ mod tests {
         let response = game.handle_debug_command(wait());
         assert!(response.ok);
         assert_eq!(response.data.unwrap()["stepped"], 1);
-        assert_eq!(game.debug_last_input, 66);
-        assert!(game.debug_pressing);
+        assert_eq!(game.debug_harness.last_input, 66);
+        assert!(game.debug_harness.pressing);
         let before = game.debug_server_state();
         let response = game.handle_debug_command(serde_json::from_str::<DebugCommand>(
             r#"{"cmd":"input_frame","buttons":["a"]}"#,
@@ -1269,12 +1269,12 @@ mod tests {
         assert!(!response.ok, "raw input cannot skip a queued tap's release");
         assert_eq!(game.debug_server_state(), before);
         assert_eq!(crate::game::current_raw_keys(), 66);
-        assert!(game.debug_inputs.is_empty() && game.debug_pressing);
+        assert!(game.debug_harness.inputs.is_empty() && game.debug_harness.pressing);
 
         let response = game.handle_debug_command(wait());
         assert!(response.ok);
-        assert_eq!(game.debug_last_input, 0);
-        assert!(!game.debug_pressing);
+        assert_eq!(game.debug_harness.last_input, 0);
+        assert!(!game.debug_harness.pressing);
         let next = input_frame(&mut game, &["a"]);
         assert_eq!(next["input"]["previous"], 0);
         assert_eq!(next["input"]["new"], 1);

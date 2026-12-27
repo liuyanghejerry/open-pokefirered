@@ -18,7 +18,7 @@ use firered_app::boot::Root;
 use firered_app::gba_ppu::{
     BATTLE_MODE0_IDENTITY, GbaBattleMode0State, GbaBattleView, GbaFieldView, GbaHwSprite,
     GbaIntroMovieView, GbaMode0ScanlineFx, GbaOamSlotMeta, GbaSaveStatsBg0Cache, GbaTitleView,
-    MODE0_BG0_MAX_TILES, TITLE_MODE0_IDENTITY, pack_tile_4bpp_u16, take_dirty_tileset_bits,
+    MODE0_BG0_MAX_TILES, TITLE_MODE0_IDENTITY, pack_tile_4bpp_u16,
 };
 use firered_data::platform::std_shim::sync::{
     Mutex,
@@ -217,6 +217,7 @@ struct Mode0Staging {
     staged_obj_pal_count: usize,
     staged_hofs: u16,
     staged_vofs: u16,
+    staged_dirty_tileset_bits: [u32; 32],
     staged_sprites: Vec<GbaHwSprite>,
     active_oam_count: usize,
     gfx_cache_hand: usize,
@@ -250,6 +251,7 @@ impl Mode0Staging {
             staged_obj_pal_count: 0,
             staged_hofs: 0,
             staged_vofs: 0,
+            staged_dirty_tileset_bits: [0; 32],
             staged_sprites: Vec::new(),
             active_oam_count: 0,
             gfx_cache_hand: 0,
@@ -1363,6 +1365,14 @@ impl VideoPresenter {
         let pod = unsafe { mode0_fb_pod_mut(fb_ptr) };
 
         s.staged_map_identity = view.map_identity;
+        let newly_dirty = view.take_dirty_tileset_bits();
+        for (dst, src) in s
+            .staged_dirty_tileset_bits
+            .iter_mut()
+            .zip(newly_dirty.iter())
+        {
+            *dst |= *src;
+        }
         if reset_cache {
             pod.reset();
             s.gfx_cache_hand = 0;
@@ -1743,7 +1753,7 @@ impl VideoPresenter {
                 let pri_count = firered_data::NUM_TILES_IN_PRIMARY as usize; // 640 (`20 × 32`)
                 let need_pri = entering_mode0 || pri_ptr != self.loaded_pri_tileset || pri_ptr == 0;
                 let need_sec = entering_mode0 || sec_ptr != self.loaded_sec_tileset || sec_ptr == 0;
-                let dirty = take_dirty_tileset_bits();
+                let dirty = core::mem::take(&mut s.staged_dirty_tileset_bits);
 
                 // Pack dirty ranges in `32`-tile (`1 KiB`) bursts instead of `1,024` separate `DMA3` calls!
                 let mut batch = [0u16; 32 * 16];
@@ -1815,7 +1825,7 @@ impl VideoPresenter {
                 self.loaded_map_identity = s.staged_map_identity;
                 self.mode0_full_tileset_needed = false;
             } else {
-                let dirty = take_dirty_tileset_bits();
+                let dirty = core::mem::take(&mut s.staged_dirty_tileset_bits);
                 let mut packed_tile = [0u16; 16];
                 for (word_i, &bits) in dirty.iter().enumerate() {
                     if bits == 0 {

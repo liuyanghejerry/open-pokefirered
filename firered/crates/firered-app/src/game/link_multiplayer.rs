@@ -1946,7 +1946,7 @@ impl FireRedGame {
         if let Some((from, to)) = evo {
             let mut ev = EvolutionScene::new(slot, from, to, true, None, None);
             ev.phase = EVO_FADE_IN;
-            self.evolution_scene = Some(ev);
+            self.evolution_scene = Some(Box::new(ev));
         } else {
             self.complete_link_trade_after_evolution();
         }

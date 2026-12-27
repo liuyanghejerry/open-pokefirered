@@ -5,7 +5,7 @@ impl FireRedGame {
     /// `src/overworld.c` — what `fadedefaultbgm` asks for, M577).
     pub(super) fn play_map_music(&mut self) {
         if self.quest_log_field.music_disabled { return; }
-        let name = match self.studio_map_music.get(self.map.name()) {
+        let name = match self.studio.map_music.get(self.map.name()) {
             Some(Some(name)) => name.as_str(),
             Some(None) => self.map.instance_default_music(),
             None => self.map.instance_music(),
@@ -36,7 +36,7 @@ impl FireRedGame {
             Some(id)=>Some(id),
             None if self.surfing && self.music_can_override(firered_data::sfx::MUS_SURF)=>Some(firered_data::sfx::MUS_SURF),
             None => {
-                let name = match self.studio_map_music.get(self.map.name()) {
+                let name = match self.studio.map_music.get(self.map.name()) {
                     Some(Some(name)) => name.as_str(),
                     Some(None) => self.map.instance_default_music(),
                     None => self.map.instance_music(),
@@ -56,7 +56,7 @@ impl FireRedGame {
             return;
         }
         let target_map = self.registry.get(destination);
-        let name = match self.studio_map_music.get(target_map.name()) {
+        let name = match self.studio.map_music.get(target_map.name()) {
             Some(Some(name)) => name.as_str(),
             Some(None) => target_map.instance_default_music(),
             None => target_map.instance_music(),

@@ -252,8 +252,8 @@ impl FireRedGame {
             }
             cmd if cmd.starts_with("goto_if_") || cmd.starts_with("call_if_") => {
                 let branch_taken = taken(self, cmd);
-                if self.script_trace.is_some() {
-                    self.script_trace_branch = Some(branch_taken);
+                if self.script_debugger.trace.is_some() {
+                    self.script_debugger.trace_branch = Some(branch_taken);
                 }
                 if branch_taken {
                     let target = arg(stmt.args.len().saturating_sub(1)).to_string();
@@ -409,11 +409,11 @@ impl FireRedGame {
                 self.vars.set(arg(0), v);
             }
             "showinterface" => {
-                let menu=self.studio_scene_draft.as_ref().and_then(|d|d.interfaces.get(arg(0))).cloned()
+                let menu=self.studio.scene_draft.as_ref().and_then(|d|d.interfaces.get(arg(0))).cloned()
                     .or_else(||crate::studio_ui::InterfaceState::new(arg(0)));
                 let Some(mut menu)=menu else{return ScriptFlow::Done;};
                 menu.resolve_conditions(|id|self.has_flag(id),|id|self.vars.get(id));
-                self.studio_interface=Some(menu);self.vars.set("VAR_RESULT",u16::MAX);
+                self.studio.interface=Some(menu);self.vars.set("VAR_RESULT",u16::MAX);
                 run.wait=ScriptWait::StudioInterface;return ScriptFlow::Wait;
             }
             "multichoice" => {
@@ -1325,9 +1325,9 @@ impl FireRedGame {
                 // The ROM expands the placeholders when it *prints* (src/text.c
                 // StringExpandPlaceholders); the port expands at hand-off, so
                 // the battle's pages read "BLUE: …" rather than "{RIVAL}: …".
-                let lose_text=self.studio_scene_draft.as_ref().and_then(|draft|draft.texts.get(&lose)).map(String::as_str).or_else(||firered_data::text_lines::line(&lose));
+                let lose_text=self.studio.scene_draft.as_ref().and_then(|draft|draft.texts.get(&lose)).map(String::as_str).or_else(||firered_data::text_lines::line(&lose));
                 self.pending_defeat_text = lose_text.map(|t|self.expand_text(t));
-                let intro_text=self.studio_scene_draft.as_ref().and_then(|draft|draft.texts.get(&intro)).map(String::as_str).or_else(||firered_data::text_lines::line(&intro));
+                let intro_text=self.studio.scene_draft.as_ref().and_then(|draft|draft.texts.get(&intro)).map(String::as_str).or_else(||firered_data::text_lines::line(&intro));
                 if let Some(text) = intro_text.filter(|_|stmt.cmd!="trainerbattle_no_intro") {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
@@ -1372,7 +1372,7 @@ impl FireRedGame {
                     if firered_data::battle::party::doubles_state(&self.party) != firered_data::battle::party::DoublesState::TwoUsable {
                         // `EventScript_NotEnoughMonsForDoubleRematchBattle`
                         // shows the macro's fourth argument and stops.
-                        if let Some(text) = self.studio_scene_draft.as_ref().and_then(|d|d.texts.get(arg(3))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(3))) {
+                        if let Some(text) = self.studio.scene_draft.as_ref().and_then(|d|d.texts.get(arg(3))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(3))) {
                             let p = self.player_name.clone();
                             let r = self.rival_name.clone();
                             self.dialogue = Some(Dialogue::with_names(text, &p, &r));
@@ -1382,12 +1382,12 @@ impl FireRedGame {
                         return ScriptFlow::Done;
                     }
                 }
-                if let Some(text) = self.studio_scene_draft.as_ref().and_then(|d|d.texts.get(arg(1))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(1))) {
+                if let Some(text) = self.studio.scene_draft.as_ref().and_then(|d|d.texts.get(arg(1))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(1))) {
                     let p = self.player_name.clone();
                     let r = self.rival_name.clone();
                     self.dialogue = Some(Dialogue::with_names(text, &p, &r));
                 }
-                let lose=self.studio_scene_draft.as_ref().and_then(|d|d.texts.get(arg(2))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(2)));
+                let lose=self.studio.scene_draft.as_ref().and_then(|d|d.texts.get(arg(2))).map(String::as_str).or_else(||firered_data::text_lines::line(arg(2)));
                 self.pending_defeat_text=lose.map(|t|self.expand_text(t));
                 self.battle_end_script=None;
                 let stage = self.native_rematch_opponent(&tid).unwrap_or_else(|| tid.clone());
@@ -1437,7 +1437,7 @@ impl FireRedGame {
     pub(super) fn push_std_script(&mut self, run: &mut ScriptRun, label: &str) -> bool {
         if run.label==studio_scene_preview::DRAFT_LABEL {
             let target=format!("{}{label}",studio_scene_preview::ITEM_STD_PREFIX);
-            if self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&target)) {run.frames.push((target,0));return true;}
+            if self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(&target)) {run.frames.push((target,0));return true;}
             return false;
         }
         let Some(script) = self.native_script_source(&run.label)

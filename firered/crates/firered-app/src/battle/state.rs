@@ -1116,10 +1116,10 @@ pub struct Battle {
     /// CONVERSION_2, decomp gLastHitByType).
     pub(super) player_last_hit_type: Option<u8>,
     pub(super) enemy_last_hit_type: Option<u8>,
-    pub(super) single_history: move_end::History,
+    pub(super) single_history: Box<move_end::History>,
     pub(super) single_move_end: Option<move_end::Pass>,
-    pub(super) single_move_registers: move_end::Registers,
-    pub(super) single_items: move_end::ItemState,
+    pub(super) single_move_registers: Box<move_end::Registers>,
+    pub(super) single_items: Box<move_end::ItemState>,
     /// Original gCurrentMove survives MoveEnd; ActionFinished/switch-in clear it.
     pub(super) native_current_move: Option<String>,
     pub(super) native_move_marker: u32,
@@ -1171,8 +1171,8 @@ pub struct Battle {
     pub(super) enemy_sub: u16,
     /// Battle weather: 0 none / 1 rain / 2 sun / 3 sandstorm / 4 hail,
     /// with turns remaining (decomp gBattleWeather — simplified).
-    pub(super) weather_forms: weather::Runtime,
-    pub(super) transform: transform::Runtime,
+    pub(super) weather_forms: Box<weather::Runtime>,
+    pub(super) transform: Box<transform::Runtime>,
     pub(super) weather: u8,
     pub(super) weather_turns: u8,
     /// The weather came from DRIZZLE / SAND_STREAM / DROUGHT: the ROM's
@@ -1297,7 +1297,7 @@ pub struct Battle {
     /// The battle bag's own screen state (pocket tab, list cursor, A menu):
     /// the ROM runs the same bag menu here as in the field
     /// (`CB2_BagMenuFromBattle`, item_menu.c:350-353).
-    pub bag_state: BattleBag,
+    pub bag_state: Box<BattleBag>,
     pub(super) old_man: bool,
     pub(super) old_man_clock: u16,
     pub(super) old_man_throw_pending: bool,
@@ -1333,7 +1333,7 @@ pub struct Battle {
     pub(super) item_party_used: bool,
     /// Cursor in the switch list.
     pub(super) single_party: Option<Box<super::party::Menu>>,
-    pub(super) single_replacement: super::replacement::Runtime,
+    pub(super) single_replacement: Box<super::replacement::Runtime>,
     pub(super) switch_cursor: usize,
     /// The party screen's CANCEL-side cursor memory: the row the cursor came
     /// from when it jumped to the current mon's box (`lastSelectedSlot`).

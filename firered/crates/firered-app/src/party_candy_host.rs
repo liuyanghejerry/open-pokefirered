@@ -49,7 +49,7 @@ impl PartyBagHost {
             // Bypass the legacy caller's 150-frame synthetic pre-text page.
             evolution.phase = super::super::super::EVO_FADE_IN;
             evolution.begin_fade(0, 16, 16, crate::fade::FadeColor::Black, u32::MAX, false);
-            game.evolution_scene = Some(evolution);
+            game.evolution_scene = Some(Box::new(evolution));
             game.help.disable();
             game.menu = None;
             m.stage = Stage::Evolution;

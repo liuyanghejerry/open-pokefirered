@@ -17,7 +17,15 @@ ALLOWED_DEPENDENCIES = {
     "firered-gba": {"firered-app", "firered-data"},
     "map_probe": {"firered-data"},
 }
-FACADE_LIMITS = {"game.rs": 600, "battle.rs": 900, "double_battle.rs": 600}
+FORBIDDEN_PLATFORM_CRATES = {"web-sys", "wasm-bindgen", "js-sys", "winit"}
+PLATFORM_AGNOSTIC_CRATES = {"firered-data", "firered-app"}
+FACADE_LIMITS = {"game.rs": 550, "battle.rs": 820, "double_battle.rs": 550}
+STRUCT_FIELD_LIMITS = (
+    ("crates/firered-app/src/game/state.rs", "FireRedGame", 465),
+    ("crates/firered-app/src/battle/state.rs", "Battle", 432),
+    ("crates/firered-app/src/double_battle/state.rs", "DoubleBattle", 160),
+)
+TOOLS_TOP_LEVEL_FILE_LIMIT = 20
 # Pre-split compatibility exceptions have all been retired once split in tree;
 # kept as an empty mapping so fault-injection tests can still exercise the guard.
 LEGACY_FACADES: dict[str, str] = {}
@@ -25,7 +33,38 @@ EXTERNAL_RS_MOUNT_RE = re.compile(
     r'(?:#\[path\s*=\s*"([^"]+\.rs)"\]|\binclude!\s*\(\s*"([^"]+\.rs)"\s*\)'
     r'|\binclude!\s*\(\s*concat!\s*\(\s*env!\("CARGO_MANIFEST_DIR"\)\s*,\s*"([^"]+\.rs)"\s*\)\s*\))'
 )
+FACADE_MOD_PATH_RE = re.compile(
+    r'((?:#\[cfg\([^\]]*\)\]\s*)*)#\[path\s*=\s*"([^"]+)"\]\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z0-9_]+)\s*;'
+)
+GBA_PPU_GLOBAL_STATE_RE = re.compile(
+    r'\bstatic\s+(?:mut\b|[^;=\n]*\b(?:Mutex|RwLock|OnceLock|LazyLock|Atomic[A-Za-z0-9_]*)\b)'
+)
+STRUCT_FIELD_RE = re.compile(
+    r'(?:^|,)\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?([a-z_][a-z0-9_]*)\s*:'
+)
 DEPENDENCY_KINDS = ("dependencies", "build-dependencies", "dev-dependencies")
+
+
+def count_struct_fields(text: str, struct_name: str) -> int | None:
+    match = re.search(rf'\bpub(?:\([^)]*\))?\s+struct\s+{re.escape(struct_name)}\s*\{{', text)
+    if match is None:
+        return None
+    depth = 1
+    index = match.end()
+    start = index
+    while index < len(text) and depth > 0:
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+        index += 1
+    fields = 0
+    for line in text[start:index - 1].splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("//") or stripped.startswith("#["):
+            continue
+        fields += sum(1 for _ in STRUCT_FIELD_RE.finditer(stripped))
+    return fields
 
 
 def read_manifest(path: Path) -> dict:
@@ -161,6 +200,10 @@ def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
             if "path" in spec:
                 child = by_directory.get((origin / spec["path"]).resolve(), child)
             records.append((kind, alias, spec, child))
+            if name in PLATFORM_AGNOSTIC_CRATES and child in FORBIDDEN_PLATFORM_CRATES:
+                errors.append(
+                    f"{name} -> {child} ({kind}, {alias}): browser/window dependency belongs in platform shell"
+                )
             if child in manifests and child not in ALLOWED_DEPENDENCIES.get(name, set()):
                 errors.append(f"{name} -> {child} ({kind}, {alias}): forbidden workspace dependency")
         dependencies[name] = records
@@ -181,6 +224,41 @@ def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
                     notes.append(f"{filename}: unchanged pre-split baseline; split not yet in this tree")
             else:
                 errors.append(f"{filename}: {lines} lines exceeds {limit}; move implementation to its owner")
+        facade_text = content.decode("utf-8", errors="replace")
+        stem = Path(filename).stem
+        for match in FACADE_MOD_PATH_RE.finditer(facade_text):
+            cfg, rel, mod_name = match.group(1), match.group(2), match.group(3)
+            if "test" not in cfg:
+                errors.append(
+                    f"{filename}: non-test #[path = \"{rel}\"] on mod {mod_name}; "
+                    f"place production module at {stem}/{mod_name}.rs"
+                )
+    gba_ppu_path = root / "crates/firered-app/src/gba_ppu.rs"
+    if gba_ppu_path.is_file():
+        ppu_text = gba_ppu_path.read_text(encoding="utf-8", errors="replace")
+        if GBA_PPU_GLOBAL_STATE_RE.search(ppu_text):
+            errors.append(
+                "gba_ppu.rs: global mutable/synchronized static state is forbidden; "
+                "keep PPU dirty tracking instance-owned"
+            )
+    for rel_path, struct_name, limit in STRUCT_FIELD_LIMITS:
+        state_path = root / rel_path
+        if not state_path.is_file():
+            continue
+        count = count_struct_fields(state_path.read_text(encoding="utf-8", errors="replace"), struct_name)
+        if count is not None and count > limit:
+            errors.append(
+                f"{rel_path}: {struct_name} has {count} top-level fields (limit {limit}); "
+                "group cohesive domain state into owned subsystems"
+            )
+    tools_dir = root / "tools"
+    if tools_dir.is_dir():
+        flat_tools = [p.name for p in tools_dir.iterdir() if p.is_file() and not p.name.startswith(".")]
+        if len(flat_tools) > TOOLS_TOP_LEVEL_FILE_LIMIT:
+            errors.append(
+                f"tools/: {len(flat_tools)} top-level files exceeds {TOOLS_TOP_LEVEL_FILE_LIMIT}; "
+                "place internal modules/checks/tests under tools/{{studio,checks,tests}}/"
+            )
     for crate_name, crate_dir in sorted(directories.items()):
         src_dir = crate_dir / "src"
         if not src_dir.is_dir():

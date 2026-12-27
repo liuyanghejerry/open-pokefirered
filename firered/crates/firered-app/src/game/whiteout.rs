@@ -247,7 +247,7 @@ impl FireRedGame {
                 "gText_PlayerScurriedBackHome"
             } else { "gText_PlayerScurriedToCenter" }, &ctx).expect("original whiteout source")
         };
-        self.whiteout_text = Some(RecoveryText::new(route, text, raw));
+        self.whiteout_text = Some(Box::new(RecoveryText::new(route, text, raw)));
     }
 
     /// RunTasks observes the preceding fade result; starting a script here

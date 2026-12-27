@@ -740,7 +740,7 @@ fn run_debug_server(cli: &Cli, port: u16) {
         g
     };
     let mut game = game;
-    game.debug_save_path = cli.save.as_ref().map(std::path::PathBuf::from);
+    game.debug_harness.save_path = cli.save.as_ref().map(std::path::PathBuf::from);
     if let Err(e) = firered_app::debug_srv::run_headless_debug(game, port) {
         eprintln!("debug server error: {e}");
         std::process::exit(1);

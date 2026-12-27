@@ -43,7 +43,7 @@ impl FireRedGame {
             && self.rope_task.is_none()
             && self.encounter_flute_message.is_none()
             && self.script_overlay.is_none()
-            && self.studio_interface.is_none()
+            && self.studio.interface.is_none()
         {
             if !self.help_outer_sound_frame_started {
                 self.sfx.begin_frame();
@@ -261,15 +261,15 @@ impl FireRedGame {
         self.tick_ice_step();
         self.tick_deoxys_rock();
         self.tick_deoxys_shatter();
-        let interface_was_open = self.studio_interface.is_some();
-        if let Some(mut menu) = self.studio_interface.take() {
+        let interface_was_open = self.studio.interface.is_some();
+        if let Some(mut menu) = self.studio.interface.take() {
             // Poll an already-open authored interface before ScriptContext.
             // Its opening press cannot also choose a row, and its dismissal
             // edge belongs to this interface even if the script resumes now.
             if let Some(result) = menu.update(&self.frame_buttons) {
                 self.vars.set("VAR_RESULT", result);
             } else {
-                self.studio_interface = Some(menu);
+                self.studio.interface = Some(menu);
             }
             self.frame_button_pressed = false;
             self.frame_buttons.clear();
@@ -383,7 +383,7 @@ impl FireRedGame {
         // including when a message below returns from the field loop early.
         self.tick_selected_faces();
         self.field_pictures.build_oam();
-        if interface_was_open || self.studio_interface.is_some() { return; }
+        if interface_was_open || self.studio.interface.is_some() { return; }
         if cb1_admitted && self.dialogue.is_some() { return; }
         let input = if script_button_consumed || cb1_admitted { &idle } else { input };
         let field_input = if script_button_consumed || cb1_admitted { &idle }
@@ -1247,8 +1247,8 @@ impl FireRedGame {
                     }
                     // The MOVE MANIAC's own "Which move should be forgotten?"
                     // box closes onto the summary's forget page.
-                    else if self.pending_maniac_summary {
-                        self.pending_maniac_summary = false;
+                    else if self.maniac.pending_summary {
+                        self.maniac.pending_summary = false;
                         self.open_maniac_summary();
                     }
                     else if self.pending_wall_town_map {

@@ -99,6 +99,49 @@ impl WebGame {
 
 #[cfg(target_arch = "wasm32")]
 mod audio;
+#[cfg(target_arch = "wasm32")]
+pub mod web_audio;
+
+#[cfg(target_arch = "wasm32")]
+const WEB_SAVE_KEY: &str = "firered.save";
+
+#[cfg(target_arch = "wasm32")]
+fn web_local_storage() -> Result<web_sys::Storage, String> {
+    web_sys::window()
+        .and_then(|w| w.local_storage().ok().flatten())
+        .ok_or_else(|| "localStorage unavailable".to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn ensure_web_platform_backends_installed() {
+    static INSTALLED: std::sync::Once = std::sync::Once::new();
+    INSTALLED.call_once(|| {
+        firered_app::storage::register_host_string_save_backend(
+            firered_app::storage::HostStringSaveBackend {
+                check_available: || web_local_storage().map(|_| ()),
+                read_raw_checked: || {
+                    let storage = web_local_storage()?;
+                    storage
+                        .get_item(WEB_SAVE_KEY)
+                        .map_err(|e| format!("localStorage get_item failed: {e:?}"))
+                },
+                write_raw: |payload| {
+                    let storage = web_local_storage()?;
+                    storage
+                        .set_item(WEB_SAVE_KEY, payload)
+                        .map_err(|e| format!("localStorage set_item failed: {e:?}"))
+                },
+                clear_raw: || {
+                    let storage = web_local_storage()?;
+                    storage
+                        .remove_item(WEB_SAVE_KEY)
+                        .map_err(|e| format!("localStorage remove_item failed: {e:?}"))
+                },
+            },
+        );
+        firered_app::sfx::register_external_preview_audio_backend(web_audio::backend());
+    });
+}
 
 struct WebGame {
     scene: Root,
@@ -154,6 +197,7 @@ fn gba_sav_mode_allowed() -> bool {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn export_gba_sav() -> Result<js_sys::Uint8Array, JsValue> {
+    ensure_web_platform_backends_installed();
     if !gba_sav_mode_allowed() {
         return Err(JsValue::from_str(
             "GBA .sav export is only available in FireRed Kanto mode",
@@ -184,6 +228,7 @@ pub fn export_gba_sav() -> Result<js_sys::Uint8Array, JsValue> {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn import_gba_sav(bytes: &[u8]) -> Result<JsValue, JsValue> {
+    ensure_web_platform_backends_installed();
     if !gba_sav_mode_allowed() {
         return Err(JsValue::from_str(
             "GBA .sav import is only available in FireRed Kanto mode",
@@ -310,7 +355,7 @@ impl GameLoop for WebGame {
     fn on_user_gesture(&self) {
         #[cfg(target_arch = "wasm32")]
         {
-            firered_app::web_audio::unlock();
+            web_audio::unlock();
             if let Some(audio) = &self.audio { audio.resume(); }
         }
     }
@@ -319,10 +364,11 @@ impl GameLoop for WebGame {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen(start)]
 pub async fn start() {
+    ensure_web_platform_backends_installed();
     // The Studio iframe loads the renderer only, with no game or save storage.
     if web_sys::window().and_then(|w|w.location().search().ok())
         .is_some_and(|q|q.trim_start_matches('?').split('&').any(|v|v=="studio_animation_preview=1"||v=="studio_scene_preview=1")) {return;}
-    firered_app::web_audio::install();
+    web_audio::install();
     std::panic::set_hook(Box::new(console_error_panic_hook::hook));
 
     if let Err(e) = console_log::init_with_level(log::Level::Info) {
@@ -411,19 +457,20 @@ pub fn studio_scene_frame(config:&str,frame:u32)->Result<Vec<u8>,JsValue>{studio
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn studio_scene_audio_unlock(){firered_app::web_audio::unlock();}
+pub fn studio_scene_audio_unlock(){ensure_web_platform_backends_installed();web_audio::unlock();}
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn studio_scene_audio_stop(){firered_app::web_audio::set_audible(false);}
+pub fn studio_scene_audio_stop(){ensure_web_platform_backends_installed();web_audio::set_audible(false);}
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub fn studio_scene_frame_with_audio(config:&str,frame:u32,audible:bool)->Result<Vec<u8>,JsValue>{
+    ensure_web_platform_backends_installed();
     use firered_app::game::studio_scene_preview::ScenePreview;
     thread_local! { static SCENE:std::cell::RefCell<Option<(String,ScenePreview)>>=const {std::cell::RefCell::new(None)}; }
     SCENE.with(|cache|{let mut slot=cache.borrow_mut();
         let rebuild=slot.as_ref().is_none_or(|(key,scene)|key!=config||frame<scene.frame());
         let sequential=!rebuild&&slot.as_ref().is_some_and(|(_,scene)|frame==scene.frame().saturating_add(1));
-        if !audible||!sequential{firered_app::web_audio::set_audible(false);}
+        if !audible||!sequential{web_audio::set_audible(false);}
         let result=(||{
             if rebuild {let scene=ScenePreview::new(config)?;*slot=Some((config.to_string(),scene));}
             let scene=&mut slot.as_mut().unwrap().1;
@@ -431,11 +478,11 @@ pub fn studio_scene_frame_with_audio(config:&str,frame:u32,audible:bool)->Result
             // input/playback frame may emit audio, never a seek's history.
             if audible&&frame>0{
                 if scene.frame()<frame-1{scene.render(frame-1)?;}
-                firered_app::web_audio::set_audible(true);
+                web_audio::set_audible(true);
             }
             scene.render(frame)
         })();
-        result.map_err(|e:String|{firered_app::web_audio::set_audible(false);JsValue::from_str(&e)})
+        result.map_err(|e:String|{web_audio::set_audible(false);JsValue::from_str(&e)})
     })
 }
 

@@ -1446,7 +1446,7 @@
         // High-level interaction helpers wait for the initial lock and its
         // following bytecode callback. Exact frame tests use update directly.
         for _ in 0..256 {
-            if g.script_debug_paused { return; }
+            if g.script_debugger.paused { return; }
             if g.script_run.as_ref().is_some_and(|r| matches!(r.wait,ScriptWait::Freeze {..})) {
                 idle_frames(g,1);
                 continue;

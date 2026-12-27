@@ -133,14 +133,14 @@ app = { package = "firered-app", path = "crates/firered-app", features = ["click
         self.assertIn("default build enables click-navigation", self.failures())
 
     def test_facade_limit_and_missing_file_are_failures(self):
-        (self.source / "battle.rs").write_text("// More facade content.\n" * 901)
+        (self.source / "battle.rs").write_text("// More facade content.\n" * 821)
         (self.source / "game.rs").unlink()
-        self.assertIn("battle.rs: 901 lines exceeds 900", self.failures())
+        self.assertIn("battle.rs: 821 lines exceeds 820", self.failures())
         self.assertIn("missing compatibility facade", self.failures())
 
     def test_frozen_pre_split_file_must_remain_byte_identical(self):
         path = self.source / "game.rs"
-        content = b"// Frozen predecessor.\n" * 601
+        content = b"// Frozen predecessor.\n" * 551
         path.write_bytes(content)
         with patch.dict(check_architecture.LEGACY_FACADES,
                         {"game.rs": hashlib.sha256(content).hexdigest()}):
@@ -148,7 +148,7 @@ app = { package = "firered-app", path = "crates/firered-app", features = ["click
             self.assertEqual(check(self.root, notes=notes), [])
             self.assertEqual(len(notes), 1)
             path.write_bytes(content.replace(b"predecessor", b"replacement", 1))
-            self.assertIn("game.rs: 601 lines exceeds 600", self.failures())
+            self.assertIn("game.rs: 551 lines exceeds 550", self.failures())
 
     def test_new_crate_needs_an_explicit_boundary(self):
         path = self.manifest("firered-mobile")
@@ -183,6 +183,44 @@ renderer = {{ package = "dotzuki-renderer", git = "https://example.test/engine",
         self.assertEqual(check(self.root), [])
         gba_toml.write_text(gba_toml.read_text().replace(revision, "b" * 40))
         self.assertIn("share one upstream revision", self.failures())
+
+    def test_platform_dependencies_are_rejected_in_shared_crates(self):
+        self.append("firered-web", 'wasm-bindgen = "0.2"\n')
+        self.assertEqual(check(self.root), [])
+        self.append("firered-app", '''[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3", optional = true }
+''')
+        self.assertIn("browser/window dependency belongs in platform shell", self.failures())
+
+    def test_non_test_facade_path_mounts_are_rejected(self):
+        (self.source / "game.rs").write_text(
+            '#[cfg(test)]\n#[path = "game/tests.rs"]\nmod tests;\n'
+        )
+        self.assertEqual(check(self.root), [])
+        (self.source / "game.rs").write_text(
+            '#[path = "trainer_card_game.rs"]\nmod trainer_card_game;\n'
+        )
+        self.assertIn("non-test #[path = \"trainer_card_game.rs\"] on mod trainer_card_game", self.failures())
+
+    def test_gba_ppu_global_synchronized_state_is_rejected(self):
+        ppu = self.source / "gba_ppu.rs"
+        ppu.write_text("pub struct TilesetDirtyTracker { bits: core::cell::Cell<[u32; 32]> }\n")
+        self.assertEqual(check(self.root), [])
+        ppu.write_text("static DIRTY: std::sync::Mutex<[u32; 32]> = std::sync::Mutex::new([0; 32]);\n")
+        self.assertIn("gba_ppu.rs: global mutable/synchronized static state is forbidden", self.failures())
+
+    def test_god_struct_field_watermark_and_flat_tools_limit_are_enforced(self):
+        state_dir = self.source / "double_battle"
+        state_dir.mkdir()
+        fields = "\n".join(f"    pub f{i}: u8," for i in range(161))
+        (state_dir / "state.rs").write_text(f"pub struct DoubleBattle {{\n{fields}\n}}\n")
+        self.assertIn("DoubleBattle has 161 top-level fields (limit 160)", self.failures())
+        (state_dir / "state.rs").write_text("pub struct DoubleBattle { pub ok: u8 }\n")
+        tools = self.root / "tools"
+        tools.mkdir()
+        for idx in range(21):
+            (tools / f"script_{idx}.py").write_text("# flat tool\n")
+        self.assertIn("tools/: 21 top-level files exceeds 20", self.failures())
 
 
 if __name__ == "__main__":

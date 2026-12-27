@@ -5,36 +5,25 @@
 //! from damage, HP, text, or the originally scheduled battler.
 use super::*;
 
-#[path = "move_end/registers.rs"]
 mod registers;
-#[path = "move_end/immunity.rs"]
 mod immunity;
-#[path = "move_end/synchronize.rs"]
 mod synchronize;
-#[path = "move_end/contact.rs"]
 mod contact;
 pub(super) use contact::Contact;
 pub(super) use synchronize::{STATUS_ABILITY_EFFECT, SYNCHRONIZE_PENDING};
-#[path = "move_end/items.rs"]
 mod items;
 pub(super) use immunity::Cure;
 pub(super) use items::{Activation, Payload as HeldPayload};
-#[path = "move_end/attacker_item.rs"]
 mod attacker_item;
-#[path = "move_end/item_transfer.rs"]
 mod item_transfer;
 pub(super) use item_transfer::{ItemCommand, ItemState};
 #[cfg(test)]
-#[path = "move_end/item_transfer_tests.rs"]
 mod item_transfer_tests;
 #[cfg(test)]
-#[path = "move_end/ability_tests.rs"]
 mod ability_tests;
 #[cfg(test)]
-#[path = "move_end/synchronize_tests.rs"]
 mod synchronize_tests;
 #[cfg(test)]
-#[path = "move_end/contact_tests.rs"]
 mod contact_tests;
 pub(super) use registers::Registers;
 
@@ -485,5 +474,4 @@ impl Battle {
 mod tests;
 
 #[cfg(test)]
-#[path = "move_end/mirror_tests.rs"]
 mod mirror_tests;

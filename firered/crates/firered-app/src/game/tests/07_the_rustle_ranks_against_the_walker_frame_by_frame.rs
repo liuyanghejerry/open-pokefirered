@@ -2211,7 +2211,7 @@
     fn script_map_music_stop_waits_for_task_instead_of_fixed_delay() {
         for active in [false, true] {
             let mut g = game_on("Route22", 5, 5);
-            g.sfx = crate::sfx::SfxBus::new();
+            *g.sfx = crate::sfx::SfxBus::new();
             if active { g.sfx.bgm(firered_data::sfx::MUS_EVOLUTION); }
             let label = "Route22_NorthEntrance_EventScript_BoulderBadgeGuard";
             let mut run = ScriptRun {ram: Default::default(), engine:ScriptEngine::Legacy, label: label.into(), owner: None,

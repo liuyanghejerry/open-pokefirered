@@ -44,7 +44,7 @@ impl FireRedGame {
         if let Some(EggHatchScene {
             flow: Flow::FieldFade { fade, .. },
             ..
-        }) = &mut self.egg_hatch
+        }) = self.egg_hatch.as_deref_mut()
         {
             fade.tick();
         }

@@ -86,7 +86,7 @@ fn single_mirror_case15_matches_original_c_with_actual_roles_and_all_result_gate
         } else {
             native_action::OBEYS
         };
-        b.single_move_registers = Registers {
+        *b.single_move_registers = Registers {
             chosen: Some(
                 match profile {
                     11 => "MIRROR_MOVE",

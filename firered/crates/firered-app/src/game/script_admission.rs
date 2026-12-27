@@ -53,7 +53,7 @@ impl FireRedGame {
     /// hand-written line: a half-executed scene would be worse than the one
     /// line the port shows today.
     pub(super) fn start_object_script(&mut self, label: &str, owner: Option<usize>) -> bool {
-        if self.script_run.is_some() || (!firered_data::object_scripts::is_runnable_without_link(label) && !self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label))) {
+        if self.script_run.is_some() || (!firered_data::object_scripts::is_runnable_without_link(label) && !self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label))) {
             return false;
         }
         if let Some(i) = owner {
@@ -63,13 +63,13 @@ impl FireRedGame {
                 self.last_talked_object = Some(if npc.local_id_num != 0 {npc.local_id_num.to_string()}else{npc.script.clone()});
             }
         }
-        if !self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label))
+        if !self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label))
             && self.try_native_field_interaction(label,owner) {return true;}
         self.start_script(label, owner)
     }
 
     pub(super) fn start_authored_event_script(&mut self, label: &str) -> bool {
-        let instance=self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label));
+        let instance=self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label));
         if !instance && !firered_data::object_scripts::get(label)
             .or_else(|| firered_data::object_scripts::get_trigger(label))
             .is_some_and(|script| script.runnable) { return false; }
@@ -96,7 +96,7 @@ impl FireRedGame {
     /// (`script_for`), so the tower's entry trigger and battle rows run the
     /// same way an object's script does.
     pub(super) fn start_script(&mut self, label: &str, owner: Option<usize>) -> bool {
-        let draft_entry=self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label));
+        let draft_entry=self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(label));
         if self.script_run.is_some()
             || (!draft_entry && firered_data::object_scripts::get(label).is_none()
                 && firered_data::object_scripts::get_trigger(label).is_none())
@@ -232,7 +232,7 @@ impl FireRedGame {
         }
         // A native named local ID absent from a replacement event list must
         // not alias an unrelated authored object occupying the same row.
-        if token.starts_with("LOCALID_") && self.studio_map_events.contains_key(self.map.name()) {
+        if token.starts_with("LOCALID_") && self.studio.map_events.contains_key(self.map.name()) {
             return None;
         }
         let number = self.local_id_number(token)? as u8;
@@ -693,13 +693,13 @@ impl FireRedGame {
     /// Opt-in execution history shared by native and browser editor adapters.
     /// Reconfiguration clears history; debugger state is never saved with the game.
     pub fn configure_script_trace(&mut self, enabled: bool, watch: Vec<String>) {
-        self.script_trace = enabled.then(std::collections::VecDeque::new);
-        self.script_trace_sequence = 0;
-        self.script_trace_watch = watch.into_iter()
+        self.script_debugger.trace = enabled.then(std::collections::VecDeque::new);
+        self.script_debugger.trace_sequence = 0;
+        self.script_debugger.trace_watch = watch.into_iter()
             .filter(|s| s.len() <= 128 && (s.starts_with("VAR_") || s.starts_with("FLAG_")))
             .take(64).collect();
-        self.script_trace_watch.sort();
-        self.script_trace_watch.dedup();
+        self.script_debugger.trace_watch.sort();
+        self.script_debugger.trace_watch.dedup();
     }
 
     /// Breakpoints are scoped to an entry and label, before the zero-based instruction.
@@ -715,16 +715,16 @@ impl FireRedGame {
                 .is_some_and(|s| *pc < s.len());
             if !valid { return Err(format!("Invalid script breakpoint: {entry}/{label}:{pc}")); }
         }
-        self.script_breakpoints = points;
+        self.script_debugger.breakpoints = points;
         Ok(())
     }
 
     pub(super) fn reset_script_debug_progress(&mut self) {
         self.legacy_field_text.fault=None;
-        self.script_debug_paused = false;
-        self.script_debug_step = false;
-        self.script_debug_advance = None;
-        self.script_debug_skip_breakpoint = false;
+        self.script_debugger.paused = false;
+        self.script_debugger.step = false;
+        self.script_debugger.advance = None;
+        self.script_debugger.skip_breakpoint = false;
     }
 
     /// Controls script instructions only. Field animation and dialogue input
@@ -734,40 +734,40 @@ impl FireRedGame {
             "pause" | "step" | "step_over" | "step_out" if self.script_run.is_none() =>
                 return Err("No active script".into()),
             "pause" => {
-                self.script_debug_paused = true;
-                self.script_debug_step = false;
-                self.script_debug_advance = None;
-                self.script_debug_skip_breakpoint = false;
+                self.script_debugger.paused = true;
+                self.script_debugger.step = false;
+                self.script_debugger.advance = None;
+                self.script_debugger.skip_breakpoint = false;
             }
             "step" => {
-                self.script_debug_paused = true;
-                self.script_debug_step = true;
-                self.script_debug_advance = None;
-                self.script_debug_skip_breakpoint = true;
+                self.script_debugger.paused = true;
+                self.script_debugger.step = true;
+                self.script_debugger.advance = None;
+                self.script_debugger.skip_breakpoint = true;
             }
             "step_over" | "step_out" => {
                 let depth = self.script_run.as_ref().unwrap().return_depth();
-                self.script_debug_advance = Some(if action == "step_over" {
+                self.script_debugger.advance = Some(if action == "step_over" {
                     ("over", depth)
                 } else {
                     ("out", depth.saturating_sub(1))
                 });
-                self.script_debug_skip_breakpoint = self.script_debug_paused;
-                self.script_debug_paused = false;
-                self.script_debug_step = false;
+                self.script_debugger.skip_breakpoint = self.script_debugger.paused;
+                self.script_debugger.paused = false;
+                self.script_debugger.step = false;
             }
             "continue" => {
-                self.script_debug_skip_breakpoint = self.script_debug_paused;
-                self.script_debug_paused = false;
-                self.script_debug_step = false;
-                self.script_debug_advance = None;
+                self.script_debugger.skip_breakpoint = self.script_debugger.paused;
+                self.script_debugger.paused = false;
+                self.script_debugger.step = false;
+                self.script_debugger.advance = None;
             }
             "detach" => {
-                self.script_debug_paused = false;
-                self.script_debug_step = false;
-                self.script_debug_advance = None;
-                self.script_debug_skip_breakpoint = false;
-                self.script_breakpoints.clear();
+                self.script_debugger.paused = false;
+                self.script_debugger.step = false;
+                self.script_debugger.advance = None;
+                self.script_debugger.skip_breakpoint = false;
+                self.script_debugger.breakpoints.clear();
                 self.configure_script_trace(false, vec![]);
             }
             _ => return Err("Unknown script debugger action".into()),
@@ -814,7 +814,7 @@ impl FireRedGame {
 
     pub(super) fn script_watch_values(&self) -> serde_json::Value {
         let mut values = serde_json::Map::new();
-        for key in &self.script_trace_watch {
+        for key in &self.script_debugger.trace_watch {
             let value = if key.starts_with("FLAG_") {
                 serde_json::json!(self.has_flag(key))
             } else {
@@ -827,14 +827,14 @@ impl FireRedGame {
 
     pub fn script_trace_snapshot(&self) -> serde_json::Value {
         serde_json::json!({
-            "enabled": self.script_trace.is_some(),
-            "sequence": self.script_trace_sequence,
+            "enabled": self.script_debugger.trace.is_some(),
+            "sequence": self.script_debugger.trace_sequence,
             "capacity": 256,
-            "paused": self.script_debug_paused,
-            "step_pending": self.script_debug_step,
-            "advance_pending": self.script_debug_advance.map(|(mode, _)| mode),
-            "breakpoints": self.script_breakpoints,
-            "entries": self.script_trace,
+            "paused": self.script_debugger.paused,
+            "step_pending": self.script_debugger.step,
+            "advance_pending": self.script_debugger.advance.map(|(mode, _)| mode),
+            "breakpoints": self.script_debugger.breakpoints,
+            "entries": self.script_debugger.trace,
             "watch": self.script_watch_values(),
             "active": self.script_run.as_ref().map(|r| serde_json::json!({
                 "entry": r.label, "stack": r.frames, "ram":r.ram_snapshot(),
@@ -844,7 +844,7 @@ impl FireRedGame {
     }
 
     pub(super) fn step_script(&mut self, run: &mut ScriptRun) -> ScriptFlow {
-        if self.script_trace.is_none() {
+        if self.script_debugger.trace.is_none() {
             return self.step_script_inner(run);
         }
         let statement = run.frames.last().and_then(|(label, pc)| {
@@ -862,16 +862,16 @@ impl FireRedGame {
         let before = self.script_watch_values();
         let entry = run.label.clone();
         let map = self.map.name().to_owned();
-        self.script_trace_branch = None;
+        self.script_debugger.trace_branch = None;
         let result = self.step_script_inner(run);
-        self.script_trace_sequence += 1;
+        self.script_debugger.trace_sequence += 1;
         let event = serde_json::json!({
-            "sequence": self.script_trace_sequence, "map": map, "entry": entry,
+            "sequence": self.script_debugger.trace_sequence, "map": map, "entry": entry,
             "before_stack": before_stack, "after_stack": run.frames,
             "ram_before":ram_before,"ram_after":run.ram_snapshot(),
             "command": statement.as_ref().map(|s| s.cmd),
             "args": statement.as_ref().map(|s| &s.args),
-            "branch_taken": self.script_trace_branch,
+            "branch_taken": self.script_debugger.trace_branch,
             "before": before, "after": self.script_watch_values(),
             "result": match result {
                 ScriptFlow::Continue => "continue",
@@ -881,7 +881,7 @@ impl FireRedGame {
             },
             "delay": run.delay, "waiting": run.wait != ScriptWait::None,
         });
-        let trace = self.script_trace.as_mut().unwrap();
+        let trace = self.script_debugger.trace.as_mut().unwrap();
         if trace.len() == 256 { trace.pop_front(); }
         trace.push_back(event);
         result
@@ -895,7 +895,7 @@ impl FireRedGame {
             return ScriptFlow::Done;
         };
         if run.label==studio_scene_preview::DRAFT_LABEL {
-            if let Some(draft)=self.studio_scene_draft.clone(){
+            if let Some(draft)=self.studio.scene_draft.clone(){
                 let Some(rows)=draft.branches.get(&label) else {
                     // A draft msgbox calls the same original Std_* frame;
                     // retain the draft caller/text catalog rather than trying
@@ -914,11 +914,11 @@ impl FireRedGame {
                     let required=self.trainer_db().get(values.first().map_or("",String::as_str).trim_start_matches("TRAINER_")).map_or(1,|t|if t.double_battle{2}else{1});
                     let eligible=if required==2 {firered_data::battle::party::doubles_state(&self.party)==firered_data::battle::party::DoublesState::TwoUsable}
                         else {self.party.iter().any(|m|m.hp>0)};
-                    if !eligible{self.studio_scene_error=Some(format!("此战斗需要至少{required}只可战斗宝可梦，请设置初始队伍"));return ScriptFlow::Done;}
+                    if !eligible{self.studio.scene_error=Some(format!("此战斗需要至少{required}只可战斗宝可梦，请设置初始队伍"));return ScriptFlow::Done;}
                 }
-                if (cmd=="dowildbattle"||legendary) && self.scripted_wild.is_none(){self.studio_scene_error=Some("野生战斗前需要执行 setwildbattle 或 seteventmon".into());return ScriptFlow::Done;}
+                if (cmd=="dowildbattle"||legendary) && self.scripted_wild.is_none(){self.studio.scene_error=Some("野生战斗前需要执行 setwildbattle 或 seteventmon".into());return ScriptFlow::Done;}
                 if cmd=="applymovement" && (values.len()!=2||self.movement_sequence(&values[1]).is_none()||!matches!(self.script_object_arg(&values[0],run.owner),ScriptObject::Player|ScriptObject::Camera(_)|ScriptObject::Npc(_))){
-                    self.studio_scene_error=Some(format!("当前地图缺少移动对象或序列：{values:?}"));return ScriptFlow::Done;
+                    self.studio.scene_error=Some(format!("当前地图缺少移动对象或序列：{values:?}"));return ScriptFlow::Done;
                 }
                 let args:Vec<&str>=values.iter().map(String::as_str).collect();
                 run.frames.last_mut().unwrap().1+=1;

@@ -556,7 +556,7 @@ impl Battle {
                                 return;
                             }
                             self.phase = BattlePhase::BagMenu;
-                            self.bag_state = BattleBag::new();
+                            *self.bag_state = BattleBag::new();
                             return;
                         }
                         2 => {

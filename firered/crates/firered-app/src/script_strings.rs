@@ -28,6 +28,12 @@ impl ScriptStrings {
     }
 }
 
+impl PartialEq<[String; 3]> for ScriptStrings {
+    fn eq(&self, other: &[String; 3]) -> bool {
+        &self.display == other
+    }
+}
+
 impl Deref for ScriptStrings {
     type Target = [String; 3];
     fn deref(&self) -> &Self::Target { &self.display }

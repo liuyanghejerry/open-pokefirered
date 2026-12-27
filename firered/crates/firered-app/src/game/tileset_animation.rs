@@ -33,7 +33,7 @@ impl FireRedGame {
                 self.tileset_anims.apply_static(key, counter, &mut |idx, px| {
                     self.map.set_tile_static(idx, px);
                     self.tileset_anim_gen = self.tileset_anim_gen.wrapping_add(1);
-                    crate::gba_ppu::mark_tileset_tile_dirty(idx);
+                    self.tileset_dirty.mark_dirty(idx);
                 });
             }
             return;
@@ -161,7 +161,7 @@ impl FireRedGame {
                 None => {
                     self.map.set_tile(idx, &px);
                     self.tileset_anim_gen = self.tileset_anim_gen.wrapping_add(1);
-                    crate::gba_ppu::mark_tileset_tile_dirty(idx);
+                    self.tileset_dirty.mark_dirty(idx);
                 }
                 Some(name) => {
                     if let Some(m) = self.registry.find_mut(&name) {
@@ -169,7 +169,7 @@ impl FireRedGame {
                     }
                     if idx < firered_data::NUM_TILES_IN_PRIMARY as usize {
                         self.tileset_anim_gen = self.tileset_anim_gen.wrapping_add(1);
-                        crate::gba_ppu::mark_tileset_tile_dirty(idx);
+                        self.tileset_dirty.mark_dirty(idx);
                     }
                 }
             }

@@ -800,7 +800,7 @@ impl FireRedGame {
         }
         // Authored event scripts share the object-script table with NPCs and
         // signs. Map-specific native handlers above retain their precedence.
-        if firered_data::object_scripts::is_runnable(script) || self.studio_scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(script)) {
+        if firered_data::object_scripts::is_runnable(script) || self.studio.scene_draft.as_ref().is_some_and(|draft|draft.branches.contains_key(script)) {
             return self.start_script(script, None);
         }
         false

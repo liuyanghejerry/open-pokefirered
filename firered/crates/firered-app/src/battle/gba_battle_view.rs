@@ -36,17 +36,13 @@ const OFF_STAGED_OAM: usize = 151_808; // 512 * 2 = 1,024 B -> 152,832
 const MAX_VFX_TILES: usize = 108;
 
 #[inline]
-fn mix64(mut h: u64, v: u64) -> u64 {
-    h ^= v;
-    h.wrapping_mul(0x1000_0000_01b3)
+fn mix64(h: u64, v: u64) -> u64 {
+    crate::gba_ppu::fnv1a_mix64(h, v)
 }
 
 #[inline]
-fn mix_bytes(mut h: u64, bytes: &[u8]) -> u64 {
-    for &b in bytes {
-        h = (h ^ u64::from(b)).wrapping_mul(0x1000_0000_01b3);
-    }
-    (h ^ 0xFF).wrapping_mul(0x1000_0000_01b3)
+fn mix_bytes(h: u64, bytes: &[u8]) -> u64 {
+    crate::gba_ppu::fnv1a_mix_bytes(h, bytes)
 }
 
 #[inline]

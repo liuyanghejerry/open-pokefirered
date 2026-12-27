@@ -139,7 +139,7 @@ fn clear_game(game: &mut FireRedGame) {
         b.mons.clear();
         b.slot_positions.clear();
     }
-    game.sfx = crate::sfx::SfxBus::new();
+    *game.sfx = crate::sfx::SfxBus::new();
 }
 fn party(game: &mut FireRedGame, pc: &mut StorageRuntime, mut cells: Vec<(u8, Mon)>) {
     cells.sort_by_key(|cell| cell.0);

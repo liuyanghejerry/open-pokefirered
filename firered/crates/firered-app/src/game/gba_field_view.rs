@@ -12,7 +12,7 @@ impl FireRedGame {
             || self.help.video_state != 0
             || self.native_fame_checker.is_some()
             || self.quest_log_playback.is_some()
-            || self.studio_interface.is_some()
+            || self.studio.interface.is_some()
             || self.fly_loading()
             || self.flash_move_loading()
             || self.escalator_loading()
@@ -81,7 +81,7 @@ impl FireRedGame {
     pub(crate) fn gba_mode3_hw_fade(&self) -> Option<(u64, bool, u8)> {
         if self.help.in_help != 0
             || self.help.video_state != 0
-            || self.studio_interface.is_some()
+            || self.studio.interface.is_some()
             || self.quest_log_playback.is_some()
         {
             return None;
@@ -185,7 +185,7 @@ impl FireRedGame {
     pub(crate) fn static_mode3_frame_key(&self) -> Option<u64> {
         if self.help.in_help != 0
             || self.help.video_state != 0
-            || self.studio_interface.is_some()
+            || self.studio.interface.is_some()
             || self.soft_reset_requested
         {
             return None;
@@ -338,7 +338,7 @@ impl FireRedGame {
         if self.help.in_help != 0
             || self.help.video_state != 0
             || self.quest_log_playback.is_some()
-            || self.studio_interface.is_some()
+            || self.studio.interface.is_some()
             || self.soft_reset_requested
         {
             return None;
@@ -621,7 +621,7 @@ impl FireRedGame {
     }
 
     pub fn can_use_gba_field_mode0(&self) -> bool {
-        !(self.studio_interface.is_some()
+        !(self.studio.interface.is_some()
             || self.fly_loading()
             || self.flash_move_loading()
             || self.escalator_loading()
@@ -1728,26 +1728,13 @@ impl FireRedGame {
         global_coeff: u8,
         global_target5: [u8; 3],
     ) -> u16 {
-        if coeff == 0 && global_coeff == 0 {
-            return bgr;
-        }
-        let mut r5 = (bgr & 31) as u32;
-        let mut g5 = ((bgr >> 5) & 31) as u32;
-        let mut b5 = ((bgr >> 10) & 31) as u32;
-        if coeff != 0 {
-            let [tr, tg, tb] = fade_target.target5();
-            let c = u32::from(coeff.min(16));
-            r5 = r5.wrapping_add(((i32::from(tr) - r5 as i32) * c as i32 / 16) as u32) & 31;
-            g5 = g5.wrapping_add(((i32::from(tg) - g5 as i32) * c as i32 / 16) as u32) & 31;
-            b5 = b5.wrapping_add(((i32::from(tb) - b5 as i32) * c as i32 / 16) as u32) & 31;
-        }
-        if global_coeff != 0 {
-            let gc = u32::from(global_coeff.min(16));
-            r5 = r5.wrapping_add(((i32::from(global_target5[0]) - r5 as i32) * gc as i32 / 16) as u32) & 31;
-            g5 = g5.wrapping_add(((i32::from(global_target5[1]) - g5 as i32) * gc as i32 / 16) as u32) & 31;
-            b5 = b5.wrapping_add(((i32::from(global_target5[2]) - b5 as i32) * gc as i32 / 16) as u32) & 31;
-        }
-        (r5 as u16) | ((g5 as u16) << 5) | ((b5 as u16) << 10)
+        crate::gba_ppu::blend_bgr555_dual(
+            bgr,
+            fade_target.target5(),
+            coeff,
+            global_target5,
+            global_coeff,
+        )
     }
 
     pub(crate) fn fill_gba_mode0_bg_palettes_with_unfaded(

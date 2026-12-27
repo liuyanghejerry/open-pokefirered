@@ -26,7 +26,6 @@ use dotzuki_engine::overworld::player_movement::direction_delta;
 use dotzuki_engine::overworld::types::Direction;
 use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
-#[path = "game/naming_box_icon.rs"]
 mod box_naming_icon;
 #[cfg(test)]
 #[path = "storage_scroll_render_tests.rs"]
@@ -52,82 +51,47 @@ mod hall_of_fame_integration_tests;
 #[cfg(test)]
 #[path = "hall_of_fame_pc_game_tests.rs"]
 mod hall_of_fame_pc_game_tests;
-#[path = "trainer_card_game.rs"]
 mod trainer_card_game;
-#[path = "photo_printer_game.rs"]
 mod photo_printer_game;
-#[path = "slot_machine_game.rs"]
 mod slot_machine_game;
-#[path = "pokedex_game.rs"]
 mod pokedex_game;
-#[path = "quest_log_game.rs"]
 mod quest_log_game;
-#[path = "teachy_game.rs"]
 mod teachy_game;
-#[path = "teachy_party.rs"]
 mod teachy_party;
 #[cfg(test)]
 #[path = "native_mail_save_tests.rs"]
 mod native_mail_save_tests;
-#[path = "mail_game.rs"]
 mod mail_game;
-#[path = "mailbox_game.rs"]
 mod mailbox_game;
-#[path = "party_mail_game.rs"]
 mod party_mail_game;
-#[path="party_item_give.rs"]
 mod party_item_give;
-#[path = "party_bag_game.rs"]
 mod party_bag_game;
-#[path = "party_bag_resources.rs"]
 mod party_bag_resources;
-#[path = "party_bag_tm_game.rs"]
 mod party_bag_tm_game;
-#[path = "cape_brink.rs"]
 mod cape_brink;
-#[path = "cape_brink_game.rs"]
 mod cape_brink_game;
-#[path = "navel_rock_game.rs"]
 mod navel_rock_game;
-#[path = "field_party_return.rs"]
 mod field_party_return;
-#[path = "party_choose_game.rs"]
 mod party_choose_game;
-#[path = "field_tutor_game.rs"]
 mod field_tutor_game;
-#[path = "fame_checker_game.rs"]
 mod fame_checker_game;
-#[path = "field_callback_game.rs"]
 mod field_callback_game;
-#[path = "field_flash_game.rs"]
 mod field_flash_game;
-#[path = "field_fly_game.rs"]
 mod field_fly_game;
-#[path = "script_movement_game.rs"]
 mod script_movement_game;
-#[path = "native_script_game.rs"]
 mod native_script_game;
-#[path="native_script_entry_game.rs"]
 mod native_script_entry_game;
-#[path="mystery_gift_game.rs"]
 mod mystery_gift_game;
 use native_script_entry_game::ScriptEngine;
-#[path = "field_message_game.rs"]
 mod field_message_game;
-#[path = "field_picture_game.rs"]
 mod field_picture_game;
-#[path = "legacy_field_message_game.rs"]
 mod legacy_field_message_game;
-#[path="trainer_common_game.rs"]
 mod trainer_common_game;
-#[path="badge_flags_game.rs"]
 mod badge_flags_game;
-#[path="trainer_approach_game.rs"]
 mod trainer_approach_game;
 #[cfg(test)]
 #[path="game_legacy_native_printer_tests.rs"]
 mod legacy_native_printer_tests;
-#[path = "questionnaire_game.rs"]
 mod questionnaire_game;
 #[cfg(test)]
 #[path = "mystery_gift_field_tests.rs"]
@@ -153,7 +117,6 @@ mod mail_write_commit_tests;
 #[cfg(test)]
 #[path = "game/tests/mailbox_game_tests.rs"]
 mod mailbox_game_tests;
-#[path = "quest_log_field_input.rs"]
 mod quest_log_field_input;
 #[cfg(test)]
 #[path = "game/tests/teachy_printer_tests.rs"]
@@ -195,7 +158,6 @@ use pc_storage_render::*;
 /// The original credits callback owns its maps, text windows and OBJ tasks.
 use crate::credits_roll::CreditsRoll as CreditsScreen;
 
-#[path="credits_timeline.rs"]
 mod credits_timeline;
 
 mod intro_scene;
@@ -233,32 +195,23 @@ mod dialogue;
 pub(crate) use dialogue::*;
 
 #[cfg(test)]
-#[path = "game/battle_printer_latch_tests.rs"]
 mod battle_printer_latch_tests;
 
 #[cfg(test)]
-#[path = "game/battle_weather_tests.rs"]
 mod battle_weather_tests;
 #[cfg(test)]
-#[path = "game/battle_tutorial_tests.rs"]
 mod battle_tutorial_tests;
 #[cfg(test)]
-#[path = "game/battle_opening_tests.rs"]
 mod battle_opening_tests;
 #[cfg(test)]
-#[path = "game/wild_opening_tests.rs"]
 mod wild_opening_tests;
 #[cfg(test)]
-#[path = "game/ghost_opening_tests.rs"]
 mod ghost_opening_tests;
 #[cfg(test)]
-#[path = "game/single_party_tests.rs"]
 mod single_party_tests;
 #[cfg(test)]
-#[path = "game/battle_transform_tests.rs"]
 mod battle_transform_tests;
 
-#[path = "help_game.rs"]
 mod help_game;
 
 mod initialization;
@@ -360,7 +313,6 @@ mod game_typed_bridge_original_001;
 mod game_field_input_lock_original_001;
 
 #[cfg(test)]
-#[path = "game/tests.rs"]
 mod tests;
 
 #[cfg(test)]
@@ -401,19 +353,15 @@ impl GameLoop for FireRedGame {
 // Preserve the public app path; the serializable type lives with SaveState.
 pub use firered_data::save::ObjectTemplateWrite;
 
-#[path = "studio_scene_preview.rs"]
 pub mod studio_scene_preview;
 mod battle_controller;
 #[cfg(test)]
-#[path = "game/obedience_context_tests.rs"]
 mod obedience_context_tests;
 
 #[cfg(test)]
-#[path = "game/battle_message_scroll_tests.rs"]
 mod battle_message_scroll_tests;
 
 #[cfg(test)]
-#[path = "game/battle_plain_scroll_tests.rs"]
 mod battle_plain_scroll_tests;
 
 #[cfg(test)]
@@ -444,16 +392,12 @@ mod game_raw_slow_run_entry_original_001;
 #[path = "game/tests/return_sprite_held_reset.rs"]
 mod return_sprite_held_reset_001;
 
-#[path="battle_reshow_game.rs"]
 mod battle_reshow_game;
 #[cfg(test)]
-#[path="game/native_reshow_tests.rs"]
 mod native_reshow_tests;
 
-#[path = "game_navigation.rs"]
 mod game_navigation;
 
-#[path = "game_touch_ui.rs"]
 mod game_touch_ui;
 
 #[cfg(test)]
@@ -461,7 +405,6 @@ mod game_touch_ui;
 mod double_present_game_tests;
 
 #[cfg(test)]
-#[path = "game/studio_fly_list_regression.rs"]
 mod studio_fly_list_regression;
 
 #[cfg(test)]
@@ -511,6 +454,8 @@ pub(crate) use battle_learning::*;
 use player_movement::*;
 mod state;
 pub use state::*;
+mod subsystems;
+pub use subsystems::*;
 mod input_dispatch;
 pub(crate) use input_dispatch::*;
 pub(crate) use escalator::*;
@@ -519,6 +464,7 @@ use map_entry::*;
 pub use script_state::*;
 use trainer_battles::*;
 mod gba_field_view;
+mod scene_dispatch;
 
 #[cfg(test)]
 mod lorelei_dolls_tests;

@@ -4,9 +4,9 @@
 //! while exposing read-only Mode 0 tilemap, palette, animated-tile dirty bits, and
 //! OAM sprite snapshots from `FireRedGame` with zero full-screen `FrameBuffer` allocation.
 
-use dotzuki_engine::render::Rgba;
+use core::cell::Cell;
+use dotzuki_engine::render::{FrameBuffer, Rgba};
 use firered_data::GameMap;
-use std::sync::Mutex;
 
 /// Convert 8-bit `Rgba` to 15-bit GBA `BGR555` (`0b0_bbbbb_ggggg_rrrrr`).
 #[inline]
@@ -50,33 +50,179 @@ pub fn pack_tile_4bpp_u16(pixels: &[u8; 64], out: &mut [u16; 16]) {
     }
 }
 
-/// 1,024-bit (`128`-byte) dirty bitset tracking which primary/secondary tileset
-/// indices (`0..1024`) were updated by `tick_tileset_anims` since the last PPU sync.
-static DIRTY_TILESET_BITS: Mutex<[u32; 32]> = Mutex::new([0; 32]);
-static TILESET_ANIM_GEN: Mutex<u32> = Mutex::new(1);
+/// Instance-owned 1,024-bit (`128`-byte) dirty bitset tracking which primary/secondary
+/// tileset indices (`0..1024`) were updated by `tick_tileset_anims` since the last PPU sync.
+///
+/// Owned per [`crate::game::FireRedGame`] instance (replacing the old process-global `Mutex`)
+/// so concurrent tests and multi-instance Studio scene previews never steal or clobber
+/// each other's animated-tile dirty bits.
+#[derive(Clone, Debug)]
+pub struct TilesetDirtyTracker {
+    bits: Cell<[u32; 32]>,
+    generation: Cell<u32>,
+}
 
-pub fn mark_tileset_tile_dirty(tile_idx: usize) {
-    if tile_idx < 1024 {
-        if let Ok(mut bits) = DIRTY_TILESET_BITS.lock() {
-            bits[tile_idx >> 5] |= 1u32 << (tile_idx & 31);
-        }
-        if let Ok(mut g) = TILESET_ANIM_GEN.lock() {
-            *g = g.wrapping_add(1);
-        }
+impl Default for TilesetDirtyTracker {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
-pub fn tileset_anim_generation() -> u32 {
-    TILESET_ANIM_GEN.lock().map(|g| *g).unwrap_or(0)
+impl TilesetDirtyTracker {
+    #[inline]
+    pub const fn new() -> Self {
+        Self {
+            bits: Cell::new([0; 32]),
+            generation: Cell::new(1),
+        }
+    }
+
+    #[inline]
+    pub fn mark_dirty(&self, tile_idx: usize) {
+        if tile_idx < 1024 {
+            let mut cur = self.bits.get();
+            cur[tile_idx >> 5] |= 1u32 << (tile_idx & 31);
+            self.bits.set(cur);
+            self.generation.set(self.generation.get().wrapping_add(1));
+        }
+    }
+
+    #[inline]
+    pub fn generation(&self) -> u32 {
+        self.generation.get()
+    }
+
+    #[inline]
+    pub fn take_dirty_bits(&self) -> [u32; 32] {
+        self.bits.replace([0; 32])
+    }
+
+    #[inline]
+    pub fn clear(&self) {
+        self.bits.set([0; 32]);
+    }
 }
 
-pub fn take_dirty_tileset_bits() -> [u32; 32] {
-    if let Ok(mut bits) = DIRTY_TILESET_BITS.lock() {
-        let out = *bits;
-        *bits = [0; 32];
-        out
-    } else {
-        [0; 32]
+/// FNV-1a 64-bit offset basis for deterministic hardware PPU cache keys.
+pub const FNV1A_64_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+
+/// Mix one `u64` word into an FNV-1a 64-bit digest.
+#[inline]
+pub const fn fnv1a_mix64(mut h: u64, v: u64) -> u64 {
+    h ^= v;
+    h.wrapping_mul(0x1000_0000_01b3)
+}
+
+/// Mix a byte slice (plus a trailing `0xFF` delimiter) into an FNV-1a 64-bit digest.
+#[inline]
+pub fn fnv1a_mix_bytes(mut h: u64, bytes: &[u8]) -> u64 {
+    for &b in bytes {
+        h = (h ^ u64::from(b)).wrapping_mul(0x1000_0000_01b3);
+    }
+    (h ^ 0xFF).wrapping_mul(0x1000_0000_01b3)
+}
+
+/// Exact BPRE `BlendColor` (`src/palette.c`) 5-bit arithmetic-shift (`>> 4`) blend of one
+/// `BGR555` entry toward `blend_bgr555` by `coeff` (`0..=16`).
+#[inline]
+pub const fn blend_bgr555_asr4(original: u16, blend_bgr555: u16, coeff: u8) -> u16 {
+    if coeff == 0 {
+        return original;
+    }
+    let y = coeff as i32;
+    let r0 = (original & 31) as i32;
+    let g0 = ((original >> 5) & 31) as i32;
+    let b0 = ((original >> 10) & 31) as i32;
+    let rd = (blend_bgr555 & 31) as i32;
+    let gd = ((blend_bgr555 >> 5) & 31) as i32;
+    let bd = ((blend_bgr555 >> 10) & 31) as i32;
+    let r = (r0 + (((rd - r0) * y) >> 4)) as u16 & 31;
+    let g = (g0 + (((gd - g0) * y) >> 4)) as u16 & 31;
+    let b = (b0 + (((bd - b0) * y) >> 4)) as u16 & 31;
+    r | (g << 5) | (b << 10)
+}
+
+/// Two-stage 5-bit `BGR555` fade blend matching `FireRedGame`'s Mode 0 field/global fade pipeline.
+#[inline]
+pub const fn blend_bgr555_dual(
+    bgr: u16,
+    target1_5: [i32; 3],
+    coeff1: u8,
+    target2_5: [u8; 3],
+    coeff2: u8,
+) -> u16 {
+    if coeff1 == 0 && coeff2 == 0 {
+        return bgr;
+    }
+    let mut r5 = (bgr & 31) as u32;
+    let mut g5 = ((bgr >> 5) & 31) as u32;
+    let mut b5 = ((bgr >> 10) & 31) as u32;
+    if coeff1 != 0 {
+        let c = if coeff1 > 16 { 16 } else { coeff1 as i32 };
+        r5 = r5.wrapping_add(((target1_5[0] - r5 as i32) * c / 16) as u32) & 31;
+        g5 = g5.wrapping_add(((target1_5[1] - g5 as i32) * c / 16) as u32) & 31;
+        b5 = b5.wrapping_add(((target1_5[2] - b5 as i32) * c / 16) as u32) & 31;
+    }
+    if coeff2 != 0 {
+        let gc = if coeff2 > 16 { 16 } else { coeff2 as i32 };
+        r5 = r5.wrapping_add(((target2_5[0] as i32 - r5 as i32) * gc / 16) as u32) & 31;
+        g5 = g5.wrapping_add(((target2_5[1] as i32 - g5 as i32) * gc / 16) as u32) & 31;
+        b5 = b5.wrapping_add(((target2_5[2] as i32 - b5 as i32) * gc / 16) as u32) & 31;
+    }
+    (r5 as u16) | ((g5 as u16) << 5) | ((b5 as u16) << 10)
+}
+
+/// Unpack little-endian raw 4bpp VRAM bytes (`2` pixels per byte) into `u16` halfwords.
+#[inline]
+pub fn pack_raw_4bpp_le_to_u16(src_bytes: &[u8], dst_words: &mut [u16]) {
+    let n = (src_bytes.len() / 2).min(dst_words.len());
+    for i in 0..n {
+        dst_words[i] = u16::from_le_bytes([src_bytes[i * 2], src_bytes[i * 2 + 1]]);
+    }
+}
+
+/// Single-source-of-truth software rasterizer for a GBA Mode 0 4bpp `32×32` text background
+/// (`BG0` Screenblock + Charblock `u16` words + `16×16` `BGR555` palettes).
+///
+/// Enables native 4bpp windows and menus to maintain ONE hardware VRAM/PLTT representation
+/// that both DMAs directly on `firered-gba` and composites onto `FrameBuffer` on Desktop/Web/Mobile.
+pub fn rasterize_mode0_bg0_to_fb(
+    fb: &mut FrameBuffer,
+    bg0_sb: &[u16; 1024],
+    bg0_tiles_cb2: &[u16],
+    bg_palettes: &[[u16; 16]; 16],
+    bg0_hofs: u16,
+    bg0_vofs: u16,
+) {
+    let w = (fb.width() as usize).min(240);
+    let h = (fb.height() as usize).min(160);
+    let max_tiles = bg0_tiles_cb2.len() / 16;
+    let hofs = usize::from(bg0_hofs) & 0xFF;
+    let vofs = usize::from(bg0_vofs) & 0xFF;
+
+    for sy in 0..h {
+        let wy = (sy + vofs) & 0xFF;
+        let sb_row = (wy >> 3) * 32;
+        let ty = wy & 7;
+        for sx in 0..w {
+            let wx = (sx + hofs) & 0xFF;
+            let entry = bg0_sb[sb_row + (wx >> 3)];
+            let tile_id = usize::from(entry & 0x03FF);
+            if tile_id == 0 || tile_id >= max_tiles {
+                continue;
+            }
+            let h_flip = (entry & 0x0400) != 0;
+            let v_flip = (entry & 0x0800) != 0;
+            let pal_bank = usize::from((entry >> 12) & 0x0F);
+            let py = if v_flip { 7 - ty } else { ty };
+            let px = if h_flip { 7 - (wx & 7) } else { wx & 7 };
+            let word = bg0_tiles_cb2[tile_id * 16 + py * 2 + (px >> 2)];
+            let color_idx = usize::from((word >> ((px & 3) * 4)) & 0x0F);
+            if color_idx != 0 {
+                let rgba = bgr555_to_rgba(bg_palettes[pal_bank][color_idx]);
+                fb.set_pixel(sx as u32, sy as u32, rgba);
+            }
+        }
     }
 }
 
@@ -227,6 +373,12 @@ pub struct GbaFieldView<'a> {
 }
 
 impl<'a> GbaFieldView<'a> {
+    /// Consume and reset the per-instance 1,024-bit animated-tileset dirty mask on `self.game`.
+    #[inline]
+    pub fn take_dirty_tileset_bits(&self) -> [u32; 32] {
+        self.game.tileset_dirty.take_dirty_bits()
+    }
+
     /// Lazily compute the pure-walker sprite graphics digest ONLY when `sprites_geom_key`
     /// actually changed (`0` ticks spent on stationary frames in multi-NPC rooms!).
     pub fn compute_sprites_gfx_key(&self) -> u64 {
@@ -723,4 +875,82 @@ pub struct GbaRuntimeStatus<'a> {
     pub in_battle: bool,
     pub menu_open: bool,
     pub dialogue_open: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dotzuki_engine::render_config::RenderConfig;
+
+    #[test]
+    fn tileset_dirty_trackers_are_isolated_per_instance() {
+        let tracker_a = TilesetDirtyTracker::new();
+        let tracker_b = TilesetDirtyTracker::new();
+
+        tracker_a.mark_dirty(5);
+        tracker_a.mark_dirty(641);
+        tracker_a.mark_dirty(2048); // Out-of-range index ignored cleanly.
+        tracker_b.mark_dirty(33);
+
+        assert_eq!(tracker_a.generation(), 3);
+        assert_eq!(tracker_b.generation(), 2);
+
+        let bits_a = tracker_a.take_dirty_bits();
+        assert_eq!(bits_a[0], 1 << 5);
+        assert_eq!(bits_a[641 >> 5], 1 << (641 & 31));
+        assert_eq!(tracker_a.take_dirty_bits(), [0; 32]);
+
+        // Taking from instance A never clears or mutates instance B.
+        let bits_b = tracker_b.take_dirty_bits();
+        assert_eq!(bits_b[1], 1 << 1);
+        assert_eq!(bits_b[0], 0);
+    }
+
+    #[test]
+    fn bgr555_blending_primitives_match_hardware_endpoints_and_rounding() {
+        let white = 0x7FFFu16;
+        let black = 0x0000u16;
+        assert_eq!(blend_bgr555_asr4(white, black, 0), white);
+        assert_eq!(blend_bgr555_asr4(white, black, 16), black);
+        // ASR #4 floor on negative delta: 31 + ((-31 * 1) >> 4) = 31 - 2 = 29
+        assert_eq!(blend_bgr555_asr4(31, 0, 1), 29);
+        // Truncating /16 on negative delta: 31 + ((-31 * 1) / 16) = 31 - 1 = 30
+        assert_eq!(blend_bgr555_dual(31, [0, 0, 0], 1, [0, 0, 0], 0), 30);
+        assert_eq!(blend_bgr555_dual(white, [0, 0, 0], 16, [31, 31, 31], 0), black);
+    }
+
+    #[test]
+    fn mode0_bg0_rasterizer_supports_palettes_flips_transparency_and_scroll() {
+        let mut fb = FrameBuffer::new(RenderConfig::new(16, 8), Rgba::new(1, 2, 3, 255));
+        let mut sb = [0u16; 1024];
+        let mut cb2 = [0u16; 32]; // Tile 0 (unused) + Tile 1
+        let mut pals = [[0u16; 16]; 16];
+
+        let red = Rgba::rgb(248, 0, 0);
+        let blue = Rgba::rgb(0, 0, 248);
+        pals[14][1] = rgba_to_bgr555(red);
+        pals[14][2] = rgba_to_bgr555(blue);
+
+        // Build one 8x8 indexed tile: top-left pixel = 1 (red), bottom-right pixel = 2 (blue), rest = 0 (transparent).
+        let mut tile_px = [0u8; 64];
+        tile_px[0] = 1;
+        tile_px[63] = 2;
+        let dst_tile: &mut [u16; 16] = (&mut cb2[16..32]).try_into().unwrap();
+        pack_tile_4bpp_u16(&tile_px, dst_tile);
+
+        // Cell (0, 0): normal orientation, palette 14, tile 1.
+        sb[0] = (14u16 << 12) | 1;
+        // Cell (1, 0): H-flip (0x0400) + V-flip (0x0800), palette 14, tile 1.
+        sb[1] = (14u16 << 12) | 0x0C00 | 1;
+
+        rasterize_mode0_bg0_to_fb(&mut fb, &sb, &cb2, &pals, 0, 0);
+
+        assert_eq!(fb.get_pixel(0, 0), Some(bgr555_to_rgba(pals[14][1])));
+        assert_eq!(fb.get_pixel(7, 7), Some(bgr555_to_rgba(pals[14][2])));
+        // Transparent index 0 preserves backdrop!
+        assert_eq!(fb.get_pixel(1, 0), Some(Rgba::new(1, 2, 3, 255)));
+        // Flipped cell swaps (0,0) <-> (7,7) into (8..16, 0..8):
+        assert_eq!(fb.get_pixel(8, 0), Some(bgr555_to_rgba(pals[14][2])));
+        assert_eq!(fb.get_pixel(15, 7), Some(bgr555_to_rgba(pals[14][1])));
+    }
 }

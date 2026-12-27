@@ -26,7 +26,6 @@ pub(crate) mod kick_crash;
 mod debug;
 mod drawing;
 mod end_turn;
-#[path = "battle/yawn.rs"]
 mod yawn;
 mod entry_abilities;
 mod experience;
@@ -275,9 +274,7 @@ use dotzuki_engine::render::{FrameBuffer, Rgba};
 use dotzuki_renderer::input::{GbButton, InputState};
 
 use crate::move_anim::AnimBand;
-#[path="battle_sendout_bridge.rs"]
 mod battle_bridge;
-#[path="battle_reshow_bridge.rs"]
 mod reshow_bridge;
 
 const SCREEN_W: i32 = 240;
@@ -703,18 +700,14 @@ mod capture_tail_window_original;
 #[path = "battle/tests/perish_original_tests.rs"]
 mod perish_original_tests;
 
-#[path="battle_pp.rs"]
 mod native_pp;
-#[path="battle_status_pp.rs"]
 mod status_pp;
 #[cfg(test)]
 #[path = "battle/tests/early_status_pp_original.rs"]
 mod early_status_pp_original;
 
-#[path="battle_action.rs"]
 mod native_action;
 
-#[path = "battle/move_heal.rs"]
 mod move_heal;
 #[cfg(test)]
 #[path = "battle/tests/called_action_original_tests.rs"]
@@ -744,35 +737,23 @@ mod held_alias_runtime_tests;
 mod owned_trigger_runtime_tests;
 
 
-#[path="battle/present.rs"]
 mod present;
-#[path="battle/trainer_ball.rs"]
 mod trainer_ball;
-#[path="battle/capture_command.rs"]
 mod capture_command;
-#[path="battle/capture_prefix.rs"]
 mod capture_prefix;
 #[cfg(test)]
-#[path="battle/capture_command_tests.rs"]
 mod capture_command_tests;
-#[path="battle/safari_selection.rs"]
 mod safari_selection;
-#[path="battle/move_end.rs"]
 mod move_end;
-#[path="battle/action_finished.rs"]
 mod action_finished;
 pub(crate) mod turn_actions;
-#[path="battle/opponent_switch.rs"]
 pub(crate) mod opponent_switch;
-#[path="battle/single_flow.rs"]
 mod single_flow;
 #[cfg(test)]
 #[path="battle/present_tests.rs"]
 mod present_native_tests;
 
-#[path="battle/present_damage.rs"]
 pub(crate) mod present_damage;
 
 #[cfg(test)]
-#[path = "battle/revive_target_tests.rs"]
 mod revive_target_tests;

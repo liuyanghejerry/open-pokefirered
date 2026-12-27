@@ -33,12 +33,15 @@ flowchart TD
 | `firered-web` | Canvas 宿主、浏览器输入/音频输出、启动参数与调试桥 | 修补只在网页生效的游戏规则 |
 | `firered-mobile`、`mobile/` | C ABI、平台生命周期、工作线程、像素/输入传递 | 另建战斗、存档或游戏循环规则 |
 | `firered-gba` | `thumbv4t-none-eabi` 裸机入口、硬件 PPU/DMA 显示提交、DirectSound/PSG 混音驱动、128 KiB Flash 存档驱动 | 复制战斗/场地/剧情规则 |
-| `tools/map_probe`、`tools/`、`scripts/` | 提取、编辑、验证、调试驱动 | 成为正式运行时依赖、另一套权威游戏实现 |
+| `tools/map_probe`、`tools/{studio,checks,tests}`、`scripts/` | 提取、编辑、验证、调试驱动（`tools/` 顶层仅保留核心 CLI/CI/服务入口） | 成为正式运行时依赖、另一套权威游戏实现 |
 
 `firered-data` 当前依赖 dotzuki 的资源、颜色、绘图类型，也含原作 UI 的基础
 状态机，因此它不是纯静态表集合。规则计算与资源绘制应在 crate 内分开；
-暂不为了层次名称增加新 crate。app 中的 `storage`、`audio`、`web_audio`
-是已有的平台适配例外，新平台能力应收敛到这些适配入口。
+暂不为了层次名称增加新 crate。`firered-data` 与 `firered-app` 均严禁引入
+`web-sys`、`wasm-bindgen`、`js-sys`、`winit` 等浏览器或窗口壳依赖：浏览器
+`localStorage` 与 `web_audio` 位于 `firered-web`，通过 `storage::HostStringSaveBackend`
+和 `sfx::ExternalPreviewAudioBackend` 窄回调注册；宿主 JSON 调试协议（`debug_proto`）
+与 `game/debug_state` 大型快照方法仅在宿主特性下编译，不进入裸机 `firered-gba`。
 
 ### dotzuki 与游戏的边界
 
@@ -72,14 +75,14 @@ dotzuki `MobileRuntime` 则由宿主串行调用并拥有 PCM／存档导入导�
 
 | 职责域 | 当前入口/位置（相对 `crates/firered-app/src/`） | 负责的事情 |
 | --- | --- | --- |
-| 会话与调度 | `boot`、`title`、`game/{initialization,frame_callback,frame_update}` | 启动/继续、活动场景、帧阶段和输入交接 |
+| 会话与调度 | `boot`、`title`、`game/{initialization,frame_callback,scene_dispatch,frame_update}` | 启动/继续、活动模态 CB2/VBlank 显式分发、帧阶段和输入交接 |
 | 场地 | `game/{player_movement,field_movement_frame,collision,warps,map_entry,field_objects}` | 人物/NPC、碰撞、出入口、场地任务、相机 |
-| 剧情 | `game/script_*`、`native_script*_game`、`game/{coord_events,field_interaction,signpost}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发；告示牌取消在场地输入阶段替换脚本，菜单交接由共享任务池推进 |
+| 剧情 | `game/script_*`、`game/native_script*_game`、`game/{coord_events,field_interaction,signpost}` | 脚本准入、执行、等待与恢复，flags/vars 和交互分发；告示牌取消在场地输入阶段替换脚本，菜单交接由共享任务池推进 |
 | 战斗 | `battle/`、`double_battle/`；场地桥在 `game/{battle_*,double_battle_frame}` | 规则/回合/结算与战斗表现；桥负责入场、状态同步和返回剧情 |
-| 菜单与服务 | `ui/`、`party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 开始菜单、设置、图鉴页面、摘要、训练家卡、背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
-| 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx`、`gba_ppu`、`game/gba_field_view` | 动画解释、文字打印、窗口/调色板发布、声音请求及裸机只读 PPU 视图快照；奖状与神秘礼物共用 `native_palette` 的原生 BG／OBJ 分半更新和 PLTT 传输门禁 |
-| 持久化 | `game/save_state`、`storage`；模型与流式 `.sav` 编解码在 data 的 `save`、`gba_sav` | 游戏状态映射、兼容读档、4 KiB 扇区流式 Flash 读写、存储介质 |
-| 内容扩展与预览 | `studio_*`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、提供编辑预览 |
+| 菜单与服务 | `ui/`、`game/party_bag_game`、`party_menu`、`storage_*`、`naming_screen`、`game/pc_*`、`game/shop_*`、`summary` 等 | 开始菜单、设置、图鉴页面、摘要、训练家卡、背包、队伍、电脑、命名、商店等各自的进入、输入、退出事务 |
+| 演出与公共表现 | `move_anim`、`sprite_anim`、`battle_text`、`native_*_text`、`native_palette`、`fade`、`sfx`、`gba_ppu`、`game/gba_field_view`、`battle/gba_battle_view` | 动画解释、文字打印、窗口/调色板发布、声音请求、实例级 `TilesetDirtyTracker`、共享 BGR555/FNV-1a/Mode0 4bpp BG0 光栅原语及裸机只读 PPU 视图快照 |
+| 持久化 | `game/save_state`、`storage`；模型与流式 `.sav` 编解码在 data 的 `save`、`gba_sav` | 游戏状态映射、兼容读档、4 KiB 扇区流式 Flash 读写、存储介质抽象 |
+| 内容扩展与预览 | `game/{subsystems,studio_scene_preview}`、`studio_ui`、data 的 `authored_*`/`studio_*` | 复用正式规则和资源接口加载内容、隔离 Studio 覆写与脚本调试器子系统 |
 
 调用原则是：**宿主驱动共享游戏，调度层调用功能所有者，所有者使用规则与表现
 组件**。功能所有者是管理该功能状态、推进及结束的模块。绘图或数值模块不应
@@ -212,13 +215,14 @@ python3 firered/tools/check_architecture.py
 python3 -B firered/tools/test_check_architecture.py
 ```
 
-检查器约束工作区依赖方向、默认功能中的点击移动，以及三个兼容入口的行数
-上限（600 / 900 / 600，含注释和测试接线）。上限给正常接线留有余量，不能靠
-压缩代码、整文件 `include!` 或随意提高上限规避。添加 crate 时同步说明职责
-及依赖，再更新检查器；它不是完整 Rust 语义分析器，不验证状态所有权或复刻正确性。
-为让设计提交可独立使用，检查器仅对 `9768392d` 中三个未拆分入口的精确
-SHA-256 保留例外，并输出提示。旧文件任何字节变化都不再享有例外；拆分合入后
-删除对应哈希，不得更新哈希放行继续扩大的入口。
+检查器约束工作区依赖方向、共享 crate 的平台依赖隔离（禁止 `firered-data` 与
+`firered-app` 依赖 `web-sys`、`wasm-bindgen`、`js-sys`、`winit`）、默认功能中的
+点击移动、三个兼容入口的行数上限（550 / 820 / 550，含注释和测试接线）与零非测试
+`#[path]` 跨级挂载、`gba_ppu.rs` 禁止全局可变/同步静态状态、主状态结构体顶层字段
+水位上限（`FireRedGame` ≤ 465、`Battle` ≤ 432、`DoubleBattle` ≤ 160），以及
+`tools/` 顶层扁平脚本数量上限（≤ 20，内部模块、检查与测试归入 `tools/{studio,checks,tests}/`）。
+上限给正常接线留有余量，不能靠压缩代码、整文件 `include!` 或随意提高上限规避。
+添加 crate 时同步说明职责及依赖，再更新检查器；它不是完整 Rust 语义分析器，不验证状态所有权或复刻正确性。
 检查器也拒绝 `third_party/dotzuki-*` crate、本地引擎路径覆盖、未固定完整提交的
 Git 引擎依赖和多个引擎修订混用；这是依赖边界检查，不是对游戏语义的自动判断。
 该检查也接入 `scripts/battery.sh` 的 `architecture` 阶段及默认/quick 流程。

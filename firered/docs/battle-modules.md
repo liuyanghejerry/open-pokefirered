@@ -37,7 +37,8 @@
 | 道具使用、捕获、教学战斗 | `items.rs`、`capture.rs`、`tutorial.rs` |
 | 非联机单打开场：普通／训练家之塔训练家与普通／传奇／Safari／游走／未识别幽灵野战 | `opening.rs`；复用 `battle_sendout` 的资源、人物／野生宝可梦滑入、球栏、收出球与文字控制器 |
 | 野生携带道具初始化 | `opening.rs`；data 的 `battle/wild_held_item.rs` 负责战斗类型门禁、抽样和槽位选择，物种数据由 `SpeciesData.wild_held_items` 提供 |
-| 入场、招式动画、整场绘制、血条、绘图工具、音效 | `sendout.rs`、`animation.rs`、`animation_render.rs`、`render.rs`、`healthbox.rs`、`drawing.rs`、`audio.rs` |
+| 入场、招式动画、整场绘制、血条、绘图工具、音效 | `sendout.rs`、`battle_bridge.rs`、`reshow_bridge.rs`、`animation.rs`、`animation_render.rs`、`render.rs`、`gba_battle_view.rs`、`healthbox.rs`、`drawing.rs`、`audio.rs` |
+| 原生行动选择、PP 与状态 PP 结算 | `native_action.rs`、`native_pp.rs`、`status_pp.rs`、`single_flow.rs` |
 | 开始菜单、设置、摘要、训练家卡与图鉴页面 | 已迁入 `../ui/{field_menu,field_menu_input,field_menu_render,options,summary,trainer_card,pokedex_list,pokedex_pages}.rs`；`battle` 保留兼容重导出 |
 | 战斗背包、窗口和图鉴捕获登记 | `bag.rs`、`windows.rs`、`pokedex_registration.rs` |
 | 调试观察接口 | `debug.rs` |
@@ -79,7 +80,7 @@ CAUGHT 写入后仍未结束战斗：`action_finished` 按实际攻击者逐个�
 下一回调才进入进化或场地返回；结算资料保留到其消费者接走。
 这是现有宿主资源的生命周期，尚不等于原版全部战斗堆内存与硬件相位的复刻。
 
-`battle_reshow_bridge` 将单打队伍与学习招式摘要的返回接入共用的 `battle_reshow::Reshow`。
+`battle/reshow_bridge` 将单打队伍与学习招式摘要的返回接入共用的 `battle_reshow::Reshow`。
 普通野战与训练家战共用分步重建和硬件淡入；缺少原生开场资源时，在摘要已经
 淡出到黑屏后建立当前战况的资源所有者，不重放开场。实时 HP 决定存活与血条，
 血条身份来自原队伍；图像另保留变身、替身、漂浮泡泡形态及幽灵显示状态。
@@ -98,7 +99,7 @@ A/B 确认和 PAUSE 32，不再借用场地 Dialogue。脚本在 CB1 读取上�
 学会音乐和文字分别推进，不等待整段音乐播放完；变身／临时复制的招式仍由
 战斗资料所有者保护，不以永久队伍资料覆盖。
 
-`battle_reshow_game` 接学招期间的 BattleMainCB2：单打沿用菜单返回的尾部，
+`game/battle_reshow_game` 接学招期间的 BattleMainCB2：单打沿用菜单返回的尾部，
 双打复用 `game/double_battle_frame` 的精灵、打印器、调色板和任务更新，两者
 均同步共享 RNG。确认替换后使用当前战斗的普通调色板淡出，询问窗口与场景
 分别读取已发布的 BG／OBJ 系数；实际淡出完成后才释放窗口并进入摘要，

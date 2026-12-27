@@ -155,7 +155,7 @@ impl FireRedGame {
                 .copied(),
             ScriptCursor::Compiled(label, pc) => {
                 let command = self
-                    .studio_scene_draft
+                    .studio.scene_draft
                     .as_ref()
                     .filter(|_| run.label == studio_scene_preview::DRAFT_LABEL)
                     .and_then(|draft| draft.branches.get(label))

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read game content and preview typed, reviewable Studio change sets."""
+import pathlib as _p, sys as _s; _t = _p.Path(__file__).resolve().parent; [_s.path.insert(0, str(_d)) for _d in (_t, _t / 'studio', _t / 'checks', _t / 'tests') if str(_d) not in _s.path]
 import argparse
 import copy
 import json

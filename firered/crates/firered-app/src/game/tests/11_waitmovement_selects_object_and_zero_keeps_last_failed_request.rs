@@ -589,7 +589,7 @@
         let assets = std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&library.to_string()).unwrap());
         let sheet = assets.npc("woman_1").unwrap();
         *g.sprites.iter_mut().find(|(name, _)| name == "woman_1").unwrap() = ("woman_1".into(), sheet);
-        g.studio_npc_assets = Some(assets);
+        g.studio.npc_assets = Some(assets);
         let native_id = g.npcs[i].graphics_id;
         assert!(native_id.is_some(), "the native animation identity remains intact");
         g.npcs[i].px = 64.0; g.npcs[i].py = 80.0;

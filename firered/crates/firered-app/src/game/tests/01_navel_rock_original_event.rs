@@ -1172,10 +1172,10 @@
         press(&mut g,GbButton::Start);menu_cursor_to(&mut g,"PLAYER");press(&mut g,GbButton::A);
         assert!(g.trainer_card.as_ref().is_some_and(|card|card.input_ready()),"physical entry reaches the native card callback");
         let mut fb=FrameBuffer::new(dotzuki_engine::render_config::RenderConfig::new(240,160),Rgba::rgb(0,0,0));g.draw(&mut fb);let original=fb.data.clone();
-        g.studio_card_layout=Some(std::sync::Arc::new(crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap()));g.draw(&mut fb);assert_ne!(fb.data,original);
+        g.studio.card_layout=Some(std::sync::Arc::new(crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap()));g.draw(&mut fb);assert_ne!(fb.data,original);
         value["enabled"]=serde_json::json!(false);
-        g.studio_card_layout=Some(std::sync::Arc::new(crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap()));g.draw(&mut fb);assert_eq!(fb.data,original);
-        g.studio_card_layout=None;g.draw(&mut fb);assert_eq!(fb.data,original);
+        g.studio.card_layout=Some(std::sync::Arc::new(crate::studio_ui::CardLayout::from_json(&value.to_string()).unwrap()));g.draw(&mut fb);assert_eq!(fb.data,original);
+        g.studio.card_layout=None;g.draw(&mut fb);assert_eq!(fb.data,original);
         for entry in [serde_json::json!(192),serde_json::json!(20480),serde_json::json!(-1),serde_json::json!(true)] {
             value["card_maps"]["front"][0]=entry;assert!(crate::studio_ui::CardLayout::from_json(&value.to_string()).is_err());
         }
@@ -1192,13 +1192,13 @@
         let library=serde_json::json!({"tilesets":[{"id":"physical-native-card","palette":palette,
             "sprites":[{"id":"body","width":128,"height":96,"frames":[vec![1u8;128*96]],
                 "resource":{"kind":"trainer_card_tiles","target":"BLUE_0"}}]}]});
-        g.studio_card_assets=Some(std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&library.to_string()).unwrap()));
+        g.studio.card_assets=Some(std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&library.to_string()).unwrap()));
         let controller=g.trainer_card.as_ref().unwrap().debug_state();
         g.draw(&mut fb);
         assert!(fb.data.chunks_exact(4).filter(|p|*p==[16,57,90,255]).count()>100,"owned colors appear through native RGB555 palette rendering");
         assert_ne!(fb.data,original);
         assert_eq!(g.trainer_card.as_ref().unwrap().debug_state(),controller,"rendering custom pixels never advances native callbacks");
-        g.studio_card_assets=None;g.draw(&mut fb);assert_eq!(fb.data,original);
+        g.studio.card_assets=None;g.draw(&mut fb);assert_eq!(fb.data,original);
     }
 
     #[test]
@@ -1245,9 +1245,9 @@
         let mut fb=FrameBuffer::new(RenderConfig::new(240,160),Rgba::rgb(0,0,0));g.draw(&mut fb);let original=fb.data.clone();
         let value=serde_json::json!({"tilesets":[{"id":"card","palette":["#000000","#FF00FF","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000","#000000"],"sprites":[{"id":"sticker","width":16,"height":16,"resource":{"kind":"trainer_card_sticker","target":"HOF_1"},"frames":[vec![1;256]]}]}]});
         let make=|v:&serde_json::Value|std::sync::Arc::new(firered_data::studio_graphics::PreviewSprites::from_json(&v.to_string()).unwrap());
-        g.studio_card_assets=Some(make(&value));g.draw(&mut fb);assert_eq!(fb.get_pixel(16,16),Some(Rgba::rgb(255,0,255)));
+        g.studio.card_assets=Some(make(&value));g.draw(&mut fb);assert_eq!(fb.get_pixel(16,16),Some(Rgba::rgb(255,0,255)));
         for y in 0..160 {for x in 0..240 {if !(16..32).contains(&x)||!(16..32).contains(&y){let o=(y*240+x)*4;assert_eq!(&fb.data[o..o+4],&original[o..o+4]);}}}
-        g.studio_card_assets=Some(make(&serde_json::json!({"tilesets":[]})));g.draw(&mut fb);assert_eq!(fb.data,original);
+        g.studio.card_assets=Some(make(&serde_json::json!({"tilesets":[]})));g.draw(&mut fb);assert_eq!(fb.data,original);
         let mut invalid=value.clone();invalid["tilesets"][0]["sprites"][0]["resource"]["target"]=serde_json::json!("HOF_5");assert!(firered_data::studio_graphics::PreviewSprites::from_json(&invalid.to_string()).is_err());
         assert!(firered_data::studio_graphics::image("trainer_card_sticker","HOF_1",0).is_none());
     }

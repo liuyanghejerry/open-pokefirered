@@ -214,7 +214,7 @@ impl FireRedGame {
         &self,
     ) -> Option<&firered_data::trainer_tower::EReaderTrainerTowerSet> {
         self.ereader_trainer_tower
-            .as_ref()
+            .as_deref()
             .filter(|set| set.validate())
     }
 
@@ -865,11 +865,11 @@ impl FireRedGame {
     }
 
     pub(super) fn rematch_table(&self)->firered_data::rematches::RematchTable {
-        self.studio_scene_draft.as_ref().map(|d|d.rematches.clone()).unwrap_or_else(firered_data::rematches::RematchTable::load)
+        self.studio.scene_draft.as_ref().map(|d|d.rematches.clone()).unwrap_or_else(firered_data::rematches::RematchTable::load)
     }
 
     pub(super) fn trainer_db(&self)->firered_data::TrainerDb {
-        match &self.studio_scene_draft {
+        match &self.studio.scene_draft {
             Some(draft)=>firered_data::TrainerDb::with_overrides(draft.trainers.clone()),
             None=>firered_data::TrainerDb::load(),
         }
@@ -987,7 +987,7 @@ impl FireRedGame {
             &mut self.rng,
             self.map.instance_battle_weather(self.field_weather),
         );
-        if let Some(draft) = &self.studio_scene_draft {
+        if let Some(draft) = &self.studio.scene_draft {
             d.studio_moves = draft
                 .moves
                 .iter()
@@ -1047,7 +1047,7 @@ impl FireRedGame {
             self.rng.state(),
         );
         b.set_enigma_berry(self.enigma_berry.clone());
-        if let Some(draft)=&self.studio_scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
+        if let Some(draft)=&self.studio.scene_draft{b.studio_animations=draft.animations.clone();b.studio_moves=draft.moves.iter().map(|m|(m.record.name.clone(),(m.record.clone(),m.animation_source.clone()))).collect();}
         b.trainer_id = Some(trainer_id.to_string());
         b.ai_flags = ai_flags;
         b.badges = self.badge_boosts();

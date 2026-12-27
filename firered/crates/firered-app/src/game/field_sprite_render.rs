@@ -900,7 +900,7 @@ impl FireRedGame {
         if self.sprites.is_empty() {
             return None;
         }
-        let custom = match &self.studio_npc_assets {
+        let custom = match &self.studio.npc_assets {
             Some(assets) => assets.npc_is_custom(&npc.sprite_name),
             None => firered_data::studio_graphics::has_npc(&npc.sprite_name),
         };
@@ -972,7 +972,7 @@ impl FireRedGame {
             // an invalid image as a horizontal frame of the legacy PNG.
             return;
         }
-        let custom=self.studio_npc_assets.as_ref().map_or_else(
+        let custom=self.studio.npc_assets.as_ref().map_or_else(
             ||firered_data::studio_graphics::has_npc(&npc.sprite_name),
             |assets|assets.npc_is_custom(&npc.sprite_name));
         if self.map.name()=="BirthIsland_Exterior" && npc.local_id.as_deref()==Some("LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK") && npc.sprite_name=="meteorite" && !custom {
@@ -1011,7 +1011,7 @@ impl FireRedGame {
     /// ([`Self::npc_frame`]), the still-only sheets, and the bow's own beats.
     pub(super) fn npc_sheet_frame(&self, npc: &Npc, sheet: &firered_data::SpriteSheet) -> (usize, bool) {
         let (mut frame, mut hflip) = self.npc_frame(npc);
-        if npc.sprite_name=="deoxys_n" && sheet.frames()==2 && !self.studio_npc_assets.as_ref().map_or_else(||firered_data::studio_graphics::has_npc("deoxys_n"),|a|a.npc_is_custom("deoxys_n")) {
+        if npc.sprite_name=="deoxys_n" && sheet.frames()==2 && !self.studio.npc_assets.as_ref().map_or_else(||firered_data::studio_graphics::has_npc("deoxys_n"),|a|a.npc_is_custom("deoxys_n")) {
             // Original nine-picture table reuses the two source images.
             return (usize::from(matches!(frame,4|6|8)),false);
         }
