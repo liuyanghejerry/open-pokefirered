@@ -47,6 +47,33 @@ jobs:
           python3 -B firered/tools/test_web_build_atomic.py
           python3 -B firered/tools/test_perf_benchmark.py
           python3 -B firered/tools/test_release_mechanism.py
+          python3 -B firered/tools/tests/test_check_gba_rom_budget.py
+
+  gba-rom-guard:
+    name: Bare-Metal GBA ROM & Stack Budget Guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Sync official assets from pinned pret/pokefirered
+        run: |
+          python3 -m pip install Pillow
+          python3 -B firered/scripts/sync_assets.py --clone --missing-only
+      - name: Install bare-metal GBA Rust toolchain (nightly-2025-12-07 + rust-src)
+        run: rustup toolchain install nightly-2025-12-07 --profile minimal --component rust-src --no-self-update
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: firered/crates/firered-gba
+      - name: Build shipping firered-gba ROM and enforce ROM/EWRAM/IWRAM/stack/symbol budgets
+        run: ./firered/crates/firered-gba/build.sh release
 
   rust-tests:
     name: Rust Crate & Mobile Tests

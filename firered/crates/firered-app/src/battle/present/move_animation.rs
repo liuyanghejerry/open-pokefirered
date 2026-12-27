@@ -33,7 +33,8 @@ impl Animation {
 }
 
 impl Battle {
-    fn present_main_movie(&self, p: &Present) -> crate::move_anim::MoveAnim<'static> {
+    #[inline(never)]
+    fn present_main_movie(&self, p: &Present) -> Box<crate::move_anim::MoveAnim<'static>> {
         let actor = p.context.player;
         let target = p.context.target == 0;
         let db = firered_data::move_anims::MoveAnimsDb::shared();
@@ -41,12 +42,12 @@ impl Battle {
             self.studio_animations.get(&p.context.current)
         {
             let mut anim =
-                crate::move_anim::MoveAnim::from_owned(owned.clone(), "PREVIEW", actor, target, 0)
+                crate::move_anim::MoveAnim::from_owned_boxed(owned.clone(), "PREVIEW", actor, target, 0)
                     .expect("owned status animation");
             anim.preview_sprites = Some(sprites.clone());
             anim
         } else {
-            crate::move_anim::MoveAnim::new(
+            crate::move_anim::MoveAnim::new_boxed(
                 db,
                 self.move_animation_source(&p.context.current),
                 actor,
@@ -146,14 +147,14 @@ impl Battle {
             Controller::DoMove(0) => {
                 if self.shown_substitute(p.context.player) && !self.substitute_move_body[id] {
                     self.substitute_move_body[id] = true;
-                    self.move_anim = Some(Box::new(self.substitute_swap_animation(p.context.player, true)));
+                    self.move_anim = Some(self.substitute_swap_animation(p.context.player, true));
                     c.movie = Some(Movie::Special);
                 }
                 p.controllers[id] = Controller::DoMove(1);
             }
             Controller::DoMove(1) => {
                 if c.movie.is_none() {
-                    self.move_anim = Some(Box::new(self.present_main_movie(p)));
+                    self.move_anim = Some(self.present_main_movie(p));
                     c.movie = Some(Movie::Main);
                     p.controllers[id] = Controller::DoMove(2);
                 }
@@ -172,7 +173,7 @@ impl Battle {
                         self.enemy_sub > 0
                     } {
                         self.move_anim =
-                            Some(Box::new(self.substitute_swap_animation(p.context.player, false)));
+                            Some(self.substitute_swap_animation(p.context.player, false));
                         c.movie = Some(Movie::Special);
                         self.substitute_move_body[id] = false;
                     }

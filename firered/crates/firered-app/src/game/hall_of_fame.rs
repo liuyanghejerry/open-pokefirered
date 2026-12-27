@@ -109,6 +109,7 @@ impl FireRedGame {
         self.to_save()
     }
 
+    #[cfg(not(target_os = "none"))]
     pub(super) fn hall_of_fame_save_payload(&mut self) -> String {
         self.hall_of_fame_save_state().to_json()
     }

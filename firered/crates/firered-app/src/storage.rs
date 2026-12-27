@@ -81,10 +81,12 @@ fn host_string_backend() -> Option<HostStringSaveBackend> {
 pub(crate) enum SaveSlot {
     #[default]
     Platform,
+    #[cfg(not(target_os = "none"))]
     Memory(Option<String>),
 }
 
 impl SaveSlot {
+    #[cfg(not(target_os = "none"))]
     pub(crate) fn read(&self) -> Option<Result<String, String>> {
         match self {
             Self::Platform => read_save(),
@@ -95,6 +97,7 @@ impl SaveSlot {
     pub(crate) fn read_state(&self) -> Option<Result<firered_data::SaveState, String>> {
         match self {
             Self::Platform => read_save_state(),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(saved) => saved
                 .as_deref()
                 .map(firered_data::SaveState::from_json),
@@ -105,6 +108,7 @@ impl SaveSlot {
     pub(crate) fn read_state_boxed(&self) -> Option<Result<Box<firered_data::SaveState>, String>> {
         match self {
             Self::Platform => read_save_state_boxed(),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(saved) => saved
                 .as_deref()
                 .map(|j| firered_data::SaveState::from_json(j).map(Box::new)),
@@ -114,10 +118,12 @@ impl SaveSlot {
     pub(crate) fn exists(&self) -> bool {
         match self {
             Self::Platform => has_save(),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(saved) => saved.is_some(),
         }
     }
 
+    #[cfg(not(target_os = "none"))]
     pub(crate) fn read_hall_of_fame(&self) -> Result<String, String> {
         match self {
             Self::Platform => read_hall_of_fame_save(),
@@ -128,6 +134,7 @@ impl SaveSlot {
     pub(crate) fn read_hall_of_fame_state(&self) -> Result<firered_data::SaveState, String> {
         match self {
             Self::Platform => read_hall_of_fame_state(),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(saved) => {
                 let raw = saved.as_deref().ok_or_else(|| String::from("Hall of Fame save is absent"))?;
                 firered_data::SaveState::from_json(raw)
@@ -135,6 +142,7 @@ impl SaveSlot {
         }
     }
 
+    #[cfg(not(target_os = "none"))]
     pub(crate) fn write(&mut self, json: &str) -> Result<(), String> {
         match self {
             Self::Platform => write_save(json),
@@ -148,6 +156,7 @@ impl SaveSlot {
     pub(crate) fn write_state(&mut self, state: &firered_data::SaveState) -> Result<(), String> {
         match self {
             Self::Platform => write_save_state(state),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(saved) => {
                 *saved = Some(state.to_json());
                 Ok(())
@@ -155,6 +164,7 @@ impl SaveSlot {
         }
     }
 
+    #[cfg(not(target_os = "none"))]
     pub(crate) fn write_regular(&mut self, json: &str, overwrite_different_file: bool) -> Result<(), String> {
         match self {
             Self::Platform => write_regular_save(json, overwrite_different_file),
@@ -173,6 +183,7 @@ impl SaveSlot {
     ) -> Result<(), String> {
         match self {
             Self::Platform => write_regular_save_state(state, overwrite_different_file),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(_) => self.write_regular(&state.to_json(), overwrite_different_file),
         }
     }
@@ -182,6 +193,7 @@ impl SaveSlot {
     pub(crate) fn clear(&mut self) -> Result<(), String> {
         match self {
             Self::Platform => clear_save(),
+            #[cfg(not(target_os = "none"))]
             Self::Memory(saved) => {
                 *saved = None;
                 Ok(())
@@ -291,21 +303,13 @@ pub fn read_save() -> Option<Result<String, String>> {
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
-        #[cfg(target_os = "none")]
-        {
-            return bare_metal_backend()
-                .and_then(|b| (b.read_state)())
-                .map(|r| r.map(|s| s.to_json()));
-        }
-        #[cfg(not(target_os = "none"))]
-        {
-            None
-        }
+        None
     }
 }
 
 /// The PC performs a new SAVE_HALL_OF_FAME read on every visit. In particular,
 /// a denied browser read must take the error page rather than use RAM history.
+#[cfg(not(target_os = "none"))]
 pub(crate) fn read_hall_of_fame_save() -> Result<String, String> {
     #[cfg(all(feature = "std", not(target_arch = "wasm32")))]
     { read_save().ok_or_else(|| "Hall of Fame save is absent".to_string())? }
@@ -316,15 +320,7 @@ pub(crate) fn read_hall_of_fame_save() -> Result<String, String> {
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
-        #[cfg(target_os = "none")]
-        {
-            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
-            return (b.read_hall_of_fame_state)().map(|s| s.to_json());
-        }
-        #[cfg(not(target_os = "none"))]
-        {
-            Err("Hall of Fame save is absent".into())
-        }
+        Err("Hall of Fame save is absent".into())
     }
 }
 
@@ -364,17 +360,8 @@ pub fn write_save(json: &str) -> Result<(), String> {
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
-        #[cfg(target_os = "none")]
-        {
-            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
-            let state = firered_data::SaveState::from_json(json)?;
-            return (b.write_state)(&state, true, false);
-        }
-        #[cfg(not(target_os = "none"))]
-        {
-            let _ = json;
-            Err("save backend unavailable".into())
-        }
+        let _ = json;
+        Err("JSON save unsupported on bare-metal; use write_save_state".into())
     }
 }
 
@@ -400,17 +387,8 @@ pub fn write_regular_save(json: &str, overwrite_different_file: bool) -> Result<
     }
     #[cfg(all(not(feature = "std"), not(target_arch = "wasm32")))]
     {
-        #[cfg(target_os = "none")]
-        {
-            let b = bare_metal_backend().ok_or_else(|| String::from("save backend unavailable"))?;
-            let state = firered_data::SaveState::from_json(json)?;
-            return (b.write_state)(&state, false, overwrite_different_file);
-        }
-        #[cfg(not(target_os = "none"))]
-        {
-            let _ = (json, overwrite_different_file);
-            Err("save backend unavailable".into())
-        }
+        let _ = (json, overwrite_different_file);
+        Err("JSON save unsupported on bare-metal; use write_regular_save_state".into())
     }
 }
 
@@ -422,6 +400,7 @@ pub fn write_regular_save_at(path: &std::path::Path, json: &str, overwrite_diffe
     write_save_at(path, &payload)
 }
 
+#[cfg(not(target_os = "none"))]
 fn regular_save_payload(json: &str, previous: Option<Result<String, String>>, erase_bank: bool) -> Result<String, String> {
     let mut incoming: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let object = incoming.as_object_mut().ok_or("save payload is not an object")?;

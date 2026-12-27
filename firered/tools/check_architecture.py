@@ -19,6 +19,17 @@ ALLOWED_DEPENDENCIES = {
 }
 FORBIDDEN_PLATFORM_CRATES = {"web-sys", "wasm-bindgen", "js-sys", "winit"}
 PLATFORM_AGNOSTIC_CRATES = {"firered-data", "firered-app"}
+FORBIDDEN_GBA_DEPENDENCY_FEATURES = {
+    "std",
+    "studio",
+    "studio-preview",
+    "debug-server",
+    "debug-state",
+    "pcm-assets",
+    "audio-mixer",
+    "desktop",
+    "audio",
+}
 FACADE_LIMITS = {"game.rs": 550, "battle.rs": 820, "double_battle.rs": 550}
 STRUCT_FIELD_LIMITS = (
     ("crates/firered-app/src/game/state.rs", "FireRedGame", 465),
@@ -206,6 +217,16 @@ def check(root: Path, *, notes: list[str] | None = None) -> list[str]:
                 )
             if child in manifests and child not in ALLOWED_DEPENDENCIES.get(name, set()):
                 errors.append(f"{name} -> {child} ({kind}, {alias}): forbidden workspace dependency")
+            if name == "firered-gba" and child in PLATFORM_AGNOSTIC_CRATES:
+                if spec.get("default-features", True):
+                    errors.append(
+                        f"firered-gba -> {child}: must set default-features = false to exclude host std/PCM/Studio bloat"
+                    )
+                bad_gba_feats = sorted(set(spec.get("features", [])) & FORBIDDEN_GBA_DEPENDENCY_FEATURES)
+                if bad_gba_feats:
+                    errors.append(
+                        f"firered-gba -> {child}: forbidden host/Studio features enabled on bare-metal target: {', '.join(bad_gba_feats)}"
+                    )
         dependencies[name] = records
     if len(engine_revisions) > 1:
         errors.append("dotzuki dependencies must share one upstream revision")

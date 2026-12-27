@@ -14,6 +14,7 @@ fn main() {
     generate_static_field_text_native(&assets_dir, &out_dir);
     generate_static_move_anims(&assets_dir, &out_dir);
     generate_static_move_anim_gfx(&assets_dir, &out_dir);
+    generate_static_move_anim_bgs(&assets_dir, &out_dir);
     generate_static_packed_rgba(&manifest_dir, &assets_dir, &out_dir);
     generate_all_static_tables(&manifest_dir, &assets_dir, &out_dir);
     generate_static_move_display_names(&assets_dir, &out_dir);
@@ -408,6 +409,26 @@ impl BytePool {
     }
 }
 
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
+}
+
+fn sort_and_assert_unique_hashes(rows: &mut [(u64, u32, u32)], table_name: &str) {
+    rows.sort_by_key(|r| r.0);
+    for w in rows.windows(2) {
+        assert!(
+            w[0].0 < w[1].0,
+            "64-bit FNV-1a hash collision in {table_name}: {:#018x}",
+            w[0].0
+        );
+    }
+}
+
 fn generate_static_text_lines(assets_dir: &Path, out_dir: &Path) {
     #[derive(Deserialize)]
     struct Raw {
@@ -425,33 +446,34 @@ fn generate_static_text_lines(assets_dir: &Path, out_dir: &Path) {
     let mut pool = StrPool::new();
     let mut lines_entries = Vec::with_capacity(raw.lines.len());
     for (k, v) in &raw.lines {
-        let ks = pool.intern(k);
         let vs = pool.intern(v);
-        lines_entries.push((ks.0, ks.1, vs.0, vs.1));
+        lines_entries.push((fnv1a_64(k.as_bytes()), vs.0, vs.1));
     }
+    sort_and_assert_unique_hashes(&mut lines_entries, "STATIC_LINES");
+
     let mut braille_entries = Vec::with_capacity(raw.braille.len());
     for (k, v) in &raw.braille {
-        let ks = pool.intern(k);
         let vs = pool.intern(v);
-        braille_entries.push((ks.0, ks.1, vs.0, vs.1));
+        braille_entries.push((fnv1a_64(k.as_bytes()), vs.0, vs.1));
     }
+    sort_and_assert_unique_hashes(&mut braille_entries, "STATIC_BRAILLE");
 
     let blob_path = out_dir.join("static_text_lines_blob.txt");
     fs::write(&blob_path, &pool.buf).unwrap();
 
-    let mut code = String::with_capacity(lines_entries.len() * 32 + 1024);
+    let mut code = String::with_capacity(lines_entries.len() * 36 + 1024);
     let _ = writeln!(
         code,
         "static TEXT_LINES_BLOB: &str = include_str!({:?});",
         blob_path.to_str().unwrap()
     );
-    code.push_str("static STATIC_LINES: &[(u32, u32, u32, u32)] = &[\n");
-    for (ko, kl, vo, vl) in lines_entries {
-        let _ = writeln!(code, "({ko},{kl},{vo},{vl}),");
+    code.push_str("static STATIC_LINES: &[(u64, u32, u32)] = &[\n");
+    for (kh, vo, vl) in lines_entries {
+        let _ = writeln!(code, "({kh:#018x},{vo},{vl}),");
     }
-    code.push_str("];\nstatic STATIC_BRAILLE: &[(u32, u32, u32, u32)] = &[\n");
-    for (ko, kl, vo, vl) in braille_entries {
-        let _ = writeln!(code, "({ko},{kl},{vo},{vl}),");
+    code.push_str("];\nstatic STATIC_BRAILLE: &[(u64, u32, u32)] = &[\n");
+    for (kh, vo, vl) in braille_entries {
+        let _ = writeln!(code, "({kh:#018x},{vo},{vl}),");
     }
     code.push_str("];\n");
     fs::write(out_dir.join("static_text_lines.rs"), code).unwrap();
@@ -463,11 +485,18 @@ fn generate_static_field_text_native(assets_dir: &Path, out_dir: &Path) {
         templates: BTreeMap<String, Vec<u8>>,
         charmap: BTreeMap<String, Vec<u8>>,
     }
+    #[derive(Deserialize)]
+    struct RawLines {
+        #[serde(default)]
+        lines: BTreeMap<String, String>,
+    }
 
     let templates_path = assets_dir.join("field_message_native/templates.json");
     let baseline_path = assets_dir.join("field_message_native/original-source-baseline.json");
+    let lines_path = assets_dir.join("text/lines.json");
     println!("cargo:rerun-if-changed={}", templates_path.display());
     println!("cargo:rerun-if-changed={}", baseline_path.display());
+    println!("cargo:rerun-if-changed={}", lines_path.display());
 
     let tables: RawTables = serde_json::from_str(
         &fs::read_to_string(&templates_path).expect("read templates.json"),
@@ -478,61 +507,85 @@ fn generate_static_field_text_native(assets_dir: &Path, out_dir: &Path) {
     )
     .expect("parse original-source-baseline.json");
 
-    let mut str_pool = StrPool::new();
+    let is_gba = env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("none");
     let mut byte_pool = BytePool::new();
 
     let mut template_rows = Vec::with_capacity(tables.templates.len());
     for (k, v) in &tables.templates {
-        let ks = str_pool.intern(k);
         let bs = byte_pool.intern(v);
-        template_rows.push((ks.0, ks.1, bs.0, bs.1));
+        template_rows.push((fnv1a_64(k.as_bytes()), bs.0, bs.1));
     }
+    sort_and_assert_unique_hashes(&mut template_rows, "STATIC_TEMPLATES");
 
     let mut charmap_rows = Vec::with_capacity(tables.charmap.len());
     for (k, v) in &tables.charmap {
-        let ks = str_pool.intern(k);
         let bs = byte_pool.intern(v);
-        charmap_rows.push((ks.0, ks.1, bs.0, bs.1));
+        charmap_rows.push((fnv1a_64(k.as_bytes()), bs.0, bs.1));
     }
+    sort_and_assert_unique_hashes(&mut charmap_rows, "STATIC_CHARMAP");
 
-    let mut baseline_rows = Vec::with_capacity(baseline.len());
-    for (k, v) in &baseline {
-        let ks = str_pool.intern(k);
-        let vs = str_pool.intern(v);
-        baseline_rows.push((ks.0, ks.1, vs.0, vs.1));
-    }
-
-    let str_blob_path = out_dir.join("static_field_text_strs.txt");
     let byte_blob_path = out_dir.join("static_field_text_bytes.bin");
-    fs::write(&str_blob_path, &str_pool.buf).unwrap();
     fs::write(&byte_blob_path, &byte_pool.buf).unwrap();
 
-    let mut code = String::with_capacity(
-        (template_rows.len() + charmap_rows.len() + baseline_rows.len()) * 32 + 1024,
-    );
-    let _ = writeln!(
-        code,
-        "static FIELD_TEXT_STR_BLOB: &str = include_str!({:?});",
-        str_blob_path.to_str().unwrap()
-    );
+    let mut code = String::with_capacity((template_rows.len() + charmap_rows.len()) * 36 + 4096);
     let _ = writeln!(
         code,
         "static FIELD_TEXT_BYTE_BLOB: &[u8] = include_bytes!({:?});",
         byte_blob_path.to_str().unwrap()
     );
-    code.push_str("static STATIC_TEMPLATES: &[(u32, u32, u32, u32)] = &[\n");
-    for (ko, kl, bo, bl) in template_rows {
-        let _ = writeln!(code, "({ko},{kl},{bo},{bl}),");
+    code.push_str("static STATIC_TEMPLATES: &[(u64, u32, u32)] = &[\n");
+    for (kh, bo, bl) in template_rows {
+        let _ = writeln!(code, "({kh:#018x},{bo},{bl}),");
     }
-    code.push_str("];\nstatic STATIC_CHARMAP: &[(u32, u32, u32, u32)] = &[\n");
-    for (ko, kl, bo, bl) in charmap_rows {
-        let _ = writeln!(code, "({ko},{kl},{bo},{bl}),");
-    }
-    code.push_str("];\nstatic STATIC_ORIGINAL_SOURCES: &[(u32, u32, u32, u32)] = &[\n");
-    for (ko, kl, vo, vl) in baseline_rows {
-        let _ = writeln!(code, "({ko},{kl},{vo},{vl}),");
+    code.push_str("];\nstatic STATIC_CHARMAP: &[(u64, u32, u32)] = &[\n");
+    for (kh, bo, bl) in charmap_rows {
+        let _ = writeln!(code, "({kh:#018x},{bo},{bl}),");
     }
     code.push_str("];\n");
+
+    if is_gba {
+        let raw_lines: RawLines =
+            serde_json::from_str(&fs::read_to_string(&lines_path).expect("read text/lines.json"))
+                .expect("parse text/lines.json");
+        let mut changed_hashes = Vec::new();
+        for (k, orig) in &baseline {
+            if raw_lines.lines.get(k) != Some(orig) {
+                changed_hashes.push(fnv1a_64(k.as_bytes()));
+            }
+        }
+        for k in raw_lines.lines.keys() {
+            if !baseline.contains_key(k) {
+                changed_hashes.push(fnv1a_64(k.as_bytes()));
+            }
+        }
+        changed_hashes.sort_unstable();
+        changed_hashes.dedup();
+        code.push_str("static STATIC_GBA_CHANGED_LABELS: &[u64] = &[\n");
+        for kh in changed_hashes {
+            let _ = writeln!(code, "{kh:#018x},");
+        }
+        code.push_str("];\n");
+    } else {
+        let mut str_pool = StrPool::new();
+        let mut baseline_rows = Vec::with_capacity(baseline.len());
+        for (k, v) in &baseline {
+            let vs = str_pool.intern(v);
+            baseline_rows.push((fnv1a_64(k.as_bytes()), vs.0, vs.1));
+        }
+        sort_and_assert_unique_hashes(&mut baseline_rows, "STATIC_ORIGINAL_SOURCES");
+        let str_blob_path = out_dir.join("static_field_text_strs.txt");
+        fs::write(&str_blob_path, &str_pool.buf).unwrap();
+        let _ = writeln!(
+            code,
+            "static FIELD_TEXT_STR_BLOB: &str = include_str!({:?});",
+            str_blob_path.to_str().unwrap()
+        );
+        code.push_str("static STATIC_ORIGINAL_SOURCES: &[(u64, u32, u32)] = &[\n");
+        for (kh, vo, vl) in baseline_rows {
+            let _ = writeln!(code, "({kh:#018x},{vo},{vl}),");
+        }
+        code.push_str("];\n");
+    }
     fs::write(out_dir.join("static_field_text_native.rs"), code).unwrap();
 }
 
@@ -845,7 +898,7 @@ impl RgbaPacker {
         }
     }
 
-    fn pack_rgba_expr(&mut self, rgba: &[u8]) -> String {
+    fn pack_rgba_expr(&mut self, rgba: &[u8], allow_rle: bool) -> String {
         assert_eq!(rgba.len() % 4, 0, "RGBA buffer length must be multiple of 4");
         let px_count = rgba.len() / 4;
         let mut pal_map: HashMap<[u8; 4], usize> = HashMap::with_capacity(32);
@@ -871,7 +924,6 @@ impl RgbaPacker {
                 rgba.len()
             );
         }
-        let allow_rle = env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("none");
         let pal_off = self.pals.intern_aligned4(&pal_bytes);
         if color_count <= 16 {
             let mut nibbles = vec![0u8; px_count.div_ceil(2)];
@@ -1002,9 +1054,205 @@ fn read_asset(assets_dir: &Path, rel: &str) -> Vec<u8> {
     fs::read(&p).unwrap_or_else(|e| panic!("read {}: {e}", p.display()))
 }
 
+fn generate_static_move_anim_bgs(assets_dir: &Path, out_dir: &Path) {
+    #[derive(Deserialize)]
+    struct RawMoveAnimBgEntry {
+        id: u8,
+        palette_bank: u8,
+        indexed_offset: usize,
+        screen_offset: usize,
+        screen_len: usize,
+        palette: [u16; 16],
+    }
+
+    let entries: Vec<RawMoveAnimBgEntry> =
+        serde_json::from_slice(&read_asset(assets_dir, "move_anim_bgs.json"))
+            .expect("parse move_anim_bgs.json");
+    let indexed_raw = read_asset(assets_dir, "move_anim_bgs_indexed.bin");
+    let screen_raw = read_asset(assets_dir, "move_anim_bgs_screen.bin");
+    let stat_mask_raw = read_asset(assets_dir, "stat_change_mask.bin");
+    assert_eq!(stat_mask_raw.len(), 2 * 65536);
+
+    let mut tiles_blob: Vec<u8> = Vec::with_capacity(64 * 1024);
+    let mut tile_lookup: HashMap<[u8; 32], u16> = HashMap::with_capacity(2048);
+    let mut maps_blob: Vec<u8> = Vec::with_capacity(96 * 1024);
+
+    fn intern_tile(
+        tiles_blob: &mut Vec<u8>,
+        tile_lookup: &mut HashMap<[u8; 32], u16>,
+        rows: &[[u8; 8]; 8],
+        bank: u8,
+    ) -> u16 {
+        assert!(bank <= 3, "move_anim_bg tile palette bank {bank} > 3");
+        for (vf_idx, vf) in [false, true].into_iter().enumerate() {
+            for (hf_idx, hf) in [false, true].into_iter().enumerate() {
+                let mut g = [0u8; 32];
+                for py in 0..8 {
+                    let ry = if vf { 7 - py } else { py };
+                    for px in (0..8).step_by(2) {
+                        let rx0 = if hf { 7 - px } else { px };
+                        let rx1 = if hf { 7 - (px + 1) } else { px + 1 };
+                        g[py * 4 + px / 2] = (rows[ry][rx0] & 0x0F) | ((rows[ry][rx1] & 0x0F) << 4);
+                    }
+                }
+                if let Some(&tid) = tile_lookup.get(&g) {
+                    return tid
+                        | ((hf_idx as u16) << 12)
+                        | ((vf_idx as u16) << 13)
+                        | ((bank as u16) << 14);
+                }
+            }
+        }
+        let mut g = [0u8; 32];
+        for py in 0..8 {
+            for px in (0..8).step_by(2) {
+                g[py * 4 + px / 2] = (rows[py][px] & 0x0F) | ((rows[py][px + 1] & 0x0F) << 4);
+            }
+        }
+        let tid = u16::try_from(tile_lookup.len()).expect("tile count u16");
+        assert!(tid < 4096, "move_anim_bg unique 8x8 tiles exceeded 12-bit limit (4096)");
+        tile_lookup.insert(g, tid);
+        tiles_blob.extend_from_slice(&g);
+        tid | ((bank as u16) << 14)
+    }
+
+    let decode_check = |tiles: &[u8], maps: &[u8], map_off: usize, cols: usize, x: usize, y: usize| -> (u8, u8) {
+        let entry_off = map_off + ((y / 8) * cols + (x / 8)) * 2;
+        let entry = u16::from_le_bytes([maps[entry_off], maps[entry_off + 1]]);
+        let tid = (entry & 0x0FFF) as usize;
+        let px = if (entry & 0x1000) != 0 { 7 - (x & 7) } else { x & 7 };
+        let py = if (entry & 0x2000) != 0 { 7 - (y & 7) } else { y & 7 };
+        let packed = tiles[tid * 32 + py * 4 + (px >> 1)];
+        let idx = (packed >> ((px & 1) * 4)) & 0x0F;
+        let bank = (entry >> 14) as u8;
+        (idx, bank)
+    };
+
+    let mut static_rows = Vec::with_capacity(entries.len());
+    for e in &entries {
+        let idx_slice = &indexed_raw[e.indexed_offset..e.indexed_offset + 240 * 112];
+        let idx_map_off = maps_blob.len();
+        for ty in 0..14 {
+            for tx in 0..30 {
+                let mut rows = [[0u8; 8]; 8];
+                for py in 0..8 {
+                    for px in 0..8 {
+                        let v = idx_slice[(ty * 8 + py) * 240 + tx * 8 + px];
+                        assert!(v <= 15, "move_anim_bg indexed pixel > 15");
+                        rows[py][px] = v;
+                    }
+                }
+                let entry = intern_tile(&mut tiles_blob, &mut tile_lookup, &rows, 0);
+                maps_blob.extend_from_slice(&entry.to_le_bytes());
+            }
+        }
+        for y in 0..112 {
+            for x in 0..240 {
+                let (dec_idx, _) = decode_check(&tiles_blob, &maps_blob, idx_map_off, 30, x, y);
+                assert_eq!(dec_idx, idx_slice[y * 240 + x], "move_anim_bg indexed mismatch id={}", e.id);
+            }
+        }
+
+        let (has_screen, scr_map_off) = if e.screen_len == 0 {
+            (false, 0usize)
+        } else {
+            assert_eq!(e.screen_len, 65536, "unexpected screen_len for id={}", e.id);
+            let scr_slice = &screen_raw[e.screen_offset..e.screen_offset + 65536];
+            let scr_off = maps_blob.len();
+            for ty in 0..32 {
+                for tx in 0..32 {
+                    let mut rows = [[0u8; 8]; 8];
+                    let bank = scr_slice[ty * 8 * 256 + tx * 8] >> 4;
+                    for py in 0..8 {
+                        for px in 0..8 {
+                            let v = scr_slice[(ty * 8 + py) * 256 + tx * 8 + px];
+                            assert_eq!(v >> 4, bank, "non-uniform tile bank in move_anim_bg id={}", e.id);
+                            rows[py][px] = v & 0x0F;
+                        }
+                    }
+                    let entry = intern_tile(&mut tiles_blob, &mut tile_lookup, &rows, bank);
+                    maps_blob.extend_from_slice(&entry.to_le_bytes());
+                }
+            }
+            for y in 0..256 {
+                for x in 0..256 {
+                    let (dec_idx, dec_bank) = decode_check(&tiles_blob, &maps_blob, scr_off, 32, x, y);
+                    assert_eq!((dec_bank << 4) | dec_idx, scr_slice[y * 256 + x], "move_anim_bg screen mismatch id={}", e.id);
+                }
+            }
+            (true, scr_off)
+        };
+        static_rows.push((e.id, e.palette_bank, idx_map_off as u32, scr_map_off as u32, has_screen, e.palette));
+    }
+
+    let stat_mask_map_off = maps_blob.len();
+    for half in 0..2 {
+        let half_slice = &stat_mask_raw[half * 65536..(half + 1) * 65536];
+        let half_off = maps_blob.len();
+        for ty in 0..32 {
+            for tx in 0..32 {
+                let mut rows = [[0u8; 8]; 8];
+                for py in 0..8 {
+                    for px in 0..8 {
+                        let v = half_slice[(ty * 8 + py) * 256 + tx * 8 + px];
+                        assert!(v <= 15);
+                        rows[py][px] = v;
+                    }
+                }
+                let entry = intern_tile(&mut tiles_blob, &mut tile_lookup, &rows, 0);
+                maps_blob.extend_from_slice(&entry.to_le_bytes());
+            }
+        }
+        for y in 0..256 {
+            for x in 0..256 {
+                let (dec_idx, _) = decode_check(&tiles_blob, &maps_blob, half_off, 32, x, y);
+                assert_eq!(dec_idx, half_slice[y * 256 + x], "stat_change_mask mismatch half={half}");
+            }
+        }
+    }
+
+    let tiles_path = out_dir.join("static_move_anim_bg_tiles.bin");
+    let maps_path = out_dir.join("static_move_anim_bg_maps.bin");
+    fs::write(&tiles_path, &tiles_blob).unwrap();
+    fs::write(&maps_path, &maps_blob).unwrap();
+
+    let mut code = String::with_capacity(8192);
+    let _ = writeln!(
+        code,
+        "static MOVE_ANIM_BG_TILES: &[u8] = include_bytes!({:?});",
+        tiles_path.to_str().unwrap()
+    );
+    let _ = writeln!(
+        code,
+        "static MOVE_ANIM_BG_MAPS: &[u8] = include_bytes!({:?});",
+        maps_path.to_str().unwrap()
+    );
+    let _ = writeln!(code, "const STAT_MASK_MAP_OFF: usize = {stat_mask_map_off};");
+    code.push_str(
+        "struct StaticMoveAnimBgMeta {\n\
+         \x20   id: u8,\n\
+         \x20   palette_bank: u8,\n\
+         \x20   has_screen: bool,\n\
+         \x20   idx_map_off: u32,\n\
+         \x20   scr_map_off: u32,\n\
+         \x20   palette: [u16; 16],\n\
+         }\n\
+         static STATIC_MOVE_ANIM_BGS: &[StaticMoveAnimBgMeta] = &[\n",
+    );
+    for (id, bank, io, so, hs, pal) in static_rows {
+        let _ = writeln!(
+            code,
+            "    StaticMoveAnimBgMeta {{ id: {id}, palette_bank: {bank}, has_screen: {hs}, idx_map_off: {io}, scr_map_off: {so}, palette: {pal:?} }},",
+        );
+    }
+    code.push_str("];\n");
+    fs::write(out_dir.join("static_move_anim_bgs.rs"), code).unwrap();
+}
+
 fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: &Path) {
     let mut packer = RgbaPacker::new();
     let mut code = String::with_capacity(262_144);
+    let host_rle = env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("none");
 
     // 1. Object pictures (zero-heap random access)
     #[derive(Deserialize)]
@@ -1055,21 +1303,21 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
     }
 
     // 3. Icons, Battle Fronts, Battle Backs, Unown forms
-    for (static_name, rel, chunk_bytes) in [
-        ("POKEMON_ICON_FRAMES", "pokemon_icons.bin", 32 * 32 * 4),
-        ("BATTLE_FRONT_SPRITES", "battle_fronts.bin", 64 * 64 * 4),
-        ("BATTLE_BACK_SPRITES", "battle_backs.bin", 64 * 64 * 4),
-        ("UNOWN_FRONT_SPRITES", "unown_fronts.bin", 64 * 64 * 4),
-        ("UNOWN_BACK_SPRITES", "unown_backs.bin", 64 * 64 * 4),
-        ("UNOWN_ICON_F0_SPRITES", "unown_icons.bin", 32 * 32 * 4),
-        ("UNOWN_ICON_F1_SPRITES", "unown_icons_frame1.bin", 32 * 32 * 4),
+    for (static_name, rel, chunk_bytes, allow_rle) in [
+        ("POKEMON_ICON_FRAMES", "pokemon_icons.bin", 32 * 32 * 4, true),
+        ("BATTLE_FRONT_SPRITES", "battle_fronts.bin", 64 * 64 * 4, host_rle),
+        ("BATTLE_BACK_SPRITES", "battle_backs.bin", 64 * 64 * 4, host_rle),
+        ("UNOWN_FRONT_SPRITES", "unown_fronts.bin", 64 * 64 * 4, host_rle),
+        ("UNOWN_BACK_SPRITES", "unown_backs.bin", 64 * 64 * 4, host_rle),
+        ("UNOWN_ICON_F0_SPRITES", "unown_icons.bin", 32 * 32 * 4, true),
+        ("UNOWN_ICON_F1_SPRITES", "unown_icons_frame1.bin", 32 * 32 * 4, true),
     ] {
         let raw = read_asset(assets_dir, rel);
         assert_eq!(raw.len() % chunk_bytes, 0);
         let n = raw.len() / chunk_bytes;
         let _ = writeln!(code, "pub(crate) static {static_name}: [PackedRgba; {n}] = [");
         for chunk in raw.chunks_exact(chunk_bytes) {
-            let expr = packer.pack_rgba_expr(chunk);
+            let expr = packer.pack_rgba_expr(chunk, allow_rle);
             let _ = writeln!(code, "    {expr},");
         }
         code.push_str("];\n");
@@ -1094,7 +1342,7 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
     );
     for (name, w, h, rel) in terrain_entries {
         let bytes = read_asset(assets_dir, &rel);
-        let expr = packer.pack_rgba_expr(&bytes);
+        let expr = packer.pack_rgba_expr(&bytes, host_rle);
         let _ = writeln!(code, "    ({name:?}, {w}, {h}, {expr}),");
     }
     code.push_str("];\n");
@@ -1107,7 +1355,7 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
     );
     for (name, w, h, rel) in trainer_entries {
         let bytes = read_asset(assets_dir, &rel);
-        let expr = packer.pack_rgba_expr(&bytes);
+        let expr = packer.pack_rgba_expr(&bytes, host_rle);
         let _ = writeln!(code, "    ({name:?}, {w}, {h}, {expr}),");
     }
     code.push_str("];\n");
@@ -1127,58 +1375,58 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
         move_bg_meta.len()
     );
     for e in &move_bg_meta {
-        let expr = packer.pack_rgba_expr(&move_bg_raw[e.offset..e.offset + e.len]);
+        let expr = packer.pack_rgba_expr(&move_bg_raw[e.offset..e.offset + e.len], true);
         let _ = writeln!(code, "    ({}, {expr}),", e.id);
     }
     code.push_str("];\n");
 
-    for (static_name, rel) in [
-        ("EVOLUTION_TERRAIN_PACKED", "battle_terrain/plain_evolution.bin"),
-        ("BAG_BG_PACKED", "bag/bg.bin"),
-        ("BAG_BG_FEMALE_PACKED", "bag/bg_female.bin"),
-        ("BAG_MALE_PACKED", "bag/bag_male.bin"),
-        ("BAG_FEMALE_PACKED", "bag/bag_female.bin"),
-        ("ITEM_PC_BG_PACKED", "item_pc/bg.bin"),
-        ("POKEMON_STORAGE_SCREEN_PACKED", "pokemon_storage/screen.bin"),
-        ("POKEMON_STORAGE_SCREEN_BASE_PACKED", "pokemon_storage/screen_base.bin"),
-        ("TEXTBOX_FRAME_PACKED", "battle_interface/textbox_frame.bin"),
-        ("WALLPAPER_INTERFACE_BASE_PACKED", "pokemon_storage/interface_base.bin"),
-        ("CREDITS_CIRCLE_PACKED", "credits_circle.bin"),
-        ("BOOT_COPYRIGHT_RGBA", "boot/copyright.bin"),
-        ("BOOT_GF_BG_RGBA", "boot/gf_bg.bin"),
-        ("BOOT_GF_TEXT_RGBA", "boot/gf_text.bin"),
-        ("BOOT_GF_LOGO_RGBA", "boot/gf_logo.bin"),
-        ("BOOT_GF_PRESENTS_RGBA", "boot/gf_presents.bin"),
-        ("BOOT_GF_STAR_RGBA", "boot/gf_star.bin"),
-        ("BOOT_GF_SPARKLES_SMALL_RGBA", "boot/gf_sparkles_small.bin"),
-        ("BOOT_GF_SPARKLES_BIG_RGBA", "boot/gf_sparkles_big.bin"),
-        ("BOOT_S1_GRASS_RGBA", "boot/gf_s1_grass.bin"),
-        ("BOOT_S1_BG_RGBA", "boot/gf_s1_bg.bin"),
-        ("BOOT_S2_BG_RGBA", "boot/gf_s2_bg.bin"),
-        ("BOOT_S2_PLANTS_RGBA", "boot/gf_s2_plants.bin"),
-        ("BOOT_S2_GENGAR_CLOSE_RGBA", "boot/gf_s2_gengar_close.bin"),
-        ("BOOT_S2_NIDORINO_CLOSE_RGBA", "boot/gf_s2_nidorino_close.bin"),
-        ("BOOT_S2_GENGAR_RGBA", "boot/gf_s2_gengar.bin"),
-        ("BOOT_S2_NIDORINO_RGBA", "boot/gf_s2_nidorino.bin"),
-        ("BOOT_S3_BG_RGBA", "boot/gf_s3_bg.bin"),
-        ("BOOT_S3_GENGAR_RGBA", "boot/gf_s3_gengar.bin"),
-        ("BOOT_S3_NIDORINO_RGBA", "boot/gf_s3_nidorino.bin"),
-        ("BOOT_S3_GRASS_RGBA", "boot/gf_s3_grass.bin"),
-        ("BOOT_S3_GENGAR_BACK_RGBA", "boot/gf_s3_gengar_back.bin"),
-        ("BOOT_S3_SWIPE_RGBA", "boot/gf_s3_swipe.bin"),
-        ("BOOT_S3_RECOIL_RGBA", "boot/gf_s3_recoil.bin"),
-        ("INTRO_OAK_BG_RGBA", "intro/oak_bg.bin"),
-        ("INTRO_CONTROLS_GUIDE_1_RGBA", "intro/controls_guide_1.bin"),
-        ("INTRO_CONTROLS_GUIDE_2_RGBA", "intro/controls_guide_2.bin"),
-        ("INTRO_CONTROLS_GUIDE_3_RGBA", "intro/controls_guide_3.bin"),
-        ("INTRO_PIKA_BG_RGBA", "intro/pika_bg.bin"),
-        ("NAMING_BACKGROUND_RGBA", "naming/background.bin"),
-        ("NAMING_KEYBOARD_1_RGBA", "naming/keyboard_1.bin"),
-        ("NAMING_KEYBOARD_2_RGBA", "naming/keyboard_2.bin"),
-        ("NAMING_KEYBOARD_3_RGBA", "naming/keyboard_3.bin"),
+    for (static_name, rel, allow_rle) in [
+        ("EVOLUTION_TERRAIN_PACKED", "battle_terrain/plain_evolution.bin", host_rle),
+        ("BAG_BG_PACKED", "bag/bg.bin", true),
+        ("BAG_BG_FEMALE_PACKED", "bag/bg_female.bin", true),
+        ("BAG_MALE_PACKED", "bag/bag_male.bin", true),
+        ("BAG_FEMALE_PACKED", "bag/bag_female.bin", true),
+        ("ITEM_PC_BG_PACKED", "item_pc/bg.bin", true),
+        ("POKEMON_STORAGE_SCREEN_PACKED", "pokemon_storage/screen.bin", true),
+        ("POKEMON_STORAGE_SCREEN_BASE_PACKED", "pokemon_storage/screen_base.bin", true),
+        ("TEXTBOX_FRAME_PACKED", "battle_interface/textbox_frame.bin", host_rle),
+        ("WALLPAPER_INTERFACE_BASE_PACKED", "pokemon_storage/interface_base.bin", true),
+        ("CREDITS_CIRCLE_PACKED", "credits_circle.bin", true),
+        ("BOOT_COPYRIGHT_RGBA", "boot/copyright.bin", host_rle),
+        ("BOOT_GF_BG_RGBA", "boot/gf_bg.bin", host_rle),
+        ("BOOT_GF_TEXT_RGBA", "boot/gf_text.bin", host_rle),
+        ("BOOT_GF_LOGO_RGBA", "boot/gf_logo.bin", host_rle),
+        ("BOOT_GF_PRESENTS_RGBA", "boot/gf_presents.bin", host_rle),
+        ("BOOT_GF_STAR_RGBA", "boot/gf_star.bin", host_rle),
+        ("BOOT_GF_SPARKLES_SMALL_RGBA", "boot/gf_sparkles_small.bin", host_rle),
+        ("BOOT_GF_SPARKLES_BIG_RGBA", "boot/gf_sparkles_big.bin", host_rle),
+        ("BOOT_S1_GRASS_RGBA", "boot/gf_s1_grass.bin", host_rle),
+        ("BOOT_S1_BG_RGBA", "boot/gf_s1_bg.bin", host_rle),
+        ("BOOT_S2_BG_RGBA", "boot/gf_s2_bg.bin", host_rle),
+        ("BOOT_S2_PLANTS_RGBA", "boot/gf_s2_plants.bin", host_rle),
+        ("BOOT_S2_GENGAR_CLOSE_RGBA", "boot/gf_s2_gengar_close.bin", host_rle),
+        ("BOOT_S2_NIDORINO_CLOSE_RGBA", "boot/gf_s2_nidorino_close.bin", host_rle),
+        ("BOOT_S2_GENGAR_RGBA", "boot/gf_s2_gengar.bin", host_rle),
+        ("BOOT_S2_NIDORINO_RGBA", "boot/gf_s2_nidorino.bin", host_rle),
+        ("BOOT_S3_BG_RGBA", "boot/gf_s3_bg.bin", host_rle),
+        ("BOOT_S3_GENGAR_RGBA", "boot/gf_s3_gengar.bin", host_rle),
+        ("BOOT_S3_NIDORINO_RGBA", "boot/gf_s3_nidorino.bin", host_rle),
+        ("BOOT_S3_GRASS_RGBA", "boot/gf_s3_grass.bin", host_rle),
+        ("BOOT_S3_GENGAR_BACK_RGBA", "boot/gf_s3_gengar_back.bin", host_rle),
+        ("BOOT_S3_SWIPE_RGBA", "boot/gf_s3_swipe.bin", host_rle),
+        ("BOOT_S3_RECOIL_RGBA", "boot/gf_s3_recoil.bin", host_rle),
+        ("INTRO_OAK_BG_RGBA", "intro/oak_bg.bin", host_rle),
+        ("INTRO_CONTROLS_GUIDE_1_RGBA", "intro/controls_guide_1.bin", host_rle),
+        ("INTRO_CONTROLS_GUIDE_2_RGBA", "intro/controls_guide_2.bin", host_rle),
+        ("INTRO_CONTROLS_GUIDE_3_RGBA", "intro/controls_guide_3.bin", host_rle),
+        ("INTRO_PIKA_BG_RGBA", "intro/pika_bg.bin", host_rle),
+        ("NAMING_BACKGROUND_RGBA", "naming/background.bin", host_rle),
+        ("NAMING_KEYBOARD_1_RGBA", "naming/keyboard_1.bin", host_rle),
+        ("NAMING_KEYBOARD_2_RGBA", "naming/keyboard_2.bin", host_rle),
+        ("NAMING_KEYBOARD_3_RGBA", "naming/keyboard_3.bin", host_rle),
     ] {
         let bytes = read_asset(assets_dir, rel);
-        let expr = packer.pack_rgba_expr(&bytes);
+        let expr = packer.pack_rgba_expr(&bytes, allow_rle);
         let _ = writeln!(code, "pub static {static_name}: PackedRgba = {expr};");
     }
 
@@ -1189,7 +1437,7 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
         "beach", "seafloor", "river", "sky", "stars", "pokecenter", "tiles", "simple",
     ] {
         let bytes = read_asset(assets_dir, &format!("pokemon_storage/wallpapers/{name}.bin"));
-        let expr = packer.pack_rgba_expr(&bytes);
+        let expr = packer.pack_rgba_expr(&bytes, true);
         let _ = writeln!(code, "    {expr},");
     }
     code.push_str("];\n");
@@ -1200,7 +1448,7 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
         "bead", "shadow", "tropic", "dream", "fab", "retro",
     ] {
         let bytes = read_asset(assets_dir, &format!("mail/{name}.bin"));
-        let expr = packer.pack_rgba_expr(&bytes);
+        let expr = packer.pack_rgba_expr(&bytes, true);
         let _ = writeln!(code, "    {expr},");
     }
     code.push_str("];\n");
@@ -1208,7 +1456,7 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
     code.push_str("pub(crate) static CREDITS_GROUNDS_PACKED: [PackedRgba; 3] = [\n");
     for name in ["city", "dirt", "grass"] {
         let bytes = read_asset(assets_dir, &format!("credits_ground_{name}.bin"));
-        let expr = packer.pack_rgba_expr(&bytes);
+        let expr = packer.pack_rgba_expr(&bytes, true);
         let _ = writeln!(code, "    {expr},");
     }
     code.push_str("];\n");
@@ -1229,7 +1477,7 @@ fn generate_static_packed_rgba(manifest_dir: &Path, assets_dir: &Path, out_dir: 
     );
     for (name, m) in &credits_meta {
         let end = m.off + (m.w as usize) * (m.h as usize) * 4;
-        let expr = packer.pack_rgba_expr(&credits_raw[m.off..end]);
+        let expr = packer.pack_rgba_expr(&credits_raw[m.off..end], true);
         let _ = writeln!(code, "    ({name:?}, {}, {}, {expr}),", m.w, m.h);
     }
     code.push_str("];\n");

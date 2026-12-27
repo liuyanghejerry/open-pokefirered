@@ -1400,18 +1400,21 @@ mod tests {
 
 // ── move-animation effect backgrounds (gBattleAnimBackgroundTable) ──
 
-const MOVE_ANIM_BGS_INDEXED: &[u8] = include_bytes!("../../../assets/move_anim_bgs_indexed.bin");
-const MOVE_ANIM_BGS_SCREEN: &[u8] = include_bytes!("../../../assets/move_anim_bgs_screen.bin");
-const MOVE_ANIM_BGS_JSON: &str = include_str!("../../../assets/move_anim_bgs.json");
+include!(concat!(env!("OUT_DIR"), "/static_move_anim_bgs.rs"));
 
-#[derive(serde::Deserialize)]
-struct MoveAnimBgEntry {
-    id: u8,
-    palette_bank: u8,
-    indexed_offset: usize,
-    screen_offset: usize,
-    screen_len: usize,
-    palette: [u16;16],
+#[cfg_attr(target_os = "none", instruction_set(arm::a32))]
+#[cfg_attr(target_os = "none", link_section = ".iwram")]
+#[inline(never)]
+fn decode_shared_bg4_tilemap(map_off: usize, cols: usize, x: usize, y: usize) -> (u8, u8) {
+    let entry_off = map_off + (((y >> 3) * cols + (x >> 3)) << 1);
+    let entry = u16::from_le_bytes([MOVE_ANIM_BG_MAPS[entry_off], MOVE_ANIM_BG_MAPS[entry_off + 1]]);
+    let tid = (entry & 0x0FFF) as usize;
+    let px = (x & 7) ^ if (entry & 0x1000) != 0 { 7 } else { 0 };
+    let py = (y & 7) ^ if (entry & 0x2000) != 0 { 7 } else { 0 };
+    let packed = MOVE_ANIM_BG_TILES[(tid << 5) + (py << 2) + (px >> 1)];
+    let idx = (packed >> ((px & 1) << 2)) & 0x0F;
+    let bank = (entry >> 14) as u8;
+    (idx, bank)
 }
 
 /// One effect background: 240x112 RGBA — BG3 shown through the field's own
@@ -1424,19 +1427,55 @@ pub struct MoveAnimBg {
     pub height: usize,
     /// Native tilemap bank, verified when composing the indexed source.
     pub palette_bank: u8,
+    /// Optional raw-index override slice (used by synthetic tests); empty when tilemap-backed.
     pub indices: &'static [u8],
-    /// First native 256x256 screen, packed palette-bank/index; empty for short maps.
-    pub screen: &'static [u8],
-    pub palette: [u16;16],
+    idx_map_off: u32,
+    scr_map_off: u32,
+    has_native_screen: bool,
+    pub palette: [u16; 16],
+}
+
+impl MoveAnimBg {
+    #[inline]
+    pub fn has_screen(&self) -> bool {
+        self.has_native_screen
+    }
+
+    #[inline]
+    pub fn screen_len(&self) -> usize {
+        if self.has_native_screen { 65536 } else { 0 }
+    }
+
+    #[inline]
+    pub fn screen_pixel(&self, sx: usize, sy: usize) -> u8 {
+        let (idx, bank) = decode_shared_bg4_tilemap(self.scr_map_off as usize, 32, sx & 255, sy & 255);
+        (bank << 4) | idx
+    }
+
+    #[inline]
+    pub fn index_at(&self, x: usize, y: usize) -> u8 {
+        if !self.indices.is_empty() {
+            return self.indices[y * self.width + x];
+        }
+        decode_shared_bg4_tilemap(self.idx_map_off as usize, 30, x, y).0
+    }
+}
+
+/// Fast zero-decode existence check for `gBattleAnimBackgroundTable[id]`.
+#[inline]
+pub fn has_move_anim_bg(id: u8) -> bool {
+    STATIC_MOVE_ANIM_BGS.iter().any(|e| e.id == id)
+}
+
+/// Fast zero-decode palette lookup for `gBattleAnimBackgroundTable[id]`.
+#[inline]
+pub fn move_anim_bg_palette(id: u8) -> Option<[u16; 16]> {
+    STATIC_MOVE_ANIM_BGS.iter().find(|e| e.id == id).map(|e| e.palette)
 }
 
 /// The background `gBattleAnimBackgroundTable[id]` (LoadMoveBg, src/battle_anim.c:1102).
 pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
-    static ENTRIES: std::sync::OnceLock<Vec<MoveAnimBgEntry>> = std::sync::OnceLock::new();
-    let entries = ENTRIES.get_or_init(|| {
-        serde_json::from_str(MOVE_ANIM_BGS_JSON).expect("move_anim_bgs parse")
-    });
-    let e = entries.iter().find(|e| e.id == id)?;
+    let e = STATIC_MOVE_ANIM_BGS.iter().find(|e| e.id == id)?;
     let native_px = crate::packed_rgba::MOVE_ANIM_BG_PACKED
         .iter()
         .find(|(bg_id, _)| *bg_id == id)?
@@ -1447,13 +1486,14 @@ pub fn move_anim_bg(id: u8) -> Option<MoveAnimBg> {
         width: 240,
         height: 112,
         palette_bank: e.palette_bank,
-        indices: &MOVE_ANIM_BGS_INDEXED[e.indexed_offset..e.indexed_offset+240*112],
+        indices: &[],
+        idx_map_off: e.idx_map_off,
+        scr_map_off: e.scr_map_off,
+        has_native_screen: e.has_screen,
         palette: e.palette,
-        screen: &MOVE_ANIM_BGS_SCREEN[e.screen_offset..e.screen_offset+e.screen_len],
     })
 }
 
-const STAT_MASK: &[u8] = include_bytes!("../../../assets/stat_change_mask.bin");
 /// Native 4bpp BG tiles, 32×32 screen entries and RGB555 palette, in load order.
 const METAL_SHINE: &[u8; 4128] = include_bytes!("../../../assets/metal_shine.bin");
 const CURE_BUBBLES: &[u8; 2592] = include_bytes!("../../../assets/cure_bubbles.bin");
@@ -1542,7 +1582,7 @@ const STAT_MASK_PALETTES: [[u16; 16]; 8] = [
     [0, 576, 3748, 7945, 12142, 16371, 21495, 26619, 32767, 0, 0, 0, 0, 0, 0, 0],
 ];
 pub fn stat_change_mask_index(down:bool,x:usize,y:usize)->u8 {
-    STAT_MASK[usize::from(down)*65536+(y&255)*256+(x&255)]
+    decode_shared_bg4_tilemap(STAT_MASK_MAP_OFF + usize::from(down) * 2048, 32, x & 255, y & 255).0
 }
 pub fn stat_change_mask_palette(stat:u8)->[u16;16] {
     STAT_MASK_PALETTES[match stat {0=>1,1=>0,2=>2,3=>3,4=>5,5=>6,6=>7,_=>4}]

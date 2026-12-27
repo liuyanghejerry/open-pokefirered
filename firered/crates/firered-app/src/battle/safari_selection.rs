@@ -668,7 +668,7 @@ impl Battle {
                     s.controller=Controller::SharedGeneral;
                     return;
                 }
-                let mut anim = crate::move_anim::MoveAnim::from_label(
+                let mut anim = crate::move_anim::MoveAnim::from_label_boxed(
                     firered_data::move_anims::MoveAnimsDb::shared(),
                     label,
                     s.actor == 0,
@@ -679,7 +679,7 @@ impl Battle {
                 anim.preview_icons = self.studio_icons.clone();anim.bind_picture_forms(self.animation_forms());
                 anim.species = [self.player.species.clone(), self.enemy.species.clone()];
                 anim.bind_safari(s.reaction);
-                self.move_anim = Some(Box::new(anim));
+                self.move_anim = Some(anim);
                 s.movie = true;
                 s.controller = Controller::General;
             }

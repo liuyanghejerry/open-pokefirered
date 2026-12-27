@@ -11,13 +11,23 @@
 include!(concat!(env!("OUT_DIR"), "/static_text_lines.rs"));
 
 #[inline]
-fn lookup(table: &'static [(u32, u32, u32, u32)], label: &str) -> Option<&'static str> {
+pub(crate) const fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    let mut i = 0;
+    while i < bytes.len() {
+        h ^= bytes[i] as u64;
+        h = h.wrapping_mul(0x100000001b3);
+        i += 1;
+    }
+    h
+}
+
+#[inline]
+fn lookup(table: &'static [(u64, u32, u32)], label: &str) -> Option<&'static str> {
     let idx = table
-        .binary_search_by_key(&label, |&(ko, kl, _, _)| {
-            &TEXT_LINES_BLOB[ko as usize..(ko + kl) as usize]
-        })
+        .binary_search_by_key(&fnv1a_64(label.as_bytes()), |&(kh, _, _)| kh)
         .ok()?;
-    let &(_, _, vo, vl) = &table[idx];
+    let &(_, vo, vl) = &table[idx];
     Some(&TEXT_LINES_BLOB[vo as usize..(vo + vl) as usize])
 }
 

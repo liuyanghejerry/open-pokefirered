@@ -26,11 +26,11 @@ flowchart LR
 
 以下数据取自 `./firered/crates/firered-gba/build.sh release` 出货产物、`readelf -S` 段表、无头 `mGBA` 硬件 `Timer 2/3` 实机采样及 [perf-baseline.json](file:///home/jerry/develop/open-pokefirered/firered/perf-baseline.json)：
 
-| 硬件维度 | GBA 真机物理上限 | `firered-gba` 出货版裸机实测 | 宿主 64-bit 基线对照 | 状态 |
+| 硬件维度 | GBA 真机物理上限 | `firered-gba` 出货版裸机实测 | 宿主 64-bit 基线对照 & CI 门禁 | 状态 |
 | --- | ---: | --- | --- | :---: |
-| **ROM 容量** (`0x0800_0000`) | **32.00 MiB** (`33,554,432 B`) | **`31.98 MiB`** (`33,537,472 B`：`.entrypoint+.text` `5.88 MiB` + `.rodata` `26.09 MiB` + `.iwram/.ewram` 镜像，余量 **`16,960 B`**) | 编译期静态表 + 4bpp/8bpp 原生打包贴图，零离线 WAV 冗余 | 达标 |
-| **EWRAM** (`0x0200_0000`, 16-bit) | **256.00 KiB** (`262,144 B`) | 静态 `.ewram` (`3,304 B`) + `.bss` (`1,676 B`) = **`4.86 KiB`** (`4,980 B`)；堆总池 **`251.14 KiB`**（含冷启动底部永久固定的 `150.0 KiB` `SHARED_MODE3_FB` 共享画布/暂存区）；全流程最低连续空闲堆 **`10,336 B`**（`0` `[OOM]`） | `FireRedGame` **`22,672 B`**（32-bit **`15,656 B`**）；`Battle` **`9,240 B`**（32-bit **`5,544 B`**）；`SaveState` **`5,064 B`** | 达标 |
-| **IWRAM** (`0x0300_0000`, 32-bit 0-wait) | **32.00 KiB** (`32,768 B`) | `.iwram` 32-bit ARM 热核 **`10.48 KiB`** (`10,736 B`, `__iwram_end = 0x0300_29f0`)；零等待硬件主栈预算 **`21.27 KiB`** (`21,776 B`, 栈顶 `0x0300_7F00`)；全流程峰值栈 **`21,060 B`** | `TitleScreen` **`256 B`**（32-bit **`200 B`**）、`SfxBus` **`240 B`** | 达标 |
+| **ROM 容量** (`0x0800_0000`) | **32.00 MiB** (`33,554,432 B`) | **`27.68 MiB`** (`29,028,768 B`：`.entrypoint+.text` `5.73 MiB` + `.rodata` `21.94 MiB` + `.iwram/.ewram` 镜像，**空闲余量 `4.32 MiB` / `4,525,664 B`**) | CI 门禁上限 **`<= 30.00 MiB`**（[check_gba_rom_budget.py](file:///home/jerry/develop/open-pokefirered/firered/tools/checks/check_gba_rom_budget.py)），零宿主 JSON `SaveState` / Studio 预览符号 | 达标 |
+| **EWRAM** (`0x0200_0000`, 16-bit) | **256.00 KiB** (`262,144 B`) | 静态 `.ewram` (`3,288 B`) + `.bss` (`1,532 B`) = **`4.71 KiB`** (`4,820 B`，门禁 `<= 8.00 KiB`)；堆总池 **`251.29 KiB`**（含冷启动底部永久固定的 `150.0 KiB` `SHARED_MODE3_FB` 共享画布/暂存区）；全流程最低连续空闲堆 **`9,688 ~ 10,504 B`**（`0` `[OOM]`） | `FireRedGame` **`19,368 B`**（32-bit **`13,184 B`**）；`Battle` **`7,200 B`**（32-bit **`4,440 B`**）；`DoubleBattle` **`12,928 B`** | 达标 |
+| **IWRAM** (`0x0300_0000`, 32-bit 0-wait) | **32.00 KiB** (`32,768 B`) | `.iwram` 32-bit ARM 热核 **`10.70 KiB`** (`10,960 B`, `__iwram_end = 0x0300_2ad0`，门禁 `<= 12.00 KiB`)；零等待硬件主栈预算 **`21.05 KiB`** (`21,552 B`, 栈顶 `0x0300_7F00`，门禁 `>= 20.00 KiB`)；全流程峰值栈 **`18,892 B`** | `TitleScreen` **`256 B`**（32-bit **`200 B`**）、单打/招式动画单函数栈帧门禁 **`<= 6.00 KiB`**（实测最高 `5,740 B`） | 达标 |
 | **VRAM** (`0x0600_0000`) | **96.00 KiB** (`64K BG + 32K OBJ`) | **Mode 0**：大地图/回忆录/标题/开场动画 `Scene2/3`/单打对战分时复用 `64 KiB` BG VRAM + `32 KiB` 1D `OBJ_VRAM`（严格 16/32-bit 总线写入）；**Mode 3**：`240×160` `BGR555`（`75 KiB`） | 软件端保持 8-bit `RGBA8888` 逐像素输出与增量缓存一致 | 达标 |
 | **音频硬件** (`FIFO_A` + `PSG`) | DirectSound DMA + 4 路 PSG | `WAITCNT = 0x4317` 开启预取；`13,379 Hz` 8-VBlank 环形缓冲（`Timer 0` + `DMA1`）+ 32-bit ARM `.iwram` SWAR 2 路并行混音 + 硬件 `SOUND1..4` PSG 直驱，**`0 B/帧`** 堆分配 | 宿主 `48 kHz` 混音 `27.4 µs/帧`、`13,379 Hz` `9.1 µs/帧` | 达标 |
 | **卡带存档介质** (`0x0E00_0000`) | **128.00 KiB** (`FLASH1M_V103`) | `.iwram` 关中断 8-bit 总线 JEDEC 扇区擦写与 Bank 0/1 切换，复用 `SHARED_MODE3_FB` 暂存区实现 **`0 B` 扇区堆分配**，与原版 BPRE v1.0 及桌面/Web `.sav` 双向互通 | 满盒 128K `.sav` 序列化 `212.7 µs`、反序列化 `386.4 µs` | 达标 |
@@ -64,8 +64,8 @@ flowchart LR
 ## 4. 核心子系统设计要点
 
 ### 4.1 `#![no_std] + alloc` 与零碎片 EWRAM 内存布局
-- **编译期静态 ROM 表**（[platform.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/platform.rs)、[build.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/build.rs)）：`target_os = "none"` 下关闭 `studio-preview`、`debug-server` 与城都扩展资产，将物种、道具、遇敌、属性表、成长率、地图布局及动画表预编译为 `$OUT_DIR` 静态切片。
-- **单一固定 `SHARED_MODE3_FB` 零碎片复用**（[video_hw.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-gba/src/video_hw.rs)）：冷启动最底部一次性分配 `153,600 B` 对齐缓冲并常驻复用——Mode 3 下作为 `RGBA8888` 或直写 `16-bit BGR555` + 精灵缓存区；开场 `Scene2/3` Mode 0 与单打战斗 Mode 0 下复用为静态/动态图块与 OAM 暂存区；Flash 读写时复用尾部 `32 KiB` 为扇区流式窗口，彻底消除模式切换引起的大块堆碎片。
+- **编译期静态 ROM 表与零 RAM 图块去重**（[platform.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/src/platform.rs)、[build.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/build.rs)、[build_static_tables.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-data/build_static_tables.rs)）：`target_os = "none"` 下彻底门控隔离 `SaveSlot::Memory`、宿主 JSON 存档编解码及 Studio 预览模块，将物种、道具、遇敌、属性表、成长率、地图布局、480 张地图事件表（`GBA_EV_*` 紧凑切片，零切图 `serde_json` 堆解析）、FNV-1a 64-bit 文本键哈希表，以及招式背景/能力变化遮罩的 `8×8` 4bpp 共享硬件图块池（`2.07 MiB -> 108 KiB`，零 RAM 随机访问 + `.iwram` 解码）预编译为 `$OUT_DIR` 静态切片。
+- **单一固定 `SHARED_MODE3_FB` 零碎片复用与 `Box<MoveAnim>` 叶子堆构造**（[video_hw.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-gba/src/video_hw.rs)、[move_anim/state.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/src/move_anim/state.rs)）：冷启动最底部一次性分配 `153,600 B` 对齐缓冲并常驻复用——Mode 3 下作为 `RGBA8888` 或直写 `16-bit BGR555` + 精灵缓存区；Mode 0 下复用为图块与 OAM 暂存区；Flash 读写时复用尾部 `32 KiB` 为扇区流式窗口。单打与招式动画构造器统一在非内联叶子栈帧直接堆分配 `Box<MoveAnim>` 并采用零栈 `sort_unstable`，将全流程峰值 IWRAM 栈控制在 `18.45 KiB`。
 
 ### 4.2 全覆盖 `Mode 0` 硬件 PPU + `Mode 3` 直写/增量混合渲染
 - **大地图与回忆录 `Mode 0`**（[gba_field_view.rs](file:///home/jerry/develop/open-pokefirered/firered/crates/firered-app/src/game/gba_field_view.rs)）：`CB0..1` 承载主/副图块集，`CB2 + SB31` 硬件驱动场地对话窗、Yes/No、金钱框、`showmonpic`、START 菜单与回忆录 `BG0` 叠层，`SB28..30` 流式更新视口 `BG1..BG3` 并配合 `HOFS/VOFS` 亚图块平滑卷轴与 32 槽 1D OAM 精灵缓存。
@@ -82,8 +82,11 @@ flowchart LR
 ## 5. 构建、裸机验证与性能基准命令
 
 ```bash
-# 1. 构建出货版裸机 GBA 卡带 ROM (<= 32.00 MiB)
+# 1. 构建出货版裸机 GBA 卡带 ROM 并自动执行 ELF/ROM/EWRAM/IWRAM/栈帧/符号门禁 (<= 30.00 MiB)
 ./firered/crates/firered-gba/build.sh release
+python3 -B firered/tools/checks/check_gba_rom_budget.py \
+    --elf firered/crates/firered-gba/target/thumbv4t-none-eabi/release/firered-gba \
+    --rom firered/crates/firered-gba/target/thumbv4t-none-eabi/release/firered-gba.gba
 
 # 2. 构建端到端自检探针 ROM 并在静音无头 mGBA 中验证双进程建档 + CONTINUE 读档
 ./firered/crates/firered-gba/build.sh e2e-verify

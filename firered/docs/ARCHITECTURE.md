@@ -216,11 +216,16 @@ python3 -B firered/tools/test_check_architecture.py
 ```
 
 检查器约束工作区依赖方向、共享 crate 的平台依赖隔离（禁止 `firered-data` 与
-`firered-app` 依赖 `web-sys`、`wasm-bindgen`、`js-sys`、`winit`）、默认功能中的
-点击移动、三个兼容入口的行数上限（550 / 820 / 550，含注释和测试接线）与零非测试
-`#[path]` 跨级挂载、`gba_ppu.rs` 禁止全局可变/同步静态状态、主状态结构体顶层字段
-水位上限（`FireRedGame` ≤ 465、`Battle` ≤ 432、`DoubleBattle` ≤ 160），以及
-`tools/` 顶层扁平脚本数量上限（≤ 20，内部模块、检查与测试归入 `tools/{studio,checks,tests}/`）。
+`firered-app` 依赖 `web-sys`、`wasm-bindgen`、`js-sys`、`winit`）、裸机 `firered-gba`
+特性隔离（禁止启用 `std`、`studio`、`studio-preview`、`debug-server`、`pcm-assets`、
+`audio-mixer` 等宿主特性）、默认功能中的点击移动、三个兼容入口的行数上限
+（550 / 820 / 550，含注释和测试接线）与零非测试 `#[path]` 跨级挂载、`gba_ppu.rs`
+禁止全局可变/同步静态状态、主状态结构体顶层字段水位上限（`FireRedGame` ≤ 465、
+`Battle` ≤ 432、`DoubleBattle` ≤ 160），以及 `tools/` 顶层扁平脚本数量上限
+（≤ 20，内部模块、检查与测试归入 `tools/{studio,checks,tests}/`）。同时 CI
+`gba-rom-guard` 通过 `tools/checks/check_gba_rom_budget.py` 强制校验裸机出货版
+ROM 容量（≤ 30.00 MiB）、静态 EWRAM（≤ 8.00 KiB）、IWRAM 热核与硬件主栈余量
+（≥ 20.00 KiB）、单打/动画函数 Thumb 栈帧上限（≤ 6.00 KiB）及零宿主 JSON/Studio 符号泄露。
 上限给正常接线留有余量，不能靠压缩代码、整文件 `include!` 或随意提高上限规避。
 添加 crate 时同步说明职责及依赖，再更新检查器；它不是完整 Rust 语义分析器，不验证状态所有权或复刻正确性。
 检查器也拒绝 `third_party/dotzuki-*` crate、本地引擎路径覆盖、未固定完整提交的

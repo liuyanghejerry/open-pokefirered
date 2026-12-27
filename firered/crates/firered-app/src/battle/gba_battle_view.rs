@@ -1090,7 +1090,7 @@ impl Battle {
         }
         if let Some(ma) = self.move_anim.as_ref() {
             let (anim_bg, _) = ma.bg_state();
-            if anim_bg.and_then(firered_data::battle_bg::move_anim_bg).is_some()
+            if anim_bg.is_some_and(firered_data::battle_bg::has_move_anim_bg)
                 || ma.surf_wave().is_some()
                 || ma.preview_sprites.is_some()
                 || ma.attract_bg_alpha() > 0

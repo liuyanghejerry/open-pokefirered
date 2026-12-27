@@ -205,10 +205,10 @@ impl Battle {
                     let sub=if p.player {self.player_sub}else {self.enemy_sub};
                     if sub==0 && semi_target_move(self,!p.player).is_none() {
                         let label=match p.kind {1=>"Status_Nightmare",2=>"Status_Curse",_ if p.status==StatusCondition::Burn=>"Status_Burn",_=>"Status_Poison"};
-                        let mut anim=crate::move_anim::MoveAnim::from_label(firered_data::move_anims::MoveAnimsDb::shared(),label,p.player,p.player,0).expect("original status animation");
+                        let mut anim=crate::move_anim::MoveAnim::from_label_boxed(firered_data::move_anims::MoveAnimsDb::shared(),label,p.player,p.player,0).expect("original status animation");
                         anim.species=[self.player.species.clone(),self.enemy.species.clone()];
                         anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
-                        self.move_anim=Some(Box::new(anim));p.phase=2;
+                        self.move_anim=Some(anim);p.phase=2;
                     } else {p.phase=3;}
                 }
             }

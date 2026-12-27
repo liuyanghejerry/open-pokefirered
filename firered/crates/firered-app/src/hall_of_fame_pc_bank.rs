@@ -5,12 +5,16 @@ use firered_data::hall_of_fame::{HallOfFameTeam, MAX_TEAMS};
 
 pub(crate) fn read(slot: &crate::storage::SaveSlot) -> Result<Vec<Option<HallOfFameTeam>>, String> {
     #[cfg(target_os = "none")]
-    if matches!(slot, crate::storage::SaveSlot::Platform) {
+    {
         return validate_records(slot.read_hall_of_fame_state()?.hall_of_fame_records);
     }
-    parse(&slot.read_hall_of_fame()?)
+    #[cfg(not(target_os = "none"))]
+    {
+        parse(&slot.read_hall_of_fame()?)
+    }
 }
 
+#[cfg(not(target_os = "none"))]
 fn parse(raw: &str) -> Result<Vec<Option<HallOfFameTeam>>, String> {
     let value: serde_json::Value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
     let raw_bank = value

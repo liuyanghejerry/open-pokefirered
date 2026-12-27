@@ -222,6 +222,31 @@ web-sys = { version = "0.3", optional = true }
             (tools / f"script_{idx}.py").write_text("# flat tool\n")
         self.assertIn("tools/: 21 top-level files exceeds 20", self.failures())
 
+    def test_bare_metal_gba_rejects_host_std_studio_or_pcm_features(self):
+        gba_dir = self.root / "crates/firered-gba"
+        gba_dir.mkdir(parents=True)
+        root_toml = self.root / "Cargo.toml"
+        root_toml.write_text(
+            root_toml.read_text().replace(
+                'members = [',
+                'exclude = ["crates/firered-gba"]\nmembers = [',
+            )
+        )
+        (gba_dir / "Cargo.toml").write_text(
+            '[package]\nname = "firered-gba"\nversion = "0.1.0"\nedition = "2021"\n'
+            '[dependencies]\nfirered-data = { path = "../firered-data", default-features = false, features = ["serde"] }\n'
+            'firered-app = { path = "../firered-app", default-features = false }\n'
+        )
+        self.assertEqual(check(self.root), [])
+        (gba_dir / "Cargo.toml").write_text(
+            '[package]\nname = "firered-gba"\nversion = "0.1.0"\nedition = "2021"\n'
+            '[dependencies]\nfirered-data = { path = "../firered-data", default-features = false, features = ["pcm-assets"] }\n'
+            'firered-app = { path = "../firered-app" }\n'
+        )
+        failures = self.failures()
+        self.assertIn("forbidden host/Studio features enabled on bare-metal target: pcm-assets", failures)
+        self.assertIn("firered-gba -> firered-app: must set default-features = false", failures)
+
 
 if __name__ == "__main__":
     unittest.main()

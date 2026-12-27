@@ -153,9 +153,9 @@ impl Battle {
             move_effect(m), MoveEffect::ChargeUp | MoveEffect::SemiInvul | MoveEffect::SolarBeam));
         let turn = u32::from(two_turn && !self.preparing_move(attacker_is_player, move_name));
         let animation = if let Some((owned, sprites)) = self.studio_animations.get(move_name) {
-            crate::move_anim::MoveAnim::from_owned(owned.clone(), "PREVIEW", attacker_is_player, target_is_player, turn)
+            crate::move_anim::MoveAnim::from_owned_boxed(owned.clone(), "PREVIEW", attacker_is_player, target_is_player, turn)
                 .map(|mut anim| { anim.preview_sprites = Some(sprites.clone()); anim })
-        } else { crate::move_anim::MoveAnim::new(db, self.move_animation_source(move_name), attacker_is_player, target_is_player, turn) };
+        } else { crate::move_anim::MoveAnim::new_boxed(db, self.move_animation_source(move_name), attacker_is_player, target_is_player, turn) };
         match animation
         {
             Some(mut anim) => {
@@ -205,13 +205,13 @@ impl Battle {
                     };
                     if self.substitute_move_body[id] {
                         self.single_move_controller=Some(SingleMoveController {player:attacker_is_player,phase:1,remaining,main:None});
-                        self.move_anim=Some(Box::new(anim));
+                        self.move_anim=Some(anim);
                     } else {
                         self.substitute_move_body[id]=true;
-                        self.single_move_controller=Some(SingleMoveController {player:attacker_is_player,phase:0,remaining,main:Some(Box::new(anim))});
-                        self.move_anim=Some(Box::new(self.substitute_swap_animation(attacker_is_player,true)));
+                        self.single_move_controller=Some(SingleMoveController {player:attacker_is_player,phase:0,remaining,main:Some(anim)});
+                        self.move_anim=Some(self.substitute_swap_animation(attacker_is_player,true));
                     }
-                } else {self.move_anim=Some(Box::new(anim));}
+                } else {self.move_anim=Some(anim);}
                 true
             }
             None => false,
@@ -260,7 +260,7 @@ impl Battle {
         }
         if label=="General_SubstituteFade" && controller_behind_substitute {self.substitute_picture[usize::from(!anim_attacker_is_player)]=Some(true);}
         let db = firered_data::move_anims::MoveAnimsDb::shared();
-        match crate::move_anim::MoveAnim::from_label(
+        match crate::move_anim::MoveAnim::from_label_boxed(
             db,
             label,
             anim_attacker_is_player,
@@ -276,7 +276,7 @@ impl Battle {
                 anim.bind_substitute_pictures([self.shown_substitute(true),self.shown_substitute(false),false,false]);
                 anim.bind_field(self.terrain, self.eff_weather());
                 anim.move_power = power.map(|p| p.min(255) as u8).unwrap_or(0);
-                self.move_anim = Some(Box::new(anim));
+                self.move_anim = Some(anim);
                 true
             }
             None => false,

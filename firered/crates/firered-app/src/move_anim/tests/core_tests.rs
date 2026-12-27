@@ -587,14 +587,14 @@
     #[test]
     fn sliding_bg_uses_full_native_screen_and_restores_on_stop() {
         let d=db(r#"{"E":[["changebg",18],["createvisualtask","AnimTask_StartSlidingBg",5,-2304,768,1,-1],["delay",1000],["end"]]}"#);
-        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();let image=firered_data::battle_bg::move_anim_bg(18).unwrap();assert_eq!(image.screen.len(),65536);
+        let mut a=MoveAnim::new(&d,"TEST",true,false,0).unwrap();let image=firered_data::battle_bg::move_anim_bg(18).unwrap();assert_eq!(image.screen_len(),65536);
         for _ in 0..100 {
             a.tick();let (scroll,small)=a.drawn_bg_scroll_state();
             if !small {continue;}
             for (x,y) in [(0,0),(239,0),(0,111),(239,111),(137,58)] {
                 let sx=(x as i32+scroll[0] as i32).rem_euclid(256) as usize;
                 let sy=(y as i32+scroll[1] as i32).rem_euclid(256) as usize;
-                let pixel=image.screen[sy*256+sx];assert_eq!(pixel>>4,2);
+                let pixel=image.screen_pixel(sx, sy);assert_eq!(pixel>>4,2);
                 let expected=image.palette[(pixel&15) as usize];
                 let got=a.effect_background_pixel(&image,x,y);
                 if pixel&15==0 {assert!(got.is_none());}

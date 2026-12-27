@@ -812,7 +812,7 @@ impl Battle {
                 if native_anim.is_some_and(|anim| self.queue_native_general_animation(anim, player, sub)) {
                     p.phase = 0;
                 } else {
-                    let mut anim = crate::move_anim::MoveAnim::from_label(
+                    let mut anim = crate::move_anim::MoveAnim::from_label_boxed(
                         firered_data::move_anims::MoveAnimsDb::shared(),
                         label,
                         player,
@@ -827,7 +827,7 @@ impl Battle {
                         false,
                         false,
                     ]);
-                    self.move_anim = Some(Box::new(anim));
+                    self.move_anim = Some(anim);
                     p.phase = 0;
                 }
             }
@@ -874,7 +874,7 @@ impl Battle {
                 "General_TurnTrap",
                 sub,
             ) {
-                let mut anim = crate::move_anim::MoveAnim::from_label(
+                let mut anim = crate::move_anim::MoveAnim::from_label_boxed(
                     firered_data::move_anims::MoveAnimsDb::shared(),
                     "General_TurnTrap",
                     player,
@@ -895,7 +895,7 @@ impl Battle {
                     false,
                     false,
                 ]);
-                self.move_anim = Some(Box::new(anim));
+                self.move_anim = Some(anim);
                 p.phase = 7;
             }
         }
