@@ -1,36 +1,129 @@
-// Schedule short PCM blocks from the same Rust mixer used by the native game.
-export function installGameAudio({samples,button,window=globalThis.window,document=globalThis.document}){
- const RATE=48000,FRAMES=960,KEY='firered.audio.muted.v1';
- let context=null,gain=null,timer=null,next=0,ready=false,disposed=false,busy=false;
- let hostHidden=false;try{hostHidden=window.frameElement?.closest('dialog')?.open===false;}catch{}
- let muted=false;try{muted=window.localStorage.getItem(KEY)==='true';}catch{}
- const sources=new Set();
- const label=()=>{button.textContent=muted?'声音：关':'声音：开';button.setAttribute('aria-pressed',String(!muted));};label();
- function stop(){if(timer!==null)window.clearInterval(timer);timer=null;for(const node of sources){try{node.stop();}catch{}node.disconnect();}sources.clear();next=0;}
- function pump(){
-  if(disposed||!context||context.state!=='running'||document.hidden||hostHidden)return;
-  const now=context.currentTime;if(next<now)next=now+.01;
-  while(next<now+.06){
-   const data=samples(FRAMES);if(data.length!==FRAMES*2)throw Error('音频采样长度错误');
-   const buffer=context.createBuffer(2,FRAMES,RATE);
-   for(let channel=0;channel<2;channel++){const target=buffer.getChannelData(channel);for(let i=0;i<FRAMES;i++)target[i]=data[i*2+channel];}
-   const source=context.createBufferSource();source.buffer=buffer;source.connect(gain);source.onended=()=>{sources.delete(source);source.disconnect();};sources.add(source);source.start(next);next+=FRAMES/RATE;
+// The timer tops up the queue. The audio clock determines the exact start
+// and end of each PCM block, independently of the rendering frame rate.
+export function installGameAudio(fill, rate, frames) {
+  const button = document.getElementById('game-audio-toggle');
+  const preference = 'firered.audio.muted';
+  const events = new AbortController();
+  const { signal } = events;
+  let context, gain, timer;
+  let nextFrame = 0, ready = false, pageHidden = false;
+  let hostHidden = false, muted = false;
+  try { hostHidden = window.frameElement?.closest('dialog')?.open === false; } catch {}
+  try { muted = localStorage.getItem(preference) === 'true'; } catch {}
+
+  const hidden = () => document.hidden || pageHidden || hostHidden;
+  function label() {
+    button.textContent = muted ? '声音：关闭' : context?.state === 'running' ? '声音：开启' : '启用声音';
+    button.setAttribute('aria-pressed', String(!muted));
   }
- }
- function failed(error){stop();button.title='声音未启动，点击重试：'+error.message;}
- async function resume(){
-  if(disposed||document.hidden||hostHidden||busy)return;busy=true;
-  try{
-   if(!context){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('浏览器不支持 Web Audio');context=new Audio({sampleRate:RATE,latencyHint:'interactive'});gain=context.createGain();gain.gain.value=muted?0:1;gain.connect(context.destination);}
-   await context.resume();if(disposed||document.hidden||hostHidden){await context.suspend();return;}
-   ready=true;button.title='开启或关闭游戏声音';if(timer===null){pump();timer=window.setInterval(()=>{try{pump();}catch(e){failed(e);}},20);}
-  }catch(e){failed(e);}finally{busy=false;}
- }
- const gesture=e=>{if(e.isTrusted&&!button.contains(e.target))void resume();};
- const toggle=()=>{muted=!muted;try{window.localStorage.setItem(KEY,String(muted));}catch{}if(gain)gain.gain.value=muted?0:1;label();void resume();};
- const suspend=()=>{stop();if(context)void context.suspend().catch(()=>{});};
- const visibility=()=>{if(document.hidden||hostHidden)suspend();else if(ready)void resume();};
- const hostVisibility=e=>{if(e.source===window.parent&&e.origin===window.location.origin&&e.data?.type==='firered-audio-visibility'&&typeof e.data.hidden==='boolean'){hostHidden=e.data.hidden;visibility();}};
- button.addEventListener('click',toggle);window.addEventListener('pointerdown',gesture,{capture:true});window.addEventListener('keydown',gesture,{capture:true});document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',suspend);window.addEventListener('pageshow',visibility);window.addEventListener('message',hostVisibility);
- return {dispose(){disposed=true;stop();if(context)void context.close();button.removeEventListener('click',toggle);window.removeEventListener('pointerdown',gesture,true);window.removeEventListener('keydown',gesture,true);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',suspend);window.removeEventListener('pageshow',visibility);window.removeEventListener('message',hostVisibility);},state:()=>({started:ready,muted,context:context?.state||'uninitialized',queued:sources.size})};
+
+  function pump() {
+    if (signal.aborted || hidden() || context.state !== 'running') return;
+    // Keep four 20 ms blocks ahead to cover short main-thread stalls. After
+    // a longer interruption restart near "now" instead of replaying a backlog.
+    const horizon = Math.ceil(context.currentTime * rate) + 4 * frames;
+    while (nextFrame < horizon) {
+      const buffer = context.createBuffer(2, frames, rate);
+      fill(buffer);
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.addEventListener('ended', () => source.disconnect(), { once: true });
+      // Filling a block can itself stall. Check the clock just before start.
+      const now = Math.ceil(context.currentTime * rate);
+      if (nextFrame <= now) nextFrame = now + frames;
+      source.start(nextFrame / rate);
+      nextFrame += frames;
+      // Resampling (e.g. 48 kHz to 44.1 kHz) can extend a source by one
+      // sample. Give adjacent blocks the same explicit boundary.
+      if (context.sampleRate !== rate) source.stop(nextFrame / rate);
+    }
+  }
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = undefined;
+  }
+
+  function failed(error) {
+    stopTimer();
+    button.title = '声音未启动，点击重试：' + error.message;
+  }
+
+  async function resume() {
+    if (signal.aborted || hidden() || (timer !== undefined && context.state === 'running')) return;
+    try {
+      if (!context) {
+        const Audio = window.AudioContext || window.webkitAudioContext;
+        if (!Audio) throw Error('浏览器不支持 Web Audio');
+        try { context = new Audio({ sampleRate: rate, latencyHint: 'interactive' }); }
+        catch { context = new Audio(); }
+        gain = context.createGain();
+        gain.gain.value = muted ? 0 : 1;
+        gain.connect(context.destination);
+        context.addEventListener('statechange', label, { signal });
+      }
+      await context.resume();
+      if (signal.aborted) return;
+      ready = true;
+      if (hidden()) return suspend();
+      button.title = '开启或关闭游戏声音';
+      label();
+      if (timer === undefined) {
+        pump();
+        timer = setInterval(() => {
+          try { pump(); } catch (error) { failed(error); }
+        }, 12);
+      }
+    } catch (error) { failed(error); }
+  }
+
+  // Suspending freezes currentTime and the already scheduled samples together.
+  function suspend() {
+    stopTimer();
+    if (context) context.suspend().catch(() => {});
+  }
+
+  function visibility() {
+    if (hidden()) suspend();
+    else if (ready) void resume();
+  }
+
+  function gesture(event) {
+    if (!event.isTrusted || event.target === button) return;
+    // Touch and pen activation is delivered on release.
+    if (event.type === 'pointerdown' && event.pointerType !== 'mouse') return;
+    if (event.type === 'pointerup' && event.pointerType === 'mouse') return;
+    void resume();
+  }
+
+  button.addEventListener('click', () => {
+    muted = context?.state === 'running' && !muted;
+    try { localStorage.setItem(preference, String(muted)); } catch {}
+    if (gain) gain.gain.value = muted ? 0 : 1;
+    label();
+    void resume();
+  }, { signal });
+  window.addEventListener('pointerdown', gesture, { capture: true, signal });
+  window.addEventListener('pointerup', gesture, { capture: true, signal });
+  window.addEventListener('keydown', gesture, { capture: true, signal });
+  document.addEventListener('visibilitychange', visibility, { signal });
+  window.addEventListener('pagehide', () => { pageHidden = true; suspend(); }, { signal });
+  window.addEventListener('pageshow', () => { pageHidden = false; visibility(); }, { signal });
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== location.origin ||
+        event.data?.type !== 'firered-audio-visibility' || typeof event.data.hidden !== 'boolean') return;
+    hostHidden = event.data.hidden;
+    visibility();
+  }, { signal });
+  label();
+  button.hidden = false;
+  return {
+    advanceSilently: () => !ready && !hidden(),
+    dispose() {
+      events.abort();
+      stopTimer();
+      if (context) context.close().catch(() => {});
+    }
+  };
 }
