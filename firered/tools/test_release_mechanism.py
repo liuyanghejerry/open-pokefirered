@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from unittest import mock
+from zipfile import ZipFile
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +21,20 @@ spec.loader.exec_module(release)
 
 
 class ReleaseMechanismTests(unittest.TestCase):
+    def test_web_zip_has_one_wasm_copy_and_all_music(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pkg = root / "crates/firered-web/web/pkg"
+            (pkg / "snippets/bgm").mkdir(parents=True)
+            names = ["index.html", "firered_web_bg.wasm.gz", "snippets/bgm/track.gz"]
+            for name in [*names, "firered_web_bg.wasm"]:
+                (pkg / name).write_bytes(b"fixture")
+            with mock.patch.object(release, "GAME", root), mock.patch.object(release, "run") as run:
+                release.web(root)
+                run.assert_called_once_with("make", "deploy-check", cwd=pkg.parents[1])
+            with ZipFile(root / release.ASSETS["web"][0]) as package:
+                self.assertCountEqual(package.namelist(), names)
+
     def _copy_manifests(self, dst_root: Path) -> None:
         for path in release.manifest_paths(REPO_ROOT).values():
             rel = path.relative_to(REPO_ROOT)

@@ -35,6 +35,7 @@ debug-server = ["desktop", "debug-state"]
 audio = ["std", "dep:cpal", "audio-mixer"]
 # Portable PCM mixer; web output supplies the device.
 audio-mixer = ["firered-data/pcm-assets"]
+split-bgm = ["audio-mixer", "firered-data/split-bgm"]
 # Retained as a zero-dependency capability flag; browser WebAudio bindings live in `firered-web`.
 web-audio = []
 

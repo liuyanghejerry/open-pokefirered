@@ -224,8 +224,10 @@ mod cries_gen;
 mod cries_gen {
     include!(concat!(env!("OUT_DIR"), "/static_cries_meta.rs"));
 }
-#[cfg(feature = "pcm-assets")]
+#[cfg(all(feature = "pcm-assets", not(all(feature = "split-bgm", target_arch = "wasm32"))))]
 mod music_gen;
+#[cfg(feature = "split-bgm")]
+pub mod split_music;
 #[cfg(feature = "pcm-assets")]
 mod sfx_gen;
 #[cfg(not(target_os = "none"))]

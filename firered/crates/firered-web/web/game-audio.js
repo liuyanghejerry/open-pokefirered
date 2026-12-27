@@ -1,3 +1,25 @@
+// Merge concurrent requests (including aliased song IDs). Rust owns the
+// validated bytes after loading, so do not retain another copy in JS.
+const musicLoads = new Map();
+export function loadMusicTail(name) {
+  if (!musicLoads.has(name)) {
+    const url = new URL('./snippets/bgm/' + name, import.meta.url);
+    const fetchTail = async () => {
+      const response = await fetch(url);
+      if (!response.ok) throw Error(`Music download failed (${response.status}): ${url}`);
+      return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    };
+    const retry = async () => {
+      if (!navigator.onLine) {
+        await new Promise(resolve => window.addEventListener('online', resolve, {once: true}));
+      }
+      return fetchTail();
+    };
+    musicLoads.set(name, fetchTail().catch(retry).finally(() => musicLoads.delete(name)));
+  }
+  return musicLoads.get(name);
+}
+
 // The timer tops up the queue. The audio clock determines the exact start
 // and end of each PCM block, independently of the rendering frame rate.
 export function installGameAudio(fill, rate, frames) {

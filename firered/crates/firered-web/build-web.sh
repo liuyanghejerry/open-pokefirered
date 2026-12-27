@@ -32,21 +32,7 @@ if ! rustup target list --installed | grep -q "$WASM_TARGET"; then
   exit 1
 fi
 
-echo "Step 1/3 — Compiling Rust → WASM ($BUILD_TYPE)..."
-if [ "$BUILD_TYPE" = "release" ]; then
-  cargo build --locked -p "$CRATE_PKG" --target "$WASM_TARGET" --release \
-    --manifest-path "$WORKSPACE_ROOT/Cargo.toml"
-  WASM_BIN="$WORKSPACE_ROOT/target/$WASM_TARGET/release/${CRATE_LIB}.wasm"
-else
-  cargo build -p "$CRATE_PKG" --target "$WASM_TARGET" \
-    --manifest-path "$WORKSPACE_ROOT/Cargo.toml"
-  WASM_BIN="$WORKSPACE_ROOT/target/$WASM_TARGET/debug/${CRATE_LIB}.wasm"
-fi
-echo "✓ Rust compiled"
-echo ""
-
-echo "Step 2/3 — Generating JS bindings with wasm-bindgen..."
-# Leave the working preview intact until all bindings and shell files exist.
+# Leave the working preview intact until bindings, audio and shell files exist.
 STAGING_DIR="$(mktemp -d "$WEB_DIR/.pkg-build.XXXXXX")"
 BACKUP_DIR=""
 cleanup() {
@@ -57,11 +43,33 @@ cleanup() {
   if [ -n "$BACKUP_DIR" ]; then rm -rf "$BACKUP_DIR"; fi
 }
 trap cleanup EXIT
+
+echo "Step 1/3 — Compiling Rust → WASM ($BUILD_TYPE)..."
+BINDGEN_FLAGS=()
+if [ "$BUILD_TYPE" = "release" ]; then
+  cargo build --locked -p "$CRATE_PKG" --target "$WASM_TARGET" --release \
+    --features split-bgm --message-format=json-render-diagnostics \
+    --manifest-path "$WORKSPACE_ROOT/Cargo.toml" > "$STAGING_DIR/cargo.jsonl"
+  WASM_BIN="$WORKSPACE_ROOT/target/$WASM_TARGET/release/${CRATE_LIB}.wasm"
+  BINDGEN_FLAGS=(--remove-name-section --remove-producers-section)
+else
+  cargo build -p "$CRATE_PKG" --target "$WASM_TARGET" \
+    --manifest-path "$WORKSPACE_ROOT/Cargo.toml"
+  WASM_BIN="$WORKSPACE_ROOT/target/$WASM_TARGET/debug/${CRATE_LIB}.wasm"
+fi
+echo "✓ Rust compiled"
+echo ""
+
+echo "Step 2/3 — Generating JS bindings with wasm-bindgen..."
 wasm-bindgen \
   --target web \
   --no-typescript \
+  "${BINDGEN_FLAGS[@]}" \
   --out-dir "$STAGING_DIR" \
   "$WASM_BIN"
+if [ "$BUILD_TYPE" = "release" ]; then
+  python3 -B "$CRATE_DIR/pack-music.py" "$STAGING_DIR"
+fi
 # Keep raw WASM for Studio's direct init(), and publish lossless gzip for Pages.
 # An empty filename and zero mtime make the gzip header reproducible.
 python3 - "$STAGING_DIR/${CRATE_LIB}_bg.wasm" <<'PY'

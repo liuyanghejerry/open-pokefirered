@@ -3,11 +3,19 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::{env, fs, path::{Path, PathBuf}};
 
+#[path = "src/split_music/delta.rs"]
+mod music_delta;
+
 fn main() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let assets_dir = manifest_dir.join("../../assets");
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
 
+    if env::var_os("CARGO_FEATURE_SPLIT_BGM").is_some()
+        && env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("wasm32")
+    {
+        generate_split_bgm(&assets_dir.join("bgm"), &out_dir);
+    }
     generate_studio_audio(&assets_dir, &out_dir);
     generate_static_cries_meta(&manifest_dir, &out_dir);
     generate_static_text_lines(&assets_dir, &out_dir);
@@ -20,6 +28,64 @@ fn main() {
     generate_static_move_display_names(&assets_dir, &out_dir);
     generate_static_trainer_common(&assets_dir, &out_dir);
     generate_static_quest_log_text(&assets_dir, &out_dir);
+}
+
+// Keep the opening playable while the browser fetches the rest. The very
+// same cuts drive the embedded table and the files staged by build-web.sh.
+fn generate_split_bgm(dir: &Path, out: &Path) {
+    let index = dir.join("index.json");
+    println!("cargo:rerun-if-changed={}", index.display());
+    let songs: serde_json::Value = serde_json::from_slice(&fs::read(index).unwrap()).unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut table = String::new();
+    let mut tails = Vec::new();
+    for row in songs["songs"].as_array().unwrap() {
+        let file = row["file"].as_str().unwrap();
+        if !seen.insert(file) {
+            continue;
+        }
+        assert_eq!(Path::new(file).file_name().unwrap(), file);
+        let path = dir.join(file);
+        println!("cargo:rerun-if-changed={}", path.display());
+        let mut wav = fs::read(&path).unwrap();
+        let mut suffix = String::from("None");
+        // Only split the converter's canonical stereo BFP6 layout. Each
+        // independent 16-frame block uses 13 bytes per channel.
+        if file != "mus_title.wav" && wav.len() > 256 * 1024
+            && wav.get(34..40) == Some(b"\x06\0data")
+            && wav[22..24] == [2, 0]
+            && wav[40..44] == ((wav.len() - 44) as u32).to_le_bytes()
+            && (wav.len() - 44) % music_delta::BLOCK == 0
+        {
+            let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap()) as usize;
+            // Budget more playback time for larger downloads. Use the
+            // uncompressed size as a conservative estimate and cap the
+            // opening so that the credits do not dominate the boot bundle.
+            let seconds = wav.len().div_ceil(180 * 1024).clamp(4, 15);
+            let cut = 44 + (rate * seconds).div_ceil(16) * music_delta::BLOCK;
+            assert!(cut < wav.len() && rate > 0, "invalid music length: {file}");
+            let hash = fnv1a_64(&wav);
+            let len = wav.len();
+            let filtered = music_delta::encode(&wav[cut..]);
+            let mut check = vec![0; len - cut];
+            music_delta::decode(&filtered, &mut check);
+            assert!(check == wav[cut..], "lossless music filter: {file}");
+            // A new cut or filter must also invalidate the browser cache,
+            // even if the original full song did not change.
+            let name = format!("{:016x}", fnv1a_64(&filtered));
+            fs::write(out.join(&name), filtered).unwrap();
+            suffix = format!("Some(Continuation::new(\"{name}.gz\", {hash}, {len}))");
+            tails.push(name);
+            wav.truncate(cut);
+            wav[4..8].copy_from_slice(&((cut - 8) as u32).to_le_bytes());
+            wav[40..44].copy_from_slice(&((cut - 44) as u32).to_le_bytes());
+        }
+        fs::write(out.join(file), wav).unwrap();
+        writeln!(table, "MusicFile {{ file: {file:?}, wav: include_bytes!({file:?}), tail: {suffix} }},").unwrap();
+    }
+    let table = format!("static FILES: [MusicFile; {}] = [\n{table}];\npub static MUSIC_FILES: &[MusicFile] = &FILES;\n", seen.len());
+    fs::write(out.join("music_web.rs"), table).unwrap();
+    fs::write(out.join("music_tails.json"), serde_json::to_vec(&tails).unwrap()).unwrap();
 }
 
 fn generate_static_quest_log_text(assets_dir: &Path, out_dir: &Path) {

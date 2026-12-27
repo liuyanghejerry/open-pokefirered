@@ -71,6 +71,15 @@ export function play() {}
         with self.assertRaisesRegex(RuntimeError, "Missing local JS module: firered_web.js"):
             deploy.collect_package(self.package)
 
+    def test_startup_budget_excludes_only_on_demand_music(self):
+        size = sum(map(len, deploy.collect_package(self.package).values()))
+        with mock.patch.object(deploy, "MAX_STARTUP_BYTES", size):
+            self.write("snippets/bgm/track.gz", gzip.compress(b"test continuation"))
+            self.assertIn("snippets/bgm/track.gz", deploy.collect_package(self.package))
+            self.write("snippets/bootstrap.js", b"export const bootstrap = true;")
+            with self.assertRaisesRegex(RuntimeError, "startup exceeds budget"):
+                deploy.collect_package(self.package)
+
     def test_rejects_missing_nested_module(self):
         (self.package / "snippets/app-hash/src/dsp/mix.js").unlink()
         with self.assertRaisesRegex(RuntimeError, "web_audio.js imports ./dsp/mix.js"):

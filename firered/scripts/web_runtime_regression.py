@@ -422,6 +422,16 @@ async function saveViaStartMenuDynamic(page, expectedY) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await enterContinueOverworld(page);
 
+    if (process.env.SPLIT_BGM === "1") {
+      // Pallet Town should fetch its own continuation only, with no
+      // dependency on the rest of the library or an earlier Studio preload.
+      const downloads = () => performance.getEntriesByType("resource")
+        .filter(entry => entry.name.includes("/snippets/bgm/")).length;
+      await page.waitForFunction(downloads, null, {timeout: 10000});
+      const count = await page.evaluate(downloads);
+      if (count !== 1) throw new Error(`Expected one Pallet Town music download, got ${count}`);
+    }
+
     const clickHidden = await page.evaluate(() => document.getElementById("click-controls")?.classList.contains("hidden"));
     if (!clickHidden) {
       throw new Error("w03 failed: #click-controls must stay hidden in default build");
@@ -831,7 +841,7 @@ async function saveViaStartMenuDynamic(page, expectedY) {
 
 
 def check_web_audio(port: int, work: Path) -> int:
-    env = dict(os.environ, FIRERED_WEB_URL=f"http://127.0.0.1:{port}/",
+    env = dict(os.environ, FIRERED_WEB_URL=f"http://127.0.0.1:{port}/", FIRERED_CHECK_MUSIC="1",
                PLAYWRIGHT_MODULE=resolve_playwright_module(), TMPDIR=str(work))
     chromium = resolve_chromium_executable()
     if chromium:
@@ -883,6 +893,7 @@ def main(argv: list[str] | None = None) -> int:
 
         env = os.environ.copy()
         env["PW_MOD"] = resolve_playwright_module()
+        env["SPLIT_BGM"] = "1" if (DEFAULT_PKG_DIR / "snippets/bgm").is_dir() else "0"
         env["CHROMIUM_EXEC_PATH"] = resolve_chromium_executable()
         env["DEFAULT_BASE_URL"] = f"http://127.0.0.1:{default_port}"
         env["CLICK_BASE_URL"] = click_url

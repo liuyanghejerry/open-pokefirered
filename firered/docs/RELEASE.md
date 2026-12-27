@@ -63,6 +63,7 @@ sha256sum --ignore-missing --check SHA256SUMS
 ```
 
 Web 下载包和 Pages 发布都要先通过[静音 Chromium 音频检查](../crates/firered-web/README.md#游戏声音)。
+Web ZIP 包含压缩的 WASM 和全部按需加载的音乐文件。解压时保留子目录结构即可在本地静态服务器运行。
 正式 GitHub Pages 在线试玩站点仍由 `make -C firered/crates/firered-web deploy` 独立管理。
 
 ## 在本机构建单个平台

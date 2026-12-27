@@ -19,6 +19,7 @@ serde = ["dep:serde", "dep:serde_json"]
 studio = ["serde"]
 studio-preview = ["studio", "std"]
 pcm-assets = []
+split-bgm = ["pcm-assets"]
 m4a-soundbank = []
 
 [dev-dependencies]

@@ -59,6 +59,8 @@ enum VoiceSamples {
     Pcm8U(&'static [u8]),
     Bfp6 {
         payload: &'static [u8],
+        #[cfg(feature = "split-bgm")]
+        continuation: Option<&'static firered_data::split_music::Continuation>,
         frames: usize,
         channels: u8,
         cached_block: u32,
@@ -80,6 +82,8 @@ impl VoiceSamples {
             let frames = w.samples as usize;
             return Some(Self::Bfp6 {
                 payload,
+                #[cfg(feature = "split-bgm")]
+                continuation: firered_data::split_music::continuation(pcm),
                 frames,
                 channels,
                 cached_block: u32::MAX,
@@ -93,6 +97,21 @@ impl VoiceSamples {
             return None;
         }
         Some(Self::Pcm16Le(payload))
+    }
+
+    // Replace only the samples, retaining the fractional cursor, loop point,
+    // fade and player. If the host is late, hold this voice where interpolation
+    // would first need an unavailable sample. Other players keep running.
+    #[cfg(feature = "split-bgm")]
+    fn waiting_for_music(&mut self, pos: f64) -> bool {
+        let Self::Bfp6 { frames, continuation: Some(tail), .. } = self else {
+            return false;
+        };
+        if let Some(full) = tail.full() {
+            *self = Self::from_static_wav(full).expect("validated BFP music");
+            return false;
+        }
+        pos as usize + 1 >= *frames
     }
 
     #[inline]
@@ -124,6 +143,7 @@ impl VoiceSamples {
                 channels,
                 cached_block,
                 cache,
+                ..
             } => {
                 let ch = (*channels).max(1) as usize;
                 let frame_idx = i / ch;
@@ -863,6 +883,10 @@ impl Mixer {
             if let Some(envelope) = &mut v.cry_envelope {
                 let Some(gain) = envelope.next_gain() else { return false; };
                 g *= gain;
+            }
+            #[cfg(feature = "split-bgm")]
+            if v.samples.waiting_for_music(v.pos) {
+                return !v.faded_out();
             }
             let (a, b) = v.frame_for_output(stereo);
             l += a * g;
@@ -1900,6 +1924,66 @@ mod tests_portable_output {
     use super::*;
     use crate::sfx::{AudioCommand, SfxRequest};
     fn bgm(id: u16) -> AudioCommand { AudioCommand::Request(SfxRequest::bgm(id)) }
+
+    #[cfg(feature = "split-bgm")]
+    #[test]
+    fn late_music_keeps_its_fractional_cursor_and_matches_an_embedded_loop() {
+        use firered_data::split_music::{Continuation, MusicFile};
+
+        // Two independent stereo blocks. A silent second block has an
+        // all-zero delta representation. Starve the player at the seam.
+        let wav = |blocks: usize| {
+            let mut bytes = sfx::music_wav("mus_pallet").unwrap()[..44].to_vec();
+            let size = blocks * 26;
+            bytes[4..8].copy_from_slice(&((size + 36) as u32).to_le_bytes());
+            bytes[40..44].copy_from_slice(&(size as u32).to_le_bytes());
+            bytes.extend_from_slice(&[0xff; 26]);
+            bytes.resize(44 + size, 0);
+            bytes.leak() as &'static [u8]
+        };
+        let full = wav(2);
+        let hash = full.iter().fold(0xcbf29ce484222325_u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x100000001b3)
+        });
+        let file = Box::leak(Box::new(MusicFile {
+            file: "test.wav",
+            wav: wav(1),
+            tail: Some(Continuation::new("test.gz", hash, full.len())),
+        }));
+        let play = |bytes| {
+            let mut mixer = Mixer::default();
+            mixer.play_music(bytes, 110, 48_000, 13_379, 2, 4);
+            mixer
+        };
+        let mut streamed = play(file.wav);
+        let mut embedded = play(full);
+        let VoiceSamples::Bfp6 { continuation, .. } = &mut streamed.voices[0].samples else {
+            panic!("expected BFP6 fixture");
+        };
+        *continuation = file.tail.as_ref();
+        while streamed.voices[0].pos < 15.0 {
+            assert_eq!(streamed.next_frame(), embedded.next_frame());
+        }
+        let cursor = streamed.voices[0].pos;
+        assert!(file.install(&[0; 33]).is_err());
+        assert!(file.install(&[1; 34]).is_err());
+        for _ in 0..100 {
+            assert_eq!(streamed.next_frame(), (0.0, 0.0));
+        }
+        assert_eq!(streamed.voices[0].pos, cursor);
+        let mut switched = Mixer::default();
+        switched.voices.clone_from(&streamed.voices);
+        assert!(switched.command(bgm(sfx::MUS_TITLE), 48_000));
+        file.install(&[0; 34]).unwrap();
+        assert_eq!(file.available(), full);
+        for _ in 0..300 {
+            assert_eq!(streamed.next_frame(), embedded.next_frame());
+            assert_eq!(streamed.voices[0].pos, embedded.voices[0].pos);
+            switched.next_frame();
+        }
+        assert_eq!(switched.voices.len(), 1);
+        assert_eq!(switched.voices[0].song, sfx::MUS_TITLE);
+    }
 
     #[test]
     fn long_music_keeps_its_source_rate_late_in_the_track() {

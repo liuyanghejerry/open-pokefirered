@@ -27,6 +27,53 @@ extern "C" {
 
     #[wasm_bindgen(method)]
     fn dispose(this: &GameOutput);
+
+    #[cfg(feature = "split-bgm")]
+    #[wasm_bindgen(catch, js_name = loadMusicTail)]
+    async fn load_music_tail(name: &str) -> Result<JsValue, JsValue>;
+}
+
+#[cfg(feature = "split-bgm")]
+async fn load_music(file: &'static firered_data::split_music::MusicFile) -> Result<(), JsValue> {
+    let Some(tail) = &file.tail else {
+        return Ok(());
+    };
+    if tail.full().is_none() {
+        let data = load_music_tail(tail.name).await?;
+        if tail.full().is_none() {
+            file.install(&js_sys::Uint8Array::new(&data).to_vec())?;
+        }
+    }
+    Ok(())
+}
+
+// Studio's standalone scene preview decodes whole files up front. It has no
+// game mixer to follow a continuation, so prepare that viewer separately.
+#[wasm_bindgen]
+pub async fn prepare_studio_music() -> Result<(), JsValue> {
+    #[cfg(feature = "split-bgm")]
+    for file in firered_data::split_music::MUSIC_FILES {
+        load_music(file).await?;
+    }
+    Ok(())
+}
+
+#[cfg(feature = "split-bgm")]
+fn request_music(id: u16) {
+    use firered_data::{sfx, split_music::MUSIC_FILES};
+    let Some(track) = sfx::music_for(id) else {
+        return;
+    };
+    let Some(file) = MUSIC_FILES.iter().find(|f| f.file == track.file) else {
+        return;
+    };
+    if file.tail.as_ref().is_some_and(|tail| tail.full().is_none()) {
+        wasm_bindgen_futures::spawn_local(async move {
+            if let Err(error) = load_music(file).await {
+                web_sys::console::warn_1(&error);
+            }
+        });
+    }
 }
 
 pub(crate) struct WebAudio {
@@ -61,6 +108,13 @@ impl WebAudio {
         let mut mixer = self.mixer.borrow_mut();
         mixer.stereo = bus.sound_stereo();
         bus.drain_audio_commands(|command| {
+            #[cfg(feature = "split-bgm")]
+            if let firered_app::sfx::AudioCommand::Request(req) = &command {
+                // Cry IDs overlap the song table.
+                if req.cry_mode.is_none() {
+                    request_music(req.id);
+                }
+            }
             mixer.command(command, MIX_RATE);
         });
         // Until playback starts, expire one-shots and keep the tune in sync.

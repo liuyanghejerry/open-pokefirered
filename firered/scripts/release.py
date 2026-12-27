@@ -357,7 +357,9 @@ def web(stage):
     pkg = crate / "web/pkg"
     with ZipFile(stage / ASSETS["web"][0], "w", ZIP_DEFLATED) as packed:
         for path in sorted(pkg.rglob("*")):
-            if path.is_file():
+            # Studio alone uses the raw module. The standalone game loads
+            # the gzip copy and all of its local resources.
+            if path.is_file() and path != pkg / "firered_web_bg.wasm":
                 packed.write(path, path.relative_to(pkg))
 
 

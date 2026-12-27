@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 optimize = ["log/release_max_level_warn"]
 default = ["optimize"]
 click-navigation = ["firered-app/click-navigation"]
+split-bgm = ["firered-app/split-bgm"]
 
 [dependencies]
 firered-app = { path = "../firered-app", default-features = false, features = ["std", "studio", "debug-state", "web-audio", "audio-mixer"] }

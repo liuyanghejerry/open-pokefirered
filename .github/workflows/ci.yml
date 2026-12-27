@@ -117,7 +117,7 @@ jobs:
         working-directory: firered
         run: |
           echo 'pcm.!default { type null }' > "$RUNNER_TEMP/alsa-null.conf"
-          ALSA_CONFIG_PATH="$RUNNER_TEMP/alsa-null.conf" cargo test --locked -p firered-app --lib --features audio -- audio:: sfx::
+          ALSA_CONFIG_PATH="$RUNNER_TEMP/alsa-null.conf" cargo test --locked -p firered-app --lib --features audio,split-bgm -- audio:: sfx::
       - name: Run firered-mobile release tests (default & click-navigation)
         working-directory: firered
         run: |

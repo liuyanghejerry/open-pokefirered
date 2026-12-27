@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build and publish the current working tree to the existing GitHub Pages site."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import gzip
 import hashlib
 import json
@@ -22,6 +23,7 @@ SITE = "https://liuyanghejerry.github.io/open-pokefirered/"
 BRANCH = "gh-pages"
 FILES = ("index.html", "firered_web.js", "firered_web_bg.wasm.gz", "navigation-pointer.js", "game-audio.js")
 LEGACY_WASM = "firered_web_bg.wasm"
+MAX_STARTUP_BYTES = 24 * 1024 * 1024
 # wasm-bindgen emits static ES-module imports, including crate-local snippets.
 LOCAL_IMPORT = re.compile(
     r"""^\s*(?:import\s+(?:[^;'\"]+?\s+from\s+)?|export\s+[^;'\"]+?\s+from\s+)(['\"])(\.[^'\"]+)\1""",
@@ -65,6 +67,9 @@ def collect_package(package):
     blobs = {name: (package / name).read_bytes() for name in names}
     if any(not data for data in blobs.values()):
         raise RuntimeError("Empty build artifact")
+    startup = sum(len(data) for name, data in blobs.items() if not name.startswith("snippets/bgm/"))
+    if startup > MAX_STARTUP_BYTES:
+        raise RuntimeError(f"Web startup exceeds budget: {startup} > {MAX_STARTUP_BYTES} bytes")
     try:
         wasm = gzip.decompress(blobs["firered_web_bg.wasm.gz"])
     except (OSError, EOFError, zlib.error) as error:
@@ -179,9 +184,12 @@ def main():
                 live = json.loads(download("deployment.json", revision))
                 if live != metadata:
                     raise ValueError("Deployment metadata not yet updated")
-                for name, expected in hashes.items():
+                def verify(name):
+                    expected = hashes[name]
                     if sha256(download(name, revision)) != expected:
                         raise ValueError(f"Online artifact differs: {name}")
+                with ThreadPoolExecutor(max_workers=5) as pool:
+                    list(pool.map(verify, hashes))
                 print(f"Published and verified all {len(hashes)} artifacts: {SITE}")
                 print(f"Deployment commit: {revision}")
                 return

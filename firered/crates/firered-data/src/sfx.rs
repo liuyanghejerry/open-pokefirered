@@ -489,8 +489,10 @@ pub struct Wav<'a> {
 // the ROM's own 13379 Hz since M1056 (see `music_loops`' own docs for why the
 // depth is 6-bit BFP rather than 16-bit PCM).
 
-#[cfg(feature = "pcm-assets")]
+#[cfg(all(feature = "pcm-assets", not(all(feature = "split-bgm", target_arch = "wasm32"))))]
 use crate::music_gen::MUSIC_FILES;
+#[cfg(all(feature = "split-bgm", target_arch = "wasm32"))]
+use crate::split_music::MUSIC_FILES;
 /// One rendered loop's metadata (`assets/bgm/index.json`), written by the
 /// converter next to the WAV.
 #[derive(Deserialize, Debug, Clone)]
@@ -634,8 +636,10 @@ pub fn music_wav(label: &str) -> Option<&'static [u8]> {
     if let Some(raw)=bound_wav(label){return Some(raw);}
     if crate::studio_audio::music_named(label).is_some() {return crate::studio_audio::sound_wav(label);}
     let file = music_loop_of(label)?.file.as_str();
-    #[cfg(feature = "pcm-assets")]
+    #[cfg(all(feature = "pcm-assets", not(all(feature = "split-bgm", target_arch = "wasm32"))))]
     let embedded = MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.wav);
+    #[cfg(all(feature = "split-bgm", target_arch = "wasm32"))]
+    let embedded = MUSIC_FILES.iter().find(|m| m.file == file).map(|m| m.available());
     #[cfg(not(feature = "pcm-assets"))]
     let embedded: Option<&'static [u8]> = {
         let _ = file;

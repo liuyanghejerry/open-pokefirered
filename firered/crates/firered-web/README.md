@@ -45,7 +45,7 @@ web/pkg/
 ├── firered_web.js         # wasm-bindgen 胶水
 ├── firered_web_bg.wasm    # WASM 二进制
 ├── firered_web_bg.wasm.gz # 无损 gzip 传输包，固定 mtime=0，不含原文件名
-├── snippets/              # wasm-bindgen 生成的音频与内联 JS 模块（含子目录）
+├── snippets/              # wasm-bindgen 生成的模块，release 另含 bgm/ 音乐文件
 ├── game-audio.js          # 游戏 PCM 调度、静音与页面生命周期
 ├── navigation-pointer.js # 点击与触屏输入过滤
 └── index.html             # 宿主页(canvas#game-canvas / #fps-counter)
@@ -53,7 +53,9 @@ web/pkg/
 
 游戏宿主页下载 `.wasm.gz`，通过浏览器 `DecompressionStream('gzip')` 解压后交给
 wasm-bindgen；浏览器需支持该 API。本地保留原始 `.wasm`，供 Studio 预览直接初始化。
-音频和游戏数据均完整保留，压缩仅改变传输格式。
+Release 构建启用 `split-bgm` 并去掉调试名称。首屏传输预算为 24 MiB，包含压缩的 WASM、
+HTML 和 JS。`deploy-check` 与正式发布会检查这一上限。部署静态文件时请保留完整的
+`snippets/bgm/`，并让服务器直接返回 `.gz` 文件内容，浏览器会自行解压。
 
 ## 本地预览
 
@@ -259,6 +261,12 @@ API 配置；Codex CLI 连通不代表 ImageGen 已配置。
 首次点击或按键后由音频时钟接管。静音只调整输出增益，偏好保存在 `firered.audio.muted`。
 页面隐藏或编辑器关闭试玩窗口时暂停，返回后恢复。Studio 独立场景预览仍使用 `src/web_audio.js`。
 
+Web release 内置标题音乐、短曲、音效和叫声。超过 256 KiB 的其他立体声 BFP6 音乐
+按完整采样块切分，内置开头约 4–15 秒，首次播放时下载余下部分。构建时对左右声道做
+可逆差分再 gzip 压缩，逐字节检查还原结果。浏览器按内容校验并缓存整首曲目，切换时保留
+播放位置和循环点。若网络慢到开头已经播完，只有该声部会等待，数据到达后从原处续播。
+调试构建仍内置全部音乐。Studio 独立场景预览需要整曲解码，初始化时会预加载全部曲目。
+
 从仓库根目录执行以下命令。检查会在临时端口启动本地服务，使用独立的静音 Chromium 会话。
 
 ```bash
@@ -278,7 +286,8 @@ export PLAYWRIGHT_MODULE="$PWD/tmp/web-check/node_modules/playwright"
 均检查 48 kHz 双声道 PCM 的采样范围、实际输出、相邻块重复与间隙、静音偏好和页面暂停恢复。
 测试让主线程停顿 45 ms，要求播放连续且预排时长低于 110 ms。强制以 44.1 kHz 输出时，
 用恒定信号检查重采样边界，任一采样偏差达到 `1e-5` 即失败。
-CI 另用 Rust 混音器测试检查长音轨在两种采样率下的播放速度。
+本地浏览器检查还会校验所有音乐文件。CI 另用 Rust 混音器测试检查长音轨的播放速度、
+下载延迟和分段衔接，并检查继续游戏进入真新镇时只下载当前曲目。
 
 启动本地服务后，在 `firered/` 运行
 `STUDIO_GAME_URL=http://127.0.0.1:8080/ node tools/tests/test_web_audio_browser_records.cjs`

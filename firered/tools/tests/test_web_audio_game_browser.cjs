@@ -9,6 +9,10 @@ const assert = require('node:assert/strict');
   });
   const page = await browser.newPage({viewport: {width: 1200, height: 850}});
   const errors = [];
+  const musicRequests = new Set();
+  page.on('request', req => {
+    if (new URL(req.url()).pathname.includes('/snippets/bgm/')) musicRequests.add(req.url());
+  });
   page.on('pageerror', e => errors.push(e.message));
   try {
     await page.addInitScript(() => {
@@ -91,6 +95,7 @@ const assert = require('node:assert/strict');
     const checkContinuity = gaps => assert.equal(gaps.length, 0,
       `consecutive scheduled blocks must meet at a sample boundary, first gap ${JSON.stringify(gaps[0])}`);
     await ready();
+    assert.equal(musicRequests.size, 0, 'title must start without fetching the music library');
     assert.equal(await page.evaluate(() => audioProbe.contexts.length), 0);
     await toggle.click();
     await page.locator('canvas').click();
@@ -168,8 +173,16 @@ const assert = require('node:assert/strict');
     assert.equal(range[0], 44100);
     assert(range.slice(1).every(sample => Math.abs(sample - 0.25) < 1e-5),
       `resampled blocks must meet without a spike or gap, got [${range.slice(1)}]`);
+    // On the local package, check every continuation through the real
+    // browser decoder and Rust file checksum, including rarely heard tracks.
+    if (process.env.FIRERED_CHECK_MUSIC === '1') {
+      await page.evaluate(async () => {
+        const game = await import('./firered_web.js');
+        await game.prepare_studio_music();
+      });
+    }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({passed: true, evidence, range}));
+    console.log(JSON.stringify({passed: true, evidence, range, musicFiles: musicRequests.size}));
   } finally {
     await browser.close();
   }

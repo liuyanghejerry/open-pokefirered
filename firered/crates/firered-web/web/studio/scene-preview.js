@@ -1,4 +1,4 @@
-import init,{studio_scene_frame_with_audio,studio_scene_audio_unlock,studio_scene_audio_stop} from '../firered_web.js';
+import init,{prepare_studio_music,studio_scene_frame_with_audio,studio_scene_audio_unlock,studio_scene_audio_stop} from '../firered_web.js';
 const $=id=>document.getElementById(id),ctx=$('preview').getContext('2d'),size=240*160*4;
 let ready=false,config=null,pending=null,current=0,playing=false,last=0,sound=false,lastState=null,lastError=null;
 window.studioSceneObservation=(includeImage=false)=>({frame:current,playing,state:lastState?structuredClone(lastState):null,error:lastError,inputs:structuredClone(config?.inputs||[]),...(includeImage&&lastState&&!lastError?{rendered_image:{frame:current,width:240,height:160,data_url:$('preview').toDataURL('image/png')}}:{})});
@@ -14,4 +14,4 @@ $('seek').oninput=()=>attempt(()=>{stop();current=Number($('seek').value);paint(
 for(const key of ['a','b','up','down','left','right','start','select'])$(key).onclick=()=>attempt(()=>{stop();if(config.inputs.length>=256)throw Error('预览最多记录 256 次输入；可重置后继续');if(current>=6000)throw Error('已到预览末帧');config.inputs=config.inputs.filter(p=>p.frame<current);config.inputs.push({frame:current,button:key.length===1?key.toUpperCase():key[0].toUpperCase()+key.slice(1)});current++;paint(true);});
 $('reset').onclick=()=>load(pending);document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();studio_scene_audio_stop();}});
 function tick(now){if(playing&&now-last>=1000/60){last=now;current=Math.min(6000,current+1);attempt(()=>paint(true));if(current>=6000)stop();}requestAnimationFrame(tick);}requestAnimationFrame(tick);
-try{await init();studio_scene_audio_stop();ready=true;$('status').textContent='等待场景参数';parent.postMessage({type:'studio-scene-ready'},location.origin);if(pending)load(pending);}catch(e){lastState=null;lastError='引擎加载失败：'+String(e);$('status').textContent=lastError;}
+try{await init();await prepare_studio_music();studio_scene_audio_stop();ready=true;$('status').textContent='等待场景参数';parent.postMessage({type:'studio-scene-ready'},location.origin);if(pending)load(pending);}catch(e){lastState=null;lastError='引擎加载失败：'+String(e);$('status').textContent=lastError;}
